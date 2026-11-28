@@ -522,11 +522,10 @@ html[data-haven-theme-api="1"] ::selection {
   gap: .5rem;
   margin-block: 1.5rem .25rem;
 }
-[data-haven-page="app"] [data-haven-region="member-list"] .user-group-label::after {
-  content: '';
-  height: .0625rem;
-  flex: 1;
-  background: var(--border-light);
+/* A group is set apart by the space above its label. Haven also rules a
+   line over the offline label; with the label's own line that made two. */
+[data-haven-page="app"] [data-haven-region="member-list"] .user-group-label.offline-label {
+  border-top: 0; padding-top: 0;
 }
 
 /* Right-click and gear menus share the same inset, row targets and elevation. */
@@ -2372,6 +2371,31 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
 @media (hover: none) {
   [data-haven-page="app"] #sound-modal .soundboard-btn .sb-hide-btn { opacity: .7; }
 }
+/* The hide mark is drawn like every other icon rather than left as an
+   emoji, and shows which way it will switch. */
+[data-haven-page="app"] #sound-modal .soundboard-btn .sb-hide-btn {
+  inset: .5rem .5rem auto auto; display: grid; place-items: center; width: 1.5rem; height: 1.5rem;
+  border-radius: var(--radius-sm); color: var(--text-secondary); font-size: 0;
+}
+[data-haven-page="app"] #sound-modal .soundboard-btn .sb-hide-btn::before {
+  content: ''; width: 1rem; height: 1rem; background: currentColor;
+  mask: var(--hb-icon-eye-off) center / contain no-repeat;
+}
+[data-haven-page="app"] #sound-modal .soundboard-btn.hidden-sound .sb-hide-btn::before { mask-image: var(--hb-icon-eye); }
+[data-haven-page="app"] #sound-modal .soundboard-btn .sb-hide-btn:hover { color: var(--text-primary); background: var(--bg-active); }
+[data-haven-page="app"] #sound-modal .soundboard-btn .sb-name { padding-inline-end: 1.5rem; }
+/* "Set hotkey" on every tile read as a second label. It waits for the
+   pointer or the keyboard; a hotkey that is set always shows. */
+@media (hover: hover) {
+  [data-haven-page="app"] #sound-modal .soundboard-btn:not(:hover, :focus-within) .sb-hotkey-set { opacity: 0; }
+}
+/* The three view switches are quiet chips, not a row of form checkboxes. */
+[data-haven-page="app"] #sound-modal .sound-search-row label {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 2rem; padding: 0 .75rem;
+  border-radius: var(--hb-radius-pill); background: var(--bg-tertiary); font-size: var(--hb-text-xs); cursor: pointer;
+}
+[data-haven-page="app"] #sound-modal .sound-search-row label:hover { color: var(--text-primary); background: var(--bg-hover); }
+[data-haven-page="app"] #sound-modal .sound-search-row label:has(input:checked) { color: var(--accent-text); background: var(--accent); }
 
 [data-haven-page="app"] #sound-modal .modal {
   min-height: min(14rem, 85dvh); max-height: 85dvh;
@@ -2684,6 +2708,33 @@ html:not([data-compact-composer]) #message-input-area:has(> #emoji-btn) > .input
    light beside it was a second green dot whenever things were fine, so it
    shows only when the connection is not. */
 [data-haven-page="app"] .user-bar-avatar > #connection-led.on { opacity: 0; }
+
+/* Haven swaps both buttons to the same stop sign while they are on, so a
+   member with camera and share running saw two identical squares. The fill
+   already says "on"; the mark keeps saying which one. */
+:is(#voice-cam-btn, [data-habitat-for="voice-cam-btn"], #screen-share-btn, [data-habitat-for="screen-share-btn"]) .haven-glyph.fa-stop::before {
+  content: ''; display: block; width: 100%; height: 100%; background: currentColor;
+  mask: var(--hb-icon-camera) center / contain no-repeat;
+}
+:is(#screen-share-btn, [data-habitat-for="screen-share-btn"]) .haven-glyph.fa-stop::before { mask-image: var(--hb-icon-screen); }
+
+/* Native checkboxes, radios and sliders take the accent instead of the
+   browser's blue, so a table of permissions belongs to the same page. */
+[data-haven-page="app"] :is(input[type="checkbox"], input[type="radio"], input[type="range"], progress) { accent-color: var(--accent); }
+
+/* All Members ended in four filled buttons of two sizes. One action leads
+   (Invite); the lists are quiet, and Cleanup keeps the danger colour as an
+   outline until it is pressed. */
+[data-haven-page="app"] #all-members-modal :is(#aml-view-invite-btn, #aml-view-bans-btn, #aml-view-deleted-btn, #aml-bulk-cleanup-btn, #close-all-members-btn) {
+  font-size: var(--hb-text-sm); font-weight: 600;
+}
+[data-haven-page="app"] #all-members-modal :is(#aml-view-bans-btn, #aml-view-deleted-btn) {
+  border: .0625rem solid var(--border-light); color: var(--text-primary); background: transparent;
+}
+[data-haven-page="app"] #all-members-modal :is(#aml-view-bans-btn, #aml-view-deleted-btn):hover { background: var(--bg-hover); }
+[data-haven-page="app"] #all-members-modal #aml-bulk-cleanup-btn:not(:hover) {
+  border: .0625rem solid var(--danger); color: var(--danger); background: transparent;
+}
 
 /* The text and its action buttons share the composer's focused edge. */
 [data-haven-page="app"] [data-haven-region="composer"]:focus-within {

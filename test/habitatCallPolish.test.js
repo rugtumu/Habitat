@@ -34,3 +34,31 @@ test('a shared video can be resized and audio players keep their own height', ()
   assert.match(plugin, /\[data-habitat-music-resize\] \{ display: none; \}/);
   assert.match(plugin, /#music-embed-container:has\(iframe\[src\*="youtube-nocookie\.com\/embed\/"\]\) \{\s*height: var\(--hb-music-height, min\(22\.5rem, 56\.25vw\)\); max-height: 70vh;/);
 });
+
+test('camera and share keep their own marks while they are on', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  assert.match(theme, /#voice-cam-btn, \[data-habitat-for="voice-cam-btn"\], #screen-share-btn, \[data-habitat-for="screen-share-btn"\]\) \.haven-glyph\.fa-stop::before \{[^}]*mask: var\(--hb-icon-camera\)/);
+  assert.match(theme, /#screen-share-btn, \[data-habitat-for="screen-share-btn"\]\) \.haven-glyph\.fa-stop::before \{ mask-image: var\(--hb-icon-screen\); \}/);
+});
+
+test('member groups are set apart by space, with no rule after or above the label', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  assert.doesNotMatch(theme, /\.user-group-label::after/);
+  assert.match(theme, /\.user-group-label\.offline-label \{\s*border-top: 0; padding-top: 0;/);
+});
+
+test('server menu rows use characters the glyph plugin draws, and the chevron sits on the name line', () => {
+  const plugin = read('plugins/HabitatLayout.plugin.js');
+  const glyphs = read('plugins/HavenGlyphs.plugin.js');
+  assert.match(plugin, /_menuAction\(menu, 'permissions', '🛡️'/);
+  assert.match(plugin, /_menuAction\(menu, 'createChannel', '➕'/);
+  assert.ok(glyphs.includes("'\\ud83d\\udee1\\ufe0f': ['fa-shield-halved']"));
+  assert.ok(glyphs.includes("'\\u2795': ['fa-plus']"));
+  assert.match(plugin, /\[data-habitat-menu-button\] \{\s*position: absolute; inset: 0; width: 100%; height: 100%; justify-content: end; align-items: end;/);
+});
+
+test('the sound tile hide mark is drawn, and native controls take the accent', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  assert.match(theme, /\.sb-hide-btn::before \{[^}]*mask: var\(--hb-icon-eye-off\)/);
+  assert.match(theme, /input\[type="checkbox"\], input\[type="radio"\], input\[type="range"\], progress\) \{ accent-color: var\(--accent\); \}/);
+});

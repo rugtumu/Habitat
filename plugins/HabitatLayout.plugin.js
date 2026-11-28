@@ -1842,10 +1842,10 @@ class HabitatLayout {
       document.getElementById('open-settings-btn')?.click();
       document.querySelector('.settings-tab-admin')?.click();
     });
-    const permissions = this._menuAction(menu, 'permissions', '🛡', () => {
+    const permissions = this._menuAction(menu, 'permissions', '🛡️', () => {
       if (window.app?._hasPerm?.('manage_roles')) window.app._openPermMatrix();
     });
-    const create = this._menuAction(menu, 'createChannel', '+', () => {
+    const create = this._menuAction(menu, 'createChannel', '➕', () => {
       this._toggleDialog(true, button);
     });
     this._menuAction(menu, 'notifications', '🔔', () => {
@@ -2823,10 +2823,14 @@ html[data-habitat-layout] :where([data-habitat-add-button]) [data-habitat-icon] 
 }
 /* Stretch the native button's hit area across the brand. The drawer close
    button has its own higher stacking order. */
+/* The chevron belongs to the server's name: it sits on the name's line at
+   the end of the row, not halfway up the banner above it. */
 html[data-habitat-layout] [data-habitat-menu-button] {
-  position: absolute; inset: 0; width: 100%; height: 100%; justify-content: end; padding-inline: .75rem;
+  position: absolute; inset: 0; width: 100%; height: 100%; justify-content: end; align-items: end;
+  padding-inline: .75rem; padding-block-end: 1rem;
   background: transparent;
 }
+html[data-habitat-layout] [data-habitat-menu-button] > [data-habitat-icon] { width: 1rem; height: 1rem; }
 /* On a phone Haven's own close button sits in the header's top right corner. */
 @media (max-width: 768px) {
   html[data-habitat-layout] [data-habitat-header] > .brand { padding-inline-end: 4.75rem; }
