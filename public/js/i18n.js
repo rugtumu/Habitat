@@ -18,9 +18,10 @@ const I18n = (() => {
   let _languageChangeBound = false;
 
   // Locales available: add entries here as you create new locale files
-  const SUPPORTED = ['en', 'fr', 'de', 'es', 'pl', 'ru', 'uk', 'zh', 'pt', 'fa', 'ja', 'ko'];
+  // Habitat fork: Turkish is Habitat's own locale and its default.
+  const SUPPORTED = ['en', 'fr', 'de', 'es', 'pl', 'ru', 'uk', 'zh', 'pt', 'fa', 'ja', 'ko', 'tr'];
   const DEFAULT   = 'en';
-  const FLAGS = { en: 'gb', fr: 'fr', de: 'de', es: 'es', pl: 'pl', ru: 'ru', uk: 'ua', zh: 'cn', pt: 'br', ja: 'jp', ko: 'kr' };
+  const FLAGS = { en: 'gb', fr: 'fr', de: 'de', es: 'es', pl: 'pl', ru: 'ru', uk: 'ua', zh: 'cn', pt: 'br', ja: 'jp', ko: 'kr', tr: 'tr' };
 
   function _browserLocale() {
     const languages = Array.isArray(navigator.languages) && navigator.languages.length
@@ -60,6 +61,9 @@ const I18n = (() => {
         if (cfg && typeof cfg.default_locale === 'string' && SUPPORTED.includes(cfg.default_locale)) {
           return cfg.default_locale;
         }
+        // Habitat fork: a server that has not chosen a language speaks Turkish.
+        // An admin can still pick another one, and every member can choose their own.
+        if (cfg && !cfg.default_locale) return 'tr';
       }
     } catch { /* offline / not ready, fall through to browser detection */ }
     return _browserLocale();

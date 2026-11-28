@@ -399,7 +399,8 @@ module.exports = function register(socket, ctx) {
       }
     }
     if (key === 'default_locale') {
-      const validLocales = ['', 'en', 'fr', 'de', 'es', 'pl', 'ru', 'uk', 'zh', 'pt', 'fa', 'ja', 'ko'];
+      // Habitat fork: Turkish is a shipped locale here.
+      const validLocales = ['', 'en', 'fr', 'de', 'es', 'pl', 'ru', 'uk', 'zh', 'pt', 'fa', 'ja', 'ko', 'tr'];
       if (!validLocales.includes(value)) return;
     }
     if (key === 'published_themes') {

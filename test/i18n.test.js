@@ -218,7 +218,9 @@ test('each supported locale names the composer destination and preserves literal
 });
 
 test('automatic language follows the first supported browser language without freezing it', async () => {
-  const env = await createI18n({ languages: ['xx-ZZ', 'pt-BR'] });
+  // Habitat fork: a server without a chosen language speaks Turkish, so the
+  // browser language decides only when the server's setting cannot be read.
+  const env = await createI18n({ languages: ['xx-ZZ', 'pt-BR'], fetchOverride: url => url === '/api/public-config' ? Promise.reject(new Error('offline')) : undefined });
   assert.equal(env.i18n.locale, 'pt');
   assert.equal(env.i18n.preference, 'auto');
   assert.equal(env.document.documentElement.lang, 'pt');
@@ -447,8 +449,10 @@ test('every Habitat layout label resolves through the active catalog with its or
     if (locale === 'en') {
       window.t = key => key;
       assert.equal(layout._text('enlargeCamera', params), 'Enlarge camera for $& Jo');
+      // Turkish uses its catalog like every locale; the layout's own Turkish
+      // table is the fallback when the catalog has no entry.
       env.document.documentElement.lang = 'tr';
-      window.t = () => 'English';
+      window.t = key => key;
       assert.equal(layout._text('enlargeCamera', params), '$& Jo için kamerayı büyüt');
     }
   }

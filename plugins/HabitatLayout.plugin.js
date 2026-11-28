@@ -100,13 +100,12 @@ class HabitatLayout {
   _text(key, params) {
     const lang = (document.documentElement.lang || 'en').slice(0, 2).toLowerCase();
     const path = 'habitat.' + key;
-    // Haven has no Turkish catalog. Members using Turkish keep the layout's translation.
-    if (lang !== 'tr') {
-      const label = window.t?.(path, params);
-      if (label && label !== path) return label;
-    }
-    const label = (HabitatLayout.TEXT[lang] || HabitatLayout.TEXT.en)[key];
-    return params ? label.replace(/\{(\w+)\}/g, (token, name) => params[name] ?? token) : label;
+    // Habitat fork: Turkish now has its own catalog like every other language;
+    // the table below is only the fallback when a catalog is not loaded.
+    const label = window.t?.(path, params);
+    if (label && label !== path) return label;
+    const fallback = (HabitatLayout.TEXT[lang] || HabitatLayout.TEXT.en)[key];
+    return params ? fallback.replace(/\{(\w+)\}/g, (token, name) => params[name] ?? token) : fallback;
   }
 
   _engage(persist = true) {

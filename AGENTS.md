@@ -52,7 +52,8 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - Popovers use the Grafit surface, edge, shadow and directional entrance tokens. Keep tooltip timing and title ownership in Haven’s tooltip module, and context-menu navigation in the shared keyboard handler.
 - Desktop Settings fills the viewport. Keep its five member pages, four admin pages, permission filtering and native phone category picker.
 - Prompts focus the input. Confirmations focus the primary action, or Cancel for a destructive action or an external-link warning. Defer focus until the opening keystroke has finished and restore it on dismissal.
-- Layout labels belong under `habitat` in all twelve locale catalogs. The plugin keeps English and Turkish fallbacks.
+- Layout labels belong under `habitat` in all thirteen locale catalogs. The plugin keeps English and Turkish fallbacks.
+- Turkish (`public/locales/tr.json`) is Habitat's own locale and the default when the server has not chosen a language; an admin can choose another, and each member can choose their own. At the owner's request this is the one place the fork touches the server: `tr` is accepted in the two `default_locale` lists in `src/`.
 - Server and account dialogs reserve one filled action per footer. Put a Grafit mask on its own decorative span so a translated label can wrap and Haven’s mono and Glyphs styles each paint one mark.
 - Sizes in `rem`. Colours through the tokens at the top of the theme.
 - Motion animates `opacity`, `translate`, `scale` or `rotate` only, never
