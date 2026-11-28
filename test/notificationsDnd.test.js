@@ -46,6 +46,20 @@ test('every other status keeps sounding', () => {
   }
 });
 
+test('voice joins and leaves play their own cues at the default volume', () => {
+  const { m } = manager('online');
+  m.setEnabled(false);
+  const tones = [];
+  m._playTone = notes => tones.push([...notes]);
+  m.playDirect('voice_join');
+  m.playDirect('voice_leave');
+  assert.equal(tones.length, 2);
+  assert.notDeepEqual(tones[0], tones[1]);
+  m.setMasterVolume(0);
+  m.playDirect('voice_join');
+  assert.equal(tones.length, 2);
+});
+
 test('Do Not Disturb also holds back the desktop pop-up, and the other statuses still show it', async () => {
   const { pathToFileURL } = require('node:url');
   const mod = (await import(pathToFileURL(path.join(__dirname, '..', 'public', 'js', 'modules', 'app-channel-unread.js')).href)).default;

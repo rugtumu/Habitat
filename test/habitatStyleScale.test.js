@@ -52,8 +52,11 @@ test('the layout supplies the shared scale once with zero specificity', () => {
   }
 });
 
-test('Grafit Light inherits the media, type, geometry and motion scales', () => {
+test('Grafit Light sets its stage backdrop and inherits the media, type, geometry and motion scales', () => {
+  assert.deepEqual(lightRules.filter(rule => rule.property === '--hb-stage-surface'),
+    [{ selector: ':root', property: '--hb-stage-surface', value: 'var(--bg-tertiary)' }]);
   for (const { property } of lightRules) {
+    if (property === '--hb-stage-surface') continue;
     assert.doesNotMatch(property, /^--(?:hb-(?:scrim|media-|on-media|radius-|text-|ease|fast|base|stage-|msg-text|composer-text|channel-|member-|search-)|radius|font-|transition)/);
   }
 });
@@ -68,8 +71,8 @@ const shadows = new Set(['none', 'var(--hb-elev-raised)', 'var(--hb-elev-popover
 
 // These outlines convey a state or cut one avatar out of the surface behind it.
 const rings = new Map([
-  [tile + ':hover:where(:not(.talking))', 'inset 0 0 0 .0625rem color-mix(in srgb, var(--text-primary) 16%, transparent)'],
   ['[data-haven-page="app"] .channel-voice-user.talking::before', '0 0 0 .1875rem color-mix(in srgb, var(--success) 28%, transparent)'],
+  ['html[data-habitat-layout] #channel-list .channel-voice-user.talking [data-habitat-face]', '0 0 0 .125rem var(--led-on)'],
   ['[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-avatar:is(.avatar-circle, .avatar-rounded, .avatar-squircle):not(:has(~ .pfp-border))', '0 0 0 .3125rem var(--bg-card)'],
 ]);
 
@@ -100,8 +103,8 @@ test('the stage and pressed Messages button keep one owner in either stylesheet 
   function values(selector, property) {
     return all.filter(rule => rule.selector === selector && rule.property === property).map(rule => rule.value);
   }
-  assert.deepEqual(values(tile, 'border-radius'), ['var(--hb-radius-lg)']);
-  assert.deepEqual(values(tile, 'box-shadow'), ['var(--hb-ring-hairline)']);
+  assert.deepEqual(values(tile, 'border-radius'), ['var(--radius)']);
+  assert.deepEqual(values(tile, 'box-shadow'), ['none']);
   assert.deepEqual(values('[data-habitat-call-stage] :is(.webcam-tile, .screen-share-tile)', 'box-shadow'), []);
   assert.deepEqual(values(talking, 'box-shadow'), ['var(--hb-ring-speaking, inset 0 0 0 .125rem var(--success))']);
   assert.deepEqual(values(talking, 'outline'), []);
@@ -140,11 +143,11 @@ const sizeExceptions = new Map([
 const spacingExceptions = [
   ['[data-habitat-dialog-panel]', 'padding-bottom', 'max(1rem, env(safe-area-inset-bottom))'],
   // Frames, the history illustration, crop handles and overlapping faces need clearance.
-  [stage + '[data-habitat-call-avatar]:has(> .pfp-border)', 'margin-block', '.5rem .625rem'],
+  // A stream offer has a wider target than the compact status pill.
+  [stage + '.voice-user-item[data-habitat-offer] .voice-stream-badge.live', 'padding', '0 .875rem'],
+  [stage + '.screen-share-tile-label[data-habitat-live]::before', 'padding', '0 .375rem'],
+  [habitat + '#channel-list :is(.cvu-live[data-habitat-live], [data-habitat-self-live])', 'padding', '0 .375rem'],
   ['#border-crop-modal .border-crop-stage', 'padding', '2.5rem'],
-  // The voice status hit area expands around its original position.
-  [app + '.voice-bar-status[role="button"]', 'margin', '-.25rem -.375rem'],
-  [app + '.voice-bar-status[role="button"]', 'padding', '.25rem .375rem'],
   // Text clears adjacent icons, the drawer close button and the sound visibility control.
   ['#settings-modal .settings-search', 'padding-inline', '2.125rem .5rem'],
   ['[data-habitat-entry] > span + input[type="text"]', 'padding-inline-start', '2.5rem'],
@@ -156,7 +159,7 @@ const spacingExceptions = [
   ['#settings-modal .settings-body', 'padding', '2.5rem var(--close-clearance) 3rem var(--page-inset)'],
 ];
 
-test('channel marks, the voice tree and DM names share one starting column', () => {
+test('room participant faces and DM names align with the channel name', () => {
   const value = (selector, property) => grafitRules.find(r => r.selector === selector && r.property === property)?.value;
   assert.equal(value(':root', '--hb-channel-mark'), '1.25rem');
   const mark = 'var(--hb-channel-mark)';
@@ -168,7 +171,25 @@ test('channel marks, the voice tree and DM names share one starting column', () 
   assert.equal(value(app + '.channel-item', 'height'), 'var(--hb-channel-height)');
   assert.equal(value(app + '.channel-item', 'gap'), '.5rem');
   assert.equal(value(app + '.dm-item > [data-habitat-dm-avatar]', 'margin-inline-end'), 'calc(var(--hb-channel-mark) - 1.5rem)');
-  assert.equal(value(habitat + '#channel-list .channel-voice-users', 'margin'), '0 .5rem .125rem calc(.5rem + var(--hb-channel-mark) / 2)');
+  const roster = habitat + '#channel-list .channel-voice-users';
+  assert.equal(value(roster, 'margin'), '0 .5rem .125rem calc(.5rem + var(--hb-channel-mark) + .5rem)');
+  assert.equal(value(roster, 'padding'), '0');
+  assert.equal(value(roster, 'border-inline-start'), undefined);
+  assert.equal(value(habitat + '#channel-list .channel-voice-user', 'padding'), '0');
+});
+
+test('the voice footer preserves push-to-mute and room rows use their own call marks', () => {
+  const docked = '[data-haven-region="sidebar-footer"]:has([data-habitat-tools] #voice-mute-btn):has([data-habitat-tools] #voice-deafen-btn)';
+  assert.ok(grafitRules.some(r => r.selector.startsWith(docked) && r.selector.includes('.voice-bar-badges:not(:has(.voice-bar-badge-ptm))') &&
+    r.selector.endsWith('.voice-bar-badge:not(.voice-bar-badge-ptm)') && r.property === 'display' && r.value === 'none'));
+  const footer = app + '[data-haven-region="sidebar-footer"] > [data-haven-region="voice-controls"]';
+  assert.ok(grafitRules.some(r => r.selector === footer && r.property === 'gap' && r.value === '.5rem'));
+  assert.ok(grafitRules.some(r => r.selector === 'html[data-habitat-in-voice] [data-haven-region="voice-controls"] + [data-haven-region="account"]'
+    && r.property === 'border-top' && r.value === '.0625rem solid var(--border)'));
+  assert.match(theme, /\.cvu-live\[data-habitat-live\]::after \{\s*content: attr\(data-habitat-live\)/);
+  assert.match(theme, /#channel-list \[data-habitat-camera-mark\] \{[^}]*mask: var\(--hb-icon-camera\)/);
+  assert.match(theme, /\[data-habitat-rooms\] \.channel-item:has\(> \[data-habitat-limit\]\) > \.channel-voice-indicator \{ display: none;/);
+  assert.doesNotMatch(theme, /#channel-list \.channel-voice-user\.talking::after/);
 });
 
 test('the composer and grouped messages share the density gutter and reserve the typing line', () => {

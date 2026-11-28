@@ -5,6 +5,12 @@ const path = require('node:path');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
+test('the voice room preview shares the stage surface and gives each face a 40px box at default zoom', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  assert.match(theme, /\[data-habitat-intro="voice"\] \{ background: var\(--hb-stage-surface\); \}/);
+  assert.match(theme, /\[data-habitat-room-faces\] \[data-habitat-face\] \{ width: 2\.5rem; height: 2\.5rem; \}/);
+});
+
 test('a screen share asks the browser to leave this tab\'s own sound out', () => {
   const voice = read('public/js/voice.js');
   const start = voice.indexOf("displayMediaOptions.monitorTypeSurfaces = 'include';");
@@ -21,10 +27,17 @@ test('the account avatar shows one dot while the connection is fine', () => {
   assert.doesNotMatch(theme, /#connection-led(?!\.on)[^{]*\{[^}]*(opacity: 0|display: none)/);
 });
 
-test('stage tile marks are full size and set in from the corner', () => {
+test('tile menus clear the corner and mute marks use the nameplate text size', () => {
   const theme = read('themes/habitat-grafit.theme.css');
   assert.match(theme, /\[data-habitat-call-stage\] \.voice-user-menu-btn \{\s*position: absolute; inset: 1\.75rem \.75rem auto auto; width: 2rem; height: 2rem;/);
-  assert.match(theme, /:not\(\[data-habitat-on-camera\]\) \.voice-status-icon \{ font-size: var\(--hb-text-lg\); \}/);
+  assert.match(theme, /\.voice-user-item \.voice-status-icon \{ font-size: var\(--hb-text-sm\); \}/);
+  assert.match(theme, /\.voice-user-item \.user-item-name,[^{]+\{[^}]+background: var\(--hb-media-plate\)/);
+  assert.match(theme, /\.voice-user-item:not\(\[data-habitat-on-camera\]\) \{[^}]+var\(--hb-face-bg, var\(--accent\)\) 28%/);
+  assert.match(theme, /:has\(\[data-habitat-call-photo\]\) \{\s*background: var\(--bg-secondary\)/);
+  assert.match(theme, /--hb-ring-speaking: inset 0 0 0 \.125rem var\(--led-on\);/);
+  assert.match(theme, /\.screen-share-tile-label\[data-habitat-live\]::before \{[^}]+float: inline-end/);
+  assert.match(theme, /\[data-habitat-dense\] [^{]+\[data-habitat-watch-label\]::after \{[^}]+var\(--hb-icon-play\)/);
+  assert.match(theme, /@media \(hover: hover\) and \(pointer: fine\) \{\s*\[data-habitat-call-stage\][^}]+:not\(:hover, :focus-within\)[^}]+opacity: 0/);
 });
 
 test('a shared video can be resized and audio players keep their own height', () => {
@@ -39,6 +52,26 @@ test('camera and share keep their own marks while they are on', () => {
   const theme = read('themes/habitat-grafit.theme.css');
   assert.match(theme, /#voice-cam-btn, \[data-habitat-for="voice-cam-btn"\], #screen-share-btn, \[data-habitat-for="screen-share-btn"\]\) \.haven-glyph\.fa-stop::before \{[^}]*mask: var\(--hb-icon-camera\)/);
   assert.match(theme, /#screen-share-btn, \[data-habitat-for="screen-share-btn"\]\) \.haven-glyph\.fa-stop::before \{ mask-image: var\(--hb-icon-screen\); \}/);
+});
+
+test('the floating dock uses the same idle state as its scrim and clears an open strip', () => {
+  const { CSS } = require('../plugins/HabitatLayout.plugin.js');
+  assert.match(CSS, /\[data-habitat-stage-controls\]\)\:\:after \{[^}]*linear-gradient\([^}]*opacity: var\(--hb-dock-opacity, 0\)/);
+  assert.match(CSS, /\[data-habitat-stage-controls\] \{[^}]*inset:[^;]*var\(--hb-strip-space\)[^}]*gap: \.75rem[^}]*opacity: var\(--hb-dock-opacity, 0\)/);
+  assert.match(CSS, /\[data-habitat-focus\]:not\(\[data-habitat-strip-collapsed\]\) \{\s*--hb-strip-space:[^;]*--hb-tile-h/);
+  assert.match(CSS, /\[data-habitat-stage-controls\] > button \{[^}]*width: min\(3\.5rem,[^}]*aspect-ratio: 1[^}]*var\(--hb-media-plate\)[^}]*var\(--hb-elev-raised\)/);
+  assert.match(read('themes/habitat-grafit.theme.css'), /\[data-habitat-stage-controls\] \{ --hb-mark: 1\.5rem; \}/);
+});
+
+test('the stage keeps stream volume above the name, reveals it to keyboard and touch, and uses readable fullscreen ink', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  const { CSS } = require('../plugins/HabitatLayout.plugin.js');
+  assert.match(theme, /\.screen-share-tile:not\(\.is-fullscreen, \.haven-manual-fullscreen\) > \.stream-audio-controls \{\s*inset: auto \.5rem 2\.25rem auto;/);
+  assert.match(theme, /\[data-habitat-call-stage\] \.stream-vol-slider \{ width: 6rem;[^}]*accent-color: var\(--accent\)/);
+  assert.match(theme, /\.screen-share-tile:focus-within > \.stream-audio-controls \{ opacity: 1;/);
+  assert.match(theme, /@media \(hover: none\), \(pointer: coarse\) \{\s*\[data-habitat-call-stage\] \.screen-share-tile > \.stream-audio-controls \{ opacity: 1;/);
+  assert.match(CSS, /:is\(:fullscreen, :-webkit-full-screen\) \{\s*height: 100%; background: var\(--hb-media-surface\);/);
+  assert.match(CSS, /:is\(\[data-habitat-alone\] > strong, #voice-users > \.surface-state\) \{ color: var\(--hb-on-media\);/);
 });
 
 test('member groups are set apart by space, with no rule after or above the label', () => {

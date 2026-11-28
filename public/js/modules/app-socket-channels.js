@@ -752,7 +752,8 @@ _listenPresenceAndVoice() {
         this.socket.emit('voice-rejoin', { code: data.channelCode, ...this.voice.getRelayClientInfo() });
       }
     }
-    if (isViewing && localStorage.getItem('haven_hide_voice_panel') !== 'true') {
+    // Habitat fork: the stage and pre-join preview consume this roster even when the native sidebar panel is hidden.
+    if (isViewing && (localStorage.getItem('haven_hide_voice_panel') !== 'true' || document.documentElement.hasAttribute('data-habitat-layout'))) {
       // Anti-flicker: while viewing a channel we're in voice on, ignore
       // transient empty snapshots from prune/rejoin races. Keep the last
       // good list and re-poll; otherwise the panel strobes

@@ -83,19 +83,30 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   in the channel menu above code and move actions.
 - The connected voice bar, header title and voice indicator trigger a check
   of the live call's channel. Joining the displayed voice room hides its
-  introduction and gives the open stage the full conversation area.
+  introduction and gives the open stage the full conversation area. The
+  introduction previews up to six participants and keeps the count and Retry
+  action readable. The connected status opens connection details. The room
+  and server line returns to the channel carrying the call.
 - The call stage (`[data-habitat-call-stage]`, built in `_buildCallStage`)
   holds Haven's voice roster, camera panel and stream panel as they are. The
   panels dissolve with `display: contents` and each of Haven's own tiles is
   given a grid cell; tiles are never rebuilt or re-parented one by one, so
   their buttons and handlers keep working. `HabitatLayout.stageGrid` picks the
-  tile size. Enter and Space enlarge a tile, Escape returns to the grid, and a
-  camera with its owner's name plate has one enlargement tab stop. Haven writes sizes and `display` inline on those panels, which is
-  why the stage carries four `!important` rules; the layout test lists them.
-- Haven redraws every voice row when anyone's state changes. Anything that
+  largest tile that fits. Regular tiles use 16:9 and may narrow to 4:3
+  below 30rem of usable stage width. Enter and Space enlarge a tile. Escape
+  returns to the grid. A camera with its owner's name plate has one enlargement
+  tab stop. The participant strip can be collapsed and reopened. Full screen
+  keeps the call controls with the stage. Haven writes sizes and `display`
+  inline on its panels, which is why the stage carries four `!important`
+  rules. The layout test lists them.
+- Haven reuses identical roster snapshots and can redraw every voice row
+  when a member's state changes. Anything that
   should happen once per person (the join and leave effects, the avatars on
   the stage) is keyed by who is there, never by which element is new.
 - Desktop call controls mirror Haven's real buttons, including availability.
+  The dock appears on pointer movement and stays available to keyboard users.
+  The compact stage keeps Haven's touch controls. A shared screen can be
+  opened from the participant's Watch stream button with a pointer or keyboard.
   More opens call settings, connection details, Soundboard, Listen Together
   and actions for the pictures on stage. More sits just before Disconnect in
   both stage docks. Voice settings open below the stage, and their close

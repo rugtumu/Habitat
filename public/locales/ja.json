@@ -1,6 +1,12 @@
 {
-  "_comment_habitat": "Habitat fork: layout labels use the member's chosen language.",
+  "_comment_habitat": "Habitat fork: layout and call controls use the member's chosen language.",
   "habitat": {
+    "cameraOn": "カメラオン",
+    "watchStream": "配信を視聴",
+    "liveStream": "配信中",
+    "showParticipants": "参加者を表示",
+    "stageFullscreen": "全画面",
+    "exitStageFullscreen": "全画面を終了",
     "create": "作成",
     "joinCode": "コードで参加",
     "join": "参加",

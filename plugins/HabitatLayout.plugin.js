@@ -488,6 +488,12 @@ class HabitatLayout {
       }
       return;
     }
+    if (!app._arranging && row.hasAttribute('data-habitat-voice-room') && channel.voice_user_limit > 0) {
+      const id = 'habitat-capacity-' + channel.code;
+      const counter = this._make('span', { id, 'data-habitat-limit': channel.voice_user_limit }, row);
+      row.insertBefore(counter, row.querySelector('.channel-more-btn'));
+      row.setAttribute('aria-describedby', id);
+    }
     if (app._canAddChannelMembers?.(channel)) {
       action('members', this._text('invite'), '👥', () => app._openAddChannelMembers(channel.code));
     }
@@ -532,12 +538,43 @@ class HabitatLayout {
     list.appendChild(section);
     this._voiceDirectory = section;
     this._wireVoiceMoves(rooms);
-    window.app._renderChannels();
     // Someone joining a room settles into the list, and someone leaving
     // lingers a moment as they fade. Haven redraws a room's whole list
     // whenever anyone in it changes state, so only a person who is new to
     // the room, or gone from it, counts.
     let known = null;  // room and person -> their row and its list, at the last painting
+    const syncMedia = (row, code) => {
+      const app = window.app;
+      const voice = app.voice;
+      const id = Number(row.dataset.userId);
+      const inRoom = voice?.inVoice && voice.currentChannel === code;
+      const self = id === app.user?.id;
+      const cameraOn = inRoom && (self ? voice.isWebcamActive : voice.webcamUsers?.has(id));
+      const camera = row.querySelector('[data-habitat-camera-mark]');
+      if (cameraOn && !camera) {
+        const label = this._text('cameraOn');
+        this._make('span', { 'data-habitat-camera-mark': '', role: 'img', 'aria-label': label, title: label }, row);
+      } else if (!cameraOn) camera?.remove();
+      const live = row.querySelector('.cvu-live');
+      if (live && !live.hasAttribute('data-habitat-live')) live.setAttribute('data-habitat-live', this._text('liveStream'));
+      if (self) {
+        // Haven's watch button is for peers. Our own broadcast only needs a label.
+        const mark = row.querySelector('[data-habitat-self-live]');
+        if (inRoom && voice.isScreenSharing) {
+          if (!mark) this._make('span', { 'data-habitat-self-live': '' }, row).textContent = this._text('liveStream');
+        } else mark?.remove();
+      }
+    };
+    rooms.syncVoiceMarks = () => {
+      for (const counter of rooms.querySelectorAll('[data-habitat-limit]')) {
+        const count = window.app.voiceCounts?.[counter.parentElement.dataset.code] || 0;
+        const value = count + '/' + counter.dataset.habitatLimit;
+        if (counter.textContent !== value) counter.textContent = value;
+      }
+      // A camera signal can arrive without a roster change. Keep the row and its focused controls.
+      for (const { row, home } of known?.values() || []) syncMedia(row, home.previousElementSibling?.dataset.code);
+    };
+    window.app._renderChannels();
     const paint = () => {
       const now = new Map();
       const rows = list.querySelectorAll('.channel-voice-user');
@@ -568,9 +605,11 @@ class HabitatLayout {
       }
       known = now;
       for (const row of rows) {
-        if (row.hasAttribute('data-habitat-leave') || row.querySelector('[data-habitat-face]')) continue;
+        if (row.hasAttribute('data-habitat-leave')) continue;
         const id = row.dataset.userId;
         const code = row.parentElement.previousElementSibling?.dataset.code;
+        syncMedia(row, code);
+        if (row.querySelector('[data-habitat-face]')) continue;
         const member = window.app._onlineByChannel?.get(code)?.find(user => String(user.id) === id)
           || window.app._memberById?.(id) || { id };
         const app = window.app;
@@ -584,8 +623,14 @@ class HabitatLayout {
     };
     this._voiceFaces = new MutationObserver(records => {
       if (!records.length || voiceListsChanged(records, list)) paint();
+      else if (records.some(record => record.type === 'attributes')) rooms.syncVoiceMarks();
     });
     this._voiceFaces.observe(list, { childList: true, subtree: true });
+    // Haven broadcasts to peers. Our own camera and share update their buttons locally.
+    for (const id of ['voice-cam-btn', 'screen-share-btn']) {
+      const button = document.getElementById(id);
+      if (button) this._voiceFaces.observe(button, { attributes: true, attributeFilter: ['class'] });
+    }
     paint();
   }
 
@@ -711,6 +756,11 @@ class HabitatLayout {
     const title = this._make('h2', {}, intro);
     const hint = this._make('p', {}, intro);
     // Who is already in the room, so joining is not a step into the dark.
+    const preview = this._make('div', { 'data-habitat-room-faces': '', 'aria-hidden': 'true' }, intro);
+    this._on(preview, 'error', event => {
+      if (event.target.matches('img')) event.target.remove();
+    }, true);
+    const overflow = document.createElement('span');
     const people = this._make('div', { 'data-habitat-room-people': '', role: 'status' }, intro);
     const roster = document.getElementById('voice-users');
     let shownRosterLine;
@@ -752,10 +802,12 @@ class HabitatLayout {
       intro.hidden = voiceRoom && !!connected;
       join.hidden = !voiceRoom || !app?._canUseVoice?.() || intro.hidden;
       people.hidden = !voiceRoom || intro.hidden;
+      preview.hidden = people.hidden;
       if (people.hidden) return;
       // Before joining, the stage is hidden. Keep roster recovery reachable beside Join.
       const line = roster?.firstElementChild;
       if (line?.dataset.surface) {
+        preview.hidden = true;
         if (shownRosterLine !== line) {
           const copy = line.cloneNode(true);
           copy.querySelector('button')?.addEventListener('click', () => line.querySelector('button')?.click());
@@ -769,8 +821,26 @@ class HabitatLayout {
       // Haven lists a room's people in the row after it; count what it drew.
       const row = document.querySelector(`.channel-item[data-code="${CSS.escape(channel)}"]`);
       const list = row?.nextElementSibling;
-      const count = String(list?.className || '').includes('channel-voice-users')
-        ? list.querySelectorAll('.channel-voice-user').length : 0;
+      const rows = list?.matches('.channel-voice-users')
+        ? [...list.querySelectorAll('.channel-voice-user')].filter(person => !person.hasAttribute('data-habitat-leave')) : [];
+      const count = rows.length;
+      // Keep each person's preview through roster redraws, including mute changes.
+      const portraits = new Map([...preview.children].map(face => [face.dataset.habitatAvatarId, face]));
+      const faces = [];
+      for (const person of rows.slice(0, 6)) {
+        const source = person.querySelector('[data-habitat-face]');
+        if (!source) continue;
+        const portrait = portraits.get(person.dataset.userId);
+        faces.push(portrait?.isEqualNode(source) ? portrait : source.cloneNode(true));
+      }
+      if (count > 6) {
+        const extra = '+' + (count - 6);
+        if (overflow.textContent !== extra) overflow.textContent = extra;
+        faces.push(overflow);
+      }
+      if (preview.children.length !== faces.length || faces.some((face, i) => preview.children[i] !== face)) {
+        preview.replaceChildren(...faces);
+      }
       people.className = count ? '' : 'surface-state';
       const text = count ? this._text(count === 1 ? 'roomOne' : 'roomMany', { n: count }) : this._text('roomEmpty');
       if (people.textContent !== text) people.textContent = text;
@@ -849,7 +919,10 @@ class HabitatLayout {
     if (channels) {
       this._peopleObserver = new MutationObserver(records => {
         if (!records.length || records.some(record => record.target === channels)) syncSlowMode();
-        if (!records.length || records.some(record => record.target === roster) || voiceListsChanged(records, channels)) syncJoin();
+        // A roster reply can wake this observer before the sidebar has drawn its faces.
+        const facesChanged = records.some(record => record.target.matches?.('[data-habitat-face]')
+          || [...record.addedNodes].some(node => node.matches?.('[data-habitat-face]')));
+        if (!records.length || records.some(record => record.target === roster) || voiceListsChanged(records, channels) || facesChanged) syncJoin();
       });
       this._peopleObserver.observe(channels, { childList: true, subtree: true });
       if (roster) this._peopleObserver.observe(roster, { childList: true });
@@ -919,10 +992,9 @@ class HabitatLayout {
     measure();
   }
 
-  // The largest tile that lets `count` tiles share a box. A tile stays
-  // between 4:3 and 16:9, so one person on a wide screen is not stretched
-  // and nine people on a phone still fit without scrolling.
-  static stageGrid(count, width, height, gap, rows = 0) {
+  // Pick the widest 16:9 tiles that fit. A narrow grid can use squarer
+  // portraits, while a filmstrip always keeps its single row of 16:9 tiles.
+  static stageGrid(count, width, height, gap, rows = 0, minRatio = 16 / 9) {
     let best = { cols: 1, rows: Math.max(1, count), width: 0, height: 0 };
     for (let cols = 1; cols <= Math.max(1, count); cols++) {
       const lines = rows || Math.ceil(count / cols);
@@ -931,7 +1003,7 @@ class HabitatLayout {
       let h = (height - gap * (lines - 1)) / lines;
       if (w <= 0 || h <= 0) continue;
       if (w / h > 16 / 9) w = h * 16 / 9;
-      else if (w / h < 4 / 3) h = w * 3 / 4;
+      else if (w / h < minRatio) h = w / minRatio;
       if (w > best.width) best = { cols, rows: lines, width: w, height: h };
     }
     return best;
@@ -949,7 +1021,7 @@ class HabitatLayout {
     panel.style.top = clamp(above >= gap ? above : anchor.bottom + gap, window.innerHeight - box.height) / rem + 'rem';
   }
 
-  _buildStageMenu(button, stage, spread, showGrid) {
+  _buildStageMenu(button, stage, spread, showGrid, onPage) {
     const menu = this._newMenu(document.body, 'call');
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', this._text('callActions'));
@@ -968,20 +1040,34 @@ class HabitatLayout {
     };
     this._bindMenu(button, menu, () => {
       menu.replaceChildren();
-      const forward = (id, key, icon, afterClick) => {
+      const forward = (id, key, icon, page = false, afterClick) => {
         const source = document.getElementById(id);
-        if (source) add(this._text(key), icon, () => {
+        if (!source) return;
+        const press = () => {
           source.click();
           afterClick?.();
-        }, source.disabled || source.getAttribute('aria-disabled') === 'true');
+        };
+        add(this._text(key), icon, page ? () => onPage(press) : press, source.disabled || source.getAttribute('aria-disabled') === 'true');
       };
-      forward('voice-settings-toggle', 'voiceSettings', '⚙', () => {
+      // A member who keeps mute and deafen in the sidebar loses sight of
+      // those buttons in compact fullscreen. Their native actions stay here.
+      if (stage.contains(button) && button.closest('[data-habitat-call-bar]')) {
+        for (const [base, glyph] of [['mute', '🎙️'], ['deafen', '🔊']]) {
+          const header = document.getElementById(`voice-${base}-btn-header`);
+          const source = document.getElementById(`voice-${base}-btn`);
+          if (source && !header?.getClientRects().length) {
+            add(source.getAttribute('aria-label') || source.title, glyph, () => source.click(),
+              source.disabled || source.getAttribute('aria-disabled') === 'true');
+          }
+        }
+      }
+      forward('voice-settings-toggle', 'voiceSettings', '⚙', true, () => {
         const panel = this._region('voice-settings');
         if (panel && panel.style.display !== 'none') panel.querySelector('[data-habitat-close-settings]')?.focus();
       });
-      if (this._openConnection) add(this._text('connection'), 'ⓘ', () => this._openConnection(button));
-      forward('voice-soundboard-btn', 'soundboard', '♫');
-      forward('voice-listen-together-btn', 'listenTogether', '♪');
+      if (this._openConnection) add(this._text('connection'), 'ⓘ', () => onPage(() => this._openConnection(button)));
+      forward('voice-soundboard-btn', 'soundboard', '♫', true);
+      forward('voice-listen-together-btn', 'listenTogether', '♪', true);
       if (stage.hasAttribute('data-habitat-focus')) add(this._text('showGrid'), '⊞', showGrid);
       if (!spread.hidden && spread.getAttribute('aria-pressed') !== 'true') add(this._text('sideBySide'), '◫', () => spread.click());
       const cameras = stage.querySelectorAll('.webcam-tile');
@@ -1041,18 +1127,23 @@ class HabitatLayout {
     const stage = this._make('div', { 'data-habitat-call-stage': '' });
     const media = [this._region('webcams'), this._region('screen-shares')].filter(box => box?.parentNode === area);
     const homes = new Map();
-    const marks = ['data-habitat-focused', 'data-habitat-on-camera', 'data-habitat-paired'];
+    const marks = ['data-habitat-focused', 'data-habitat-on-camera', 'data-habitat-paired', 'data-habitat-offer',
+      'data-habitat-strip-hidden', 'data-habitat-camera-active'];
     let placed = new Set();
     let focusKey = null;   // the tile the member chose to enlarge
     let autoFocus = true;  // a new screen share takes the large spot until the member puts it back
     let shareCount = 0;
     let spread = false;    // every shared screen in the large spot at once, when the member asks for it
+    let stripCollapsed = false;
     let cast = null;       // what was on the stage at the last arrangement: tile -> its row and where it sat
     let lastSize = '';     // the stage's own size then, to tell a regrouping from a window being resized
     const glides = new WeakMap();
     let keyboardRow = null;
+    let keyboardOffer = null;
     this._on(document, 'focusin', event => {
-      keyboardRow = stage.contains(event.target) && event.target.matches('.voice-user-item[tabindex="0"]') ? event.target : null;
+      const target = stage.contains(event.target) ? event.target : null;
+      keyboardOffer = target?.matches('.voice-stream-badge[data-habitat-watch-label]') ? target : null;
+      keyboardRow = keyboardOffer?.closest('.voice-user-item') || (target?.matches('.voice-user-item[tabindex="0"]') ? target : null);
     });
     // Alone in a room, the stage says so and offers the way to bring people in.
     const alone = this._make('div', { 'data-habitat-alone': '', hidden: '' }, stage);
@@ -1067,16 +1158,45 @@ class HabitatLayout {
       'aria-label': spreadLabel, title: spreadLabel, hidden: ''
     }, stage);
     spreadButton.appendChild(this._icon('M3 5h8v14H3zM13 5h8v14h-8z'));
+    const fullscreen = this._make('button', { type: 'button', 'data-habitat-stage-fullscreen': '' }, stage);
+    const fullscreenMark = this._make('span', { 'aria-hidden': 'true' }, fullscreen);
+    const fullElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+    const tileFullscreen = () => {
+      const element = fullElement();
+      return element && element !== stage;
+    };
+    const exitFull = document.exitFullscreen || document.webkitExitFullscreen;
+    fullscreen.hidden = !(stage.requestFullscreen || stage.webkitRequestFullscreen) || !exitFull
+      || (document.fullscreenEnabled ?? document.webkitFullscreenEnabled) === false;
+    const enterFullscreen = async element => {
+      const request = element.requestFullscreen || element.webkitRequestFullscreen;
+      try { await request?.call(element); } catch { /* The browser keeps the current view if it refuses. */ }
+    };
+    const leaveFullscreen = async () => {
+      try { await exitFull.call(document); } catch { /* The browser can already be leaving full screen. */ }
+      return fullElement() !== stage;
+    };
+    this._on(fullscreen, 'click', () => {
+      if (fullscreen.hidden) return;
+      if (fullElement() === stage) void leaveFullscreen();
+      else void enterFullscreen(stage);
+    });
+    const stripLabel = this._text('showParticipants');
+    const stripButton = this._make('button', {
+      type: 'button', 'data-habitat-strip-toggle': '', 'aria-pressed': 'true',
+      'aria-label': stripLabel, title: stripLabel, hidden: ''
+    }, stage);
+    stripButton.appendChild(this._icon('M6 9.5l6 6 6-6'));
     // On a desktop the call buttons live in the sidebar footer. A call also
     // wants them where the eyes are, so the stage carries stand-ins that
-    // appear when the pointer is over it. Each presses the real button and
+    // appear on pointer movement and keyboard focus. Each presses the real button and
     // copies its icon, name and state: nothing is moved, and there is still
     // one place that decides. A phone has the real row under the stage.
     const proxies = [];
     const controls = mode === 'desktop'
       ? this._make('div', { 'data-habitat-stage-controls': '', role: 'group' }, stage) : this._region('voice-controls');
     if (mode === 'desktop') {
-      for (const id of ['voice-mute-btn', 'voice-deafen-btn', 'voice-cam-btn', 'screen-share-btn', 'voice-bar-leave-btn']) {
+      for (const id of ['voice-cam-btn', 'screen-share-btn', 'voice-mute-btn', 'voice-deafen-btn', 'voice-bar-leave-btn']) {
         const proxy = this._make('button', { type: 'button', 'data-habitat-for': id }, controls);
         this._on(proxy, 'click', () => { if (!proxy.disabled && !proxy.hidden) document.getElementById(id)?.click(); });
         proxies.push(proxy);
@@ -1094,7 +1214,76 @@ class HabitatLayout {
       spread = false;
       arrange();
     };
-    const menu = this._buildStageMenu(more, stage, spreadButton, showGrid);
+    // A full-screen element covers dialogs and floating windows attached to the page.
+    const onPage = async action => {
+      if (fullElement() === stage) {
+        if (!await leaveFullscreen() || stage.parentNode !== area) return;
+        syncFullscreen();
+      }
+      action();
+    };
+    const menu = this._buildStageMenu(more, stage, spreadButton, showGrid, onPage);
+    const fullscreenBar = mode === 'compact' && controls
+      ? this._make('div', { 'data-habitat-fullscreen-bar': '' }, stage) : null;
+    let rowNext = null;
+    const syncFullscreen = () => {
+      const active = fullElement() === stage && stage.parentNode === area;
+      const title = this._text(active ? 'exitStageFullscreen' : 'stageFullscreen');
+      fullscreen.setAttribute('aria-label', title);
+      fullscreen.setAttribute('title', title);
+      fullscreenMark.setAttribute('data-habitat-mark', active ? 'compress' : 'expand');
+      fullscreenMark.textContent = active ? '⤡' : '⛶';
+      if (active && menu.parentNode !== stage) stage.appendChild(menu);
+      else if (!active && menu.parentNode === stage) document.body.appendChild(menu);
+      if (active && fullscreenBar && controls.parentNode === area) {
+        rowNext = controls.nextSibling;
+        fullscreenBar.appendChild(controls);
+      } else if (!active && fullscreenBar && controls.parentNode === fullscreenBar) {
+        area.insertBefore(controls, rowNext?.parentNode === area ? rowNext : null);
+        rowNext = null;
+      }
+    };
+    syncFullscreen();
+    this._on(document, 'fullscreenchange', syncFullscreen);
+    this._on(document, 'webkitfullscreenchange', syncFullscreen);
+    // These Haven controls open a surface elsewhere on the page. Keep their
+    // original click (PiP and capture can require the user's activation).
+    this._on(stage, 'click', event => {
+      if (fullElement() !== stage) return;
+      // Haven's tile button exits any active fullscreen. From the full call
+      // the requested destination is the tile, with Haven's own toolbar.
+      const tile = event.target.closest?.('.stream-fullscreen-btn')?.closest('.screen-share-tile, .webcam-tile');
+      if (tile) {
+        event.stopPropagation();
+        void enterFullscreen(tile);
+        return;
+      }
+      if (event.target.closest?.('.voice-user-menu-btn, .user-item-name, .stream-popout-btn, [data-habitat-alone], #voice-soundboard-btn, #voice-listen-together-btn')) {
+        void leaveFullscreen();
+      }
+    }, true);
+    let idleTimer = null;
+    const restControls = () => {
+      clearTimeout(idleTimer);
+      idleTimer = null;
+      stage.removeAttribute('data-habitat-controls-awake');
+    };
+    if (mode === 'desktop') {
+      this._on(stage, 'pointermove', event => {
+        if (event.pointerType === 'touch' || tileFullscreen()) return;
+        if (!stage.hasAttribute('data-habitat-controls-awake')) stage.setAttribute('data-habitat-controls-awake', '');
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(restControls, 2500);
+        idleTimer?.unref?.();
+      });
+      this._on(stage, 'pointerleave', event => { if (event.pointerType !== 'touch') restControls(); });
+      this._on(stage, 'pointerup', event => {
+        if (event.pointerType !== 'touch' || event.target !== stage) return;
+        const awake = stage.hasAttribute('data-habitat-controls-awake');
+        restControls();
+        if (!awake) stage.setAttribute('data-habitat-controls-awake', '');
+      });
+    }
     let mirrorFrame = null;
     const mirror = () => {
       mirrorFrame = null;
@@ -1132,18 +1321,24 @@ class HabitatLayout {
         members.set(member.dataset.userId, member);
       }
       for (const row of users.querySelectorAll('.voice-user-item')) {
-        const member = members.get(row.dataset.userId);
+        const id = row.dataset.userId;
+        const member = members.get(id);
         const photo = member?.querySelector('img.user-item-avatar');
         const frame = member?.querySelector('.pfp-border');
         // The member list can arrive after the call does: a face drawn without
         // the picture or frame it now has is drawn again.
-        const drawn = JSON.stringify([photo?.src, frame?.dataset.border, frame?.dataset.bt, frame?.dataset.animate, photo?.dataset.animate]);
-        const old = row.querySelector('[data-habitat-call-avatar]');
-        if (old?.getAttribute('data-habitat-call-avatar') === drawn) continue;
+        const initial = photo ? '' : Array.from(row.querySelector('.user-item-name')?.textContent || '?')[0];
+        const drawn = JSON.stringify([initial, photo?.src, frame?.dataset.border, frame?.dataset.bt, frame?.dataset.animate, photo?.dataset.animate]);
+        const old = row.querySelector('[data-habitat-call-avatar]') || cast?.get('person-' + id)?.row?.querySelector('[data-habitat-call-avatar]');
+        if (old?.getAttribute('data-habitat-call-avatar') === drawn) {
+          // Haven can replace the row while the same participant and picture are still here.
+          if (old.parentNode !== row) row.insertBefore(old, row.firstChild);
+          continue;
+        }
         old?.remove();
         const face = this._make('span', { 'data-habitat-call-avatar': drawn, 'aria-hidden': 'true' }, row);
         if (photo) this._make('img', { src: photo.src, alt: '', 'data-habitat-call-photo': '', 'data-animate': photo.dataset.animate || 'trigger' }, face);
-        else face.textContent = Array.from(row.querySelector('.user-item-name')?.textContent || '?')[0];
+        else face.textContent = initial;
         // The member's own picture frame comes along, as drawn in the member list.
         if (frame) {
           const marker = frame.cloneNode(false);
@@ -1156,9 +1351,39 @@ class HabitatLayout {
     const flag = (part, name, on) => {
       if (on) part.setAttribute(name, ''); else part.removeAttribute(name);
     };
+    // The camera and its owner's menu belong to different panels in the same grid cell.
+    const activeCamera = { pointer: null, focus: null };
+    const cameraActive = id => activeCamera.pointer === id || activeCamera.focus === id;
+    for (const [enter, leave, input] of [['pointerover', 'pointerout', 'pointer'], ['focusin', 'focusout', 'focus']]) {
+      const followCamera = event => {
+        const target = event.type === enter ? event.target : event.relatedTarget;
+        const next = target?.closest?.('.webcam-tile[data-habitat-paired]')?.id.slice('webcam-tile-'.length) || null;
+        const old = activeCamera[input];
+        if (old === next) return;
+        activeCamera[input] = next;
+        for (const id of [old, next]) {
+          const row = id && users?.querySelector(`.voice-user-item[data-user-id="${id}"]`);
+          if (row) flag(row, 'data-habitat-camera-active', cameraActive(id));
+        }
+      };
+      this._on(stage, enter, followCamera);
+      this._on(stage, leave, followCamera);
+    }
     const tileStyles = new WeakMap();
     const tileAttrs = new WeakMap();
     const rowTitles = new WeakMap();
+    const liveLabel = this._text('liveStream');
+    const watchLabel = this._text('watchStream');
+    const labelAttrs = new Map();
+    const restoreLabels = keep => {
+      for (const [el, original] of labelAttrs) {
+        if (keep?.has(el)) continue;
+        for (const [name, value] of original) {
+          if (value === null) el.removeAttribute(name); else el.setAttribute(name, value);
+        }
+        labelAttrs.delete(el);
+      }
+    };
     const restoreTile = part => {
       for (const [name, value] of tileAttrs.get(part) || []) {
         if (value === null) part.removeAttribute(name); else part.setAttribute(name, value);
@@ -1232,18 +1457,24 @@ class HabitatLayout {
       // send that tile to the large spot when the next person arrives.
       if (all.length < 2) { large = []; focusKey = null; }
       const rest = all.filter(slot => !large.includes(slot));
+      stripButton.hidden = !large.length || !rest.length;
+      if (stripButton.hidden) stripCollapsed = false;
+      stripButton.setAttribute('aria-pressed', String(!stripCollapsed));
+      flag(stage, 'data-habitat-strip-collapsed', stripCollapsed);
       const look = getComputedStyle(stage);
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const gap = parseFloat(look.columnGap) || 0;
       const width = stage.clientWidth - (parseFloat(look.paddingLeft) || 0) - (parseFloat(look.paddingRight) || 0);
+      const narrow = width < 30 * rem;
+      flag(stripButton, 'data-habitat-strip-in-header', mode === 'desktop' && narrow);
       const height = stage.clientHeight - (parseFloat(look.paddingTop) || 0) - (parseFloat(look.paddingBottom) || 0);
       const strip = Math.max(4.5 * rem, Math.min(8.5 * rem, height * 0.2));
       const grid = large.length
         ? HabitatLayout.stageGrid(rest.length, width, strip, gap, 1)
-        : HabitatLayout.stageGrid(rest.length, width, height, gap);
+        : HabitatLayout.stageGrid(rest.length, width, height, gap, 0, narrow ? 4 / 3 : 16 / 9);
       stage.style.setProperty('--hb-stage-cols', String(grid.cols * 2));
       stage.style.setProperty('--hb-tile-w', `${(grid.width / rem).toFixed(3)}rem`);
-      stage.style.setProperty('--hb-tile-h', `${(grid.height / rem).toFixed(3)}rem`);
+      stage.style.setProperty('--hb-tile-h', `${stripCollapsed ? 0 : (grid.height / rem).toFixed(3)}rem`);
       flag(stage, 'data-habitat-focus', large.length > 0);
       // Too small for a name under the face: the face alone, the name on hover.
       const dense = grid.height < 5 * rem;
@@ -1251,7 +1482,31 @@ class HabitatLayout {
       // The second row of camera controls needs clearance above the name plate.
       flag(stage, 'data-habitat-short-camera', grid.height < 7.5 * rem);
       const now = new Set();
+      const visibleShares = new Set(shares.map(slot => slot.key));
+      const selfId = String(window.app?.user?.id);
+      const labels = new Set();
+      const decorate = (el, attrs) => {
+        labels.add(el);
+        if (!labelAttrs.has(el)) {
+          labelAttrs.set(el, Object.keys(attrs).map(name => [name, el.getAttribute(name)]));
+          for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+        }
+      };
       const put = (slot, cell, box = {}) => {
+        if (slot.share) {
+          const label = slot.parts[0].querySelector('.screen-share-tile-label');
+          if (label) decorate(label, { 'data-habitat-live': liveLabel });
+        }
+        if (slot.row) {
+          flag(slot.row, 'data-habitat-camera-active', slot.camera && cameraActive(slot.row.dataset.userId));
+          const badge = slot.row.querySelector('.voice-stream-badge.live');
+          const id = slot.row.dataset.userId;
+          const offered = !!badge && id !== selfId && !visibleShares.has('screen-tile-' + id);
+          flag(slot.row, 'data-habitat-offer', offered);
+          if (offered) {
+            decorate(badge, { role: 'button', tabindex: '0', 'aria-label': watchLabel, 'data-habitat-watch-label': watchLabel });
+          }
+        }
         for (const part of slot.parts) {
           now.add(part);
           if (!tileStyles.has(part)) tileStyles.set(part, ['grid-area', 'left', 'top', 'width', 'height']
@@ -1277,6 +1532,7 @@ class HabitatLayout {
           flag(part, 'data-habitat-focused', !cell);
           flag(part, 'data-habitat-on-camera', part === slot.row && !!slot.camera);
           flag(part, 'data-habitat-paired', part === slot.camera);
+          flag(part, 'data-habitat-strip-hidden', stripCollapsed && cell);
         }
         if (!slot.row) return;
         if (!rowTitles.has(slot.row)) rowTitles.set(slot.row, slot.row.getAttribute('title'));
@@ -1292,20 +1548,28 @@ class HabitatLayout {
       });
       // The large spot is everything above the row, shared out between the
       // tiles in it. A screen is shown whole inside its share, never cropped.
-      const room = height - (rest.length ? grid.height + gap : 0);
+      const room = height - (rest.length && !stripCollapsed ? grid.height + gap : 0);
       const fit = HabitatLayout.stageGrid(large.length, width, room, gap);
       const cellWidth = (width - gap * (fit.cols - 1)) / fit.cols;
       const cellHeight = (room - gap * (fit.rows - 1)) / fit.rows;
+      stage.style.setProperty('--hb-focused-h', `${(cellHeight / rem).toFixed(3)}rem`);
       large.forEach((slot, index) => put(slot, null, {
         left: (parseFloat(look.paddingLeft) || 0) + (index % fit.cols) * (cellWidth + gap),
         top: (parseFloat(look.paddingTop) || 0) + Math.floor(index / fit.cols) * (cellHeight + gap),
         width: cellWidth, height: cellHeight
       }));
       for (const part of placed) if (!now.has(part)) unmark(part);
+      restoreLabels(labels);
       placed = now;
-      if (keyboardRow && !now.has(keyboardRow) && document.activeElement === document.body) {
-        const replacement = all.find(slot => slot.row?.dataset.userId === keyboardRow.dataset.userId)?.parts[0];
-        keyboardRow = null;
+      // A redraw may replace the focused badge. Accepting it may also turn
+      // that same span back into a label while its screen takes the large spot.
+      if (keyboardRow && (!now.has(keyboardRow) || (keyboardOffer && !labels.has(keyboardOffer)))
+          && (document.activeElement === document.body || document.activeElement === keyboardOffer)) {
+        const id = keyboardRow.dataset.userId;
+        const person = all.find(slot => slot.row?.dataset.userId === id);
+        const replacement = (keyboardOffer && (person?.row.querySelector('.voice-stream-badge[data-habitat-watch-label]')
+          || shares.find(slot => slot.key === 'screen-tile-' + id)?.parts[0])) || person?.parts[0];
+        keyboardRow = keyboardOffer = null;
         if (replacement?.getAttribute('tabindex') === '0') replacement.focus({ preventScroll: true });
       }
       // A newcomer's tile settles in, and the tile of someone who left stays
@@ -1453,8 +1717,12 @@ class HabitatLayout {
         // its own window (a class on the tile), change who gets which cell.
         // The roster's own class changes, one per spoken word, do not.
         const members = document.getElementById('online-users');
+        const settings = this._region('voice-settings');
         const tiles = '.webcam-tile, .screen-share-tile';
         this._stageObserver = new MutationObserver(records => {
+          if (settings && records.some(record => record.target === settings)) {
+            flag(stage, 'data-habitat-settings-open', settings.style.display !== 'none');
+          }
           const changed = records.some(({ type, target, addedNodes, removedNodes }) => {
             if (type === 'attributes') return target.matches(tiles);
             if (target === members) return false;
@@ -1468,6 +1736,10 @@ class HabitatLayout {
           childList: true, subtree: true, attributes: true, attributeFilter: ['data-hidden', 'class']
         });
         if (members) this._stageObserver.observe(members, { childList: true });
+        if (settings && mode === 'desktop') {
+          flag(stage, 'data-habitat-settings-open', settings.style.display !== 'none');
+          this._stageObserver.observe(settings, { attributes: true, attributeFilter: ['style'] });
+        }
         if (typeof ResizeObserver === 'function') {
           this._stageSize = new ResizeObserver(arrange);
           this._stageSize.observe(stage);
@@ -1486,7 +1758,12 @@ class HabitatLayout {
         dockBar(true);
         arrange();
       } else {
-        keyboardRow = null;
+        keyboardRow = keyboardOffer = null;
+        restControls();
+        stage.removeAttribute('data-habitat-settings-open');
+        if (fullElement() === stage) void leaveFullscreen();
+        if (menu.parentNode === stage) document.body.appendChild(menu);
+        rowNext = null;
         this._stageObserver?.disconnect();
         this._stageSize?.disconnect();
         this._controlsObserver?.disconnect();
@@ -1496,6 +1773,9 @@ class HabitatLayout {
         for (const ghost of stage.querySelectorAll('[data-habitat-leave]')) ghost.remove();
         cast = null;
         for (const part of placed) unmark(part);
+        restoreLabels();
+        stripCollapsed = false;
+        activeCamera.pointer = activeCamera.focus = null;
         placed = new Set();
         for (const face of roster.querySelectorAll('[data-habitat-call-avatar]')) face.remove();
         for (const box of [...media].reverse()) {
@@ -1509,6 +1789,7 @@ class HabitatLayout {
         stage.removeAttribute('data-habitat-focus');
         stage.removeAttribute('data-habitat-dense');
         stage.removeAttribute('data-habitat-short-camera');
+        stage.removeAttribute('data-habitat-strip-collapsed');
         stage.removeAttribute('style');
       }
       resume();
@@ -1528,15 +1809,18 @@ class HabitatLayout {
     };
     this._on(stage, 'click', event => {
       const tile = event.target.closest?.('.screen-share-tile, .webcam-tile, .voice-user-item');
-      if (!tile || document.fullscreenElement) return;
+      if (!tile || tileFullscreen()) return;
       if (event.target.closest('button, input, a, label, .user-item-name, .voice-stream-badge, .stream-audio-controls, .fullscreen-call-toolbar')) return;
       toggleTile(tile);
     });
     this._on(stage, 'keydown', event => {
-      if (document.fullscreenElement || event.defaultPrevented) return;
+      if (tileFullscreen() || event.defaultPrevented) return;
       if (plainEscape(event) && stage.hasAttribute('data-habitat-focus')
-          && event.target.closest?.('.screen-share-tile, .webcam-tile, .voice-user-item')) {
+          && (event.target === stripButton || event.target.closest?.('.screen-share-tile, .webcam-tile, .voice-user-item'))) {
         showGrid();
+        if (event.target === stripButton) stage.querySelector('.screen-share-tile[tabindex="0"], .voice-user-item[tabindex="0"], .webcam-tile[tabindex="0"]')?.focus();
+      } else if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.voice-stream-badge.live') && labelAttrs.has(event.target)) {
+        if (!event.repeat) event.target.click();
       } else if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[tabindex="0"][aria-pressed]')
           && event.target.matches('.screen-share-tile, .webcam-tile, .voice-user-item')) {
         if (!event.repeat) toggleTile(event.target);
@@ -1549,10 +1833,14 @@ class HabitatLayout {
       if (spread) focusKey = null;
       arrange();
     });
+    this._on(stripButton, 'click', () => {
+      stripCollapsed = !stripCollapsed;
+      arrange();
+    });
     // Haven's double-click enlarges a tile inside its own panel, which the
     // stage has dissolved; the single click above does that job here.
     this._on(stage, 'dblclick', (event) => {
-      if (event.target.closest?.('.screen-share-tile, .webcam-tile') && !document.fullscreenElement) event.stopPropagation();
+      if (event.target.closest?.('.screen-share-tile, .webcam-tile') && !tileFullscreen()) event.stopPropagation();
     }, true);
     // A camera or a shared screen opens the stage by itself, so Haven's two
     // stacked panels are never the first thing a call shows. Closing the stage
@@ -1976,7 +2264,7 @@ class HabitatLayout {
     const setOpen = (open, anchor = null) => {
       stageAnchor = open ? anchor : null;
       panel.hidden = !open;
-      bar.querySelector('.voice-bar-status')?.setAttribute('aria-expanded', String(open));
+      bar.querySelector('.voice-bar-status-text')?.setAttribute('aria-expanded', String(open));
       if (stageAnchor) {
         panel.style.bottom = 'auto';
         panel.style.width = 'min(20rem, 95vw)';
@@ -1986,15 +2274,23 @@ class HabitatLayout {
     };
     this._openConnection = anchor => setOpen(true, anchor);
     this._closeCallConnection = () => { if (stageAnchor) setOpen(false); };
-    this._on(bar, 'click', (event) => {
-      if (event.target.closest?.('.voice-bar-status')) setOpen(panel.hidden);
-    });
-    this._on(bar, 'keydown', (event) => {
-      if ((event.key === 'Enter' || event.key === ' ') && event.target.closest?.('.voice-bar-status')) {
-        event.preventDefault?.();
-        setOpen(panel.hidden);
-      }
-    });
+    const activate = event => {
+      const room = event.target.closest?.('.voice-bar-channel[role="link"]');
+      if (!event.target.closest?.('.voice-bar-status')) return;
+      if (event.type === 'keydown' && event.key !== 'Enter' && (room || event.key !== ' ')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (room) {
+        const app = window.app;
+        if (app?.voice?.inVoice) {
+          setOpen(false);
+          app.switchChannel(app.voice.currentChannel);
+          app._closeMobilePanels?.();
+        }
+      } else setOpen(panel.hidden);
+    };
+    this._on(bar, 'click', activate);
+    this._on(bar, 'keydown', activate);
     this._on(document, 'pointerdown', (event) => {
       if (!panel.hidden && !panel.contains(event.target) && !event.target.closest?.('.voice-bar-status')) setOpen(false);
     }, true);
@@ -2005,20 +2301,46 @@ class HabitatLayout {
       }
     }, true);
     let timer = null;
+    const original = new Map();
+    const decorate = (node, attrs) => {
+      if (!original.has(node)) original.set(node, Object.keys(attrs).map(key => [key, node.getAttribute(key)]));
+      for (const [key, value] of Object.entries(attrs)) {
+        if (value === null) node.removeAttribute(key);
+        else if (node.getAttribute(key) !== value) node.setAttribute(key, value);
+      }
+    };
+    const brand = document.getElementById('sidebar-brand-name');
+    const syncRoom = () => {
+      const name = bar.querySelector('.voice-bar-channel');
+      const app = window.app;
+      if (!name || !app?.voice?.currentChannel) return;
+      const voiceRoom = app._isVoiceOnlyChannel?.(app.voice.currentChannel);
+      const raw = name.textContent.trim();
+      const title = voiceRoom ? raw.replace(/^#\s*/, '') : raw;
+      const server = brand?.dataset.originalText || brand?.textContent.trim();
+      const label = server ? title + ' / ' + server : title;
+      decorate(name, { role: 'link', tabindex: '0', 'aria-label': label, title: label,
+        'data-habitat-voice-title': label, 'data-habitat-room-link': voiceRoom ? 'voice' : 'channel' });
+    };
+    if (brand) {
+      this._voiceBrandObserver = new MutationObserver(() => { if (timer) syncRoom(); });
+      this._voiceBrandObserver.observe(brand, { attributes: true, attributeFilter: ['data-original-text'] });
+    }
     // Called by the voice watcher each time Haven redraws the bar.
     this._signalSync = (inCall) => {
+      for (const [node, attrs] of original) {
+        if (inCall && bar.contains(node)) continue;
+        for (const [key, value] of attrs) {
+          if (value === null) node.removeAttribute(key);
+          else node.setAttribute(key, value);
+        }
+        original.delete(node);
+      }
       if (inCall) {
-        const status = bar.querySelector('.voice-bar-status');
-        if (status && !status.hasAttribute('role')) {
-          for (const [name, value] of [['role', 'button'], ['tabindex', '0'], ['title', this._text('connection')],
-            ['aria-expanded', String(!panel.hidden)]]) status.setAttribute(name, value);
-        }
-        // Haven writes "# name" for every channel; a voice room has no hash.
-        const name = bar.querySelector('.voice-bar-channel');
-        const app = window.app;
-        if (name && app?._isVoiceOnlyChannel?.(app.voice?.currentChannel)) {
-          name.setAttribute('data-habitat-voice-title', name.textContent.trim().replace(/^#\s*/, ''));
-        }
+        const status = bar.querySelector('.voice-bar-status-text');
+        if (status) decorate(status, { role: 'button', tabindex: '0', title: this._text('connection'),
+          'aria-expanded': String(!panel.hidden) });
+        syncRoom();
         if (timer) return;
         timer = setInterval(draw, 4000);
         timer.unref?.();
@@ -2029,9 +2351,6 @@ class HabitatLayout {
         before = new Map();
         traffic = null;
         bar.removeAttribute('data-habitat-signal');
-        const status = bar.querySelector('.voice-bar-status');
-        for (const name of ['role', 'tabindex', 'title', 'aria-expanded']) status?.removeAttribute(name);
-        bar.querySelector('.voice-bar-channel')?.removeAttribute('data-habitat-voice-title');
         panel.hidden = true;
       }
     };
@@ -2797,6 +3116,9 @@ class HabitatLayout {
     this._syncJoin = null;
     this._syncStage = null;
     this._voiceFaces?.disconnect();
+    const channelList = document.getElementById('channel-list');
+    for (const mark of channelList?.querySelectorAll('[data-habitat-camera-mark], [data-habitat-self-live]') || []) mark.remove();
+    for (const live of channelList?.querySelectorAll('.cvu-live[data-habitat-live]') || []) live.removeAttribute('data-habitat-live');
     this._voiceCreateObserver?.disconnect();
     this._drawerObserver?.disconnect();
     this._callLabelObserver?.disconnect();
@@ -2810,6 +3132,7 @@ class HabitatLayout {
     this._peopleObserver?.disconnect();
     document.getElementById('channel-header-name')?.removeAttribute('data-habitat-voice-title');
     this._voiceObserver?.disconnect();
+    this._voiceBrandObserver?.disconnect();
     this._voiceObserver = null;
     this._cardObserver?.disconnect();
     this._signalSync?.(false);
@@ -2865,6 +3188,8 @@ class HabitatLayout {
 
 HabitatLayout.TEXT = Object.freeze({
   en: Object.freeze({
+    watchStream: 'Watch stream', liveStream: 'LIVE', showParticipants: 'Show participants',
+    stageFullscreen: 'Full screen', exitStageFullscreen: 'Exit full screen', cameraOn: 'Camera on',
     create: 'Create', joinCode: 'Join with a code', join: 'Join', cancel: 'Cancel', advanced: 'Advanced',
     textChannel: 'Text channel', voiceRoom: 'Voice room', textHint: 'Messages, files and threads',
     voiceHint: 'Talk, camera and screen share', channelKind: 'Channel kind', channelName: 'Channel name',
@@ -2910,6 +3235,8 @@ HabitatLayout.TEXT = Object.freeze({
     sfu: 'Through the server (voice relay)', hardware: 'hardware', software: 'software'
   }),
   tr: Object.freeze({
+    watchStream: 'Yayını izle', liveStream: 'CANLI', showParticipants: 'Katılımcıları göster',
+    stageFullscreen: 'Tam ekran', exitStageFullscreen: 'Tam ekrandan çık', cameraOn: 'Kamera açık',
     create: 'Oluştur', joinCode: 'Kodla katıl', join: 'Katıl', cancel: 'İptal', advanced: 'Gelişmiş',
     textChannel: 'Metin kanalı', voiceRoom: 'Ses odası', textHint: 'Mesajlar, dosyalar ve konu dizileri',
     voiceHint: 'Sesli sohbet, kamera ve ekran paylaşımı', channelKind: 'Kanal türü', channelName: 'Kanal adı',
@@ -2983,7 +3310,7 @@ HabitatLayout.CSS = `
   --hb-elev-popover: 0 .75rem 2rem var(--hb-shadow-ink);
   --hb-elev-dialog: 0 1.5rem 4rem var(--hb-shadow-ink);
   --hb-ring-hairline: inset 0 0 0 .0625rem color-mix(in srgb, var(--text-primary) 7%, transparent);
-  --hb-ring-speaking: inset 0 0 0 .125rem var(--success), 0 0 0 .25rem color-mix(in srgb, var(--success) 25%, transparent);
+  --hb-ring-speaking: inset 0 0 0 .125rem var(--led-on);
   --hb-scrim: rgba(0, 0, 0, .6);
   --hb-media-surface: #0b0c0f;
   --hb-media-plate: rgba(8, 9, 12, .78);
@@ -3438,22 +3765,36 @@ html[data-habitat-layout="compact"] [data-habitat-roster-home]:not(:empty) { dis
 [data-habitat-roster-home]:not(:empty) #mobile-right-close { margin-inline-start: auto; }
 [data-habitat-call-stage] {
   --hb-stage-top: var(--hb-stage-pad);
+  --hb-stage-bottom: var(--hb-stage-pad);
+  --hb-strip-space: 0rem;
   position: relative; flex: none; height: clamp(11rem, 42dvh, 30rem); min-height: 0; overflow: hidden;
   display: grid; gap: var(--hb-stage-gap); place-content: center;
   grid-template-columns: repeat(var(--hb-stage-cols, 2), calc((var(--hb-tile-w, 16rem) - var(--hb-stage-gap)) / 2));
   grid-auto-rows: var(--hb-tile-h, 9rem);
-  padding: var(--hb-stage-top) var(--hb-stage-pad) var(--hb-stage-pad);
+  padding: var(--hb-stage-top) var(--hb-stage-pad) var(--hb-stage-bottom);
   background: var(--hb-stage-surface); border-bottom: 1px solid var(--border);
 }
 /* A phone shows its own mute and deafen buttons in the roster header; they
    get a row of their own so they never sit on someone's picture. */
 html:not([data-habitat-layout-desktop="1"]) [data-habitat-call-stage]:has(.voice-header-actions > :not([style*="none"])) { --hb-stage-top: 2.75rem; }
+[data-habitat-call-stage]:has(> :is([data-habitat-stage-spread], [data-habitat-stage-fullscreen], [data-habitat-strip-in-header]):not([hidden])) { --hb-stage-top: 3rem; }
 [data-habitat-call-stage][data-habitat-focus] { height: clamp(14rem, 60dvh, 44rem); align-content: end; }
+[data-habitat-call-stage][data-habitat-focus]:not([data-habitat-strip-collapsed]) {
+  --hb-strip-space: calc(var(--hb-tile-h, 0rem) + var(--hb-stage-gap) + var(--hb-stage-pad));
+}
 /* Closing the stage brings back any history from before the room became voice-only. */
 [data-haven-region="message-area"] > [data-habitat-call-stage][data-habitat-voice-room] { flex: 1 1 auto; height: auto; }
 [data-haven-region="message-area"]:has(> [data-habitat-call-stage][data-habitat-voice-room]) > [data-haven-region="message-list"] { display: none; }
+[data-haven-region="message-area"] > [data-habitat-call-stage]:is(:fullscreen, :-webkit-full-screen) {
+  height: 100%; background: var(--hb-media-surface);
+}
+[data-habitat-fullscreen-bar] { position: absolute; inset: auto 0 0; z-index: 4; }
+[data-habitat-fullscreen-bar]:empty { display: none; }
+[data-habitat-call-stage]:has(> [data-habitat-fullscreen-bar] > [data-habitat-call-bar]) {
+  --hb-stage-bottom: calc(var(--hb-stage-pad) + 4rem + env(safe-area-inset-bottom, 0rem));
+}
 [data-habitat-call-bar] {
-  flex: none; justify-content: center; gap: .5rem; overflow-x: auto;
+  flex: none; justify-content: safe center; gap: .5rem; overflow-x: auto;
   padding: .5rem .75rem calc(.5rem + env(safe-area-inset-bottom, 0px));
   border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; background: var(--bg-tertiary);
 }
@@ -3461,12 +3802,12 @@ html:not([data-habitat-layout-desktop="1"]) [data-habitat-call-stage]:has(.voice
 [data-habitat-call-stage] > :is([data-habitat-stage], #webcam-container, #screen-share-container) { display: contents !important; }
 [data-habitat-call-stage] :is(.webcam-popped-out, .stream-popped-out) { height: auto !important; }
 [data-habitat-call-stage] :is(.webcam-header, .screen-share-header, .panel-title, .webcam-tile .stream-minimize-btn) { display: none; }
-[data-habitat-call-stage] .voice-panel-header { position: absolute; inset: .375rem var(--hb-stage-pad) auto auto; z-index: 3; margin: 0; padding: 0; }
+[data-habitat-call-stage] .voice-panel-header { position: absolute; inset: .375rem auto auto var(--hb-stage-pad); z-index: 3; margin: 0; padding: 0; }
 [data-habitat-call-stage] #voice-users > :not(.voice-user-item) { grid-column: 1 / -1; margin: 0; text-align: center; }
 [data-habitat-call-stage] :is(.voice-user-item, .webcam-tile, .screen-share-tile) {
   position: relative; box-sizing: border-box; width: auto; height: auto; min-width: 0; min-height: 0; margin: 0;
-  overflow: hidden; border-radius: var(--hb-radius-lg); cursor: pointer;
-  box-shadow: var(--hb-ring-hairline); transition: none;
+  overflow: hidden; border-radius: var(--radius); cursor: pointer;
+  box-shadow: none; transition: none;
 }
 [data-habitat-call-stage] :is(.webcam-tile, .screen-share-tile) { max-width: none !important; background: var(--hb-media-surface); }
 [data-habitat-call-stage] :is(.webcam-tile, .screen-share-tile) > video {
@@ -3481,6 +3822,15 @@ html:not([data-habitat-layout-desktop="1"]) [data-habitat-call-stage]:has(.voice
 }
 [data-habitat-call-stage] [data-habitat-focused] { position: absolute; z-index: 1; }
 [data-habitat-call-stage] > [data-habitat-leave] { position: absolute; z-index: 0; pointer-events: none; }
+[data-habitat-call-stage] :is(.voice-user-item, .webcam-tile, .screen-share-tile)[data-habitat-strip-hidden] { display: none; }
+[data-habitat-strip-toggle] {
+  position: absolute; right: var(--hb-stage-pad); bottom: calc(var(--hb-stage-bottom, var(--hb-stage-pad)) + var(--hb-tile-h) + var(--hb-stage-gap));
+  z-index: 4; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0;
+  border: 0; border-radius: var(--radius); color: var(--hb-on-media); background: var(--hb-media-plate); cursor: pointer;
+}
+[data-habitat-strip-toggle][hidden] { display: none; }
+[data-habitat-strip-toggle][data-habitat-strip-in-header] { inset: .375rem auto auto var(--hb-stage-pad); }
+[data-habitat-strip-toggle][aria-pressed="false"] svg { rotate: 180deg; }
 /* A shared video fills the height the member gave the player; audio players
    keep their own small height and get no handle. */
 [data-habitat-music-resize] { display: none; }
@@ -3506,26 +3856,38 @@ html[data-habitat-layout] #music-embed-container:has(iframe[src*="youtube-nocook
   color: var(--accent-text); background: var(--accent); font: inherit; font-weight: 600; cursor: pointer; pointer-events: auto;
 }
 html[data-habitat-layout="compact"] [data-habitat-alone] { bottom: 1.25rem; }
+[data-habitat-call-stage]:is(:fullscreen, :-webkit-full-screen) [data-habitat-alone] {
+  width: fit-content; max-width: calc(100% - 2rem); margin-inline: auto; padding: .5rem; border-radius: var(--radius);
+  color: var(--hb-on-media); background: var(--hb-media-plate);
+}
+[data-habitat-call-stage]:is(:fullscreen, :-webkit-full-screen) :is([data-habitat-alone] > strong, #voice-users > .surface-state) { color: var(--hb-on-media); }
+html[data-habitat-layout="compact"] [data-habitat-call-stage]:is(:fullscreen, :-webkit-full-screen) [data-habitat-alone] { bottom: calc(var(--hb-stage-bottom) + .5rem); }
 [data-habitat-leave] { pointer-events: none; }
-[data-habitat-stage-spread] {
-  position: absolute; inset: calc(var(--hb-stage-top) + .5rem) auto auto 50%; z-index: 3; translate: -50%;
+:is([data-habitat-stage-spread], [data-habitat-stage-fullscreen]) {
+  position: absolute; inset: .375rem .5rem auto auto; z-index: 3;
   display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0;
   border: 0; border-radius: var(--radius); color: var(--hb-on-media); background: var(--hb-media-plate); cursor: pointer;
 }
-[data-habitat-stage-spread][hidden] { display: none; }
+[data-habitat-call-stage]:has(> [data-habitat-stage-fullscreen]:not([hidden])) > [data-habitat-stage-spread] { right: 3.125rem; }
+:is([data-habitat-stage-spread], [data-habitat-stage-fullscreen])[hidden] { display: none; }
+[data-habitat-call-stage]:has(> [data-habitat-stage-controls])::after {
+  content: ''; position: absolute; inset: auto 0 var(--hb-strip-space); height: 6rem; z-index: 3; pointer-events: none;
+  background: linear-gradient(to top, color-mix(in srgb, var(--hb-media-surface) 70%, transparent), transparent);
+  opacity: var(--hb-dock-opacity, 0); transition: opacity var(--hb-base) var(--hb-ease);
+}
+/* Mouse clicks also focus buttons. Only keyboard focus should hold the dock
+   after the pointer stops, including after a click on Full screen. */
+[data-habitat-call-stage]:is(:has(:focus-visible), [data-habitat-controls-awake], [data-habitat-settings-open], :has([data-habitat-call-more][aria-expanded="true"])) {
+  --hb-dock-opacity: 1; --hb-dock-pointer: auto;
+}
 [data-habitat-stage-controls] {
-  position: absolute; inset: auto auto 1rem 50%; z-index: 4; translate: -50%;
-  display: flex; gap: .5rem; padding: .25rem; border-radius: var(--hb-radius-pill); background: var(--hb-media-plate);
-  opacity: 0; pointer-events: none;
+  position: absolute; inset: auto auto calc(var(--hb-strip-space) + .75rem) 50%; z-index: 4; translate: -50%;
+  display: flex; justify-content: center; width: min(24.75rem, calc(100% - 1rem)); gap: .75rem; padding: 0;
+  background: none; opacity: var(--hb-dock-opacity, 0); pointer-events: var(--hb-dock-pointer, none);
 }
-[data-habitat-call-stage][data-habitat-focus] > [data-habitat-stage-controls] {
-  bottom: calc(var(--hb-stage-pad) + var(--hb-tile-h, 0rem) + var(--hb-stage-gap) + .75rem);
-}
-[data-habitat-stage-controls]:has(> [aria-expanded="true"]),
-[data-habitat-call-stage]:is(:hover, :focus-within) > [data-habitat-stage-controls] { opacity: 1; pointer-events: auto; }
 [data-habitat-stage-controls] > button {
-  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
-  border: 0; border-radius: 50%; color: var(--hb-on-media); background: var(--hb-on-media-fill); cursor: pointer;
+  display: grid; place-items: center; width: min(3.5rem, calc((100% - 3.75rem) / 6)); height: auto; aspect-ratio: 1; padding: 0;
+  border: 0; border-radius: 50%; color: var(--hb-on-media); background: var(--hb-media-plate); box-shadow: var(--hb-elev-raised); cursor: pointer;
 }
 html[data-habitat-layout] [data-habitat-menu="call"] button:disabled { opacity: var(--hb-disabled-opacity, .65); cursor: default; }
 [data-habitat-stage-controls] > button:disabled { opacity: var(--hb-disabled-opacity, .65); cursor: default; scale: 1; }
@@ -3569,7 +3931,8 @@ html[data-habitat-layout] [data-habitat-menu="call"] button:disabled { opacity: 
 [data-habitat-connection] dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; margin: 0; }
 [data-habitat-connection] dt { color: var(--text-secondary); }
 [data-habitat-connection] dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; text-align: end; }
-html[data-habitat-layout] .voice-bar-status[role="button"] { cursor: pointer; }
+html[data-habitat-layout] .voice-bar-status :is([role="button"], [role="link"]),
+html[data-habitat-layout] .voice-bar-icon { cursor: pointer; }
 html[data-habitat-layout] #channel-list .channel-voice-user { cursor: pointer; }
 [data-habitat-profile-note] { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 [data-habitat-profile-action="note"][aria-pressed="true"] { outline: .125rem solid var(--accent); outline-offset: -.125rem; }

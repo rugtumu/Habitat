@@ -74,9 +74,9 @@
   --bg-card:       #181b1e;
 
   /* Habitat's own, not part of the public token set */
-  --hb-stage-gap: .625rem;
-  --hb-stage-pad: .875rem;
-  --hb-stage-surface: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--accent) 5%, var(--bg-tertiary)), var(--bg-tertiary) 70%);
+  --hb-stage-gap: .5rem;
+  --hb-stage-pad: 1rem;
+  --hb-stage-surface: var(--hb-media-surface);
   --hb-msg-text: 1rem;
   --hb-composer-text: 1rem;
   --hb-channel-height: 2.25rem;
@@ -116,7 +116,7 @@
   --hb-elev-popover: 0 .75rem 2rem var(--hb-shadow-ink);
   --hb-elev-dialog: 0 1.5rem 4rem var(--hb-shadow-ink);
   --hb-ring-hairline: inset 0 0 0 .0625rem color-mix(in srgb, var(--text-primary) 7%, transparent);
-  --hb-ring-speaking: inset 0 0 0 .125rem var(--success), 0 0 0 .25rem color-mix(in srgb, var(--success) 25%, transparent);
+  --hb-ring-speaking: inset 0 0 0 .125rem var(--led-on);
   --hb-scrim: rgba(0, 0, 0, .6);
   --hb-media-surface: #0b0c0f;
   --hb-media-plate: rgba(8, 9, 12, .78);
@@ -1081,7 +1081,7 @@ html[data-text-size]:not([data-text-size="100"]) #messages .code-block pre {
 
 [data-haven-page="app"] .voice-bar-icon {
   margin: 0;
-  color: var(--success);
+  color: var(--led-on);
   font-size: 1rem;
 }
 
@@ -1104,19 +1104,16 @@ html[data-text-size]:not([data-text-size="100"]) #messages .code-block pre {
 /* The signal mark takes the colour of the connection, as the layout reads it. */
 [data-haven-page="app"] #voice-bar[data-habitat-signal="fair"] .voice-bar-icon { color: var(--warning); }
 [data-haven-page="app"] #voice-bar[data-habitat-signal="poor"] .voice-bar-icon { color: var(--danger); }
-[data-haven-page="app"] .voice-bar-status[role="button"] {
-  margin: -.25rem -.375rem; padding: .25rem .375rem; border-radius: var(--radius-sm);
-  transition: none;
-}
-[data-haven-page="app"] .voice-bar-status[role="button"]:is(:hover, :focus-visible, [aria-expanded="true"]) {
-  background: var(--bg-hover);
+[data-haven-page="app"] .voice-bar-status-text[role="button"]:is(:hover, :focus-visible, [aria-expanded="true"]),
+[data-haven-page="app"] .voice-bar-channel[role="link"]:is(:hover, :focus-visible) {
+  text-decoration: underline;
 }
 /* A voice room under "Voice Connected": Haven writes "# name", the drawn
    text drops the hash for a small speaker. */
 [data-haven-page="app"] .voice-bar-channel[data-habitat-voice-title] {
   display: inline-flex; align-items: center; gap: .25rem; font-size: 0;
 }
-[data-haven-page="app"] .voice-bar-channel[data-habitat-voice-title]::before {
+[data-haven-page="app"] .voice-bar-channel[data-habitat-room-link="voice"]::before {
   content: ''; width: .8125rem; height: .8125rem; flex: none;
   background: currentColor; mask: var(--hb-icon-voice) center / contain no-repeat;
 }
@@ -1124,7 +1121,24 @@ html[data-text-size]:not([data-text-size="100"]) #messages .code-block pre {
   content: attr(data-habitat-voice-title); min-width: 0; overflow: hidden; font-size: .75rem; text-overflow: ellipsis; white-space: nowrap;
 }
 /* Someone sharing their screen, in the list under a voice room. */
-html[data-habitat-layout] #channel-list .cvu-live { color: var(--danger); }
+html[data-habitat-layout] #channel-list :is(.cvu-live[data-habitat-live], [data-habitat-self-live]) {
+  display: inline-flex; align-items: center; order: 3; min-height: 1.125rem; margin-inline-start: auto;
+  padding: 0 .375rem; border-radius: var(--radius-sm); color: var(--danger-text); background: var(--danger);
+  font: 700 var(--hb-text-xs)/1.4 var(--font-main);
+}
+html[data-habitat-layout] #channel-list .cvu-live[data-habitat-live] { font-size: 0; }
+html[data-habitat-layout] #channel-list .cvu-live[data-habitat-live]::after {
+  content: attr(data-habitat-live); font: 700 var(--hb-text-xs)/1.4 var(--font-main);
+}
+html[data-habitat-layout] #channel-list .cvu-live[data-habitat-live] > .haven-glyph { display: none; }
+html[data-habitat-layout] #channel-list [data-habitat-camera-mark] {
+  order: 2; flex: none; width: 1rem; height: 1rem; margin-inline-start: auto;
+  background: var(--text-muted); mask: var(--hb-icon-camera) center / contain no-repeat;
+}
+html[data-habitat-layout] #channel-list .channel-voice-user:has(.cvu-mic.is-muted, .cvu-deafen.is-deafened) [data-habitat-camera-mark],
+html[data-habitat-layout] #channel-list .channel-voice-user:has(.cvu-mic.is-muted, .cvu-deafen.is-deafened, [data-habitat-camera-mark]) :is(.cvu-live, [data-habitat-self-live]) {
+  margin-inline-start: 0;
+}
 html[data-habitat-layout] #channel-list .channel-voice-user:hover { color: var(--text-primary); background: var(--bg-hover); }
 
 /* The account bar, Discord's way: the picture carries the status dot, the
@@ -1267,11 +1281,19 @@ html[data-habitat-layout] [data-haven-region="account"] [data-habitat-tools] { g
    bar: one row of equal buttons. Leaving is already on the voice bar right
    above, so the second leave button and its divider go. */
 @media (min-width: 901px) {
+  [data-haven-region="sidebar-footer"]:has([data-habitat-tools] #voice-mute-btn):has([data-habitat-tools] #voice-deafen-btn)
+    .voice-bar-badges:not(:has(.voice-bar-badge-ptm)),
+  [data-haven-region="sidebar-footer"]:has([data-habitat-tools] #voice-mute-btn):has([data-habitat-tools] #voice-deafen-btn)
+    .voice-bar-badge:not(.voice-bar-badge-ptm) { display: none; }
   [data-haven-page="app"] [data-haven-region="sidebar-footer"] > [data-haven-region="voice-controls"] {
-    gap: .25rem;
+    gap: .5rem;
     padding: 0 .5rem .5rem;
     border-top: 0;
     overflow: visible;
+  }
+  /* The dock resets the floating panel's border inline. Its neighbour owns the dividing edge. */
+  html[data-habitat-in-voice] [data-haven-region="voice-controls"] + [data-haven-region="account"] {
+    border-top: .0625rem solid var(--border);
   }
 
   [data-haven-page="app"] [data-haven-region="sidebar-footer"] > [data-haven-region="voice-controls"] > .voice-panel-btn {
@@ -2487,27 +2509,27 @@ html[data-habitat-layout] [data-habitat-room-heading] svg { width: 1rem; height:
   height: var(--hb-channel-mark); width: var(--hb-channel-mark); flex: none; font-size: 0; background-color: currentColor; mask: var(--hb-icon-voice) center / 1.125rem no-repeat;
 }
 [data-habitat-rooms] .channel-voice-indicator .voice-icon { display: none; }
+[data-habitat-rooms] .channel-item:has(> [data-habitat-limit]) > .channel-voice-indicator { display: none; }
+[data-habitat-rooms] [data-habitat-limit] {
+  flex: none; padding: 0 .25rem; border-radius: var(--radius-sm);
+  background: var(--bg-tertiary); color: var(--text-muted); font-size: var(--hb-text-xs); font-variant-numeric: tabular-nums;
+}
 html[data-habitat-layout] #channel-list .channel-voice-users {
-  margin: 0 .5rem .125rem calc(.5rem + var(--hb-channel-mark) / 2); padding: 0 0 0 .5rem;
-  border-inline-start: .0625rem solid var(--border-light); gap: .125rem;
+  margin: 0 .5rem .125rem calc(.5rem + var(--hb-channel-mark) + .5rem); padding: 0; gap: .125rem;
 }
 html[data-habitat-layout] #channel-list .channel-item[style*="display: none"] + .channel-voice-users { display: none; }
 html[data-habitat-layout] #channel-list .channel-voice-user {
-  gap: .5rem; height: 2rem; padding: 0 .25rem; font-size: .875rem;
+  gap: .5rem; height: 2rem; padding: 0; font-size: .875rem;
 }
 html[data-habitat-layout] #channel-list .channel-voice-user:has([data-habitat-face])::before { content: none; }
 html[data-habitat-layout] #channel-list .channel-voice-user [data-habitat-face] {
   width: 1.5rem; height: 1.5rem;
 }
 html[data-habitat-layout] #channel-list .channel-voice-user.talking {
-  color: var(--text-primary); background: color-mix(in srgb, var(--success) 12%, transparent);
+  font-weight: 400; color: var(--text-secondary); background: transparent;
 }
 html[data-habitat-layout] #channel-list .channel-voice-user.talking [data-habitat-face] {
-  outline: .125rem solid var(--success); outline-offset: .0625rem;
-}
-html[data-habitat-layout] #channel-list .channel-voice-user.talking::after {
-  content: ''; width: .875rem; height: .875rem; margin-inline-start: auto; flex: none;
-  background: var(--success); mask: var(--hb-icon-voice) center / contain no-repeat;
+  box-shadow: 0 0 0 .125rem var(--led-on);
 }
 html[data-habitat-layout] #channel-list .channel-voice-user .cvu-mic { animation: none; }
 
@@ -2524,6 +2546,12 @@ html[data-habitat-layout] #channel-header-name[data-habitat-voice-title]::after 
   content: attr(data-habitat-voice-title); min-width: 0; overflow: hidden; font-size: var(--hb-text-md); text-overflow: ellipsis;
 }
 /* The same speaker opens an empty voice room. */
+[data-haven-page="app"] [data-habitat-intro="voice"] { background: var(--hb-stage-surface); }
+[data-habitat-room-faces]:not([hidden]):not(:empty) {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: .5rem; margin-block: .75rem .5rem; color: var(--text-secondary);
+}
+[data-habitat-room-faces] [data-habitat-face] { width: 2.5rem; height: 2.5rem; }
 [data-haven-page="app"] [data-habitat-intro="voice"] > span::before {
   content: ''; width: 2.25rem; height: 2.25rem;
   background: currentColor; mask: var(--hb-icon-voice) center / contain no-repeat;
@@ -2581,35 +2609,57 @@ html[data-habitat-layout="compact"] body[data-haven-page="app"] #toast-container
 }
 
 [data-habitat-call-stage] .voice-user-item:not([data-habitat-on-camera]) {
-  background: linear-gradient(150deg, color-mix(in srgb, var(--hb-face-bg, var(--accent)) 14%, var(--bg-secondary)), var(--bg-secondary) 75%);
+  flex-direction: row; align-items: flex-end; justify-content: flex-start; padding: .5rem;
+  background: color-mix(in srgb, var(--hb-face-bg, var(--accent)) 28%, var(--bg-secondary));
 }
-[data-habitat-call-stage] :is(.voice-user-item, .webcam-tile, .screen-share-tile):hover:where(:not(.talking)) {
-  box-shadow: inset 0 0 0 .0625rem color-mix(in srgb, var(--text-primary) 16%, transparent);
+[data-habitat-call-stage] .voice-user-item:not([data-habitat-on-camera]):has([data-habitat-call-photo]) {
+  background: var(--bg-secondary);
 }
 [data-habitat-call-stage] [data-habitat-call-avatar] {
-  width: clamp(2.5rem, calc(var(--hb-tile-h, 9rem) * .36), 6rem); height: clamp(2.5rem, calc(var(--hb-tile-h, 9rem) * .36), 6rem);
+  position: absolute; top: 50%; left: 50%; translate: -50% -50%;
+  width: clamp(2.5rem, calc(var(--hb-tile-h, 9rem) * .4), 5rem); height: clamp(2.5rem, calc(var(--hb-tile-h, 9rem) * .4), 5rem);
   font-size: clamp(1rem, calc(var(--hb-tile-h, 9rem) * .15), 2.25rem);
 }
 [data-habitat-call-stage][data-habitat-dense] .voice-user-item:not([data-habitat-focused]) [data-habitat-call-avatar] {
   width: clamp(1.5rem, calc(var(--hb-tile-h, 4rem) * .62), 3rem); height: clamp(1.5rem, calc(var(--hb-tile-h, 4rem) * .62), 3rem); font-size: .875rem;
 }
-[data-habitat-call-stage] .voice-user-item[data-habitat-focused] [data-habitat-call-avatar] { width: 6rem; height: 6rem; font-size: 2.25rem; }
-/* A picture frame is drawn a quarter larger than the face; without room of
-   its own it sat on the name underneath. */
-[data-habitat-call-stage] [data-habitat-call-avatar]:has(> .pfp-border) { margin-block: .5rem .625rem; }
+[data-habitat-call-stage] .voice-user-item[data-habitat-focused] [data-habitat-call-avatar] {
+  width: clamp(5rem, calc(var(--hb-focused-h) * .3), 7.5rem); height: clamp(5rem, calc(var(--hb-focused-h) * .3), 7.5rem); font-size: 2.25rem;
+}
 [data-habitat-call-stage] .voice-user-item .user-dot.voice { display: none; }
-[data-habitat-call-stage] .user-item-name { color: var(--text-primary); font-size: var(--hb-text-sm); }
-[data-habitat-call-stage] .voice-user-item:not([data-habitat-on-camera]) .voice-status-icons { position: absolute; inset: auto .75rem .75rem auto; }
-[data-habitat-call-stage] .voice-user-item:not([data-habitat-on-camera]) .voice-stream-badge { position: absolute; inset: .625rem auto auto .625rem; }
-/* The live mark keeps the top corner to itself; "watching" sits below it. */
-[data-habitat-call-stage] .voice-user-item:not([data-habitat-on-camera]) .voice-stream-badge.watching { inset: auto auto .625rem .625rem; }
+[data-habitat-call-stage] .voice-user-item .user-item-name { flex: 0 1 auto; }
+[data-habitat-call-stage] .voice-user-item .voice-stream-badge.live { position: absolute; inset: .5rem auto auto .5rem; }
+[data-habitat-call-stage] .voice-user-item :is(.bot-badge, .birthday-mark, .voice-stream-badge.watching) { flex: none; }
+[data-habitat-call-stage] .voice-user-item .voice-stream-badge.watching { margin-inline-start: auto; }
+[data-habitat-call-stage] .voice-user-item[data-habitat-offer] .voice-stream-badge.live {
+  inset: auto auto min(2.5rem, 25%) 50%; translate: -50% 0; justify-content: center; min-height: 2rem;
+  box-sizing: border-box; width: max-content; max-width: calc(100% - .5rem);
+  padding: 0 .875rem; border-radius: var(--hb-radius-pill); background: var(--hb-media-plate); color: var(--hb-on-media); font-size: 0;
+}
+[data-habitat-call-stage] .voice-stream-badge[data-habitat-watch-label] > .haven-glyph { display: none; }
+[data-habitat-call-stage] [data-habitat-watch-label]::after {
+  content: attr(data-habitat-watch-label); overflow: hidden; font: 600 var(--hb-text-sm)/1.2 var(--font-main); text-overflow: ellipsis; white-space: nowrap;
+}
+/* The narrowest strip cells can only fit a play mark. The badge keeps
+   its accessible name and the native tooltip at every size. */
+[data-habitat-call-stage][data-habitat-dense] .voice-user-item[data-habitat-offer]:not([data-habitat-focused]) .voice-stream-badge.live {
+  inset: auto 0 0 auto; translate: none; min-height: 0; width: min(2rem, 100%); height: min(2rem, 100%); padding: 0;
+}
+[data-habitat-call-stage][data-habitat-dense] .voice-user-item:not([data-habitat-focused]) [data-habitat-watch-label]::after {
+  content: ''; width: .875rem; height: .875rem; background: currentColor; mask: var(--hb-icon-play) center / contain no-repeat;
+}
+/* Reserve the status before laying out the name so a long name ellipsises and LIVE still fits. */
+[data-habitat-call-stage] .screen-share-tile-label[data-habitat-live]::before {
+  content: attr(data-habitat-live); float: inline-end; margin-inline-start: .5rem; padding: 0 .375rem; border-radius: var(--radius-sm);
+  color: var(--danger-text); background: var(--danger); font: 700 var(--hb-text-xs)/1.4 var(--font-main);
+}
 /* The buttons a picture shows on hover: one row of dark glass squares in the
    top right, in place of Haven's small marks in four corners. */
 [data-habitat-call-stage] :is(.webcam-tile, .screen-share-tile) > :is(.stream-popout-btn, .stream-fullscreen-btn, .stream-close-btn),
 [data-habitat-call-stage] .screen-share-tile > .stream-minimize-btn {
   inset: .5rem auto auto auto; display: grid; place-items: center; width: 1.875rem; height: 1.875rem; padding: 0;
   border-radius: var(--radius); color: var(--hb-on-media); background: var(--hb-media-plate); font-size: .875rem; line-height: 1;
-  transition: opacity var(--hb-fast) var(--hb-ease);
+  opacity: 1; transition: opacity var(--hb-fast) var(--hb-ease);
 }
 [data-habitat-call-stage] :is(.webcam-tile, .screen-share-tile) > :is(.stream-popout-btn, .stream-fullscreen-btn, .stream-minimize-btn, .stream-close-btn):hover {
   background: var(--hb-media-plate-hover);
@@ -2629,39 +2679,59 @@ html[data-habitat-layout="compact"] body[data-haven-page="app"] #toast-container
 [data-habitat-call-stage] .screen-share-tile > :is(.stream-audio-badge, .stream-no-audio-badge) {
   inset: .5rem auto auto .5rem; padding: .125rem .5rem; border-radius: var(--radius-sm); background: var(--hb-media-plate);
 }
+/* A separate line above the name keeps long labels and the volume slider
+   readable together, even on a narrow share. */
+[data-habitat-call-stage] .screen-share-tile:not(.is-fullscreen, .haven-manual-fullscreen) > .stream-audio-controls {
+  inset: auto .5rem 2.25rem auto; max-width: calc(100% - 1rem); box-sizing: border-box;
+  padding: .25rem .5rem; gap: .5rem; border-radius: var(--radius); background: var(--hb-media-plate);
+}
+[data-habitat-call-stage] .stream-vol-slider { width: 6rem; min-width: 0; accent-color: var(--accent); }
+[data-habitat-call-stage] .screen-share-tile:not(.is-fullscreen, .haven-manual-fullscreen) > .stream-viewer-badge {
+  inset: 2.625rem .5rem auto auto; background: var(--hb-media-plate); backdrop-filter: none;
+}
+[data-habitat-call-stage] .screen-share-tile:focus-within > .stream-audio-controls { opacity: 1; }
+@media (hover: none), (pointer: coarse) {
+  [data-habitat-call-stage] .screen-share-tile > .stream-audio-controls { opacity: 1; }
+}
 [data-habitat-stage-spread] { transition: none; }
-/* On a stage tile the marks are read from across the room: the menu is a
-   full-size button set in from the corner and the mute and deafen marks
-   match the dock. Haven centres the button with a half-height shift, which
-   the top offset allows for. */
+/* Haven centres the menu button with a half-height shift. */
 [data-habitat-call-stage] .voice-user-menu-btn {
   position: absolute; inset: 1.75rem .75rem auto auto; width: 2rem; height: 2rem; font-size: var(--hb-text-lg);
-  opacity: 0; transition: opacity var(--hb-fast) var(--hb-ease);
+  opacity: 1; pointer-events: auto; transition: opacity var(--hb-fast) var(--hb-ease);
 }
-[data-habitat-call-stage] .voice-user-item:not([data-habitat-on-camera]) .voice-status-icon { font-size: var(--hb-text-lg); }
-[data-habitat-call-stage] [data-habitat-on-camera] .voice-status-icon { font-size: var(--hb-text-sm); }
+[data-habitat-call-stage] .voice-user-item .voice-status-icon { font-size: var(--hb-text-sm); }
 /* On a camera the corner belongs to the picture's close button, so the menu
    takes the same size and sits directly under it. */
 [data-habitat-call-stage] [data-habitat-on-camera] .voice-user-menu-btn { inset: 3.5625rem .5rem auto auto; width: 1.875rem; height: 1.875rem; }
-[data-habitat-call-stage] :is(.voice-user-item:hover, .voice-user-item:focus-within) .voice-user-menu-btn { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  [data-habitat-call-stage] :is(.webcam-tile, .screen-share-tile):not(:hover, :focus-within) >
+    :is(.stream-popout-btn, .stream-fullscreen-btn, .stream-minimize-btn, .stream-close-btn),
+  [data-habitat-call-stage] .voice-user-item:not(:hover, :focus-within, [data-habitat-camera-active]) .voice-user-menu-btn { opacity: 0; }
+  /* Haven uses ::after to label popped-out pictures. */
+  [data-habitat-call-stage] :is(.webcam-tile, .screen-share-tile):not(.stream-popped-out, .webcam-popped-out, .is-fullscreen, .haven-manual-fullscreen)::before {
+    content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: color-mix(in srgb, var(--hb-media-surface) 18%, transparent); opacity: 0; transition: opacity var(--hb-fast) var(--hb-ease);
+  }
+  [data-habitat-call-stage] :is(.webcam-tile, .screen-share-tile):hover::before { opacity: 1; }
+}
 /* The name plate on a picture: a dark plate, so it reads on any camera or
    screen. No blur behind it: a blur over video is drawn again with every frame. */
-[data-habitat-call-stage] [data-habitat-on-camera] .user-item-name,
+[data-habitat-call-stage] .voice-user-item .user-item-name,
 [data-habitat-call-stage] :is(.webcam-tile-label, .screen-share-tile-label) {
-  inset: auto auto .5rem .5rem; width: auto; max-width: calc(100% - 1rem); padding: .125rem .5rem; border-radius: var(--radius-sm);
+  z-index: 1; inset: auto auto .5rem .5rem; width: auto; max-width: calc(100% - 1rem); padding: .125rem .5rem; border-radius: var(--radius-sm);
   overflow: hidden; color: var(--hb-on-media); background: var(--hb-media-plate); font: 600 var(--hb-text-sm)/1.3 var(--font-main);
   text-align: start; text-overflow: ellipsis; white-space: nowrap;
 }
-[data-habitat-call-stage] [data-habitat-on-camera] .voice-status-icons {
-  margin-inline-start: .25rem; padding: .125rem .25rem; border-radius: var(--radius-sm); background: var(--hb-media-plate);
+[data-habitat-call-stage] .voice-user-item .voice-status-icons {
+  padding: .125rem .25rem; border-radius: var(--radius-sm); color: var(--hb-on-media); background: var(--hb-media-plate);
 }
-[data-habitat-call-stage] [data-habitat-on-camera] .voice-status-icons:empty { display: none; }
+[data-habitat-call-stage] .voice-user-item .voice-status-icons:empty { display: none; }
 /* The call buttons on the stage: they come and go with the pointer. */
 [data-habitat-stage-controls] { transition: opacity var(--hb-base) var(--hb-ease); }
 [data-habitat-stage-controls] > button {
   transition: scale var(--hb-fast) var(--hb-ease);
 }
-[data-habitat-stage-controls] > button:enabled:hover { scale: 1.06; }
+[data-habitat-stage-controls] > button:enabled:hover { scale: 1.04; }
 [data-habitat-stage-controls] > button:enabled:active { scale: .95; }
 [data-habitat-stage-controls] .haven-glyph { font-size: 1.125rem; }
 /* Coming and going. A person who joins a call settles into the stage and
@@ -2700,7 +2770,7 @@ html[data-habitat-layout] [data-habitat-stage-controls] > button > .haven-glyph:
   display: block; width: 100%; height: 100%;
   mask-size: contain; mask-position: center;
 }
-html[data-habitat-layout] [data-habitat-stage-controls] { --hb-mark: 1.375rem; }
+html[data-habitat-layout] [data-habitat-stage-controls] { --hb-mark: 1.5rem; }
 /* The account gear opens Settings. More on the stage opens the in-call device panel. */
 html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-toggle { display: none; }
 

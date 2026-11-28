@@ -109,6 +109,21 @@ class FakeElement extends FakeTarget {
     if (!this.parentNode) return null;
     return this.parentNode.children[this.parentNode.children.indexOf(this) + 1] || null;
   }
+  get nextElementSibling() { return this.nextSibling; }
+  get previousElementSibling() { return this.parentNode?.children[this.parentNode.children.indexOf(this) - 1] || null; }
+  get firstElementChild() { return this.children[0] || null; }
+  cloneNode(deep) {
+    const copy = el(this.ownerDocument, this.tagName, Object.fromEntries(this.attributes));
+    copy.textContent = this.textContent;
+    if (deep) for (const child of this.children) copy.appendChild(child.cloneNode(true));
+    return copy;
+  }
+  isEqualNode(other) {
+    return this.tagName === other.tagName && this.textContent === other.textContent
+      && this.attributes.size === other.attributes.size
+      && [...this.attributes].every(([key, value]) => other.getAttribute(key) === value)
+      && this.children.length === other.children.length && this.children.every((node, i) => node.isEqualNode(other.children[i]));
+  }
   get id() { return this.getAttribute('id') || ''; }
   // data-user-id reads as dataset.userId, as in a browser.
   get dataset() {
@@ -146,6 +161,10 @@ class FakeElement extends FakeTarget {
   }
   focus() { this.ownerDocument.activeElement = this; }
   click() { this.fire('click'); }
+  async requestFullscreen() {
+    this.ownerDocument.fullscreenElement = this;
+    this.ownerDocument.fire('fullscreenchange');
+  }
   getClientRects() { return this.hidden || this.style.display === 'none' ? [] : [{}]; }
   getBoundingClientRect() { return { top: 0, right: 40, width: 40, height: 40 }; }
   matches(selector) {
@@ -206,6 +225,10 @@ class FakeDocument extends FakeTarget {
   }
   createElement(tag) { return new FakeElement(tag, this); }
   createElementNS(namespace, tag) { return new FakeElement(tag, this); }
+  async exitFullscreen() {
+    this.fullscreenElement = null;
+    this.fire('fullscreenchange');
+  }
   querySelectorAll(selector) { return this.documentElement.querySelectorAll(selector); }
   querySelector(selector) { return this.documentElement.querySelector(selector); }
   getElementById(id) { return this.querySelector(`#${id}`); }
@@ -1246,7 +1269,7 @@ function buildCall({ people = 2, width = 1000, height = 600, desktop = true, ope
   roster.appendChild(users);
   doc.body.appendChild(area);
   doc.body.appendChild(indicator);
-  globalThis.getComputedStyle = () => ({ columnGap: '10px', paddingLeft: '0px', paddingRight: '0px', paddingTop: '0px', paddingBottom: '0px', fontSize: '16px' });
+  globalThis.getComputedStyle = () => ({ columnGap: desktop ? '8px' : '6px', paddingLeft: '0px', paddingRight: '0px', paddingTop: '0px', paddingBottom: '0px', fontSize: '16px' });
   const before = snapshot(doc.body);
   const layout = new HabitatLayout();
   layout.start();
@@ -1262,19 +1285,132 @@ function buildCall({ people = 2, width = 1000, height = 600, desktop = true, ope
 }
 
 test('the stage grid picks the largest tiles that fit everyone on one screen', () => {
-  const grid = (count, width, height) => HabitatLayout.stageGrid(count, width, height, 10);
+  const grid = (count, width, height) => HabitatLayout.stageGrid(count, width, height, width < 480 ? 6 : 8, 0, width < 480 ? 4 / 3 : 16 / 9);
   assert.deepEqual([grid(1, 1000, 600).cols, grid(1, 1000, 600).rows], [1, 1]);
   assert.deepEqual([grid(2, 1200, 500).cols, grid(2, 1200, 500).rows], [2, 1], 'two people on a wide screen sit side by side');
   assert.deepEqual([grid(2, 360, 700).cols, grid(2, 360, 700).rows], [1, 2], 'and one above the other on a phone');
-  for (const [count, width, height] of [[1, 360, 640], [5, 360, 640], [9, 1000, 600], [16, 1000, 600], [25, 360, 640]]) {
+  assert.equal(grid(8, 1400, 700).cols, 3, 'three 405px tiles fit across at this height');
+  assert.equal(grid(8, 1400, 500).cols, 4, 'a shorter stage fits two rows of four');
+  for (const [count, width, height] of [[1, 360, 640], [5, 360, 640], [9, 1000, 600], [16, 1000, 600], [25, 360, 640], [8, 1400, 700]]) {
     const fit = grid(count, width, height);
+    const gap = width < 480 ? 6 : 8;
     assert.ok(fit.cols * fit.rows >= count, `${count} tiles have a cell each`);
-    assert.ok(fit.cols * fit.width + (fit.cols - 1) * 10 <= width + 0.01, `${count} tiles fit the width`);
-    assert.ok(fit.rows * fit.height + (fit.rows - 1) * 10 <= height + 0.01, `${count} tiles fit the height`);
+    assert.ok(fit.cols * fit.width + (fit.cols - 1) * gap <= width + 0.01, `${count} tiles fit the width`);
+    assert.ok(fit.rows * fit.height + (fit.rows - 1) * gap <= height + 0.01, `${count} tiles fit the height`);
     const ratio = fit.width / fit.height;
     assert.ok(ratio >= 4 / 3 - 0.01 && ratio <= 16 / 9 + 0.01, `${count} tiles keep a picture shape`);
+    if (width >= 480) assert.ok(Math.abs(ratio - 16 / 9) < 0.0001);
   }
-  assert.equal(HabitatLayout.stageGrid(6, 1000, 120, 10, 1).rows, 1, 'the strip under a shared screen stays one row');
+  const strip = HabitatLayout.stageGrid(6, 375, 120, 6, 1);
+  assert.equal(strip.rows, 1, 'the strip under a shared screen stays one row');
+  assert.ok(Math.abs(strip.width / strip.height - 16 / 9) < 0.0001);
+  for (const width of [375, 800, 1440]) {
+    const { stage, layout } = buildCall({ people: 5, width, height: 500, desktop: width > 900 });
+    const size = key => parseFloat(stage.style.getPropertyValue('--hb-tile-' + key));
+    assert.ok(Math.abs(size('w') / size('h') - (width < 480 ? 4 / 3 : 16 / 9)) < 0.001);
+    layout.stop();
+  }
+});
+
+test('an unwatched share uses the real LIVE badge, keeps its keyboard action, and gives Haven its attributes back', () => {
+  const { doc, stage, users, shares, tile, settle, layout } = buildCall();
+  const row = users.children[0];
+  window.app = { ...window.app, user: { id: 2 } };
+  const native = { class: 'voice-stream-badge live', role: 'note', tabindex: '-1', 'aria-label': 'Native badge' };
+  const badge = el(doc, 'span', native);
+  row.appendChild(badge);
+  const myBadge = el(doc, 'span', native);
+  users.children[1].appendChild(myBadge);
+  const original = snapshot(badge);
+  let watches = 0;
+  badge.addEventListener('click', () => watches++);
+  settle();
+  assert.ok(row.hasAttribute('data-habitat-offer'));
+  assert.equal(badge.getAttribute('role'), 'button');
+  assert.equal(badge.getAttribute('tabindex'), '0');
+  assert.equal(badge.getAttribute('aria-label'), 'Watch stream');
+  assert.equal(badge.getAttribute('data-habitat-watch-label'), 'Watch stream');
+  assert.equal(snapshot(myBadge), original, 'my own stream is never offered back to me');
+  badge.focus();
+  doc.fire('focusin', { target: badge });
+  for (const key of ['Enter', ' ']) assert.ok(stage.fire('keydown', { key, target: badge }).defaultPrevented);
+  stage.fire('keydown', { key: ' ', target: badge, repeat: true });
+  assert.equal(watches, 2);
+  assert.ok(!stage.hasAttribute('data-habitat-focus'), 'accepting the offer does not enlarge the person');
+  const share = tile('screen-tile-1', 'screen-share-tile');
+  const plate = el(doc, 'div', { class: 'screen-share-tile-label' });
+  share.appendChild(plate);
+  shares.appendChild(share);
+  settle();
+  assert.ok(!row.hasAttribute('data-habitat-offer'));
+  assert.equal(snapshot(badge), original);
+  assert.equal(doc.activeElement, share, 'accepting the focused offer moves focus to the live picture');
+  assert.equal(plate.getAttribute('data-habitat-live'), 'LIVE');
+  share.setAttribute('data-hidden', 'true');
+  settle();
+  assert.ok(row.hasAttribute('data-habitat-offer'));
+  assert.ok(!plate.hasAttribute('data-habitat-live'));
+  badge.focus();
+  doc.fire('focusin', { target: badge });
+  const replacement = el(doc, 'span', native);
+  badge.remove();
+  doc.activeElement = doc.body;
+  row.appendChild(replacement);
+  settle();
+  assert.equal(snapshot(badge), original, 'a removed badge is restored too');
+  assert.equal(replacement.getAttribute('tabindex'), '0');
+  assert.equal(doc.activeElement, replacement, 'a roster redraw preserves the focused offer for this person');
+  layout._disengage();
+  assert.equal(snapshot(replacement), original);
+  assert.ok(!row.hasAttribute('data-habitat-offer'));
+  layout.stop();
+});
+
+test('the camera and its separately placed menu share pointer and keyboard visibility', () => {
+  const { stage, cameras, users, tile, settle, layout } = buildCall();
+  const camera = tile('webcam-tile-2', 'webcam-tile');
+  cameras.appendChild(camera);
+  settle();
+  const row = users.children[1];
+  stage.fire('pointerover', { target: camera.querySelector('video') });
+  assert.ok(row.hasAttribute('data-habitat-camera-active'));
+  assert.ok(!users.children[0].hasAttribute('data-habitat-camera-active'));
+  stage.fire('focusin', { target: camera });
+  stage.fire('pointerout', { target: camera });
+  assert.ok(row.hasAttribute('data-habitat-camera-active'), 'keyboard focus keeps the menu visible');
+  stage.fire('focusout', { target: camera });
+  assert.ok(!row.hasAttribute('data-habitat-camera-active'));
+  layout.stop();
+});
+
+test('the participants toggle frees the entire focus area and returns every native tile to its strip', () => {
+  const { stage, users, shares, cameras, tile, settle, layout } = buildCall();
+  const toggle = stage.querySelector('[data-habitat-strip-toggle]');
+  assert.ok(toggle.hidden);
+  const screen = tile('screen-tile-2', 'screen-share-tile');
+  const camera = tile('webcam-tile-1', 'webcam-tile');
+  shares.appendChild(screen);
+  cameras.appendChild(camera);
+  settle();
+  const height = parseFloat(screen.style.getPropertyValue('height'));
+  assert.ok(!toggle.hidden);
+  assert.equal(toggle.getAttribute('aria-label'), 'Show participants');
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-pressed'), 'false');
+  assert.ok(parseFloat(screen.style.getPropertyValue('height')) > height);
+  assert.ok(stage.hasAttribute('data-habitat-strip-collapsed'));
+  for (const part of [camera, ...users.children]) assert.ok(part.hasAttribute('data-habitat-strip-hidden'));
+  assert.ok(!screen.hasAttribute('data-habitat-strip-hidden'));
+  toggle.click();
+  assert.equal(parseFloat(screen.style.getPropertyValue('height')), height);
+  for (const part of [camera, ...users.children]) assert.ok(!part.hasAttribute('data-habitat-strip-hidden'));
+  stage.clientWidth = 420;
+  settle();
+  assert.ok(toggle.hasAttribute('data-habitat-strip-in-header'), 'the toggle clears the wide dock in a narrow desktop conversation');
+  toggle.click();
+  assert.ok(stage.fire('keydown', { key: 'Escape', target: toggle }).defaultPrevented);
+  assert.ok(toggle.hidden && !stage.hasAttribute('data-habitat-focus') && !camera.hasAttribute('data-habitat-strip-hidden'));
+  layout.stop();
 });
 
 test('a click made alone does not send that tile to the large spot when someone joins', () => {
@@ -1500,15 +1636,30 @@ test('a profile picture of any shape fills the stage face instead of hanging out
   assert.match(HabitatLayout.CSS, /\[data-habitat-call-avatar\]\s*\{[^}]*position:\s*relative/, 'the face is what the picture is pinned to');
 });
 
+test('a replacement roster row keeps its participant’s drawn face until the picture or initial changes', () => {
+  const { users, person, settle, layout } = buildCall();
+  const first = users.children[0];
+  const face = first.querySelector('[data-habitat-call-avatar]');
+  const replacement = person(first.dataset.userId);
+  first.remove();
+  users.prepend(replacement);
+  settle();
+  assert.equal(replacement.querySelector('[data-habitat-call-avatar]'), face);
+  replacement.querySelector('.user-item-name').textContent = 'Zeynep';
+  settle();
+  assert.equal(replacement.querySelector('[data-habitat-call-avatar]').textContent, 'Z');
+  layout.stop();
+});
+
 test('the stage carries stand-ins for the call buttons on a desktop, and they press the real ones', () => {
   const { doc, stage, layout } = buildCall();
   const group = stage.querySelector('[data-habitat-stage-controls]');
   const names = group.querySelectorAll('[data-habitat-for]').map(button => button.getAttribute('data-habitat-for'));
-  assert.deepEqual(names, ['voice-mute-btn', 'voice-deafen-btn', 'voice-cam-btn', 'screen-share-btn', 'voice-bar-leave-btn']);
+  assert.deepEqual(names, ['voice-cam-btn', 'screen-share-btn', 'voice-mute-btn', 'voice-deafen-btn', 'voice-bar-leave-btn']);
   const mute = doc.getElementById('voice-mute-btn');
   let pressed = 0;
   mute.click = () => { pressed++; mute.setAttribute('class', 'muted'); };
-  const stand = group.children[0];
+  const stand = group.querySelector('[data-habitat-for="voice-mute-btn"]');
   assert.equal(stand.getAttribute('title'), 'Mute', 'named after the button it stands for');
   assert.equal(stand.getAttribute('aria-pressed'), 'false');
   stand.fire('click');
@@ -1516,11 +1667,130 @@ test('the stage carries stand-ins for the call buttons on a desktop, and they pr
   FakeMutationObserver.notify(doc.getElementById('voice-bar'));
   doc.flushFrames();
   assert.equal(stand.getAttribute('aria-pressed'), 'true', 'and shows its state');
-  assert.ok(group.children[2].hidden, 'a button the page does not have gets no stand-in');
+  assert.ok(group.querySelector('[data-habitat-for="voice-cam-btn"]').hidden, 'a button the page does not have gets no stand-in');
   assert.ok(!stage.fire('click', { target: stand }).stopped);
   assert.ok(!stage.hasAttribute('data-habitat-focus'), 'pressing one does not enlarge a tile');
   layout.stop();
   assert.equal(doc.querySelector('[data-habitat-stage-controls]'), null);
+});
+
+test('the desktop dock wakes on movement, rests after 2.5 seconds, and cancels its timer on close or disengage', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { doc, stage, users, layout } = buildCall();
+  const awake = 'data-habitat-controls-awake';
+  const move = () => stage.fire('pointermove', { pointerType: 'mouse' });
+  move();
+  t.mock.timers.tick(2400);
+  assert.ok(stage.hasAttribute(awake));
+  move();
+  t.mock.timers.tick(2499);
+  assert.ok(stage.hasAttribute(awake));
+  t.mock.timers.tick(1);
+  assert.ok(!stage.hasAttribute(awake));
+  move();
+  stage.fire('pointerleave', { pointerType: 'mouse' });
+  assert.ok(!stage.hasAttribute(awake));
+  stage.fire('pointermove', { pointerType: 'touch' });
+  stage.fire('pointerup', { pointerType: 'touch', target: users.children[0] });
+  assert.ok(!stage.hasAttribute(awake), 'tapping a tile keeps its enlargement action');
+  stage.fire('pointerup', { pointerType: 'touch' });
+  stage.fire('pointerleave', { pointerType: 'touch' });
+  t.mock.timers.tick(3000);
+  assert.ok(stage.hasAttribute(awake));
+  stage.fire('pointerup', { pointerType: 'touch' });
+  assert.ok(!stage.hasAttribute(awake));
+  const settings = doc.querySelector('[data-haven-region="voice-settings"]');
+  for (const display of ['block', 'none']) {
+    settings.style.display = display;
+    FakeMutationObserver.notify(settings, [{ type: 'attributes', target: settings }]);
+    assert.equal(stage.hasAttribute('data-habitat-settings-open'), display === 'block');
+  }
+  assert.match(HabitatLayout.CSS, /:has\(:focus-visible\), \[data-habitat-controls-awake\], \[data-habitat-settings-open\], :has\(\[data-habitat-call-more\]\[aria-expanded="true"\]\)/);
+  const toggle = doc.querySelector('[data-habitat-call-view]');
+  for (const close of [() => toggle.click(), () => layout._disengage()]) {
+    move();
+    close();
+    assert.ok(!stage.hasAttribute(awake));
+    stage.setAttribute(awake, '');
+    t.mock.timers.tick(3000);
+    assert.ok(stage.hasAttribute(awake), 'the pending callback was cancelled');
+    stage.removeAttribute(awake);
+    if (toggle.parentNode) toggle.click();
+  }
+  assert.equal(stage.listenerCount(), 0);
+  layout.stop();
+});
+
+test('whole-call fullscreen keeps tile enlargement and leaves fullscreen tile input to Haven', () => {
+  const { doc, stage, layout, cameras, tile, users, settle } = buildCall();
+  const camera = tile('webcam-tile-2', 'webcam-tile');
+  const nativeFull = el(doc, 'button', { class: 'stream-fullscreen-btn' });
+  camera.appendChild(nativeFull);
+  cameras.appendChild(camera);
+  settle();
+  const full = stage.querySelector('[data-habitat-stage-fullscreen]');
+  assert.equal(full.hidden, false);
+  assert.equal(full.getAttribute('aria-label'), 'Full screen');
+  full.click();
+  assert.equal(doc.fullscreenElement, stage);
+  assert.equal(full.getAttribute('aria-label'), 'Exit full screen');
+  assert.ok(full.querySelector('[data-habitat-mark="compress"]'));
+  assert.ok(stage.contains(doc.getElementById('habitat-menu-call')));
+  stage.fire('click', { target: camera });
+  assert.ok(camera.hasAttribute('data-habitat-focused'));
+  assert.ok(stage.fire('keydown', { target: camera, key: 'Escape' }).defaultPrevented);
+  assert.ok(!stage.hasAttribute('data-habitat-focus'));
+  stage.fire('keydown', { target: users.children[0], key: ' ' });
+  assert.ok(users.children[0].hasAttribute('data-habitat-focused'));
+  stage.fire('click', { target: nativeFull });
+  assert.equal(doc.fullscreenElement, camera);
+  assert.equal(stage.fire('dblclick', { target: camera }).stopped, false);
+  stage.fire('click', { target: camera });
+  assert.ok(!stage.fire('keydown', { target: camera, key: 'Enter' }).defaultPrevented);
+  assert.ok(users.children[0].hasAttribute('data-habitat-focused'), 'tile fullscreen kept its own click and key handlers');
+  doc.exitFullscreen();
+  full.click();
+  full.click();
+  assert.equal(doc.fullscreenElement, null);
+  assert.ok(full.querySelector('[data-habitat-mark="expand"]'));
+  layout.stop();
+});
+
+test('compact fullscreen carries the real call row and menu, returning to the page for settings', async () => {
+  const { doc, area, stage, layout, voiceControls, before } = buildCall({ desktop: false });
+  const full = stage.querySelector('[data-habitat-stage-fullscreen]');
+  const more = voiceControls.querySelector('[data-habitat-call-more]');
+  const menu = doc.getElementById('habitat-menu-call');
+  const settings = doc.querySelector('[data-haven-region="voice-settings"]');
+  const mute = doc.getElementById('voice-mute-btn');
+  let mutes = 0;
+  mute.addEventListener('click', () => mutes++);
+  const toggle = el(doc, 'button', { id: 'voice-settings-toggle' });
+  voiceControls.appendChild(toggle);
+  toggle.addEventListener('click', () => { settings.style.display = 'block'; });
+  full.click();
+  assert.ok(stage.contains(voiceControls));
+  assert.equal(more.nextSibling.id, 'voice-leave-sidebar-btn');
+  more.click();
+  menu.fire('click', { target: menu.querySelector('[aria-label="Mute"]') });
+  assert.equal(mutes, 1, 'the native mic is reachable with sidebar-only audio controls');
+  assert.equal(doc.fullscreenElement, stage);
+  more.click();
+  const item = menu.querySelector('[aria-label="Voice settings"]');
+  assert.ok(stage.contains(item));
+  menu.fire('click', { target: item });
+  await new Promise(setImmediate);
+  assert.equal(doc.fullscreenElement, null);
+  assert.equal(voiceControls.parentNode, area);
+  assert.equal(menu.parentNode, doc.body);
+  assert.equal(doc.activeElement, settings.querySelector('[data-habitat-close-settings]'));
+  toggle.remove();
+  settings.style.removeProperty('display');
+  full.click();
+  layout._disengage();
+  assert.equal(doc.fullscreenElement, null);
+  assert.equal(snapshot(doc.body), before);
+  layout.stop();
 });
 
 test('the stage mirrors native and ARIA availability, including a replacement source', () => {
@@ -1842,24 +2112,34 @@ test('a click on someone under a voice room opens their profile, and the card ca
   assert.equal(list.listenerCount(), 0);
 });
 
-test('the voice bar opens the connection details and drops the hash from a voice room', () => {
+test('Voice Connected opens details and the separate Room / Server link follows the live call', () => {
   const app = buildApp();
   const { doc, voiceBar } = app;
-  window.app.voice = { inVoice: false, currentChannel: 'lobi' };
+  const brand = el(doc, 'span', { id: 'sidebar-brand-name', 'data-original-text': 'Home' });
+  doc.body.appendChild(brand);
+  const visits = [];
+  window.app.voice = { inVoice: true, currentChannel: 'lobi' };
+  window.app.switchChannel = code => visits.push(code);
   window.app._isVoiceOnlyChannel = (code) => code === 'lobi';
   const layout = new HabitatLayout();
   layout.start();
   const panel = doc.querySelector('[data-habitat-connection]');
   assert.ok(panel.hidden);
-  const status = el(doc, 'div', { class: 'voice-bar-status' });
-  const name = el(doc, 'span', { class: 'voice-bar-channel' });
+  const status = el(doc, 'span', { class: 'voice-bar-status-text' });
+  const name = el(doc, 'span', { class: 'voice-bar-channel', title: 'Native' });
+  const copy = el(doc, 'div', { class: 'voice-bar-status' }, [status, name]);
+  const native = snapshot(copy);
   name.textContent = '# Lobi';
-  voiceBar.appendChild(status);
-  voiceBar.appendChild(name);
+  voiceBar.appendChild(copy);
   app.call(true);
   assert.equal(status.getAttribute('role'), 'button');
   assert.equal(status.getAttribute('tabindex'), '0');
-  assert.equal(name.getAttribute('data-habitat-voice-title'), 'Lobi');
+  assert.equal(name.getAttribute('data-habitat-voice-title'), 'Lobi / Home');
+  assert.equal(name.getAttribute('role'), 'link');
+  assert.equal(name.getAttribute('tabindex'), '0');
+  assert.equal(name.getAttribute('aria-label'), 'Lobi / Home');
+  assert.equal(name.getAttribute('data-habitat-room-link'), 'voice');
+  assert.equal(copy.getAttribute('role'), null, 'the link and button have separate keyboard targets');
   voiceBar.getBoundingClientRect = () => ({ left: 80, top: 700, width: 260 });
   window.innerHeight = 900;
   voiceBar.fire('click', { target: status });
@@ -1868,18 +2148,31 @@ test('the voice bar opens the connection details and drops the hash from a voice
   assert.equal(panel.style.getPropertyValue('bottom'), '208px', 'just above the bar');
   doc.fire('keydown', { key: 'Escape', target: doc.body });
   assert.ok(panel.hidden);
-  voiceBar.fire('click', { target: status });
+  voiceBar.fire('keydown', { key: ' ', target: status });
+  assert.ok(!panel.hidden);
+  assert.ok(voiceBar.fire('click', { target: name }).stopped);
+  assert.ok(panel.hidden);
+  brand.setAttribute('data-original-text', 'Renamed');
+  FakeMutationObserver.notify(brand);
+  assert.equal(name.getAttribute('aria-label'), 'Lobi / Renamed');
+  name.textContent = '# Hangout';
+  window.app.voice.currentChannel = 'chat';
+  app.call(true);
+  assert.equal(name.getAttribute('data-habitat-room-link'), 'channel');
+  assert.equal(name.getAttribute('aria-label'), '# Hangout / Renamed');
+  assert.ok(voiceBar.fire('keydown', { target: name, key: 'Enter' }).defaultPrevented);
+  assert.deepEqual(visits, ['lobi', 'chat']);
+  assert.ok(panel.hidden);
   app.call(false);
   assert.ok(panel.hidden, 'the details close with the call');
   assert.ok(!voiceBar.hasAttribute('data-habitat-signal'));
   // The layout leaving in the middle of a call hands the bar back as Haven drew it.
-  voiceBar.appendChild(status);
-  voiceBar.appendChild(name);
+  assert.equal(snapshot(copy), native, 'the replaced native controls also recover their attributes');
+  voiceBar.appendChild(copy);
   app.call(true);
   assert.equal(status.getAttribute('role'), 'button');
   layout.stop();
-  assert.deepEqual([...status.attributes.keys()], ['class']);
-  assert.deepEqual([...name.attributes.keys()], ['class']);
+  assert.equal(snapshot(copy), native);
   assert.equal(doc.querySelector('[data-habitat-connection]'), null);
   assert.equal(FakeMutationObserver.live.size, 0);
 });
@@ -2045,6 +2338,78 @@ test('the room join action follows the call even when the channel title stays pu
   window.app.voice.currentChannel = 'oyun';
   FakeMutationObserver.notify(indicator);
   assert.equal(join.hidden, false);
+  layout.stop();
+});
+
+test('a pre-join preview keeps six faces by member ID, counts overflow and yields to roster recovery', () => {
+  const { doc, api } = buildApp();
+  api.currentChannel = 'lobi';
+  Object.assign(window.app, { _isVoiceOnlyChannel: () => true, _canUseVoice: () => true });
+  const channels = doc.getElementById('channel-list');
+  const rows = el(doc, 'div', { class: 'channel-voice-users' });
+  channels.appendChild(el(doc, 'div', { class: 'channel-item', 'data-code': 'lobi' }));
+  channels.appendChild(rows);
+  const person = (id, photo = id) => el(doc, 'div', { class: 'channel-voice-user', 'data-user-id': id }, [
+    el(doc, 'span', { 'data-habitat-face': '', 'data-habitat-avatar-id': id }, [el(doc, 'img', { src: '/uploads/' + photo })])
+  ]);
+  for (let id = 1; id <= 8; id++) rows.appendChild(person(id));
+  const leaving = person(9);
+  leaving.setAttribute('data-habitat-leave', '');
+  rows.appendChild(leaving);
+  const originalRows = [...rows.children];
+  doc.body.appendChild(el(doc, 'h3', { id: 'channel-header-name' }));
+  doc.body.appendChild(region(doc, 'message-list'));
+  const roster = el(doc, 'div', { id: 'voice-users' });
+  doc.body.appendChild(roster);
+  const before = snapshot(doc.body);
+  const layout = new HabitatLayout();
+  layout.start();
+  const preview = doc.querySelector('[data-habitat-room-faces]');
+  const people = doc.querySelector('[data-habitat-room-people]');
+  const faces = () => preview.querySelectorAll('[data-habitat-face]');
+  const originals = faces();
+  assert.equal(preview.getAttribute('aria-hidden'), 'true');
+  assert.equal(people.getAttribute('role'), 'status');
+  assert.equal(people.textContent, '8 people are here');
+  assert.deepEqual(originals.map(face => face.dataset.habitatAvatarId), ['1', '2', '3', '4', '5', '6']);
+  assert.equal(preview.children.at(-1).textContent, '+2');
+  assert.notEqual(originals[0], rows.querySelector('[data-habitat-face]'));
+  assert.equal(originals[0].querySelector('img').getAttribute('src'), '/uploads/1');
+  rows.replaceChildren(...[2, 1, 3, 4].map(id => person(id, id === 4 ? 'new' : id)));
+  FakeMutationObserver.notify(channels);
+  assert.equal(people.textContent, '4 people are here');
+  assert.equal(preview.children.length, 4);
+  assert.deepEqual(faces().slice(0, 3), [originals[1], originals[0], originals[2]]);
+  assert.equal(faces()[3].querySelector('img').getAttribute('src'), '/uploads/new');
+  const newRow = person(10);
+  const newFace = newRow.firstElementChild;
+  newFace.remove();
+  rows.appendChild(newRow);
+  FakeMutationObserver.notify(roster);
+  assert.equal(people.textContent, '5 people are here');
+  newRow.appendChild(newFace);
+  FakeMutationObserver.notify(channels, [{ target: newRow, addedNodes: [newFace], removedNodes: [] }]);
+  assert.equal(faces().at(-1).dataset.habitatAvatarId, '10');
+  const broken = faces().at(-1).querySelector('img');
+  preview.fire('error', { target: broken });
+  assert.equal(faces().at(-1).querySelector('img'), null);
+
+  const retry = el(doc, 'button');
+  let retries = 0;
+  retry.addEventListener('click', () => retries++);
+  roster.appendChild(el(doc, 'div', { 'data-surface': 'failed' }, [retry]));
+  FakeMutationObserver.notify(roster);
+  assert.equal(preview.hidden, true);
+  people.querySelector('button').click();
+  assert.equal(retries, 1);
+  roster.replaceChildren();
+  rows.replaceChildren();
+  FakeMutationObserver.notify(roster);
+  assert.equal(preview.children.length, 0);
+  assert.equal(people.textContent, 'No one is here yet. Be the first in.');
+  rows.replaceChildren(...originalRows);
+  layout._disengage(false);
+  assert.equal(snapshot(doc.body), before);
   layout.stop();
 });
 
@@ -2663,4 +3028,87 @@ test('one sidebar roster change paints once; an unread badge or the resulting fa
   observer.callback([record(row, face), record(channel, el(doc, 'span', { class: 'channel-badge' }))]);
   assert.equal(scans, 1);
   layout.stop();
+});
+
+test('dedicated rooms show capacity while empty, and camera changes keep the live watch button and face', () => {
+  const { doc } = buildApp();
+  const list = doc.getElementById('channel-list');
+  const localCamera = el(doc, 'button', { id: 'voice-cam-btn' });
+  doc.body.appendChild(localCamera);
+  const localShare = el(doc, 'button', { id: 'screen-share-btn' });
+  doc.body.appendChild(localShare);
+  const app = window.app;
+  const limited = { code: 'lobby', voice_user_limit: 10 };
+  const unlimited = { code: 'quiet', voice_user_limit: 0 };
+  const voice = { currentChannel: 'lobby', inVoice: true, webcamUsers: new Set(), isWebcamActive: false };
+  Object.assign(app, { user: { id: 1 }, channels: [limited, unlimited], voice, voiceCounts: {}, _getUserColor: () => '#abc' });
+  const person = id => el(doc, 'div', { class: 'channel-voice-user', 'data-user-id': String(id), 'data-username': String(id) });
+  let rooms;
+  const channels = [];
+  app._renderChannels = () => {
+    const section = list.querySelector('[data-habitat-voice-section]');
+    if (!section) return;
+    rooms = section.querySelector('[data-habitat-rooms]');
+    for (const channel of app.channels) {
+      const row = el(doc, 'div', { class: 'channel-item', 'data-code': channel.code, 'data-habitat-voice-room': '' });
+      rooms.appendChild(row);
+      section.addSidebarActions(row, channel);
+      channels.push(row);
+    }
+    rooms.syncVoiceMarks();
+  };
+  const layout = new HabitatLayout();
+  layout.start();
+  const cap = channels[0].querySelector('[data-habitat-limit]');
+  assert.equal(cap.textContent, '0/10');
+  assert.equal(channels[0].getAttribute('aria-describedby'), cap.id);
+  assert.equal(channels[1].querySelector('[data-habitat-limit]'), null);
+  const [self, guest, elsewhere] = [1, 7, 8].map(person);
+  const live = el(doc, 'button', { class: 'cvu-live', 'aria-label': 'Watch A' });
+  guest.appendChild(live);
+  const roster = el(doc, 'div', { class: 'channel-voice-users' }, [self, guest]);
+  rooms.insertBefore(roster, channels[1]);
+  rooms.appendChild(el(doc, 'div', { class: 'channel-voice-users' }, [elsewhere]));
+  app.voiceCounts.lobby = 2;
+  FakeMutationObserver.notify(list);
+  rooms.syncVoiceMarks();
+  assert.equal(cap.textContent, '2/10');
+  assert.equal(live.getAttribute('data-habitat-live'), 'LIVE');
+  assert.equal(live.getAttribute('aria-label'), 'Watch A');
+  const face = guest.querySelector('[data-habitat-face]');
+  assert.ok(face);
+  assert.ok(guest.querySelector('[data-habitat-speaking]'));
+  live.focus();
+  voice.webcamUsers = new Set([7, 8]);
+  rooms.syncVoiceMarks();
+  const camera = guest.querySelector('[data-habitat-camera-mark]');
+  assert.equal(camera.getAttribute('aria-label'), 'Camera on');
+  assert.equal(elsewhere.querySelector('[data-habitat-camera-mark]'), null);
+  voice.isWebcamActive = true;
+  FakeMutationObserver.notify(localCamera, [{ type: 'attributes', target: localCamera, addedNodes: [], removedNodes: [] }]);
+  assert.ok(self.querySelector('[data-habitat-camera-mark]'));
+  assert.equal(guest.querySelector('[data-habitat-camera-mark]'), camera);
+  assert.equal(guest.querySelector('[data-habitat-face]'), face);
+  assert.equal(doc.activeElement, live);
+  const notifyShare = () => FakeMutationObserver.notify(localShare, [{ type: 'attributes', target: localShare, addedNodes: [], removedNodes: [] }]);
+  voice.isScreenSharing = true;
+  notifyShare();
+  const ownLive = self.querySelector('[data-habitat-self-live]');
+  assert.equal(ownLive.textContent, 'LIVE');
+  assert.equal(ownLive.tagName, 'span');
+  assert.equal(ownLive.hasAttribute('tabindex'), false);
+  assert.equal(elsewhere.querySelector('[data-habitat-self-live]'), null);
+  voice.isScreenSharing = false;
+  notifyShare();
+  assert.equal(self.querySelector('[data-habitat-self-live]'), null);
+  voice.inVoice = false;
+  rooms.syncVoiceMarks();
+  assert.equal(rooms.querySelector('[data-habitat-camera-mark]'), null);
+  voice.inVoice = voice.isScreenSharing = true;
+  rooms.syncVoiceMarks();
+  layout.stop();
+  assert.equal(list.querySelector('[data-habitat-limit]'), null);
+  assert.equal(self.querySelector('[data-habitat-self-live]'), null);
+  assert.equal(guest.querySelector('[data-habitat-camera-mark]'), null);
+  assert.equal(live.hasAttribute('data-habitat-live'), false);
 });

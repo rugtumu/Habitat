@@ -1,6 +1,12 @@
 {
-  "_comment_habitat": "Habitat fork: layout labels use the member's chosen language.",
+  "_comment_habitat": "Habitat fork: layout and call controls use the member's chosen language.",
   "habitat": {
+    "cameraOn": "摄像头已开启",
+    "watchStream": "观看直播",
+    "liveStream": "直播中",
+    "showParticipants": "显示参与者",
+    "stageFullscreen": "全屏",
+    "exitStageFullscreen": "退出全屏",
     "create": "创建",
     "joinCode": "使用代码加入",
     "join": "加入",

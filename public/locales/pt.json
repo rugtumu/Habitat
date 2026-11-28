@@ -1,6 +1,12 @@
 {
-  "_comment_habitat": "Habitat fork: layout labels use the member's chosen language.",
+  "_comment_habitat": "Habitat fork: layout and call controls use the member's chosen language.",
   "habitat": {
+    "cameraOn": "Câmera ligada",
+    "watchStream": "Assistir à transmissão",
+    "liveStream": "AO VIVO",
+    "showParticipants": "Mostrar participantes",
+    "stageFullscreen": "Tela cheia",
+    "exitStageFullscreen": "Sair da tela cheia",
     "create": "Criar",
     "joinCode": "Entrar com um código",
     "join": "Entrar",

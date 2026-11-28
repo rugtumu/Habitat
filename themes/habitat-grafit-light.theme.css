@@ -20,6 +20,7 @@
   --bg-card:       #ffffff;
 
   --hb-rail:       #e0e5e4;
+  --hb-stage-surface: var(--bg-tertiary);
   --hb-menu-fill: var(--accent);
   --hb-menu-danger: var(--danger);
   --hb-rail-mark-edge: var(--text-muted);
@@ -43,7 +44,6 @@
   --hb-elev-popover: 0 0 0 .0625rem var(--hb-shadow-line), 0 .5rem 1.5rem var(--hb-shadow-ink);
   --hb-elev-dialog: 0 0 0 .0625rem var(--hb-shadow-line), 0 1.5rem 4rem var(--hb-shadow-ink);
   --hb-ring-hairline: inset 0 0 0 .0625rem color-mix(in srgb, var(--text-primary) 10%, transparent);
-  --hb-ring-speaking: inset 0 0 0 .125rem var(--led-on), 0 0 0 .25rem color-mix(in srgb, var(--led-on) 25%, transparent);
 
   --accent:        #146a55;
   --accent-hover:  #0f5645;

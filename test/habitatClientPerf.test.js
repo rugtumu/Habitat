@@ -80,6 +80,25 @@ test('late members repair mentions in live history and preserve intervening arri
   assert.equal(rows[0].firstChild, only, 'a page without mentions is never replayed');
 });
 
+test('a viewed Habitat room receives its roster with the native voice panel hidden', () => {
+  const doc = makeDocument();
+  doc.documentElement = doc.createElement('html');
+  const app = client(['socket-channels'], doc, { localStorage: { getItem: () => 'true' } });
+  const events = new Map();
+  const drawn = [];
+  Object.assign(app, {
+    currentChannel: 'room', socket: { on: (name, fn) => events.set(name, fn) }, voiceCounts: {}, voiceChannelUsers: {},
+    _renderVoiceUsers: (users, code) => drawn.push([users.length, code]), _updateChannelVoiceIndicators() {}
+  });
+  app._listenPresenceAndVoice();
+  const reply = channelCode => events.get('voice-users-update')({ channelCode, users: [{ id: 2, username: 'A' }] });
+  reply('room');
+  doc.documentElement.setAttribute('data-habitat-layout', 'compact');
+  reply('elsewhere');
+  reply('room');
+  assert.deepEqual(drawn, [[1, 'room']]);
+});
+
 test('voice snapshots retain decorated rows, listeners and focus until their output changes', () => {
   const doc = makeDocument();
   function markupHost(selector) {
@@ -118,6 +137,11 @@ test('voice snapshots retain decorated rows, listeners and focus until their out
     _labelChannelRow() {}, _safeColor: () => '', _birthdayMarkHtml: () => '', _memberById: () => null,
     _getNickname: (_, n) => n, _escapeHtml: s => s });
   const render = () => { app._renderVoiceUsers(users, 'room'); app._updateChannelVoiceIndicators(); };
+  const directory = doc.createElement('div');
+  directory.id = 'habitat-voice-rooms';
+  let roomUpdates = 0;
+  directory.syncVoiceMarks = () => { roomUpdates++; };
+  doc.body.append(directory);
   render();
   const old = [stage, sidebar].map(h => h.children[1]);
   for (const row of old) {
@@ -130,6 +154,7 @@ test('voice snapshots retain decorated rows, listeners and focus until their out
   talking.set('self', true);
   talking.set(7, true);
   render();
+  assert.equal(roomUpdates, 2, 'the layout receives camera and capacity updates even when the sidebar keeps its rows');
   assert.equal(sidebar.hidden, true);
   assert.equal(room.getAttribute('aria-expanded'), 'false');
   for (const [i, host] of [stage, sidebar].entries()) {

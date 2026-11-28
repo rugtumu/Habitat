@@ -1,6 +1,12 @@
 {
-  "_comment_habitat": "Habitat fork: layout labels use the member's chosen language.",
+  "_comment_habitat": "Habitat fork: layout and call controls use the member's chosen language.",
   "habitat": {
+    "cameraOn": "دوربین روشن",
+    "watchStream": "مشاهده استریم",
+    "liveStream": "زنده",
+    "showParticipants": "نمایش شرکت‌کنندگان",
+    "stageFullscreen": "تمام‌صفحه",
+    "exitStageFullscreen": "خروج از تمام‌صفحه",
     "create": "ایجاد",
     "joinCode": "پیوستن با کد",
     "join": "پیوستن",

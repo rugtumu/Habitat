@@ -1278,6 +1278,14 @@ test('the last stream shown cannot be unticked', () => {
   assert.equal(cameraTile.querySelector('video').srcObject, cameraStream);
 });
 
+test('only the local camera is mirrored on the ordinary call tiles', () => {
+  for (const localCamera of [true, false]) {
+    const { cameraTile, shareTile } = renderBothMediaTiles({ localCamera });
+    assert.equal(cameraTile.querySelector('video').style.transform || '', localCamera ? 'scaleX(-1)' : '');
+    assert.equal(shareTile.querySelector('video').style.transform || '', '');
+  }
+});
+
 test('a mirrored local camera stays mirrored in its grid cell', () => {
   const { document, cameraTile, shareTile } = renderBothMediaTiles({ localCamera: true });
   enterFullscreen(document, shareTile);

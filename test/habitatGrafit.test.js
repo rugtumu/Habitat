@@ -101,8 +101,8 @@ test('the stage consumes root tokens regardless of stylesheet order, including t
   const root = rule(theme, ':root');
   const stage = rule(layout, '[data-habitat-call-stage]');
   for (const [token, fallback, grafit] of [
-    ['--hb-stage-gap', '.5rem', '.625rem'], ['--hb-stage-pad', '.75rem', '.875rem'],
-    ['--hb-stage-surface', 'var(--bg-tertiary)', 'radial-gradient('],
+    ['--hb-stage-gap', '.5rem', '.5rem'], ['--hb-stage-pad', '.75rem', '1rem'],
+    ['--hb-stage-surface', 'var(--bg-tertiary)', 'var(--hb-media-surface)'],
   ]) {
     assert.ok(defaults.includes(token + ': ' + fallback));
     assert.ok(root.includes(token + ': ' + grafit));

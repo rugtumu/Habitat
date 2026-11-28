@@ -796,6 +796,8 @@ _updateChannelVoiceIndicators() {
       }
     }
   });
+  // Habitat fork: room capacity and camera state can change while Haven keeps the existing participant rows.
+  document.getElementById('habitat-voice-rooms')?.syncVoiceMarks?.();
 },
 
 };
