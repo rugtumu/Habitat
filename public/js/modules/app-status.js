@@ -103,7 +103,10 @@ _setupStatusPicker() {
       } else {
         this.socket.emit('set-status', { status, statusText });
       }
+      // Habitat fork: the choice had focus; hiding it would drop focus to the page.
+      const hadFocus = picker.contains(document.activeElement);
       picker.style.display = 'none';
+      if (hadFocus) document.getElementById('user-status-btn')?.focus({ preventScroll: true });
     });
   });
 

@@ -197,3 +197,16 @@ test('server settings keeps its saved changes action prominent and native sound 
   assert.match(assign, /customGroup.label = t\('modals.sound_manager.group_custom'\)/);
   assert.doesNotMatch(assign, /Group.label = ['`][🔊🎙🎵]/u);
 });
+
+test('the status and role buttons have a zero-specificity reset in core CSS for every theme', () => {
+  const core = read('public/css/style.css');
+  assert.match(core, /:where\(button\.status-option, button\.role-sidebar-item\) \{[^}]*background: transparent;[^}]*appearance: none;/);
+});
+
+test('Escape closes the status picker first and returns focus to its button', () => {
+  const ui = read('public/js/modules/app-ui.js');
+  const leading = ui.slice(ui.indexOf('const leading = ['), ui.indexOf('const trailing = ['));
+  assert.match(leading, /\['#status-picker', el => \{ el\.style\.display = 'none'; document\.getElementById\('user-status-btn'\)\?\.focus/);
+  const status = read('public/js/modules/app-status.js');
+  assert.match(status, /const hadFocus = picker\.contains\(document\.activeElement\);\s*picker\.style\.display = 'none';\s*if \(hadFocus\) document\.getElementById\('user-status-btn'\)/);
+});

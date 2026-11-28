@@ -39,6 +39,13 @@
    files win over earlier ones on equal specificity, as they did when this was
    one file, so keep the order and add new rules to the file for their area. */
 
+/* Habitat fork: the status choices and the classic role list became buttons
+   for the keyboard. Without a theme's reset they took the browser's grey
+   button face; at zero specificity this leaves each theme's own rules in charge. */
+:where(button.status-option, button.role-sidebar-item) {
+  width: 100%; margin: 0; border: 0; background: transparent; color: inherit;
+  font: inherit; text-align: start; -webkit-appearance: none; appearance: none;
+}
 /* Habitat fork: status text and thread recovery must work with the built-in theme. */
 .surface-state { grid-column: 1 / -1; margin: 0; padding: 1rem; text-align: center; color: var(--text-muted); overflow-wrap: anywhere; }
 .thread-status, .thread-status > span { display: none; }

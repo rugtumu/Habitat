@@ -287,6 +287,9 @@ _bindEscapeShortcuts() {
     ['#image-lightbox', () => this._closeLightbox()],
     ['#user-context-menu', closeMenu],
     ['.profile-popup', () => this._closeProfilePopup()],
+    // Habitat fork: the status picker takes focus when it opens, so Escape
+    // closes it and returns to its button instead of the surface behind it.
+    ['#status-picker', el => { el.style.display = 'none'; document.getElementById('user-status-btn')?.focus({ preventScroll: true }); }],
   ];
   const trailing = [
     ['.channel-ctx-menu', closeMenu],
