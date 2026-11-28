@@ -741,6 +741,60 @@ html[data-haven-theme-api="1"] ::selection {
 [data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-voice-tools] label > span,
 [data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-move-member] { grid-column: 1 / -1; }
 
+/* ── Profile card, second pass ───────────────────
+   Five buttons shared one row, so "Message" was cut to fit and "Mute" hung
+   out of its box at larger text sizes. The card now reads top to bottom the
+   way people know it: who, what they are here, then what you can do. The
+   main action has a row to itself; the rest are equal quiet marks under it. */
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-divider { display: none; }
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-section-label { margin-block: 1rem .25rem; }
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-roles { gap: .25rem; }
+/* A role is a neutral chip with its colour in the dot: a role's own colour
+   on a tint of itself (green on green) could not be read. */
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-role {
+  gap: .5rem; padding: .125rem .5rem; border: 0; background: var(--bg-tertiary);
+  font-size: var(--hb-text-xs); font-weight: 500; -webkit-text-fill-color: var(--text-primary);
+}
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme):not(.profile-popup-hover) .profile-popup-actions {
+  display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: 1rem;
+}
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn.profile-dm-btn { flex: 1 0 100%; }
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn:not(.profile-dm-btn),
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn:not(.profile-dm-btn):has(> .haven-glyph) {
+  flex: 1 1 0; width: auto; min-width: 2.5rem; padding: 0; border: 0; color: var(--text-secondary); background: var(--bg-tertiary);
+}
+/* Haven forces this one border with !important, so it takes the same to match its neighbours. */
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn.profile-gear-btn { border: 0 !important; }
+/* On your own card the main action is Edit Profile, with its words; Notes
+   to self steps back to the quiet style. */
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) #profile-popup-edit-btn {
+  flex: 1 0 100%; padding: 0 .75rem; color: var(--accent-text); background: var(--accent); font-size: var(--hb-text-sm);
+}
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) #profile-popup-edit-btn:hover { background: var(--accent-hover); }
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) #profile-popup-edit-btn > .haven-glyph { font-size: inherit; }
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-actions:has(> #profile-popup-edit-btn) > .profile-dm-btn {
+  color: var(--text-primary); background: var(--bg-tertiary);
+}
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn:not(.profile-dm-btn):hover {
+  color: var(--text-primary); background: var(--bg-hover);
+}
+/* Call is drawn like its neighbours instead of left as a telephone emoji,
+   and More is three dots, not a second settings gear. */
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-action="call"] { font-size: 0; }
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-action="call"]::before {
+  content: ''; width: 1.125rem; height: 1.125rem; background: currentColor;
+  mask: var(--hb-icon-call) center / contain no-repeat;
+}
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-gear-btn > .haven-glyph::before { --hb-icon: var(--hb-icon-more); }
+/* In a call: one inset block. The slider takes the row, Mute keeps its word
+   at any text size. */
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-voice-tools] {
+  margin-block: 1rem 0; padding: .75rem; border: 0; border-radius: var(--radius); background: var(--bg-tertiary);
+}
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-voice-tools] button {
+  width: auto; min-width: 0; min-height: 2rem; padding: 0 .75rem; font-size: var(--hb-text-sm); white-space: nowrap;
+}
+
 /* ── Voice ───────────────────────────────────────
    The bar that says you are in a call reads the way people expect: signal
    bars and "Voice Connected" in the connected colour, the channel under it,
@@ -2754,6 +2808,7 @@ html[data-haven-theme-api="1"] [data-haven-region="composer"] > textarea:focus-v
   --hb-icon-bell-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5L19 18H5zM10.2 20.2a2 2 0 0 0 3.6 0M4.5 4.5l15 15'/%3E%3C/svg%3E");
   --hb-icon-bot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8h14v11H5zM12 8V4M10.5 3.5h3M8 12v1M16 12v1M10 16h4M3 11v5M21 11v5'/%3E%3C/svg%3E");
   --hb-icon-box: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'/%3E%3C/svg%3E");
+  --hb-icon-call: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 3.5h3l1.5 4-2 1.5c1 2.5 3 4.5 5.5 5.5l1.5-2 4 1.5v3c0 1-1 2-2 2C10.5 19 5 13.5 4.5 5.5c0-1 1-2 2-2z'/%3E%3C/svg%3E");
   --hb-icon-camera: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 7h8l3 3v7h-11zM14.5 10.5l6-3v9l-6-3'/%3E%3C/svg%3E");
   --hb-icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   --hb-icon-check-circle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM8 12.3l2.8 2.8L16 9.5'/%3E%3C/svg%3E");

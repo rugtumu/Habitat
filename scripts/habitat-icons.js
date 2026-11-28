@@ -51,6 +51,7 @@ const ICONS = {
   headphones: 'M4.5 14v-2a7.5 7.5 0 0 1 15 0v2M4.5 14h3v5.5h-3zM16.5 14h3v5.5h-3z',
   screen: 'M3.5 5h17v11h-17zM9 20h6M12 16v4',
   camera: CAMERA,
+  call: 'M6.5 3.5h3l1.5 4-2 1.5c1 2.5 3 4.5 5.5 5.5l1.5-2 4 1.5v3c0 1-1 2-2 2C10.5 19 5 13.5 4.5 5.5c0-1 1-2 2-2z',
   hangup: 'M3.5 14.5c0-2 3.5-4.5 8.5-4.5s8.5 2.5 8.5 4.5v1.2l-4 .8-.9-2.6c-1.2-.4-2.4-.5-3.6-.5s-2.4.1-3.6.5l-.9 2.6-4-.8z',
   gear: [
     'M12 6.4a5.6 5.6 0 1 0 0 11.2 5.6 5.6 0 0 0 0-11.2zM12 9.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z',
@@ -205,7 +206,7 @@ function encode(markup) {
 }
 
 // Voice status and settings categories also use these masks without the Glyphs plugin.
-const EXTRA = ['signal', 'access', 'puzzle', 'bot'];
+const EXTRA = ['signal', 'access', 'puzzle', 'bot', 'call'];
 
 function svg(name) {
   const spec = ICONS[name];

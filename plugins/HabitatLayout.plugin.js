@@ -1432,7 +1432,9 @@ class HabitatLayout {
     };
     if (!app.user.isGuest && (app.user.isAdmin || app._hasPerm?.('use_voice'))) {
       let expiry;
-      add('call', window.t('calls.start'), '📞', async event => {
+      // Haven's label starts with a telephone emoji, which the tooltip and a
+      // screen reader would both repeat.
+      add('call', window.t('calls.start').replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ''), '📞', async event => {
         if (!app.socket.connected) return app._showToast(window.t('voice.disconnected'), 'error');
         // One tap on a small square must not ring someone, or drop the call
         // the member is already in: ask first.

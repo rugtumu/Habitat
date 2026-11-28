@@ -62,3 +62,20 @@ test('the sound tile hide mark is drawn, and native controls take the accent', (
   assert.match(theme, /\.sb-hide-btn::before \{[^}]*mask: var\(--hb-icon-eye-off\)/);
   assert.match(theme, /input\[type="checkbox"\], input\[type="radio"\], input\[type="range"\], progress\) \{ accent-color: var\(--accent\); \}/);
 });
+
+test('the profile card gives the main action its own row and keeps every label inside its box', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  assert.match(theme, /\.profile-popup-actions \{\s*display: flex; flex-wrap: wrap; gap: \.5rem;/);
+  assert.match(theme, /\.profile-popup-action-btn\.profile-dm-btn \{ flex: 1 0 100%; \}/);
+  assert.match(theme, /#profile-popup-edit-btn \{\s*flex: 1 0 100%;[^}]*font-size: var\(--hb-text-sm\);/);
+  assert.match(theme, /\[data-habitat-voice-tools\] button \{\s*width: auto; min-width: 0;[^}]*white-space: nowrap;/);
+  // A role chip is neutral with its colour in the dot, so a green role is not green on green.
+  assert.match(theme, /\.profile-popup-role \{\s*gap: \.5rem;[^}]*background: var\(--bg-tertiary\);[^}]*-webkit-text-fill-color: var\(--text-primary\);/);
+  assert.match(theme, /\[data-habitat-profile-action="call"\]::before \{[^}]*mask: var\(--hb-icon-call\)/);
+  assert.match(theme, /--hb-icon-call: url\(/);
+});
+
+test('the Call tooltip does not repeat the telephone emoji', () => {
+  const plugin = read('plugins/HabitatLayout.plugin.js');
+  assert.match(plugin, /add\('call', window\.t\('calls\.start'\)\.replace\(\/\^\\p\{Extended_Pictographic\}\\uFE0F\?\\s\*\/u, ''\)/);
+});
