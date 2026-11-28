@@ -4109,7 +4109,7 @@ html[data-haven-density="spacious"] #thread-panel { --thread-gap: 1rem; --thread
   [data-haven-page="auth"] .auth-container { width: 100%; box-sizing: border-box; padding: .75rem; }
   [data-haven-page="auth"] .auth-form input { width: 100%; }
 }
-.modal-overlay > .modal:not(.modal-settings, .modal-activities, .modal-wizard, .media-gallery-modal, .has-profile-theme) {
+.modal-overlay > .modal:not(.modal-settings, .modal-wizard, .media-gallery-modal, .has-profile-theme) {
   --dialog-inset: 1.5rem;
   --dialog-end: var(--dialog-inset);
   padding: 1.5rem; border-radius: var(--hb-radius-lg); box-shadow: var(--hb-elev-dialog);
@@ -4130,7 +4130,7 @@ html[data-haven-density="spacious"] #thread-panel { --thread-gap: 1rem; --thread
   color: var(--text-secondary); font-size: var(--hb-text-md); font-weight: 400;
 }
 .modal-overlay > .modal > h3,
-.modal-overlay :is(.modal-header, .activities-header, .media-gallery-header, .wizard-header, .tsm-header,
+.modal-overlay :is(.modal-header, .media-gallery-header, .wizard-header, .tsm-header,
     .aml-ch-picker-header, .sd-header) :is(h2, h3, h4),
 .modal-overlay > .modal:not(.modal-settings) > div > h3:first-child {
   color: var(--text-primary); font-size: var(--hb-text-lg); font-weight: 700; line-height: 1.35;
@@ -4156,8 +4156,8 @@ html[data-haven-density="spacious"] #thread-panel { --thread-gap: 1rem; --thread
 .modal-overlay > .modal > .modal-controls button { margin: 0; }
 .modal-overlay > .modal > .modal-controls button:is(:hover, :focus-visible) { background: var(--bg-hover); color: var(--text-primary); }
 .modal-overlay > .modal > .modal-controls { top: .5rem; right: .5rem; }
-.modal-overlay :is(.modal-header, .activities-header) .modal-expand-btn-inline { margin-inline-start: auto; }
-.modal-overlay :is(.modal-header, .activities-header) .modal-expand-btn-inline + button { margin-inline-start: 0; }
+.modal-overlay .modal-header .modal-expand-btn-inline { margin-inline-start: auto; }
+.modal-overlay .modal-header .modal-expand-btn-inline + button { margin-inline-start: 0; }
 .modal-overlay > .modal > .modal-expand-btn-inline:has(+ .sd-close) { position: absolute; top: .5rem; right: 2.75rem; }
 .modal-overlay > .modal :is(#hidden-channels-close-btn, #sub-panel-close-btn) { min-width: 2rem; min-height: 2rem; }
 .modal-prompt .modal-input { width: 100%; }
@@ -4322,9 +4322,9 @@ html[data-haven-theme-api="1"] .rac-perm-item.disabled input:disabled { opacity:
 }
 #theme-popup .tp-section-toggle[aria-expanded="false"] .tp-chevron,
 #rename-modal #animate-learn-more-toggle[aria-expanded="false"] #animate-learn-more-arrow { rotate: -90deg; }
-#theme-popup .effect-selector { display: flex; flex-wrap: wrap; gap: .25rem; }
-#theme-popup .effect-btn { width: 2rem; height: 2rem; }
-#theme-popup .effect-btn.active { background: var(--bg-active); color: var(--accent); }
+#visual-effects .effect-selector { gap: .25rem; }
+#visual-effects .effect-btn { width: 2rem; height: 2rem; }
+#visual-effects .effect-btn.active { background: var(--bg-active); color: var(--accent); }
 
 #all-members-modal :is(.aml-member-row, .aml-actions, .aml-member-meta), #bans-modal :is(.ban-item, .ban-actions),
 .bulk-cleanup-overlay :is(label, .modal-actions > div, #bc-preview > div) { flex-wrap: wrap; gap: .5rem; }

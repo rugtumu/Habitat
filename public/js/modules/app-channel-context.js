@@ -362,8 +362,11 @@ _updateChannelFunctionsPanel(ch) {
   // Read-only toggle
   const isReadOnly = ch.read_only === 1;
   this._setCfnBadge('read-only', isReadOnly, t(isReadOnly ? 'channel_functions.on' : 'channel_functions.off'));
-  const isForum = ch.is_forum === 1;
-  this._setCfnBadge('forum', isForum, t(isForum ? 'channel_functions.on' : 'channel_functions.off'));
+  const isForum = !!ch.is_forum;
+  // Habitat fork: existing forums keep their controls, while other channels cannot enter forum mode.
+  const forumRow = document.querySelector('.cfn-row[data-fn="forum"]');
+  if (forumRow) forumRow.style.display = isForum ? '' : 'none';
+  if (isForum) this._setCfnBadge('forum', true, t('channel_functions.on'));
   const isPrivate = !!ch.is_private;
   {
     const _cfnPanel = document.getElementById('channel-functions-panel'); const nsfwRow = _cfnPanel?.querySelector('.cfn-row[data-fn="nsfw"] .cfn-badge');
@@ -394,7 +397,7 @@ _updateChannelFunctionsPanel(ch) {
   this._setCfnBadge('role-gate', gateBadge.on, gateBadge.text);
   // Saving a template writes a server setting, so only manage_server holders see the row.
   const tplRow = document.querySelector('.cfn-row[data-fn="save-template"]');
-  if (tplRow) tplRow.style.display = (!ch.is_dm && this._canSaveChannelTemplates()) ? '' : 'none';
+  if (tplRow) tplRow.style.display = (!ch.is_dm && !isForum && this._canSaveChannelTemplates()) ? '' : 'none';
   const interval = ch.slow_mode_interval || 0;
   this._setCfnBadge('slow-mode', interval > 0, interval > 0 ? `${interval}s` : t('channel_functions.off'));
   // (#5467) Cleanup protection and welcome messages are still admin-only on

@@ -1,6 +1,8 @@
 {
   "_comment_habitat": "Habitat fork: 布局和通话控件使用成员所选的语言。",
   "habitat": {
+    "noForumImport": "导入时无法创建论坛频道。",
+    "visualEffects": "视觉效果",
     "cameraOn": "摄像头已开启",
     "watchStream": "观看直播",
     "liveStream": "直播中",
@@ -3992,7 +3994,7 @@
       "browse_link": "浏览",
       "connect_hint": "将 Discord 服务器的历史直接拉入 Haven。",
       "ferry_title": "🛶 使用你的 Ferry 机器人（推荐）",
-      "ferry_desc": "你的 Ferry 机器人会为你读取历史。无需粘贴，且符合 Discord 规则。它能导入在 Discord 上可见的每个频道。",
+      "ferry_desc": "你的 Ferry 机器人会为你读取历史。无需粘贴，且符合 Discord 规则。",
       "ferry_btn": "使用我的 Ferry 机器人",
       "ferry_missing": "本服务器尚未设置 Ferry。大约需要两分钟，且只需设置一次。",
       "ferry_setup_link": "设置 Ferry",

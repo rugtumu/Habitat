@@ -20,6 +20,7 @@ JavaScript with no build step). Upstream moves fast, so the fork stays small.
 The channel header omits the Android and desktop app download buttons. The
 welcome queue skips the Android promotion because its modal is absent from
 the page. Habitat omits the desktop promotion from the page and welcome queue.
+Only admins see the header update pill, and members choose Visual effects in Settings > Interface & accessibility.
 
 ## Where things are
 
@@ -45,7 +46,7 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - The main conversation and composer share a density-dependent text column. The thread feed and reply field share a narrower column in docked and floating views. The Settings sample follows Cozy’s avatar and gap. Keep date labels inside messages so pagination still counts the original rows.
 - At the start of loaded history, the title and hint scroll with the first message as list pseudo-elements. The empty introduction is a sibling and can show a DM partner’s face. The default composer’s Add menu starts with Upload. The typing row reserves 24px under the field plus the device safe area. The opening unread banner overlays the top of the message list. Its button dismisses the count for the open conversation.
 - Channel, DM, member and message lists use one roving row stop. Preserve channel codes, user IDs and message IDs on redraw. The focused row’s own buttons stay reachable with Tab.
-- Member rows open profiles. Group online members by the highest visible role supplied for this channel, then show Online and Offline. Sort names alphabetically within each group and count only search matches. A member who chose Invisible sees their own row under Offline. Birthday marks appear beside member names and on profiles. Scores stay on profiles. On touch the profile carries the DM and moderation actions. Another member’s default card can show a personal note saved in this browser.
+- Member rows open profiles. Group online members by the highest visible role supplied for this channel, then show Online and Offline. Sort names alphabetically within each group and count only search matches. A member who chose Invisible sees their own row under Offline. Birthday marks appear beside member names and on profiles. On touch the profile carries the DM and moderation actions. Another member’s default card can show a personal note saved in this browser.
 - The default message toolbar shows React, Reply, Edit on your own messages, and More. Quote is under More. Personal orders fill available slots.
 - List placeholders use `.surface-state` on the status line. Keep interactive lists outside live regions. A read that waits for a server reply needs a deadline and a Retry action in its own panel.
 - Popovers use the Grafit surface, edge, shadow and directional entrance tokens. Keep tooltip timing and title ownership in Haven’s tooltip module, and context-menu navigation in the shared keyboard handler.
@@ -61,7 +62,7 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   are their choice: surface rules must stand aside for them. On phones the default banner ends at the opaque header.
 - The layout only moves whole `data-haven-region` elements and a few named
   buttons, records where each came from, and must restore the page exactly.
-  Nothing may be hidden unless it stays reachable somewhere else.
+  Keep anything hidden by the layout reachable elsewhere. The owner removed games, scores and forum creation from the interface, and existing forums still support reading and posting.
 - It has two shapes: `desktop` (901px and wider) and `compact` (below).
   At 769–900px the rail and navigation stay on screen and Members opens in a
   drawer. At 768px and below navigation also becomes a drawer. Check 375px,

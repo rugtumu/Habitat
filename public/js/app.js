@@ -152,7 +152,6 @@ class HavenApp {
     this.editingMsgId = null;      // message currently being edited
     this.serverSettings = {};      // server-wide settings
     this.adminActionTarget = null; // { userId, username, action } for modal
-    this.highScores = {};          // { flappy: [{user_id, username, score}] }
     this.userStatus = 'online';    // current user's status
     this.userStatusText = '';      // custom status text
     this.idleTimer = null;         // auto-away timer
@@ -535,9 +534,8 @@ class HavenApp {
     this._setupHeldUploadNotes();
     this._setupSettingsPages();
 
-    // Habitat fork: the connect handler already requests channels and settings on the first connection.
+    // Habitat fork: the connect handler already requests channels and settings. Only member preferences are needed here.
     this.socket.emit('get-preferences');
-    this.socket.emit('get-high-scores', { game: 'flappy' });
 
     // ── Auto-start performance diagnostics after startup settles ──
     setTimeout(() => this._startPerfDiagnostics(), 30000);

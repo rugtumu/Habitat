@@ -148,7 +148,7 @@ test('the channel title, topic and reading buttons share a single row at the req
 
 test('the Grafit padding rule respects modal bodies with their own full-bleed headers', () => {
   const rule = rules.find(([selector, body]) => selector.startsWith('.modal-overlay > .modal:not(') && body.includes('padding: 1.5rem'));
-  for (const name of ['modal-settings', 'modal-activities', 'modal-wizard', 'media-gallery-modal']) {
+  for (const name of ['modal-settings', 'modal-wizard', 'media-gallery-modal']) {
     assert.ok(rule[0].includes('.' + name), name);
   }
 });

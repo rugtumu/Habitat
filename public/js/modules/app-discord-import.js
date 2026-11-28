@@ -405,6 +405,14 @@ async _importPickGuild(guild) {
   const serversStep = document.getElementById('import-connect-step-servers');
   const channelsStep = document.getElementById('import-connect-step-channels');
   const fetchStatus = document.getElementById('import-fetch-status');
+  // Habitat fork: selection controls become available once this server has importable channels.
+  const cList = document.getElementById('import-connect-channel-list');
+  const toggleAll = document.getElementById('import-connect-toggle-all');
+  const fetchBtn = document.getElementById('import-fetch-btn');
+  this._connectGuild = guild;
+  cList.innerHTML = '';
+  toggleAll.hidden = true;
+  fetchBtn.disabled = true;
 
   document.getElementById('import-connect-guild-name').textContent = guild.name;
   serversStep.style.display = 'none';
@@ -420,14 +428,15 @@ async _importPickGuild(guild) {
       body: JSON.stringify({ ...this._importAuth, guildId: guild.id })
     });
     const data = await res.json();
+    // Habitat fork: going Back and picking another guild can leave an earlier read in flight.
+    if (this._connectGuild !== guild) return;
     if (!res.ok) throw new Error(data.error || t('settings.admin.import_load_channels_failed'));
-
-    const cList = document.getElementById('import-connect-channel-list');
     cList.innerHTML = '';
+
     let lastCategory = null;
 
     // Type icons for visual distinction
-    const typeIcons = { text: '#', announcement: '📢', forum: '💬', media: '🖼️', thread: '🧵' };
+    const typeIcons = { text: '#', announcement: '📢', thread: '🧵' };
     // A channel the Ferry bot can't read (a private channel its role was never
     // added to) is greyed out and can't be ticked, with what to do about it.
     let hiddenCount = 0;
@@ -443,7 +452,9 @@ async _importPickGuild(guild) {
     };
 
     // Render channels grouped by category
-    data.channels.forEach(ch => {
+    // Habitat fork: Discord forum and media containers both create forums. Their posts can still import as threads.
+    const channels = data.channels.filter(ch => ch.type !== 'forum' && ch.type !== 'media');
+    channels.forEach(ch => {
       if (ch.category && ch.category !== lastCategory) {
         const catDiv = document.createElement('div');
         catDiv.className = 'import-channel-category';
@@ -506,7 +517,7 @@ async _importPickGuild(guild) {
 
     // Render orphan threads (parent not in the list)
     if (data.threads) {
-      const renderedParents = new Set(data.channels.map(c => c.id));
+      const renderedParents = new Set(channels.map(c => c.id));
       const orphans = data.threads.filter(t => !renderedParents.has(t.parentId));
       if (orphans.length > 0) {
         const catDiv = document.createElement('div');
@@ -537,13 +548,19 @@ async _importPickGuild(guild) {
       }
     }
 
-    this._connectGuild = guild;
-    if (hiddenCount) {
+    const count = cList.querySelectorAll('.import-channel-row').length;
+    fetchBtn.disabled = count === hiddenCount;
+    toggleAll.hidden = fetchBtn.disabled;
+    toggleAll.textContent = t('settings.admin.deselect_all');
+    if (!count) {
+      fetchStatus.textContent = t(data.channels.length ? 'habitat.noForumImport' : 'modals.bot_mgmt.no_channels');
+    } else if (hiddenCount) {
       fetchStatus.textContent = '🔒 ' + t(hiddenCount === 1 ? 'modals.discord_import.channels_hidden_one' : 'modals.discord_import.channels_hidden_other', { count: hiddenCount });
     } else {
       fetchStatus.style.display = 'none';
     }
   } catch (err) {
+    if (this._connectGuild !== guild) return;
     fetchStatus.textContent = '❌ ' + err.message;
     fetchStatus.style.color = '#ed4245';
   }
@@ -569,8 +586,7 @@ async _importConnectFetch() {
       name: row.dataset.channelName,
       topic: row.dataset.channelTopic,
       category: row.dataset.channelCategory,
-      // A thread lands in its parent channel, and a forum's posts become
-      // topics, when the parent comes along too (#5772).
+      // A thread lands in its parent channel when the parent comes along too (#5772).
       kind: row.dataset.kind || 'text',
       parentId: row.dataset.parentId || undefined,
       tags,

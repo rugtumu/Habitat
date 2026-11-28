@@ -109,16 +109,6 @@ _renderOnlineUsers(users) {
   });
 },
 
-// Habitat fork: a score belongs on the profile and follows the existing visibility choices.
-_profileScoreBadge(profile) {
-  const own = profile.id === this.user?.id;
-  if (localStorage.getItem(own ? 'haven_hide_own_score' : 'haven_hide_other_scores') === 'true') return '';
-  const score = Math.max(Number(this._memberById?.(profile.id)?.highScore || 0),
-    Number(this.highScores?.flappy?.find(entry => entry.user_id === profile.id)?.score || 0));
-  return Number.isFinite(score) && score > 0
-    ? `<span class="user-score-badge" title="${t('users.flappy_score_title', { score })}">🚢${score}</span>` : '';
-},
-
 _renderUserItem(u) {
   const onlineClass = u.online === false ? ' offline' : '';
   // Status dot color
@@ -574,13 +564,11 @@ _handleConnectRedirect() {
 },
 
 // ── Rich presence rendering ───────────────────────────
-// The server has already applied the user's privacy preferences before this
-// object leaves it, so anything present here is meant to be visible. These
-// helpers only decide *how much* to show, never *whether*.
 
 /** Icon + verb for an activity slot. */
 _activityMeta(act) {
-  if (!act) return null;
+  // Habitat fork: older clients can still broadcast a game from the retired launcher.
+  if (!act || act.source === 'haven-game') return null;
   const isGame = act.type === 'playing';
   return {
     icon: isGame ? '🎮' : '🎵',
@@ -705,8 +693,7 @@ _startActivityProgress(root) {
  */
 _sidebarActivityHtml(activity) {
   if (!activity) return '';
-  const act = activity.playing || activity.listening;
-  const meta = this._activityMeta(act);
+  const meta = this._activityMeta(activity.playing) || this._activityMeta(activity.listening);
   if (!meta) return '';
   const full = `${meta.verb} ${meta.label}`;
   return `<span class="user-activity" title="${this._escapeHtml(full)}">${meta.icon} ${this._escapeHtml(meta.label)}</span>`;
@@ -878,8 +865,7 @@ _showProfilePopup(profile) {
     ? `<button class="profile-popup-action-btn profile-edit-btn" id="profile-popup-edit-btn">✏️ ${t('users.edit_profile')}</button><button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}" title="${t('users.notes_to_self')}">📝 ${t('users.notes_to_self')}</button>`
     : `<button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}">💬 ${t('users.message_btn')}</button>${gearBtnHtml}`;
 
-  // Habitat fork: show the permitted score with the member's other profile details.
-  const scoreBadge = this._profileScoreBadge(profile);
+  // Habitat fork: member cards show account badges and omit game scores.
   const popup = document.createElement('div');
   popup.id = 'profile-popup';
   // Habitat fork: the default avatar follows the account across views and renames.
@@ -905,7 +891,6 @@ _showProfilePopup(profile) {
       <div class="profile-popup-divider"></div>
       <div id="profile-popup-activity-slot">${this._profileActivityHtml(profile.activity)}</div>
       ${rolesHtml ? `<div class="profile-popup-section-label">${t('users.profile_roles_label')}</div><div class="profile-popup-roles">${rolesHtml}</div>` : ''}
-      ${scoreBadge}
       ${this._badgeRowHtml(profile)}
       ${joinDate ? `<div class="profile-popup-section-label">${t('users.member_since_label')}</div><div class="profile-popup-join-date">${joinDate}${birthdayHtml}</div>` : ''}
       <div class="profile-popup-actions">${actionsHtml}</div>

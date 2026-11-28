@@ -514,10 +514,7 @@ _applyServerSettings() {
     // The backup list is admin only; asking for it as anyone else only logs a 403.
     if (this.user?.isAdmin && typeof this._refreshAutoBackupList === 'function') this._refreshAutoBackupList();
 
-    const updateBannerAdminOnly = document.getElementById('update-banner-admin-only');
-    if (updateBannerAdminOnly) {
-      updateBannerAdminOnly.checked = this.serverSettings.update_banner_admin_only === 'true';
-    }
+    // Habitat fork: early access is the only release preference in the client.
     const updateEarly = document.getElementById('update-channel-early');
     if (updateEarly) updateEarly.checked = this.serverSettings.update_channel_early === 'true';
     const allowSelfPurge = document.getElementById('allow-self-purge');
@@ -709,9 +706,6 @@ _applyServerSettings() {
 
   // Always update visual branding regardless of modal state
   this._applyServerBranding();
-
-  // Re-evaluate update banner visibility whenever settings change
-  this._applyUpdateBanner();
 
   // Re-render channels in case sort mode changed
   if (!localStorage.getItem('haven_server_sort_mode')) this._renderChannels();
@@ -945,7 +939,6 @@ _snapshotAdminSettings() {
     auto_away_visible_minutes: this.serverSettings.auto_away_visible_minutes || '5',
     auto_away_hidden_minutes: this.serverSettings.auto_away_hidden_minutes || '2',
     auto_away_enabled: this.serverSettings.auto_away_enabled || 'true',
-    update_banner_admin_only: this.serverSettings.update_banner_admin_only || 'false',
     update_channel_early: this.serverSettings.update_channel_early || 'false',
     allow_self_purge: this.serverSettings.allow_self_purge || 'false',
     hide_disabled_channel_badges: this.serverSettings.hide_disabled_channel_badges || 'true',
@@ -1196,11 +1189,6 @@ _saveAdminSettings() {
     changed = true;
   }
 
-  const updateBannerAdminOnly = document.getElementById('update-banner-admin-only')?.checked ? 'true' : 'false';
-  if (updateBannerAdminOnly !== (snap.update_banner_admin_only || 'false')) {
-    this.socket.emit('update-server-setting', { key: 'update_banner_admin_only', value: updateBannerAdminOnly });
-    changed = true;
-  }
   const updateEarly = document.getElementById('update-channel-early')?.checked ? 'true' : 'false';
   if (updateEarly !== (snap.update_channel_early || 'false')) {
     this.socket.emit('update-server-setting', { key: 'update_channel_early', value: updateEarly });
@@ -1412,8 +1400,6 @@ _cancelAdminSettings() {
     if (sdd) sdd.value = snap.session_duration_days ?? '0';
     const mmc = document.getElementById('max-message-chars');
     if (mmc) mmc.value = snap.max_message_chars || '2000';
-    const uba = document.getElementById('update-banner-admin-only');
-    if (uba) uba.checked = snap.update_banner_admin_only === 'true';
     const uce = document.getElementById('update-channel-early');
     if (uce) uce.checked = snap.update_channel_early === 'true';
     const asp = document.getElementById('allow-self-purge');

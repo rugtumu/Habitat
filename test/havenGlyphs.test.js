@@ -70,9 +70,8 @@ test('Haven Glyphs scopes hosts and protects user content', () => {
     '.music-pip-label-icon', '.music-pip-vol-icon', '.viewer-eye',
     '.organize-tag-icon', '.thread-mention-badge', '.import-channel-type-icon',
     '.connectivity-test-icon', '.wizard-check', '.file-type-icon',
-    '#section-score-badges > .settings-hint', '#section-content-privacy > .settings-hint', '.role-tpl-emoji',
-    '.connection-icon', '.stream-size-label',
-    '[data-i18n-title="modals.game_overlay.volume_label"]'
+    '#section-content-privacy > .settings-hint', '.role-tpl-emoji',
+    '.connection-icon', '.stream-size-label'
   ];
   const protectedContent = [
     '.message-content', '.reaction', '.emoji-only-msg', '.soundboard-btn',
@@ -80,6 +79,7 @@ test('Haven Glyphs scopes hosts and protects user content', () => {
   ];
 
   for (const selector of expectedHosts) assert.match(HavenGlyphs.ICON_EXPLICIT_SELECTOR, literalPattern(selector));
+  assert.doesNotMatch(HavenGlyphs.ICON_EXPLICIT_SELECTOR, /section-score-badges|modals\.game_overlay/);
   for (const selector of protectedContent) assert.match(HavenGlyphs.ICON_EXCLUSION_SELECTOR, literalPattern(selector));
 
   assert.doesNotMatch(HavenGlyphs.ICON_EXCLUSION_SELECTOR, /data-haven-region="message-list"/);

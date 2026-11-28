@@ -41,9 +41,9 @@ _bindChannelForms() {
       const temporary = document.getElementById('new-channel-temporary')?.checked || false;
       const duration = parseInt(document.getElementById('new-channel-duration')?.value, 10) || 24;
       const addAllMembers = document.getElementById('new-channel-add-all')?.checked || false;
-      const isForum = document.getElementById('new-channel-forum')?.checked || false;
       if (name) {
-        this.socket.emit('create-channel', { name, isPrivate, temporary, duration, addAllMembers, isForum, ...this._channelTemplateExtras() });
+        // Habitat fork: the shared create form only offers ordinary channels and voice rooms.
+        this.socket.emit('create-channel', { name, isPrivate, temporary, duration, addAllMembers, ...this._channelTemplateExtras() });
         // Habitat fork: keep the dialog's template and settings until the server answers.
         if (inDialog(nameInput)) return;
         this._resetChannelTemplate();
@@ -275,9 +275,9 @@ _bindChannelMenu() {
       const newVal = ch && ch.read_only ? 0 : 1;
       optimistic({ read_only: newVal });
       this.socket.emit('toggle-channel-permission', { code, permission: 'read_only' });
-    } else if (fn === 'forum') {
-      const newVal = ch && ch.is_forum ? 0 : 1;
-      optimistic({ is_forum: newVal });
+    } else if (fn === 'forum' && ch?.is_forum) {
+      // Habitat fork: an existing forum can leave forum mode.
+      optimistic({ is_forum: 0 });
       this.socket.emit('toggle-channel-permission', { code, permission: 'forum' });
       // The ordering rule just changed under the open channel; reload it so
       // the topics re-sort now instead of on the next visit.

@@ -68,29 +68,18 @@ async _checkForUpdates() {
   setTimeout(() => this._checkForUpdates(), 30 * 60 * 1000);
 },
 
-/**
- * Show or hide the update banner based on cached update info and the
- * update_banner_admin_only server setting.
- */
 _applyUpdateBanner() {
   const banner = document.getElementById('update-banner');
   if (!banner) return;
-  // No update pending: hide it. This used to return early and leave whatever
-  // was on screen, which is how a stale banner survived once the server had
-  // caught up.
-  if (!this._pendingUpdate) { banner.style.display = 'none'; return; }
-
-  const adminOnly = this.serverSettings?.update_banner_admin_only === 'true';
-  const canSee = !adminOnly || this.user?.isAdmin;
-
-  if (canSee) {
-    banner.style.display = 'inline-flex';
-    banner.querySelector('.update-text').textContent = this._pendingUpdate.text;
-    banner.title = this._pendingUpdate.title;
-    banner.href = this._pendingUpdate.href;
-  } else {
+  // Habitat fork: wait for the server to confirm admin status before showing a release.
+  if (!this._sessionIsAdmin || !this._pendingUpdate) {
     banner.style.display = 'none';
+    return;
   }
+  banner.querySelector('.update-text').textContent = this._pendingUpdate.text;
+  banner.title = this._pendingUpdate.title;
+  banner.href = this._pendingUpdate.href;
+  banner.style.display = 'inline-flex';
 },
 
 /**

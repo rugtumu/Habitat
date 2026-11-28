@@ -115,7 +115,7 @@ test('the Call tooltip does not repeat the telephone emoji', () => {
 
 test('your own invisible row is grouped where everyone else sees it', () => {
   const users = read('public/js/modules/app-users.js');
-  const render = users.slice(users.indexOf('_renderOnlineUsers(users) {'), users.indexOf('_profileScoreBadge(profile) {'));
+  const render = users.slice(users.indexOf('_renderOnlineUsers(users) {'), users.indexOf('_renderUserItem(u) {'));
   assert.match(render, /users = users\.map\(u => \(u\.status === 'invisible' && u\.online !== false \? \{ \.\.\.u, online: false \} : u\)\);/);
   // The cached roster keeps the server's entry; only the drawing changes.
   assert.ok(render.indexOf('this._lastOnlineUsers = users;') < render.indexOf('users = users.map('));

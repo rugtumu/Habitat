@@ -1,7 +1,7 @@
 // Everything else the server pushes: reactions, threads, forums, scheduled
 // messages, polls, music, streams, DMs, channel code changes, webhooks,
 // status and profiles, edits, deletes and pins, the gallery, moderation,
-// server settings, preferences, rich presence, search and high scores.
+// server settings, preferences, rich presence and search.
 
 export default {
 
@@ -1041,17 +1041,11 @@ _listenAdminAndPrefs() {
       // No theme pass to carry them, so the restored effects apply here.
       applyEffects(_getStoredEffectMode());
     }
-    // Sync hide-own-score toggle to the server's stored value so reopening
-    // settings on a fresh device shows the correct state.
+    // Habitat fork: restore the member’s content filter on each device.
     if (prefs.hide_nsfw != null) {
       try { localStorage.setItem('haven_hide_nsfw', prefs.hide_nsfw); } catch { /* storage blocked (private mode): nothing is remembered, nothing else breaks */ }
       const nsfwToggle = document.getElementById('hide-nsfw-channels');
       if (nsfwToggle) nsfwToggle.checked = prefs.hide_nsfw === 'true';
-    }
-    if (prefs.hide_score_badge != null) {
-      try { localStorage.setItem('haven_hide_own_score', prefs.hide_score_badge); } catch { /* storage blocked (private mode): nothing is remembered, nothing else breaks */ }
-      const ownToggle = document.getElementById('hide-own-score');
-      if (ownToggle) ownToggle.checked = prefs.hide_score_badge === 'true';
     }
     // Activity toggles live entirely server-side (other clients must honour
     // them), so the UI can only be correct once prefs land.
@@ -1166,23 +1160,6 @@ _listenAdminAndPrefs() {
   // the input gate matches what the server can actually match. (phase 2)
   this.socket.on('search-config', (d) => {
     this._searchMinChars = (d && d.minChars) || 2;
-  });
-
-  // ── High Scores ──────────────────────────────────
-  this.socket.on('high-scores', (data) => {
-    this.highScores[data.game] = data.leaderboard;
-    // Re-render online users to update score badges
-    if (this._lastOnlineUsers) {
-      this._renderOnlineUsers(this._lastOnlineUsers);
-    }
-    // Relay to game window or iframe if open
-    try { if (this._gameWindow && !this._gameWindow.closed) this._gameWindow.postMessage({ type: 'leaderboard-data', leaderboard: data.leaderboard }, window.location.origin); } catch { /* game window closed or navigated away mid-send */ }
-    try { if (this._gameIframe) this._gameIframe.contentWindow?.postMessage({ type: 'leaderboard-data', leaderboard: data.leaderboard }, window.location.origin); } catch { /* game frame closed or navigated away mid-send */ }
-  });
-
-  this.socket.on('new-high-score', (data) => {
-    const gameName = this._gamesRegistry?.find(g => g.id === data.game)?.name || data.game;
-    this._showToast(`🏆 ${t('toasts.record_set', { user: this._getNickname(data.user_id, data.username), game: gameName, score: data.score })}`, 'success');
   });
 
   // ── Voice roster watchdog ───────────────────────────────────────────

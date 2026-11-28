@@ -57,6 +57,116 @@ function load(doc, files, globals = {}) {
   return app;
 }
 
+test('channel creation omits Forum and keeps saved non-forum presets addressable', async () => {
+  for (const file of ['public/app.html', 'public/theme-preview.html']) {
+    assert.doesNotMatch(read(file), /id="new-channel-forum"|value="b:forum"|data-i18n="app.sidebar.forum_channel"/);
+  }
+  const doc = page();
+  doc.body.innerHTML = '<select id="new-channel-template"></select>';
+  const app = load(doc, ['role-tools']);
+  const savedForum = { name: 'Old forum', fields: { isForum: true } };
+  app.serverSettings = { channel_templates: JSON.stringify([savedForum, { name: 'Quiet', fields: { slowMode: 60 } }]) };
+  app._renderChannelTemplates();
+  const picker = doc.getElementById('new-channel-template');
+  assert.ok(picker.options.some(option => option.value === 'b:voice_room'));
+  assert.ok(picker.options.some(option => option.value === 's:1' && option.textContent.includes('Quiet')));
+  assert.ok(picker.options.every(option => !option.textContent.toLowerCase().includes('forum')));
+  app._showConfirmModal = async () => true;
+  app.socket = new EventEmitter();
+  await app._deleteChannelTemplate('s:1');
+  assert.deepEqual(JSON.parse(app.serverSettings.channel_templates), [savedForum]);
+});
+
+test('Channel Functions only offers the forum switch on an existing forum', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="channel-functions-panel"><div class="cfn-row" data-fn="forum"><span class="cfn-badge"></span></div>'
+    + '<div class="cfn-row" data-fn="forum-tags"></div><div class="cfn-row" data-fn="save-template"></div></div>';
+  const app = load(doc, ['channel-context', 'role-tools']);
+  app.user = { isAdmin: true };
+  for (const isForum of [0, 1, 0]) {
+    app._updateChannelFunctionsPanel({ code: 'room', is_forum: isForum });
+    assert.equal(doc.querySelector('[data-fn="forum"]').style.display, isForum ? '' : 'none');
+    assert.equal(doc.querySelector('[data-fn="forum-tags"]').style.display, isForum ? '' : 'none');
+    assert.equal(doc.querySelector('[data-fn="save-template"]').style.display, isForum ? 'none' : '');
+  }
+});
+
+test('Server Templates block new forums and conversions, allow existing forums, and recheck before applying', async () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="template-preview"></div><button id="template-apply-btn"></button><input id="template-file" type="file">'
+    + '<select id="template-mode"><option value="merge">Merge</option><option value="replace">Replace</option></select>'
+    + '<input id="template-opt-posts"><input id="template-opt-webhooks"><input id="template-opt-join">';
+  let created = [], updated = [], applied = 0;
+  const fetch = async url => {
+    const data = url.endsWith('/upload') ? { id: 'file' } : { created: { channels: created }, updated: { channels: updated } };
+    if (url.endsWith('/apply')) applied++;
+    return { ok: true, json: async () => data };
+  };
+  const app = load(doc, ['templates'], { FormData, fetch, localStorage: { getItem: () => '' } });
+  app.channels = [{ id: 1, name: 'Group' }, { id: 2, name: 'Ideas', parent_channel_id: 1, is_forum: 1 }, { id: 3, name: 'Ideas' }];
+  app._templateReportHtml = () => '<div>Preview</div>';
+  app._showConfirmModal = async () => true;
+  app._showToast = () => {};
+  app._setupServerTemplates();
+  const button = doc.getElementById('template-apply-btn');
+  const mode = doc.getElementById('template-mode');
+  const upload = channels => doc.getElementById('template-file').listeners.change[0]({
+    target: { files: [new File([JSON.stringify({ channels })], 'server.json')] },
+  });
+  const confirm = () => button.listeners.click[0]();
+  created = ['Ideas'];
+  await upload([{ ref: 'ideas', name: '  Ideas  ', forum: true }]);
+  assert.ok(button.disabled);
+  assert.ok(doc.getElementById('template-preview').textContent.includes(t('habitat.noForumImport')));
+  await confirm();
+  assert.equal(applied, 0);
+  created = [];
+  await mode.listeners.change[0](); // Merge leaves the existing text channel alone.
+  assert.equal(button.disabled, false);
+  mode.value = 'replace';
+  updated = ['Ideas'];
+  await mode.listeners.change[0]();
+  assert.ok(button.disabled);
+  await upload([{ ref: 'group', name: 'Group' }, { ref: 'ideas', parent: 'group', name: 'Ideas', forum: true }]);
+  assert.equal(button.disabled, false);
+  created = ['Ideas']; // The existing forum disappeared after the preview.
+  updated = [];
+  await confirm();
+  assert.equal(applied, 0);
+  assert.ok(button.disabled);
+  await upload([{ ref: 'ideas', name: 'Ideas' }]);
+  await confirm();
+  assert.equal(applied, 1);
+});
+
+test('an existing forum renders its topics and a member can open one and submit a new post', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="messages"></div>';
+  const messages = doc.getElementById('messages');
+  messages.style.removeProperty = key => delete messages.style[key];
+  const app = load(doc, ['forum', 'messages', 'drafts']);
+  Object.assign(app, {
+    channels: [{ code: 'ideas', is_forum: 1 }], currentChannel: 'ideas', user: { id: 2 },
+    socket: new EventEmitter(), _isImageUrl: () => false, _maskSpoilers: text => text,
+    _fmtDateTime: date => date.toISOString(), _openThread(id) { this.opened = id; },
+  });
+  app._renderMessages([{ id: 8, user_id: 1, username: 'Dana', created_at: new Date().toISOString(), title: 'A question', content: 'Any ideas?' }]);
+  const card = messages.querySelector('.forum-topic');
+  assert.equal(card.querySelector('.forum-topic-title').textContent, 'A question');
+  assert.equal(card.querySelector('.forum-topic-snippet').textContent, 'Any ideas?');
+  card.click();
+  assert.equal(app.opened, 8);
+  doc.getElementById('forum-new-post').click();
+  doc.getElementById('forum-post-title').value = 'A suggestion';
+  doc.getElementById('forum-post-body').value = 'Try this.';
+  let post;
+  app.socket.once('send-message', payload => { post = payload; });
+  doc.getElementById('forum-post-go').click();
+  assert.equal(post.code, 'ideas');
+  assert.equal(post.title, 'A suggestion');
+  assert.equal(post.content, 'Try this.');
+});
+
 test('the attachment preview names the queued picture and keeps spoiler and removal on the original file', () => {
   const doc = page();
   doc.body.innerHTML = '<div id="image-queue-bar"></div>';
@@ -1212,19 +1322,32 @@ test('a profile keeps its coordinates after presence replaces its anchor', () =>
   assert.equal(fresh.style.transform, '');
 });
 
-test('the member row marks birthdays only on the day and keeps scores on the profile', () => {
+test('the member row marks birthdays only on the day and omits game scores', () => {
   const doc = page();
   const app = load(doc, ['users', 'birthdays'], { localStorage: { getItem: () => null } });
   Object.assign(app, { user: { id: 1 }, _nicknames: {}, serverSettings: {}, _hasPerm: () => false,
     _canModerate: () => false, _sidebarActivityHtml: () => '', _pfpBorderMarker: () => '', _getUserColor: () => '',
-    _getNickname: (id, name) => name, _nowZonedParts: () => ({ year: 2026, monthIndex: 10, day: 28 }),
-    _profileScoreBadge: () => assert.fail('score lookup in a member row') });
+    _getNickname: (id, name) => name, _nowZonedParts: () => ({ year: 2026, monthIndex: 10, day: 28 }) });
   for (const [birthday, count] of [['11-28', 1], ['11-29', 0], [null, 0]]) {
     doc.body.innerHTML = app._renderUserItem({ id: 2, username: 'Kim', highScore: 42, birthday });
     assert.equal(doc.querySelectorAll('.birthday-mark').length, count);
     assert.equal(doc.querySelector('.user-item-name').textContent, 'Kim');
     assert.equal(doc.querySelector('.user-score-badge'), null);
   }
+});
+
+test('a member profile shows assigned badges even when the server also supplies a game score', () => {
+  const doc = page();
+  const app = load(doc, ['users', 'utilities', 'birthdays', 'badges'], { clearInterval });
+  const member = { id: 2, username: 'Kim', displayName: 'Kim', highScore: 4321,
+    badges: [{ id: 7, kind: 'manual', name: 'Founder', icon: '★' }] };
+  Object.assign(app, { user: { id: 1 }, _nicknames: {}, _canModerate: () => false, _hasPerm: () => false,
+    _memberById: () => member, _pfpBorderMarker: () => '', _applyProfileTheme() {} });
+  app._showProfilePopup(member);
+  const card = doc.getElementById('profile-popup');
+  assert.equal(card.querySelector('.profile-badge').getAttribute('aria-label'), 'Founder');
+  assert.equal(card.querySelector('.user-score-badge'), null);
+  assert.doesNotMatch(card.textContent, /4321|🚢/);
 });
 
 test('the roster groups visible channel roles by level and counts only matching members', () => {

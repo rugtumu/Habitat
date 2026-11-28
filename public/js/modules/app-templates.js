@@ -13,14 +13,25 @@ export default {
       return data;
     };
     let pending = null;
+    // Habitat fork: only the latest preview can enable Apply for its selected file and mode.
+    let revision = 0;
     const show = (html) => { box.style.display = html ? '' : 'none'; box.innerHTML = html; };
     const plan = async () => {
+      const check = ++revision;
       applyBtn.disabled = true;
       try {
         const report = await call('/api/admin/template/plan', { id: pending.id, ...opts() });
-        show(this._templateReportHtml(pending, report));
+        if (check !== revision) return false;
+        const blocked = this._templateForumChanges(pending.forums, report);
+        const preview = this._templateReportHtml(pending, report);
+        if (blocked.length) {
+          show(preview + this._templateErrorHtml({ message: t('habitat.noForumImport'), details: blocked }));
+          return false;
+        }
+        show(preview);
         applyBtn.disabled = false;
-      } catch (err) { show(this._templateErrorHtml(err)); }
+        return true;
+      } catch (err) { if (check === revision) show(this._templateErrorHtml(err)); return false; }
     };
     $('template-export-btn')?.addEventListener('click', async () => {
       try {
@@ -37,6 +48,7 @@ export default {
     });
     $('template-file')?.addEventListener('change', async (e) => {
       const file = e.target.files && e.target.files[0];
+      const selection = ++revision;
       pending = null;
       applyBtn.disabled = true;
       if (!file) return show('');
@@ -45,25 +57,50 @@ export default {
       try {
         const fd = new FormData();
         fd.append('template', file);
-        pending = await call('/api/admin/template/upload', fd);
+        const entry = await call('/api/admin/template/upload', fd);
+        if (selection !== revision) return;
+        // Habitat fork: the validated upload supplies the names and parent references omitted from the dry run.
+        const channels = JSON.parse(await file.text()).channels || [];
+        if (selection !== revision) return;
+        const names = new Map(channels.map(ch => [ch.ref, ch.name.trim()]));
+        entry.forums = channels.filter(ch => ch.forum).map(ch => ({ name: names.get(ch.ref), parent: names.get(ch.parent) }));
+        pending = entry;
         await plan();
-      } catch (err) { show(this._templateErrorHtml(err)); }
+      } catch (err) { if (selection === revision) show(this._templateErrorHtml(err)); }
     });
     ['template-mode', 'template-opt-posts', 'template-opt-webhooks', 'template-opt-join'].forEach((id) => $(id)?.addEventListener('change', () => pending && plan()));
     applyBtn.addEventListener('click', async () => {
-      if (!pending || !(await this._showConfirmModal(tk('title'), tk('confirm')))) return;
+      const selection = revision;
+      if (!pending || applyBtn.disabled || !(await this._showConfirmModal(tk('title'), tk('confirm'))) || selection !== revision) return;
+      // Habitat fork: another admin may have removed the destination since the preview.
+      if (pending.forums.length && !await plan()) return;
       applyBtn.disabled = true;
+      const entry = pending;
       try {
-        const report = await call('/api/admin/template/apply', { id: pending.id, ...opts() });
-        show(this._templateReportHtml(pending, report));
+        const report = await call('/api/admin/template/apply', { id: entry.id, ...opts() });
         this._showToast(tk('applied'), 'success');
+        // Habitat fork: keep a new file's preview if an earlier import finishes after it was selected.
+        if (pending !== entry) return;
+        show(this._templateReportHtml(entry, report));
         pending = null;
         $('template-file').value = '';
       } catch (err) {
-        show(this._templateErrorHtml(err));
+        if (pending === entry) show(this._templateErrorHtml(err));
         this._showToast(`${tk('apply_failed')}: ${err.message}`, 'error');
       }
     });
+  },
+  _templateForumChanges(forums, report) {
+    // Habitat fork: Merge leaves matched channels alone. Replace may only write forum mode to an existing forum.
+    const rooms = (this.channels || []).filter(ch => !ch.is_dm);
+    return forums.filter(({ name, parent }) => {
+      if (report.created.channels.includes(name)) return true;
+      if (!report.updated.channels.includes(name)) return false;
+      const parents = parent && rooms.filter(ch => !ch.parent_channel_id && ch.name.toLowerCase() === parent.toLowerCase());
+      const matches = rooms.filter(ch => ch.name.toLowerCase() === name.toLowerCase()
+        && (parents ? parents.some(p => p.id === ch.parent_channel_id) : !ch.parent_channel_id));
+      return !matches.length || matches.some(ch => !ch.is_forum);
+    }).map(ch => ch.parent ? ch.parent + ' / ' + ch.name : ch.name);
   },
   _templateErrorHtml(err) {
     const esc = (s) => this._escapeHtml(String(s));

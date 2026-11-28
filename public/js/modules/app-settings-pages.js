@@ -5,7 +5,8 @@ const SETTINGS_PAGES = {
   user: [
     // The two desktop sections are hidden in a browser and simply do not show.
     ['look', '🎨', 'settings.pages.interface', 'Interface & accessibility', ['section-layout', 'section-toolbar-icons', 'section-banner-display', 'section-role-display', 'section-zoom', 'section-toggle-style', 'section-language', 'section-plugins', 'section-desktop-shortcuts', 'section-desktop-app', 'section-debug']],
-    ['chat', '💬', 'settings.pages.chat', 'Chat & media', ['section-chat-behavior', 'section-image-display', 'section-embed-size', 'section-reaction-size', 'section-content-privacy', 'section-score-badges']],
+    // Habitat fork: content filters remain in Chat & media after retiring score badges.
+    ['chat', '💬', 'settings.pages.chat', 'Chat & media', ['section-chat-behavior', 'section-image-display', 'section-embed-size', 'section-reaction-size', 'section-content-privacy']],
     ['voice', '🎧', 'settings.pages.voice', 'Voice & video', ['section-call-settings']],
     ['alerts', '🔔', 'settings.pages.alerts', 'Notifications', ['section-sounds', 'section-push', 'section-whats-new']],
     ['profile', '👤', 'settings.pages.account', 'Profile & account', ['section-activity', 'section-password', 'section-2fa', 'section-recovery', 'section-sessions', 'section-e2e-passphrase', 'section-delete-account']]

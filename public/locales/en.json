@@ -1,6 +1,8 @@
 {
-  "_comment_habitat": "Habitat fork: layout and call controls use the member's chosen language.",
+  "_comment_habitat": "Habitat fork: layout, call controls, visual effects and import notices use the member's chosen language.",
   "habitat": {
+    "noForumImport": "Imports cannot create forum channels.",
+    "visualEffects": "Visual effects",
     "cameraOn": "Camera on",
     "watchStream": "Watch stream",
     "liveStream": "LIVE",
@@ -4267,7 +4269,7 @@
       "browse_link": "browse",
       "connect_hint": "Pull a Discord server's history straight into Haven.",
       "ferry_title": "🛶 Use your Ferry bot (recommended)",
-      "ferry_desc": "Your Ferry bot reads the history for you. Nothing to paste, and it's within Discord's rules. It can import every channel it can see on Discord.",
+      "ferry_desc": "Your Ferry bot reads the history for you. Nothing to paste, and it's within Discord's rules.",
       "ferry_btn": "Use my Ferry bot",
       "ferry_missing": "Ferry isn't set up on this server yet. It takes about two minutes, and you only do it once.",
       "ferry_setup_link": "Set up Ferry",

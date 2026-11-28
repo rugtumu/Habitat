@@ -209,6 +209,9 @@ _listenSession() {
   // Authoritative user info pushed by server on every connect
   this.socket.on('session-info', (data) => {
     this.user = { ...this.user, ...data };
+    // Habitat fork: an admin transfer also sends session-info to both open clients.
+    this._sessionIsAdmin = data.isAdmin === true;
+    this._applyUpdateBanner();
     this.user.roles = data.roles || [];
     this.user.effectiveLevel = data.effectiveLevel || 0;
     this.user.permissions = data.permissions || [];
@@ -754,6 +757,9 @@ _listenSession() {
   });
 
   this.socket.on('disconnect', () => {
+    // Habitat fork: ownership can change while this client is offline.
+    this._sessionIsAdmin = false;
+    this._applyUpdateBanner();
     syncSend();
     this._setLed('connection-led', 'danger pulse');
     this._setLed('status-server-led', 'danger pulse');

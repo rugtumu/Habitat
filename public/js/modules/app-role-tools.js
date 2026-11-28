@@ -159,7 +159,6 @@ export default {
       // Habitat fork: use the existing channel functions for a permanent voice room.
       { key: 'voice_room', emoji: '🔊', fields: { textEnabled: false, mediaEnabled: false } },
       { key: 'announcements', emoji: '📢', fields: { readOnly: true, announcement: true, addAllMembers: true } },
-      { key: 'forum', emoji: '🗂️', fields: { isForum: true } },
       { key: 'team', emoji: '🔒', fields: { isPrivate: true } },
       { key: 'event', emoji: '🎉', fields: { temporary: true, duration: 24, addAllMembers: true } },
       { key: 'slow', emoji: '🐢', fields: { slowMode: 30 } },
@@ -175,10 +174,11 @@ export default {
   },
 
   _channelTemplateList() {
+    // Habitat fork: keep the original indices so deleting a visible preset preserves saved forum presets.
     return [
       ...this._builtinChannelTemplates().map(tp => ({ id: 'b:' + tp.key, label: `${tp.emoji} ${t(`app.sidebar.templates.${tp.key}`)}`, fields: tp.fields, saved: false })),
       ...this._savedChannelTemplates().map((tp, i) => ({ id: 's:' + i, label: `💾 ${tp.name}`, fields: tp.fields, saved: true })),
-    ];
+    ].filter(tp => !tp.fields.isForum);
   },
 
   _renderChannelTemplates() {
@@ -203,7 +203,6 @@ export default {
     const set = (i, v) => { const el = document.getElementById(i); if (el) el.checked = !!v; };
     set('new-channel-private', f.isPrivate);
     set('new-channel-temporary', f.temporary);
-    set('new-channel-forum', f.isForum);
     set('new-channel-add-all', f.addAllMembers && !f.isPrivate);
     this._fillChannelMoreOptions(f);
     const dur = document.getElementById('new-channel-duration');
@@ -262,12 +261,13 @@ export default {
 
   async _saveChannelAsTemplate(code) {
     const ch = this.channels.find(c => c.code === code);
-    if (!ch) return;
+    // Habitat fork: a forum cannot supply a preset for a new channel.
+    if (!ch || ch.is_forum) return;
     const name = await this._showPromptModal(t('channel_functions.save_template'), t('channel_functions.save_template_prompt'), ch.name.slice(0, 30));
     if (!name || !name.trim()) return;
     const clean = name.trim().slice(0, 30);
     const fields = {
-      isPrivate: !!ch.is_private, isForum: ch.is_forum === 1, readOnly: ch.read_only === 1,
+      isPrivate: !!ch.is_private, readOnly: ch.read_only === 1,
       announcement: ch.notification_type === 'announcement', slowMode: ch.slow_mode_interval || 0,
       textEnabled: ch.text_enabled !== 0, mediaEnabled: ch.media_enabled !== 0, voiceEnabled: ch.voice_enabled !== 0, topic: ch.topic || ''
     };

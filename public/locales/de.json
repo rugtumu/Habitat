@@ -1,6 +1,8 @@
 {
   "_comment_habitat": "Habitat fork: Das Layout und die Anrufsteuerung verwenden die vom Mitglied gewählte Sprache.",
   "habitat": {
+    "noForumImport": "Beim Import können keine Forumkanäle erstellt werden.",
+    "visualEffects": "Visuelle Effekte",
     "cameraOn": "Kamera eingeschaltet",
     "watchStream": "Stream anschauen",
     "liveStream": "LIVE",
@@ -3240,7 +3242,7 @@
       "token_warning": "Dein Token ist wie ein Passwort. Haven verwendet es nur für diesen Import und speichert es nie.",
       "connected_as": "Verbunden als",
       "ferry_title": "🛶 Ferry-Bot verwenden (empfohlen)",
-      "ferry_desc": "Dein Ferry-Bot liest den Nachrichtenverlauf für dich aus. Du musst nichts kopieren und die Nutzung entspricht den Discord-Regeln. Er kann alle Discord-Kanäle importieren, die er sehen kann.",
+      "ferry_desc": "Dein Ferry-Bot liest den Nachrichtenverlauf für dich aus. Du musst nichts kopieren und die Nutzung entspricht den Discord-Regeln.",
       "ferry_btn": "Meinen Ferry-Bot verwenden",
       "ferry_missing": "Ferry ist auf diesem Server noch nicht eingerichtet. Das dauert etwa zwei Minuten und muss nur einmal gemacht werden.",
       "ferry_setup_link": "Ferry einrichten",

@@ -1,6 +1,8 @@
 {
   "_comment_habitat": "Habitat fork: l’interface et les commandes d’appel utilisent la langue choisie par chaque membre.",
   "habitat": {
+    "noForumImport": "L’importation ne permet pas de créer des salons de forum.",
+    "visualEffects": "Effets visuels",
     "cameraOn": "Caméra activée",
     "watchStream": "Regarder le stream",
     "liveStream": "EN DIRECT",
@@ -4034,7 +4036,7 @@
       "browse_link": "parcourir",
       "connect_hint": "Connectez-vous directement à Discord et récupérez vos messages — aucun outil externe requis.",
       "ferry_title": "🛶 Utiliser votre bot Ferry (recommandé)",
-      "ferry_desc": "Votre bot Ferry lit l'historique pour vous. Rien à coller, et c'est conforme aux règles de Discord. Il peut importer tous les salons qu'il voit sur Discord.",
+      "ferry_desc": "Votre bot Ferry lit l'historique pour vous. Rien à coller, et c'est conforme aux règles de Discord.",
       "ferry_btn": "Utiliser mon bot Ferry",
       "ferry_missing": "Ferry n'est pas encore configuré sur ce serveur. Cela prend environ deux minutes, et vous ne le faites qu'une fois.",
       "ferry_setup_link": "Configurer Ferry",

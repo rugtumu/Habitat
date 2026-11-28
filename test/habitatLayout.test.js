@@ -275,7 +275,7 @@ function buildApp({ desktop = true, phone = false, lang = 'en', layoutOn = '1', 
   const create = region(doc, 'create-channel', [el(doc, 'h5'), row('create-section-body', [
     row('new-channel-template-row', [el(doc, 'select', { id: 'new-channel-template' }), button('new-channel-template-del')]),
     row(null, [input('new-channel-name'), button('create-channel-btn')]),
-    switchRow('private'), switchRow('temporary', 'Auto-deletes when empty'), switchRow('forum'), switchRow('add-all'),
+    switchRow('private'), switchRow('temporary', 'Auto-deletes when empty'), switchRow('add-all'),
     el(doc, 'details', { id: 'new-channel-more' }, [
       el(doc, 'summary'), input('new-channel-topic'), switchRow('readonly'),
       el(doc, 'label', { class: 'checkbox-row' }, [el(doc, 'select', { id: 'new-channel-slowmode' }, [el(doc, 'option', { value: '0' })])]),
@@ -294,7 +294,6 @@ function buildApp({ desktop = true, phone = false, lang = 'en', layoutOn = '1', 
     button('add-server-btn', 'Add Server'), button('manage-servers-btn', 'Manage Servers'), button('sync-servers-btn', 'Sync Server List')]);
   const actions = region(doc, 'sidebar-actions', [
     button('theme-popup-toggle', 'Theme'),
-    button('activities-btn', 'Activities'),
     el(doc, 'span'),
     button('voice-mute-btn', 'Mute'),
     button('voice-deafen-btn', 'Deafen')
@@ -441,9 +440,8 @@ test('nothing leaves the sidebar without staying reachable', () => {
 
   const menu = app.header.querySelector('[data-habitat-menu]');
   assert.ok(menu.hidden, 'the menu starts closed');
-  for (const id of ['theme-popup-toggle', 'activities-btn']) {
-    assert.ok(menu.contains(app.doc.getElementById(id)), `${id} is in the server menu`);
-  }
+  assert.ok(menu.contains(app.doc.getElementById('theme-popup-toggle')), 'Themes is in the server menu');
+  assert.equal(menu.querySelector('#activities-btn'), null);
   const accountMenu = app.account.querySelector('[data-habitat-menu="account"]');
   assert.deepEqual(accountMenu.children.map(el => el.id), ['rename-btn', 'logout-btn']);
   assert.ok(app.account.contains(app.doc.getElementById('user-status-btn')));
@@ -846,7 +844,7 @@ test('Create opens first with keyboard tabs, template cards and the original adv
   assert.ok(!options.hidden);
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');
   for (const id of ['new-channel-template', 'new-channel-template-del', 'new-channel-temporary',
-    'new-channel-duration', 'new-channel-forum', 'new-channel-add-all', 'new-channel-topic',
+    'new-channel-duration', 'new-channel-add-all', 'new-channel-topic',
     'new-channel-readonly', 'new-channel-slowmode', 'new-channel-text', 'new-channel-media', 'new-channel-voice']) {
     assert.ok(options.contains(byId(id)), id);
   }
@@ -910,6 +908,7 @@ test('a refused create keeps the settings for retry and only the creator’s mat
   assert.equal(calls.length, 1);
   assert.equal(calls[0].name, 'studio');
   assert.equal(calls[0].textEnabled, false);
+  assert.equal(Object.hasOwn(calls[0], 'isForum'), false);
   const submit = a.create.querySelector('[type="submit"]');
   assert.ok(submit.disabled && !a.dialog.hidden);
   assert.equal(submit.textContent, 'Creating…');

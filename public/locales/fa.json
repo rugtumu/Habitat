@@ -1,6 +1,8 @@
 {
   "_comment_habitat": "Habitat fork: چیدمان و کنترل‌های تماس به زبانی نمایش داده می‌شوند که عضو انتخاب کرده است.",
   "habitat": {
+    "noForumImport": "ایجاد کانال انجمن هنگام وارد کردن امکان‌پذیر نیست.",
+    "visualEffects": "جلوه‌های بصری",
     "cameraOn": "دوربین روشن",
     "watchStream": "مشاهده استریم",
     "liveStream": "زنده",

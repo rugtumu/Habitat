@@ -2,6 +2,8 @@
 
 The web client follows Discord’s server, channel, conversation and member navigation. A separate Messages list shares the same conversation pane. On phones both lists use the existing navigation drawer. Keyboard and touch users can open the same channel actions.
 
+Games, scores and forum creation are absent from the interface, and members can still read and post in existing forums. Only admins see the update pill in the channel header, and the Visual effects picker lives in Settings > Interface & accessibility.
+
 [Discord navigation reference](https://support.discord.com/hc/en-us/articles/360045138571-Beginner-s-Guide-to-Discord)
 
 The rail (#14171a), navigation (#1d2023) and conversation (#24282b) step from dark to light in a neutral graphite. Jade (#64b99f) marks primary actions and the selected server bubble. The selected channel uses the active Grafit surface and primary text. A brighter green (#5fd08f) marks presence and the speaking ring. The sidebar skyline uses a deep jade night palette. A round jade mark introduces each channel. Preserve the server banner and members’ profile colours. Elevation and borders distinguish a menu from its parent surface.

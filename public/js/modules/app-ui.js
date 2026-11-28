@@ -1,7 +1,7 @@
 // Page setup: _setupUI wires every part of the page by calling each area's
 // _bind method in turn. Also here: the header search and pinned-message
 // buttons, the sidebar collapse, the encryption menu, keyboard shortcuts,
-// games, member search, file uploads and resizable sidebars.
+// member search, file uploads and resizable sidebars.
 
 import { keepInColumn } from './keep-in-column.js?v=4.29.18';
 
@@ -553,7 +553,7 @@ _bindAppChrome() {
   // Theme popup toggle
   document.getElementById('theme-popup-toggle')?.addEventListener('click', () => {
     const popup = document.getElementById('theme-popup');
-    // Flex: the themes scroll on their own and the effects stay pinned below.
+    // Habitat fork: the gallery scrolls independently of the custom colour editor.
     popup.style.display = popup.style.display === 'none' ? 'flex' : 'none';
   });
   document.getElementById('theme-popup-close')?.addEventListener('click', () => {
@@ -567,77 +567,18 @@ _bindAppChrome() {
     localStorage.removeItem('haven_token');
     localStorage.removeItem('haven_user');
     localStorage.removeItem('haven_sync_key');
+    // Habitat fork: private notes about other members and the last open
+    // conversation belong to this account; on a shared browser they leave with it.
+    try {
+      const me = this.user?.id;
+      for (const key of Object.keys(localStorage)) {
+        if (me != null && (key.startsWith(`habitat_profile_note_${me}_`) || key === `habitat_last_conversation_${me}`)) localStorage.removeItem(key);
+      }
+    } catch { /* storage blocked: nothing was saved */ }
     window.location.href = '/';
   });
 
-  // ── Games / Activities system ─────────────────────────────
-  // Registry of available games: add new games here
-  this._gamesRegistry = [
-    { id: 'flappy', name: 'Shippy Container', icon: '🚢', path: '/games/flappy.html', description: t('activities_registry.flappy') },
-    { id: 'flight', name: 'Flight', icon: '✈️', path: '/games/flash.html?swf=/games/roms/flight-759879f9.swf&title=Flight', description: t('activities_registry.flight'), type: 'flash' },
-    { id: 'learn-to-fly-3', name: 'Learn to Fly 3', icon: '🐧', path: '/games/flash.html?swf=/games/roms/learn-to-fly-3.swf&title=Learn%20to%20Fly%203', description: t('activities_registry.learn_to_fly'), type: 'flash' },
-    { id: 'bubble-tanks-3', name: 'Bubble Tanks 3', icon: '🫧', path: '/games/flash.html?swf=/games/roms/Bubble%20Tanks%203.swf&title=Bubble%20Tanks%203', description: t('activities_registry.bubble_tanks'), type: 'flash' },
-    { id: 'tanks', name: 'Tanks', icon: '🪖', path: '/games/flash.html?swf=/games/roms/tanks.swf&title=Tanks', description: t('activities_registry.tanks'), type: 'flash' },
-    { id: 'super-smash-flash-2', name: 'Super Smash Flash 2', icon: '⚔️', path: '/games/flash.html?swf=/games/roms/SuperSmash.swf&title=Super%20Smash%20Flash%202', description: t('activities_registry.super_smash'), type: 'flash' },
-    { id: 'io-games', name: '.io Games', icon: '🌐', path: '/games/io-games.html', description: t('activities_registry.io_games'), type: 'browser' },
-  ];
-
-  // Generic postMessage bridge for any game (scores + leaderboard)
-  if (!this._gameScoreListenerAdded) {
-    window.addEventListener('message', (e) => {
-      if (e.origin !== window.location.origin) return;
-      // Handle score submissions: { type: '<gameId>-score', score: N } or { type: 'game-score', game: '<id>', score: N }
-      if (e.data && typeof e.data.score === 'number') {
-        let gameId = null;
-        if (e.data.type === 'game-score' && e.data.game) {
-          gameId = e.data.game;
-        } else if (typeof e.data.type === 'string' && e.data.type.endsWith('-score')) {
-          gameId = e.data.type.replace(/-score$/, '');
-        }
-        if (gameId && /^[a-z0-9_-]{1,32}$/.test(gameId)) {
-          this.socket.emit('submit-high-score', { game: gameId, score: e.data.score });
-        }
-      }
-      // Handle leaderboard requests from game iframes/windows
-      if (e.data && e.data.type === 'get-leaderboard') {
-        const gid = e.data.game || 'flappy';
-        const scores = this.highScores?.[gid] || [];
-        const target = e.source || (this._gameIframe?.contentWindow);
-        try { target?.postMessage({ type: 'leaderboard-data', leaderboard: scores }, e.origin); } catch { /* game frame closed mid-reply */ }
-      }
-    });
-    this._gameScoreListenerAdded = true;
-  }
-
-  // Activities button → open launcher modal
-  document.getElementById('activities-btn')?.addEventListener('click', () => this._openActivitiesModal());
-
-  // Close activities modal
-  document.getElementById('close-activities-btn')?.addEventListener('click', () => this._closeActivitiesModal());
-  document.getElementById('activities-modal')?.addEventListener('click', (e) => {
-    if (e.target.id === 'activities-modal') this._closeActivitiesModal();
-  });
-
-  // Game iframe controls
-  document.getElementById('game-iframe-close')?.addEventListener('click', () => this._closeGameIframe());
-  document.getElementById('game-iframe-popout')?.addEventListener('click', () => this._popoutGame());
-
-  // Game volume slider: forward volume changes into the game iframe
-  const gameVolSlider = document.getElementById('game-volume-slider');
-  const gameVolPct = document.getElementById('game-volume-pct');
-  if (gameVolSlider) {
-    gameVolSlider.addEventListener('input', () => {
-      const val = parseInt(gameVolSlider.value);
-      if (gameVolPct) gameVolPct.textContent = val + '%';
-      // Post volume message into the game iframe
-      try {
-        const iframe = document.getElementById('game-iframe');
-        if (iframe?.contentWindow) {
-          iframe.contentWindow.postMessage({ type: 'set-volume', volume: val / 100 }, window.location.origin);
-        }
-      } catch { /* game frame closed or not loaded yet */ }
-    });
-  }
+  // Habitat fork: this client has no game launcher or game message bridge.
 },
 
 _bindMemberSearch() {

@@ -107,3 +107,39 @@ test('with nothing hidden the status line goes away', async () => {
   await app._importPickGuild({ id: '99', name: 'Guild' });
   assert.equal(els.get('import-fetch-status').style.display, 'none');
 });
+
+test('switching guilds while loading keeps only the current list of import choices', async () => {
+  const { app, els } = load(response);
+  await Promise.all([
+    app._importPickGuild({ id: '99', name: 'First' }),
+    app._importPickGuild({ id: '100', name: 'Second' }),
+  ]);
+  const rows = els.get('import-connect-channel-list').querySelectorAll('.import-channel-row');
+  assert.equal(app._connectGuild.id, '100');
+  assert.deepEqual(rows.map(row => row.dataset.channelId), ['1', '2', '4', '3']);
+});
+
+test('Discord Direct omits forum and media containers while preserving their posts as individual threads', async () => {
+  const channels = [{ id: '10', name: 'ideas', type: 'forum' }, { id: '20', name: 'gallery', type: 'media' }];
+  const threads = channels.map(ch => ({ id: ch.id + '1', parentId: ch.id, name: 'A topic' }));
+  const { app, els, sent } = load({ channels: [...response.channels, ...channels], threads });
+  await app._importPickGuild({ id: '99', name: 'Guild' });
+  const rows = els.get('import-connect-channel-list').querySelectorAll('.import-channel-row');
+  assert.deepEqual(rows.map(r => r.dataset.channelId), ['1', '2', '3', '101', '201']);
+  await app._importConnectFetch();
+  assert.deepEqual(sent.at(-1).body.channels.map(ch => ch.id), ['1', '3', '101', '201']);
+  assert.deepEqual(sent.at(-1).body.channels.filter(ch => ch.kind === 'thread').map(ch => ch.parentId), ['10', '20']);
+
+  const empty = load({ channels, threads: [] });
+  await empty.app._importPickGuild({ id: '99', name: 'Forums' });
+  assert.equal(empty.els.get('import-fetch-status').textContent, t('habitat.noForumImport'));
+  assert.equal(empty.els.get('import-fetch-btn').disabled, true);
+  assert.equal(empty.els.get('import-connect-toggle-all').hidden, true);
+  await empty.app._importConnectFetch();
+  assert.equal(empty.sent.length, 1);
+  channels.splice(0, channels.length, response.channels[0]);
+  await empty.app._importPickGuild({ id: '100', name: 'Chat' });
+  assert.equal(empty.els.get('import-fetch-btn').disabled, false);
+  assert.equal(empty.els.get('import-connect-toggle-all').hidden, false);
+  assert.equal(empty.els.get('import-connect-toggle-all').textContent, t('settings.admin.deselect_all'));
+});

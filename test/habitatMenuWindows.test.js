@@ -183,7 +183,7 @@ test('named controls retain the same drawing after changes to the surrounding ma
   }
   const popup = [...elements(parseHtml(windowMarkup('theme-popup')))];
   const presets = popup.filter(n => n.tag === 'button' && n.attrs['data-theme']);
-  const effects = popup.filter(n => n.tag === 'button' && n.attrs['data-effect']);
+  const effects = [...elements(parseHtml(windowMarkup('effect-selector')))].filter(n => n.tag === 'button');
   const pairs = 'haven=box discord=gamepad matrix=rain tron=signal halo=ring lotr=candle cyberpunk=bolt nord=snow dracula=drop bloodborne=drop darksouls=flame eldenring=ring ice=ice abyss=water minecraft=box ffx=water zelda=shield fallout=radiation scripture=cross chapel=window gospel=sun midnightpurple=star crt=screen win95=window custom=palette rgb=palette daylight=sun cloudy=cloud auto=refresh none=ban matrixbars=bars';
   const catalog = Object.fromEntries(pairs.split(' ').map(pair => pair.split('=')));
   for (const button of [...presets, ...effects]) {
@@ -192,6 +192,29 @@ test('named controls retain the same drawing after changes to the surrounding ma
   }
   assert.equal(presets.length, 28);
   assert.equal(effects.length, 18);
+});
+
+test('the Interface and accessibility page offers one collapsed Visual effects row with the whole picker', () => {
+  const popup = windowMarkup('theme-popup');
+  assert.doesNotMatch(popup, /id="(?:effect-selector|visual-effects)"|data-effect=|app\.theme\.effect_overlay|class="rgb-theme-editor"/);
+  assert.match(moduleText('settings-pages'), /\['look'[^\n]*'section-zoom'/);
+  const accessibility = [...elements(parseHtml(windowMarkup('section-zoom')))];
+  const row = accessibility.find(n => n.attrs.id === 'visual-effects');
+  assert.equal(row?.tag, 'details');
+  assert.equal(row.attrs.open, undefined, 'buttons are only reachable after expanding the row');
+  assert.equal(row.children[0].tag, 'summary');
+  assert.equal(row.children[0].attrs['data-i18n'], 'habitat.visualEffects');
+  assert.equal(row.children[0].children[0].text, 'Visual effects');
+  const contents = [...elements(row.children)];
+  for (const id of ['effect-selector', 'rgb-theme-editor', 'effect-speed-editor', 'sacred-intensity-editor', 'glitch-freq-editor', 'crt-editor']) {
+    assert.equal(contents.filter(n => n.attrs.id === id).length, 1, id);
+    assert.equal(html.split('id="' + id + '"').length, 2, id + ' is unique across the app');
+  }
+  assert.equal(html.split('id="visual-effects"').length, 2, 'one entry');
+  for (const button of contents.filter(n => n.tag === 'button' && n.attrs['data-effect'])) {
+    assert.ok(button.attrs['aria-label']);
+    assert.equal(button.attrs['data-i18n-aria-label'], button.attrs['data-i18n-title']);
+  }
 });
 
 test('server settings keeps its saved changes action prominent and native sound groups keep localized labels', () => {
@@ -228,4 +251,9 @@ test('a hint stays by the pointer on a wide row, and other themes give the membe
   const core = read('public/css/style.css');
   assert.match(core, /:where\(\.user-ctx-submenu\) \{[^}]*background: var\(--bg-secondary, Canvas\);/);
   assert.match(core, /:where\(\.modal\) :where\(p, div\) \{ overflow-wrap: anywhere; \}/);
+});
+
+test('logging out removes this account's private notes and last conversation from the browser', () => {
+  const ui = read('public/js/modules/app-ui.js');
+  assert.match(ui, /key\.startsWith\(`habitat_profile_note_\$\{me\}_`\) \|\| key === `habitat_last_conversation_\$\{me\}`/);
 });

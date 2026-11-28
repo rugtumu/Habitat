@@ -1,6 +1,8 @@
 {
   "_comment_habitat": "Habitat fork: レイアウトと通話の操作項目は、メンバーが選んだ言語で表示します。",
   "habitat": {
+    "noForumImport": "インポートでフォーラムチャンネルを作成することはできません。",
+    "visualEffects": "視覚効果",
     "cameraOn": "カメラオン",
     "watchStream": "配信を視聴",
     "liveStream": "配信中",

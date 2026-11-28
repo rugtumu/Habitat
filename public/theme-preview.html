@@ -131,8 +131,9 @@
               <span class="section-label-text" style="flex:1" data-i18n="app.sidebar.create_channel">Create Channel</span>
             </h5>
             <div class="collapsible-section-body" id="create-section-body">
+              <!-- Habitat fork: the preview shows the same channel choices as the live form. -->
               <div class="input-row select-row" id="new-channel-template-row" style="gap:6px;margin-bottom:4px">
-                <select id="new-channel-template" data-i18n-title="app.sidebar.templates.hint" title="Start from a template: it ticks the boxes and sets topic, read-only, announcement and slow mode for you" style="flex:1;font-size:0.8rem"><option value="b:chat">💬 Chat</option><option value="b:announcements">📢 Announcements</option><option value="b:forum">🗂️ Forum</option><option value="b:team">🔒 Private team</option><option value="b:event">🎉 Event (24h)</option><option value="b:slow">🐢 Slow chat</option><option value="b:text_only">📝 Text only</option></select>
+                <select id="new-channel-template" data-i18n-title="app.sidebar.templates.hint" title="Start from a template: it ticks the boxes and sets topic, read-only, announcement and slow mode for you" style="flex:1;font-size:0.8rem"><option value="b:chat">💬 Chat</option><option value="b:announcements">📢 Announcements</option><option value="b:team">🔒 Private team</option><option value="b:event">🎉 Event (24h)</option><option value="b:slow">🐢 Slow chat</option><option value="b:text_only">📝 Text only</option></select>
                 <button id="new-channel-template-del" class="btn-sm" type="button" data-i18n-title="app.sidebar.templates.delete_title" title="Delete template" style="display:none">🗑</button>
               </div>
               <div class="input-row">
@@ -146,10 +147,6 @@
               <label class="checkbox-row" data-i18n-title="app.sidebar.temporary_hint" title="(auto-delete)" style="margin:2px 0;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.8rem;opacity:0.8">
                 <input type="checkbox" id="new-channel-temporary">
                 <span>⏱️ <span data-i18n="app.sidebar.temporary_channel">Temporary</span></span>
-              </label>
-              <label class="checkbox-row" data-i18n-title="app.sidebar.forum_hint" title="(each message starts a topic)" style="margin:2px 0;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.8rem;opacity:0.8">
-                <input type="checkbox" id="new-channel-forum">
-                <span>🗂️ <span data-i18n="app.sidebar.forum_channel">Forum</span></span>
               </label>
               <label class="checkbox-row" id="new-channel-add-all-row" data-i18n-title="app.sidebar.add_all_hint" title="(everyone joins automatically)" style="margin:2px 0;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.8rem;opacity:0.8">
                 <input type="checkbox" id="new-channel-add-all">
@@ -227,32 +224,8 @@
               <button class="theme-btn" data-theme="daylight" title="Daylight (Light)"><span class="theme-icon">☀️</span></button>
               <button class="theme-btn" data-theme="cloudy" title="Cloudy (Light)"><span class="theme-icon">☁️</span></button>
             </div>
-            <!-- Effect overlay picker (mashup) -->
-            <div class="effect-overlay-section">
-              <div class="theme-popup-title" style="margin-top: 2px;" data-i18n="app.theme.effect_overlay">Effect Overlay</div>
-              <div class="effect-selector" id="effect-selector">
-                <button class="effect-btn active" data-effect="auto" data-i18n-title="app.theme.match_theme" title="Match theme">⟳</button>
-                <button class="effect-btn" data-effect="none" data-i18n-title="app.theme.no_effects" title="No effects">🚫</button>
-                <button class="effect-btn" data-effect="crt" data-i18n-title="app.theme.crt_scanlines" title="CRT Scanlines">📺</button>
-                <button class="effect-btn" data-effect="matrix" data-i18n-title="app.theme.matrix_rain" title="Matrix Rain">Ⅿ</button>
-                <button class="effect-btn" data-effect="matrixbars" data-i18n-title="app.theme.matrix_scan_lines" title="Matrix Scan Lines">▤</button>
-                <button class="effect-btn" data-effect="nord" data-i18n-title="app.theme.snowfall" title="Snowfall">❄</button>
-                <button class="effect-btn" data-effect="darksouls" data-i18n-title="app.theme.campfire" title="Campfire">🔥</button>
-                <button class="effect-btn" data-effect="eldenring" data-i18n-title="app.theme.golden_grace" title="Golden Grace">💍</button>
-                <button class="effect-btn" data-effect="bloodborne" data-i18n-title="app.theme.blood_vignette" title="Blood Vignette">🩸</button>
-                <button class="effect-btn" data-effect="fallout" data-i18n-title="app.theme.phosphor_glow" title="Phosphor Glow">☢️</button>
-                <button class="effect-btn" data-effect="ffx" data-i18n-title="app.theme.water_flow" title="Water Flow">⚔️</button>
-                <button class="effect-btn" data-effect="ice" data-i18n-title="app.theme.frost_shimmer" title="Frost Shimmer">🧊</button>
-                <button class="effect-btn" data-effect="cyberpunk" data-i18n-title="app.theme.glitch" title="Glitch">⚡</button>
-                <button class="effect-btn" data-effect="lotr" data-i18n-title="app.theme.candlelight" title="Candlelight">⚜</button>
-                <button class="effect-btn" data-effect="abyss" data-i18n-title="app.theme.ocean_depth" title="Ocean Depth">🌊</button>
-                <button class="effect-btn" data-effect="scripture" data-i18n-title="app.theme.cross_light" title="Cross Light">✝️</button>
-                <button class="effect-btn" data-effect="chapel" data-i18n-title="app.theme.stained_glass" title="Stained Glass">⛪</button>
-                <button class="effect-btn" data-effect="gospel" data-i18n-title="app.theme.divine_radiance" title="Divine Radiance">🕊️</button>
-              </div>
-            </div>
-            <!-- Custom theme triangle picker -->
-            <div id="custom-theme-editor" style="display:none">
+            <!-- Habitat fork: keep the custom colour editor beside the theme gallery. -->
+            <div class="theme-popup-pinned" id="custom-theme-editor" style="display:none">
               <canvas id="custom-hue-bar" width="206" height="18"></canvas>
               <canvas id="custom-triangle" width="206" height="180"></canvas>
               <label class="toggle-row theme-base-toggle">
@@ -260,60 +233,13 @@
                 <input type="checkbox" data-color-base-toggle>
               </label>
             </div>
-            <!-- RGB theme controls -->
-            <div id="rgb-theme-editor" class="rgb-theme-editor" style="display:none">
-              <label class="toggle-row theme-base-toggle">
-                <span data-i18n="app.theme.light_mode">Light Mode</span>
-                <input type="checkbox" data-color-base-toggle>
-              </label>
-              <label class="rgb-slider-row">
-                <span class="rgb-slider-label" data-i18n="app.theme.speed">Speed</span>
-                <input type="range" id="rgb-speed-slider" min="1" max="100" value="30" class="slider-sm rgb-slider">
-              </label>
-              <label class="rgb-slider-row">
-                <span class="rgb-slider-label" data-i18n="app.theme.vibrancy">Vibrancy</span>
-                <input type="range" id="rgb-vibrancy-slider" min="10" max="100" value="75" class="slider-sm rgb-slider">
-              </label>
-            </div>
-            <!-- Effect speed slider (dynamic-effect themes) -->
-            <div id="effect-speed-editor" class="rgb-theme-editor" style="display:none">
-              <label class="rgb-slider-row">
-                <span class="rgb-slider-label" data-i18n="app.theme.effect_speed">Effect Speed</span>
-                <input type="range" id="effect-speed-slider" min="15" max="200" value="100" class="slider-sm rgb-slider">
-              </label>
-            </div>
-            <!-- Sacred intensity slider (religious themes) -->
-            <div id="sacred-intensity-editor" class="rgb-theme-editor" style="display:none">
-              <label class="rgb-slider-row">
-                <span class="rgb-slider-label" data-i18n="app.theme.sacred_intensity">Sacred Intensity</span>
-                <input type="range" id="sacred-intensity-slider" min="20" max="250" value="100" class="slider-sm rgb-slider">
-              </label>
-            </div>
-            <!-- Glitch frequency slider (cyberpunk) -->
-            <div id="glitch-freq-editor" class="rgb-theme-editor" style="display:none">
-              <label class="rgb-slider-row">
-                <span class="rgb-slider-label" data-i18n="app.theme.glitch_frequency">Glitch Frequency</span>
-                <input type="range" id="glitch-freq-slider" min="5" max="100" value="50" class="slider-sm rgb-slider">
-              </label>
-            </div>
-            <!-- CRT effect sliders (vignette darkness + scanline intensity) -->
-            <div id="crt-editor" class="rgb-theme-editor" style="display:none">
-              <label class="rgb-slider-row">
-                <span class="rgb-slider-label" data-i18n="app.theme.crt_vignette">CRT Vignette</span>
-                <input type="range" id="crt-vignette-slider" min="0" max="100" value="50" class="slider-sm rgb-slider">
-              </label>
-              <label class="rgb-slider-row">
-                <span class="rgb-slider-label" data-i18n="app.theme.crt_scanlines">CRT Scanlines</span>
-                <input type="range" id="crt-scanline-slider" min="0" max="80" value="45" class="slider-sm rgb-slider">
-              </label>
-            </div>
           </div>
 
           <!-- Bottom bar -->
           <div id="voice-bar" class="voice-bar" style="display:none"></div>
           <div class="sidebar-bottom-bar" data-haven-region="sidebar-actions">
+            <!-- Habitat fork: the sidebar actions omit the game launcher. -->
             <button id="theme-popup-toggle" class="sidebar-bottom-btn" data-i18n-title="app.theme.title" title="Theme">🎨</button>
-            <button class="sidebar-bottom-btn" id="activities-btn" data-i18n-title="modals.activities.title" title="Activities">🎮</button>
             <button class="sidebar-bottom-btn" id="sidebar-members-btn" data-i18n-title="modals.all_members.title" title="All Members" style="">👥</button>
             <button id="mobile-settings-btn" class="sidebar-bottom-btn mobile-settings-btn" data-i18n-title="settings.title" title="Settings">⚙️</button>
             <span style="flex:1"></span>
@@ -1308,7 +1234,7 @@ console.log(haven);</code></pre></div></div>
           <div class="settings-nav-group-label" data-i18n="settings.nav.group_appearance">Appearance</div>
           <div class="settings-nav-item active" data-target="section-language">🗣️ <span data-i18n="settings.nav.localization">Localization</span></div>
           <div class="settings-nav-item" data-target="section-layout">📐 <span data-i18n="settings.nav.layout">Layout</span></div>
-          <div class="settings-nav-item" data-target="section-zoom">🔍 <span data-i18n="settings.nav.zoom">Zoom</span></div>
+          <div class="settings-nav-item" data-target="section-zoom">♿ <span data-i18n="settings.nav.accessibility">Accessibility</span></div>
           <div class="settings-nav-item" data-target="section-reaction-size">😀 <span data-i18n="settings.nav.reaction_size">Reaction Size</span></div>
           <div class="settings-nav-item" data-target="section-role-display">🎨 <span data-i18n="settings.nav.role_display">Role Display</span></div>
           <div class="settings-nav-item" data-target="section-toolbar-icons">🧰 <span data-i18n="settings.nav.toolbar_icons">Toolbar Icons</span></div>
@@ -1325,7 +1251,7 @@ console.log(haven);</code></pre></div></div>
 
           <div class="settings-nav-group-label" data-i18n="settings.nav.group_privacy_presence">Privacy &amp; Presence</div>
           <div class="settings-nav-item" data-target="section-activity">🎮 <span data-i18n="settings.nav.activity">Activity</span></div>
-          <div class="settings-nav-item" data-target="section-score-badges">🚢 <span data-i18n="settings.nav.score_badges">Score Badges</span></div>
+          <div class="settings-nav-item" data-target="section-content-privacy">🔞 <span data-i18n="settings.nav.content_privacy">Content &amp; privacy</span></div>
 
           <div class="settings-nav-group-label" data-i18n="settings.nav.group_account_security">Account &amp; Security</div>
           <div class="settings-nav-item" data-target="section-password">🔒 <span data-i18n="settings.nav.password">Password</span></div>
@@ -1483,7 +1409,7 @@ console.log(haven);</code></pre></div></div>
 
       <!-- Font Size -->
       <div class="settings-section" id="section-zoom" style="border-top: 1px solid var(--border-light); padding-top: 16px; margin-top: 8px;">
-        <h5 class="settings-section-title"><span data-i18n="settings.zoom.title">Zoom</span></h5>
+        <h5 class="settings-section-title"><span data-i18n="settings.accessibility.title">Accessibility</span></h5>
         <div class="zoom-control" id="zoom-control">
           <button type="button" class="zoom-step" id="zoom-out-btn" title="Zoom out" aria-label="Zoom out" data-i18n-title="settings.zoom.out" data-i18n-aria-label="settings.zoom.out">−</button>
           <input type="range" class="zoom-slider" id="ui-zoom-slider" min="70" max="150" step="5" value="100" aria-label="Interface zoom" data-i18n-aria-label="settings.zoom.slider_label">
@@ -1491,6 +1417,77 @@ console.log(haven);</code></pre></div></div>
           <output class="zoom-value" id="ui-zoom-value" for="ui-zoom-slider">100%</output>
         </div>
         <small class="settings-hint" style="margin-top:6px;display:block" data-i18n="settings.zoom.hint">Scales the whole interface. Drag for the exact size you want.</small>
+        <!-- Habitat fork: keep optional overlays and their controls together in Accessibility. -->
+        <details class="toolbar-order-wrap" id="visual-effects">
+          <summary data-i18n="habitat.visualEffects">Visual effects</summary>
+          <div class="effect-selector" id="effect-selector">
+            <button class="effect-btn active" data-effect="auto" data-i18n-title="app.theme.match_theme" title="Match theme" data-i18n-aria-label="app.theme.match_theme" aria-label="Match theme"><span data-habitat-mark="refresh" aria-hidden="true">⟳</span></button>
+            <button class="effect-btn" data-effect="none" data-i18n-title="app.theme.no_effects" title="No effects" data-i18n-aria-label="app.theme.no_effects" aria-label="No effects"><span data-habitat-mark="ban" aria-hidden="true">🚫</span></button>
+            <button class="effect-btn" data-effect="crt" data-i18n-title="app.theme.crt_scanlines" title="CRT Scanlines" data-i18n-aria-label="app.theme.crt_scanlines" aria-label="CRT Scanlines"><span data-habitat-mark="screen" aria-hidden="true">📺</span></button>
+            <button class="effect-btn" data-effect="matrix" data-i18n-title="app.theme.matrix_rain" title="Matrix Rain" data-i18n-aria-label="app.theme.matrix_rain" aria-label="Matrix Rain"><span data-habitat-mark="rain" aria-hidden="true">Ⅿ</span></button>
+            <button class="effect-btn" data-effect="matrixbars" data-i18n-title="app.theme.matrix_scan_lines" title="Matrix Scan Lines" data-i18n-aria-label="app.theme.matrix_scan_lines" aria-label="Matrix Scan Lines"><span data-habitat-mark="bars" aria-hidden="true">▤</span></button>
+            <button class="effect-btn" data-effect="nord" data-i18n-title="app.theme.snowfall" title="Snowfall" data-i18n-aria-label="app.theme.snowfall" aria-label="Snowfall"><span data-habitat-mark="snow" aria-hidden="true">❄</span></button>
+            <button class="effect-btn" data-effect="darksouls" data-i18n-title="app.theme.campfire" title="Campfire" data-i18n-aria-label="app.theme.campfire" aria-label="Campfire"><span data-habitat-mark="flame" aria-hidden="true">🔥</span></button>
+            <button class="effect-btn" data-effect="eldenring" data-i18n-title="app.theme.golden_grace" title="Golden Grace" data-i18n-aria-label="app.theme.golden_grace" aria-label="Golden Grace"><span data-habitat-mark="ring" aria-hidden="true">💍</span></button>
+            <button class="effect-btn" data-effect="bloodborne" data-i18n-title="app.theme.blood_vignette" title="Blood Vignette" data-i18n-aria-label="app.theme.blood_vignette" aria-label="Blood Vignette"><span data-habitat-mark="drop" aria-hidden="true">🩸</span></button>
+            <button class="effect-btn" data-effect="fallout" data-i18n-title="app.theme.phosphor_glow" title="Phosphor Glow" data-i18n-aria-label="app.theme.phosphor_glow" aria-label="Phosphor Glow"><span data-habitat-mark="radiation" aria-hidden="true">☢️</span></button>
+            <button class="effect-btn" data-effect="ffx" data-i18n-title="app.theme.water_flow" title="Water Flow" data-i18n-aria-label="app.theme.water_flow" aria-label="Water Flow"><span data-habitat-mark="water" aria-hidden="true">⚔️</span></button>
+            <button class="effect-btn" data-effect="ice" data-i18n-title="app.theme.frost_shimmer" title="Frost Shimmer" data-i18n-aria-label="app.theme.frost_shimmer" aria-label="Frost Shimmer"><span data-habitat-mark="ice" aria-hidden="true">🧊</span></button>
+            <button class="effect-btn" data-effect="cyberpunk" data-i18n-title="app.theme.glitch" title="Glitch" data-i18n-aria-label="app.theme.glitch" aria-label="Glitch"><span data-habitat-mark="bolt" aria-hidden="true">⚡</span></button>
+            <button class="effect-btn" data-effect="lotr" data-i18n-title="app.theme.candlelight" title="Candlelight" data-i18n-aria-label="app.theme.candlelight" aria-label="Candlelight"><span data-habitat-mark="candle" aria-hidden="true">⚜</span></button>
+            <button class="effect-btn" data-effect="abyss" data-i18n-title="app.theme.ocean_depth" title="Ocean Depth" data-i18n-aria-label="app.theme.ocean_depth" aria-label="Ocean Depth"><span data-habitat-mark="water" aria-hidden="true">🌊</span></button>
+            <button class="effect-btn" data-effect="scripture" data-i18n-title="app.theme.cross_light" title="Cross Light" data-i18n-aria-label="app.theme.cross_light" aria-label="Cross Light"><span data-habitat-mark="cross" aria-hidden="true">✝️</span></button>
+            <button class="effect-btn" data-effect="chapel" data-i18n-title="app.theme.stained_glass" title="Stained Glass" data-i18n-aria-label="app.theme.stained_glass" aria-label="Stained Glass"><span data-habitat-mark="window" aria-hidden="true">⛪</span></button>
+            <button class="effect-btn" data-effect="gospel" data-i18n-title="app.theme.divine_radiance" title="Divine Radiance" data-i18n-aria-label="app.theme.divine_radiance" aria-label="Divine Radiance"><span data-habitat-mark="sun" aria-hidden="true">🕊️</span></button>
+          </div>
+          <!-- RGB theme controls -->
+          <div id="rgb-theme-editor" class="rgb-theme-editor" style="display:none">
+            <label class="toggle-row theme-base-toggle">
+              <span data-i18n="app.theme.light_mode">Light Mode</span>
+              <input type="checkbox" data-color-base-toggle>
+            </label>
+            <label class="rgb-slider-row">
+              <span class="rgb-slider-label" data-i18n="app.theme.speed">Speed</span>
+              <input type="range" id="rgb-speed-slider" min="1" max="100" value="30" class="slider-sm rgb-slider">
+            </label>
+            <label class="rgb-slider-row">
+              <span class="rgb-slider-label" data-i18n="app.theme.vibrancy">Vibrancy</span>
+              <input type="range" id="rgb-vibrancy-slider" min="10" max="100" value="75" class="slider-sm rgb-slider">
+            </label>
+          </div>
+          <!-- Effect speed slider (dynamic-effect themes) -->
+          <div id="effect-speed-editor" class="rgb-theme-editor" style="display:none">
+            <label class="rgb-slider-row">
+              <span class="rgb-slider-label" data-i18n="app.theme.effect_speed">Effect Speed</span>
+              <input type="range" id="effect-speed-slider" min="15" max="200" value="100" class="slider-sm rgb-slider">
+            </label>
+          </div>
+          <!-- Sacred intensity slider (religious themes) -->
+          <div id="sacred-intensity-editor" class="rgb-theme-editor" style="display:none">
+            <label class="rgb-slider-row">
+              <span class="rgb-slider-label" data-i18n="app.theme.sacred_intensity">Sacred Intensity</span>
+              <input type="range" id="sacred-intensity-slider" min="20" max="250" value="100" class="slider-sm rgb-slider">
+            </label>
+          </div>
+          <!-- Glitch frequency slider (cyberpunk) -->
+          <div id="glitch-freq-editor" class="rgb-theme-editor" style="display:none">
+            <label class="rgb-slider-row">
+              <span class="rgb-slider-label" data-i18n="app.theme.glitch_frequency">Glitch Frequency</span>
+              <input type="range" id="glitch-freq-slider" min="5" max="100" value="50" class="slider-sm rgb-slider">
+            </label>
+          </div>
+          <!-- CRT effect sliders (vignette darkness + scanline intensity) -->
+          <div id="crt-editor" class="rgb-theme-editor" style="display:none">
+            <label class="rgb-slider-row">
+              <span class="rgb-slider-label" data-i18n="app.theme.crt_vignette">CRT Vignette</span>
+              <input type="range" id="crt-vignette-slider" min="0" max="100" value="50" class="slider-sm rgb-slider">
+            </label>
+            <label class="rgb-slider-row">
+              <span class="rgb-slider-label" data-i18n="app.theme.crt_scanlines">CRT Scanlines</span>
+              <input type="range" id="crt-scanline-slider" min="0" max="80" value="45" class="slider-sm rgb-slider">
+            </label>
+          </div>
+        </details>
       </div>
 
       <!-- Emoji Reaction Size -->
@@ -2090,24 +2087,19 @@ console.log(haven);</code></pre></div></div>
         </div>
       </div>
 
-      <!-- Game Score Badges -->
-      <div class="settings-section" id="section-score-badges" style="border-top: 1px solid var(--border-light); padding-top: 16px; margin-top: 8px;">
-        <h5 class="settings-section-title"><span data-i18n="settings.score_badges.title">Score Badges</span></h5>
-        <label class="toggle-row">
-          <span data-i18n="settings.score_badges.hide_others">Hide other players' score badges</span>
-          <input type="checkbox" id="hide-other-scores">
-        </label>
-        <small class="settings-hint" style="display:block;margin-bottom:6px" data-i18n="settings.score_badges.hide_others_hint">Don't show 🚢 badges next to other users in the member list.</small>
-        <label class="toggle-row">
-          <span data-i18n="settings.score_badges.hide_own">Hide my score badge from this server</span>
-          <input type="checkbox" id="hide-own-score">
-        </label>
-        <small class="settings-hint" style="display:block;margin-bottom:6px" data-i18n="settings.score_badges.hide_own_hint">Other users (and you) won't see your 🚢 badge anywhere on this server, including the leaderboard.</small>
+      <!-- Habitat fork: member content filters have their own searchable section. -->
+      <div class="settings-section" id="section-content-privacy">
+        <h5 class="settings-section-title"><span data-i18n="settings.content_privacy.title">Content &amp; privacy</span></h5>
         <label class="toggle-row">
           <span data-i18n="settings.nsfw.hide">Hide NSFW channels</span>
           <input type="checkbox" id="hide-nsfw-channels">
         </label>
-        <small class="settings-hint" style="display:block;margin-bottom:6px" data-i18n="settings.nsfw.hide_hint">Channels an admin marked 🔞 leave your sidebar, and forum topics marked 🔞 leave their forum, until you turn this off. Handy on a phone in public.</small>
+        <small class="settings-hint" style="display:block;margin-bottom:6px" data-i18n="settings.nsfw.hide_hint">Channels an admin marked 🔞 leave your sidebar until you turn this off. Handy on a phone in public.</small>
+        <label class="toggle-row">
+          <span data-i18n="settings.nsfw.blur">Blur NSFW topics and messages until clicked</span>
+          <input type="checkbox" id="blur-nsfw-topics" checked>
+        </label>
+        <small class="settings-hint" style="display:block;margin-bottom:6px" data-i18n="settings.nsfw.blur_hint">Topics and messages marked 🔞 sit behind a blur, like a spoiler. Turn this off to see them plainly.</small>
       </div>
 
       <!-- Password Change Section -->
@@ -2708,11 +2700,7 @@ stun:global.stun.twilio.com:3478" style="flex:1; resize:vertical; font-family:mo
             <button class="btn-sm btn-accent" id="view-deleted-users-btn">🗑️ <span data-i18n="settings.admin.view_deleted_btn">View Deleted Users</span></button>
             <button class="btn-sm btn-accent" id="view-all-members-btn">👥 <span data-i18n="settings.admin.view_all_members_btn">View All Members</span></button>
           </div>
-          <label class="toggle-row" style="margin-top:8px">
-            <span data-i18n="settings.admin.update_banner_label">Update banner (admins only)</span>
-            <input type="checkbox" id="update-banner-admin-only">
-          </label>
-          <small class="settings-hint" data-i18n="settings.admin.update_banner_hint">When enabled, the "update available" banner is only shown to admins</small>
+          <!-- Habitat fork: the update pill always follows the session's admin status. -->
           <label class="toggle-row" style="margin-top:8px">
             <span data-i18n="settings.admin.hide_disabled_badges_label">Hide the crossed-out icons in the channel list</span>
             <input type="checkbox" id="hide-disabled-badges">
@@ -3670,7 +3658,7 @@ stun:global.stun.twilio.com:3478" style="flex:1; resize:vertical; font-family:mo
         <span class="cfn-label">🔒 <span data-i18n="channel_functions.read_only">Read Only</span></span>
         <span class="cfn-badge cfn-off" data-i18n="channel_functions.off">OFF</span>
       </div>
-      <div class="cfn-row" data-fn="forum" data-i18n-title="channel_functions.forum_hint" title="Each message is a topic. Replies go in its thread and bump the topic back to the newest end of the channel">
+      <div class="cfn-row" data-fn="forum" style="display:none" data-i18n-title="channel_functions.forum_hint" title="Each message is a topic. Replies go in its thread and bump the topic back to the newest end of the channel">
         <span class="cfn-label">🗂️ <span data-i18n="channel_functions.forum">Forum</span></span>
         <span class="cfn-badge cfn-off" data-i18n="channel_functions.off">OFF</span>
       </div>
@@ -3793,26 +3781,6 @@ stun:global.stun.twilio.com:3478" style="flex:1; resize:vertical; font-family:mo
   <div id="fx-layers"></div>
 
   <!-- Push Notification Error Modal (center-screen, requires acknowledgement) -->
-  <!-- Activities / Games Launcher Modal -->
-  
-
-  <!-- Iframe Game Container (fullscreen overlay) -->
-  <div class="game-iframe-overlay" id="game-iframe-overlay" style="display:none">
-    <div class="game-iframe-header">
-      <span class="game-iframe-title" id="game-iframe-title" data-i18n="modals.game_overlay.game">Game</span>
-      <div class="game-iframe-actions">
-        <label style="display:flex;align-items:center;gap:6px;color:var(--text-secondary);font-size:0.75rem;margin-right:8px;" data-i18n-title="modals.game_overlay.volume_label" title="Game Volume">
-          🔊 <input type="range" id="game-volume-slider" min="0" max="100" value="80" style="width:80px;accent-color:var(--accent);">
-          <span id="game-volume-pct" style="min-width:28px;font-size:0.6875rem;">80%</span>
-        </label>
-        <button class="btn-sm" id="game-iframe-popout" data-i18n-title="modals.game_overlay.popout_title" title="Open in new window">↗️ <span data-i18n="modals.game_overlay.popout_btn">Pop Out</span></button>
-        <button class="btn-sm btn-danger" id="game-iframe-close" data-i18n="modals.game_overlay.close_btn" data-i18n-title="modals.game_overlay.close_title" title="Close game">✕ Close</button>
-      </div>
-    </div>
-    <iframe id="game-iframe" class="game-iframe" sandbox="allow-scripts allow-same-origin allow-popups allow-forms" allowfullscreen=""></iframe>
-  </div>
-
-  
 
   <!-- E2E Password Prompt Modal -->
   

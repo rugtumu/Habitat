@@ -84,7 +84,7 @@ test('each moved control has one home and its original ID-based consumer', () =>
     ['content-privacy', 'context', ['hide-nsfw-channels', 'blur-nsfw-topics']],
     ['call-settings', 'context', ['auto-accept-streams', 'hide-voice-panel', 'sidebar-voice-controls', 'notif-voice-action-cues-enabled']],
     ['call-settings', 'media', ['pref-voice-mute-on-join', 'pref-voice-listener-only']],
-    ['update-preferences', 'admin', ['update-banner-admin-only', 'update-channel-early']],
+    ['update-preferences', 'admin', ['update-channel-early']],
     ['channel-types', 'admin', ['category-layout-tabs', 'hide-disabled-badges']],
     ['connectivity', 'moderation', ['voice-force-relay']],
     ['privacy', 'admin', ['referrer-policy-select']],
@@ -99,19 +99,19 @@ test('each moved control has one home and its original ID-based consumer', () =>
     }
   }
   const section = id => sections.find(m => m[2] === 'section-' + id)[3];
-  assert.deepEqual([...section('score-badges').matchAll(/type="checkbox" id="([^"]+)"/g)].map(m => m[1]), ['hide-other-scores', 'hide-own-score']);
+  assert.doesNotMatch(html, /section-score-badges|hide-other-scores|hide-own-score/);
   assert.ok(section('members').includes('id="allow-self-purge"'));
   assert.ok(section('sounds').includes('id="notif-server-mute-mode"'));
 });
 
-test('cancelling an edit restores all four moved release and channel appearance switches', () => {
+test('cancelling an edit restores the early release and channel appearance switches', () => {
   const vm = require('node:vm');
-  const controls = Object.fromEntries(['update-banner-admin-only', 'update-channel-early', 'category-layout-tabs', 'hide-disabled-badges']
+  const controls = Object.fromEntries(['update-channel-early', 'category-layout-tabs', 'hide-disabled-badges']
     .map(id => [id, { checked: false }]));
   const modal = { style: {} };
   const document = { getElementById: id => id === 'settings-modal' ? modal : controls[id] };
   const methods = vm.runInNewContext(read('public/js/modules/app-admin.js').replace('export default {', '({').replace(/};\s*$/, '})'), { document });
-  const app = { ...methods, _hasPerm: () => false, serverSettings: { update_banner_admin_only: 'true', update_channel_early: 'true', category_layout: 'tabs', hide_disabled_channel_badges: 'true' } };
+  const app = { ...methods, _hasPerm: () => false, serverSettings: { update_channel_early: 'true', category_layout: 'tabs', hide_disabled_channel_badges: 'true' } };
   app._snapshotAdminSettings();
   app._cancelAdminSettings();
   for (const [id, control] of Object.entries(controls)) assert.equal(control.checked, true, id);
