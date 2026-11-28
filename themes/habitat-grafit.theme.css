@@ -805,7 +805,9 @@ html[data-text-size]:not([data-text-size="100"]) #messages .code-block pre {
     .msg-toolbar-overflow, .thread-msg-overflow) :is(button, .cfn-row, .mobile-server-item):is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"]) {
   background: var(--hb-menu-fill); color: var(--hb-on-media);
 }
-[data-haven-page] :is(.channel-ctx-menu, .user-context-menu, .voice-user-menu, [data-habitat-menu], .msg-toolbar-overflow, .thread-msg-overflow)
+/* The row rule above lists #status-picker, which lifts it to id weight;
+   the same id here lets a destructive item keep its colour at rest. */
+[data-haven-page] :is(.channel-ctx-menu, .user-context-menu, .voice-user-menu, [data-habitat-menu], .msg-toolbar-overflow, .thread-msg-overflow, #status-picker)
     :is(.danger, .user-ctx-danger, #logout-btn, [data-action="delete"]) { color: var(--danger); }
 [data-haven-page] :is(.channel-ctx-menu, .user-context-menu, .voice-user-menu, [data-habitat-menu], .msg-toolbar-overflow, .thread-msg-overflow)
     :is(.danger, .user-ctx-danger, #logout-btn, [data-action="delete"]):is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"]) {
