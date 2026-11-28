@@ -5,8 +5,8 @@
  * @version 1.3.0
  */
 
-// Habitat fork: this layout only moves complete public regions and a few
-// named buttons, records where each one came from, and puts everything back
+// Habitat fork: this layout moves complete public regions and named controls
+// and headings, records where each one came from, and puts everything back
 // while Mod Mode edits the layout and when it is switched off. Nothing is
 // hidden without staying reachable: the buttons that leave the sidebar are
 // the same elements in the server, account and rail menus.
@@ -215,6 +215,7 @@ class HabitatLayout {
       this._buildChannelTools();
       this._fixMemberPanel();
       this._buildMemberToggle();
+      this._buildDmHeaders();
       this._buildConversationIntro();
       this._buildHistoryControls();
       if (mode === 'compact') this._watchToastClearance();
@@ -265,16 +266,63 @@ class HabitatLayout {
     const channels = this._region('channels');
     const dms = this._region('direct-messages');
     if (!split || !channels || !dms) return;
+    const label = dms.querySelector('.section-label-text')?.textContent || this._text('messages');
 
     const nav = this._make('div', { 'data-habitat-nav': '' });
     split.parentNode.insertBefore(nav, split);
     const jump = this._make('button', { type: 'button', 'data-habitat-jump': '' }, nav);
     jump.appendChild(this._icon('M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0'));
-    this._make('span', {}, jump).textContent = this._text('find');
-    this._on(jump, 'click', () => window.app?._openQuickSwitcher?.());
+    const jumpLabel = this._make('span', {}, jump);
+    const dmHome = this._make('div', { 'data-habitat-dm-home': '' });
+    split.parentNode.insertBefore(dmHome, split);
+    const newLabel = this._text('newConversation');
+    const start = (opener, query = '') => window.app?._openGroupPicker?.({ directLabel: this._text('newConversation'), opener, query });
+    this._on(jump, 'click', () => {
+      window.app?._openQuickSwitcher?.();
+      if (this._list !== 'messages') return;
+      const box = document.querySelector('.quick-switcher-box');
+      if (!box) return;
+      const button = document.createElement('button');
+      button.className = 'btn-sm';
+      button.setAttribute('data-habitat-start-dm', '');
+      button.setAttribute('data-i18n', 'habitat.newConversation');
+      button.textContent = this._text('newConversation');
+      box.appendChild(button);
+      button.addEventListener('click', () => {
+        const query = box.querySelector('#quick-switcher-input')?.value || '';
+        box.parentNode.remove();
+        start(jump, query);
+      });
+    });
+    const shortcut = (mark, key, fallback, action) => {
+      const button = this._make('button', { type: 'button', 'data-habitat-dm-shortcut': '' }, dmHome);
+      this._make('span', { 'data-habitat-mark': mark, 'aria-hidden': 'true' }, button);
+      this._make('span', { 'data-i18n': key }, button).textContent = window.t?.(key) || fallback;
+      this._on(button, 'click', action);
+    };
+    const mentions = document.getElementById('mentions-btn');
+    if (mentions) shortcut('at', 'app.actions.mentions', mentions.getAttribute('aria-label') || mentions.title, () => {
+      window.app?._closeMobilePanels?.();
+      mentions.click();
+    });
+    shortcut('edit', 'users.notes_to_self', 'Notes to self', () => {
+      const app = window.app;
+      if (app?.user?.id) app.socket.emit('start-dm', { targetUserId: app.user.id });
+      app?._closeMobilePanels?.();
+    });
+    // Haven hides its entire DM pane when empty. Keep its heading and actions reachable above it.
+    const heading = document.getElementById('dm-toggle-header');
+    const groupButton = document.getElementById('new-group-dm-btn');
+    if (heading && groupButton) {
+      this._move(heading, dmHome);
+      const plus = this._make('button', { type: 'button', 'data-habitat-new-dm': '', title: newLabel, 'aria-label': newLabel,
+        'data-i18n-title': 'habitat.newConversation', 'data-i18n-aria-label': 'habitat.newConversation' });
+      plus.textContent = '+';
+      groupButton.parentNode.insertBefore(plus, groupButton);
+      this._on(plus, 'click', event => { event.stopPropagation(); start(plus); });
+    }
     const rail = this._region('server-rail');
     const home = document.getElementById('home-server');
-    const label = dms.querySelector('.section-label-text')?.textContent || this._text('messages');
     const inbox = this._make('button', {
       type: 'button', class: 'server-icon', 'data-habitat-inbox': '', 'aria-controls': dms.id,
       'aria-label': label, title: label
@@ -293,6 +341,10 @@ class HabitatLayout {
       inbox.setAttribute('aria-pressed', String(this._list === 'messages'));
       home?.setAttribute('aria-pressed', String(this._list === 'channels'));
       split.setAttribute('data-habitat-list', this._list);
+      dmHome.hidden = this._list !== 'messages';
+      const key = dmHome.hidden ? 'find' : 'findOrStart';
+      jumpLabel.setAttribute('data-i18n', 'habitat.' + key);
+      jumpLabel.textContent = this._text(key);
     };
     this._on(inbox, 'click', () => select(this._list === 'messages' ? 'channels' : 'messages'));
     if (home) {
@@ -315,7 +367,6 @@ class HabitatLayout {
     };
     this._badgeObserver = mirrorCount(inbox, document.getElementById('dm-unread-badge'), count =>
       inbox.setAttribute('aria-label', count ? label + ' · ' + count : label));
-    const mentions = document.getElementById('mentions-btn');
     this._setAttr(home, 'aria-describedby', null);
     this._mentionBadgeObserver = mirrorCount(home, document.getElementById('mentions-btn-count'), count => {
       if (count && mentions) home.setAttribute('aria-describedby', 'mentions-btn mentions-btn-count');
@@ -333,37 +384,73 @@ class HabitatLayout {
   _watchDmAvatars() {
     const list = document.getElementById('dm-list');
     if (!list) return;
-    const paint = event => {
+    let closeLabel = this._text('closeConversation');
+    const close = code => {
+      const app = window.app;
+      if (!code || !app?.channels?.some(ch => ch.code === code && ch.is_dm)) return;
+      app._setHiddenChannels([...app._getHiddenChannels(), code]);
+      app._renderChannels();
+      if (!list.querySelector('.dm-item')) document.querySelector('[data-habitat-new-dm]')?.focus();
+    };
+    const menu = document.getElementById('dm-ctx-menu');
+    if (menu) {
+      const hide = this._make('button', { type: 'button', class: 'channel-ctx-item', 'data-action': 'dm-hide', 'data-i18n': 'habitat.closeConversation' });
+      hide.textContent = closeLabel;
+      menu.insertBefore(hide, menu.querySelector('[data-action="dm-pin"]'));
+      this._on(hide, 'click', () => {
+        const code = window.app?._dmCtxMenuCode;
+        window.app?._closeDmCtxMenu?.();
+        close(code);
+      });
+    }
+    const paint = (row, ch) => {
+      const name = row.querySelector('.channel-name');
+      if (!ch) return;
+      const presence = ch.is_group ? null : window.app._dmPartnerPresence(ch);
+      const label = name?.textContent.trim() || ch.dm_target?.username || '';
+      const line = this._dmStatusLine(ch, presence);
+      if (line) name?.setAttribute('data-habitat-dm-subtitle', line);
+      else name?.removeAttribute('data-habitat-dm-subtitle');
+      if (!ch.is_group && ch.dm_target) {
+        let wrap = row.querySelector('[data-habitat-dm-avatar]');
+        if (!wrap) {
+          wrap = document.createElement('span');
+          wrap.setAttribute('data-habitat-dm-avatar', '');
+          row.prepend(wrap);
+        }
+        const face = this._syncDmFace(wrap, ch.dm_target, label, presence);
+        this._paintPresence(face, presence);
+      }
+      let button = row.querySelector('[data-habitat-dm-close]');
+      if (!button) {
+        button = document.createElement('button');
+        button.type = 'button';
+        button.tabIndex = row.tabIndex === 0 ? 0 : -1;
+        button.setAttribute('data-habitat-dm-close', '');
+        button.textContent = '×';
+        button.addEventListener('click', event => { event.stopPropagation(); close(ch.code); });
+        row.appendChild(button);
+      }
+      button.setAttribute('aria-label', closeLabel + ' · ' + label);
+      button.setAttribute('title', closeLabel);
+    };
+    const paintList = event => {
       const code = event?.detail?.channelCode;
       const userId = event?.detail?.userId;
       const rows = code && code !== HavenApi.currentChannel
         ? list.querySelectorAll(`.dm-item[data-code="${CSS.escape(code)}"]`) : list.querySelectorAll('.dm-item');
       if (!rows.length) return;
-      const channels = new Map((window.app.channels || [])
-        .filter(channel => channel.is_dm && !channel.is_group && channel.dm_target && (userId == null || channel.dm_target.id === userId))
-        .map(channel => [channel.code, channel]));
-      for (const row of rows) {
-        const channel = channels.get(row.dataset.code);
-        if (!channel) continue;
-        const presence = window.app._dmPartnerPresence(channel);
-        let face = row.querySelector('[data-habitat-dm-avatar]');
-        if (!face) {
-          const partner = channel.dm_target;
-          const name = row.querySelector('.channel-name')?.textContent.trim() || partner.username;
-          const member = presence || window.app._memberById?.(partner.id);
-          face = this._memberFace({ ...partner, ...member }, name);
-          face.setAttribute('data-habitat-dm-avatar', '');
-          row.prepend(face);
-        }
-        this._paintPresence(face, presence);
-      }
+      const channels = new Map((window.app?.channels || [])
+        .filter(ch => ch.is_dm && (userId == null || String(ch.dm_target?.id) === String(userId)))
+        .map(ch => [ch.code, ch]));
+      for (const row of rows) paint(row, channels.get(row.dataset.code));
     };
+    this._on(document, 'haven:presence-change', paintList);
+    this._on(document, 'haven:localechange', () => { closeLabel = this._text('closeConversation'); paintList(); });
     // Haven replaces the list's children when a name, pin or tag changes.
-    this._dmAvatarObserver = new MutationObserver(paint);
+    this._dmAvatarObserver = new MutationObserver(paintList);
     this._dmAvatarObserver.observe(list, { childList: true });
-    this._on(document, 'haven:presence-change', paint);
-    this._on(document, 'haven:localechange', paint);
-    paint();
+    paintList();
   }
 
   _paintPresence(face, member) {
@@ -425,6 +512,192 @@ class HabitatLayout {
       }
       this._setAttr(panel, 'data-habitat-fixed-members', shape);
     } else panel.setAttribute('data-habitat-fixed-members', shape);
+  }
+
+  // A DM may open with only an ID and a name. Replace the picture when its
+  // details arrive, and keep a playing avatar through status-only updates.
+  _syncDmFace(host, target, name, presence) {
+    const person = { ...window.app._memberById(target.id), ...target, ...presence };
+    const previous = host.firstElementChild;
+    const key = JSON.stringify([person.id, person.username, name, person.avatar, person.avatarShape,
+      person.border, person.borderTransform, person.animateProfile]);
+    if (previous?._habitatFaceKey === key) return previous;
+    const face = this._memberFace(person, name);
+    face._habitatFaceKey = key;
+    if (previous?.hasAttribute('data-habitat-face')) previous.remove();
+    else if (!previous) host.textContent = '';
+    host.prepend(face);
+    return face;
+  }
+
+  _dmStatusLine(channel, presence) {
+    if (channel.is_group) {
+      const count = channel.group_members?.length;
+      return count == null ? '' : this._text(count === 1 ? 'dmMemberOne' : 'dmMemberMany', { n: count });
+    }
+    return presence?.statusText || '';
+  }
+
+  _openDmProfile(userId, anchor) {
+    const app = window.app;
+    if (!userId) return;
+    clearTimeout(app._hoverProfileTimer);
+    clearTimeout(app._hoverCloseTimer);
+    clearTimeout(app._hoverAutoCloseTimer);
+    clearTimeout(app._hoverFadeTimeout);
+    const popup = document.getElementById('profile-popup');
+    if (popup && app._openProfileUserId === userId) {
+      if (app._isHoverPopup) app._promoteHoverPopup(popup);
+      else app._closeProfilePopup();
+      return;
+    }
+    app._isHoverPopup = false;
+    app._hoverTarget = null;
+    app._profilePopupAnchor = anchor;
+    app.socket.emit('get-user-profile', { userId });
+  }
+
+  _buildPipReadingMenu(host) {
+    const app = window.app;
+    const more = this._make('button', { id: 'habitat-dm-pip-more', type: 'button', class: 'icon-btn small', 'data-habitat-dm-action': 'more',
+      'aria-haspopup': 'menu', 'data-i18n-aria-label': 'app.input_bar.plus_btn', 'data-i18n-title': 'app.input_bar.plus_btn',
+      'aria-label': window.t('app.input_bar.plus_btn'), title: window.t('app.input_bar.plus_btn') });
+    host.insertBefore(more, document.getElementById('dm-pip-fullscreen'));
+    this._make('span', { 'data-habitat-mark': 'more', 'aria-hidden': 'true' }, more).textContent = '⋯';
+    const menu = this._newMenu(host, 'dm-pip');
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-labelledby', more.id);
+    this._bindMenu(more, menu, () => {
+      menu.replaceChildren();
+      for (const [mark, id, labelKey] of [['pin', 'pinned-toggle-btn', 'header.pinned_messages'],
+        ['search', 'search-toggle-btn', 'header.search_messages']]) {
+        if (!document.getElementById(id)) continue;
+        const label = window.t(labelKey) + ' · ' + window.t('media.open_full_pane');
+        const row = this._make('button', { type: 'button', role: 'menuitem', 'data-habitat-label': label,
+          'aria-label': label, 'data-habitat-open-dm-tool': id }, menu);
+        this._make('span', { 'data-habitat-mark': mark, 'aria-hidden': 'true' }, row).textContent = mark === 'pin' ? '📌' : '🔍';
+      }
+    });
+    this._on(menu, 'click', async event => {
+      const id = event.target.closest('button')?.getAttribute('data-habitat-open-dm-tool');
+      const code = app._activeDMPip;
+      if (!id || !code) return;
+      app._closeDMPiP();
+      const switching = app.switchChannel(code, { focusComposer: false });
+      const view = app._openingView;
+      await switching;
+      // Looking up an encryption key can outlast the layout, a new PiP, or
+      // a visit to another conversation and back to the same code.
+      if (!host.contains(menu) || app.currentChannel !== code || app._openingView !== view || app._activeDMPip) return;
+      const toggle = document.getElementById(id);
+      if (id === 'search-toggle-btn') {
+        if (document.getElementById('search-container')?.style.display === 'flex') document.getElementById('search-input')?.focus();
+        else toggle?.click();
+      } else {
+        if (document.getElementById('pinned-panel')?.style.display !== 'block') toggle?.click();
+        document.getElementById('pinned-close')?.focus();
+      }
+    });
+  }
+
+  _buildDmHeaders() {
+    const app = window.app;
+    const mainTitle = document.getElementById('channel-header-name');
+    const pipTitle = document.getElementById('dm-pip-title');
+    const faceWrap = document.getElementById('dm-pip-avatar-wrap');
+    const find = code => app.channels?.find(ch => ch.code === code && ch.is_dm);
+    const updates = [];
+    const observer = this._dmHeaderObserver = new MutationObserver(() => sync());
+    const sync = () => updates.forEach(update => update());
+    const build = (title, pip) => {
+      const host = title?.parentNode;
+      const actions = pip ? host : this._region('channel-header')?.querySelector('.voice-controls');
+      if (!host || !actions || (pip && !faceWrap)) return;
+      const channel = () => find(pip ? app._activeDMPip : app.currentChannel);
+      const identity = this._make('div', { 'data-habitat-dm-heading': '' });
+      host.insertBefore(identity, pip ? faceWrap : title);
+      const avatar = this._make('button', { type: 'button', 'data-habitat-header-avatar': '' }, identity);
+      this._on(avatar, 'click', () => {
+        const ch = channel();
+        if (ch && !ch.is_group) this._openDmProfile(ch.dm_target?.id, avatar);
+      });
+      const groupFace = this._make('span', { 'data-habitat-header-group': '', 'aria-hidden': 'true' }, identity);
+      this._make('span', { 'data-habitat-mark': 'members' }, groupFace).textContent = '👥';
+      const copy = this._make('div', { 'data-habitat-dm-heading-text': '' }, identity);
+      const name = pip ? title : this._make('h3', {}, copy);
+      if (pip) {
+        this._move(faceWrap, avatar);
+        this._move(title, copy);
+      }
+      const status = this._make('span', { 'data-habitat-dm-status': '' }, copy);
+      const action = (key, icon, activate) => {
+        const button = this._make('button', { type: 'button', class: 'icon-btn small', 'data-habitat-dm-action': key });
+        actions.insertBefore(button, pip ? document.getElementById('dm-pip-fullscreen') : actions.firstElementChild);
+        this._make('span', { 'data-habitat-mark': key, 'aria-hidden': 'true' }, button).textContent = icon;
+        this._on(button, 'click', () => { if (!button.hidden && channel()) activate(channel()); });
+        return button;
+      };
+      const add = action('plus', '+', ch => app._openGroupPicker({ code: ch.code }));
+      const call = action('call', '📞', ch => app._joinVoice(ch.code));
+      if (pip) this._buildPipReadingMenu(host);
+      const canAdd = ch => ch?.is_group && !app.user?.isGuest &&
+        (ch.group_members?.length || 0) + (ch.group_pending?.length || 0) < 50;
+      const update = () => {
+        const ch = channel();
+        identity.hidden = !ch;
+        add.hidden = !canAdd(ch);
+        // Desktop has Haven's live call button. Phones put theirs in the
+        // channel menu, and a pop-out needs the call for its own DM code.
+        call.hidden = !ch || (!pip && !this._phone.matches) || !app._voiceJoinAvailable?.(ch.code)
+          || (app.voice?.inVoice && app.voice.currentChannel === ch.code);
+        if (!ch) return;
+        const partner = !ch.is_group && ch.dm_target;
+        const presence = partner ? app._dmPartnerPresence(ch) : null;
+        const stateLabel = partner ? window.t(`app.profile.${app._statusDotClass(presence)}`) : '';
+        const label = ch.is_group ? app._groupName(ch) : partner && app._getNickname(partner.id, partner.username);
+        const line = this._dmStatusLine(ch, presence) || stateLabel;
+        if (status.textContent !== line) status.textContent = line;
+        if (!pip && name.textContent !== label) name.textContent = label || title.textContent;
+        avatar.hidden = !partner;
+        groupFace.hidden = !ch.is_group;
+        if (partner) {
+          const profileLabel = [window.t('context.view_profile'), label, stateLabel].join(' · ');
+          if (avatar.getAttribute('aria-label') !== profileLabel) {
+            avatar.setAttribute('aria-label', profileLabel);
+            avatar.setAttribute('title', profileLabel);
+          }
+          if (!pip) this._paintPresence(this._syncDmFace(avatar, partner, label, presence), presence);
+        }
+        for (const [button, key] of [[add, 'groups.add_people'], [call, app.voiceCounts?.[ch.code] ? 'calls.join' : 'calls.start']]) {
+          const text = window.t(key).replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
+          if (button.getAttribute('aria-label') !== text) {
+            button.setAttribute('aria-label', text);
+            button.setAttribute('title', text);
+          }
+        }
+      };
+      updates.push(update);
+      observer.observe(title, { childList: true, characterData: true, subtree: true });
+    };
+    build(mainTitle, false);
+    build(pipTitle, true);
+    if (!updates.length) return;
+    // Channel snapshots refresh group membership, names and pictures. Haven
+    // also relabels the native call button after any call's occupancy changes.
+    for (const id of ['dm-list', 'voice-join-label']) {
+      const node = document.getElementById(id);
+      if (node) observer.observe(node, { childList: true });
+    }
+    this._on(this._phone, 'change', sync);
+    this._on(document, 'haven:localechange', () => {
+      if (app._activeDMPip) app._refreshDMPipHeader?.();
+      sync();
+    });
+    this._on(document, 'haven:presence-change', event => {
+      const code = event.detail?.channelCode;
+      if (!code || code === app.currentChannel || code === app._activeDMPip) sync();
+    });
+    sync();
   }
 
   _buildMemberToggle() {
@@ -822,7 +1095,38 @@ class HabitatLayout {
     messages.parentNode.insertBefore(intro, messages.nextSibling);
     const mark = this._make('span', { 'aria-hidden': 'true' }, intro);
     const title = this._make('h2', {}, intro);
+    const username = this._make('div', { 'data-habitat-dm-username': '', hidden: '' }, intro);
     const hint = this._make('p', {}, intro);
+    const profile = this._make('button', { type: 'button', 'data-habitat-intro-profile': '', hidden: '' }, intro);
+    let partner;
+    const showUsername = (members, presence) => {
+      // DM summaries can call a display name "username". The mention roster
+      // supplies the account handle, including for an offline partner.
+      const handle = partner && (members?.find(member => member.id === partner.id)?.loginName ||
+        presence?.loginName || partner.loginName || window.app._memberById(partner.id)?.loginName);
+      username.hidden = !handle;
+      username.textContent = handle ? '@' + handle : '';
+    };
+    const syncPartner = (ch, name) => {
+      partner = !ch?.is_group && ch?.dm_target;
+      const presence = partner && window.app._dmPartnerPresence(ch);
+      if (partner) this._syncDmFace(mark, partner, name, presence);
+      showUsername(ch && window.app._channelMembersCode === ch.code ? window.app.channelMembers : null, presence);
+    };
+    const socket = HavenApi.socket;
+    if (socket) {
+      const membersArrived = data => {
+        if (data.channelCode === HavenApi.currentChannel) showUsername(data.members);
+      };
+      socket.on('channel-members', membersArrived);
+      this._stopDmMemberUpdates = () => socket.off('channel-members', membersArrived);
+    }
+    this._on(profile, 'click', () => { if (partner) this._openDmProfile(partner.id, profile); });
+    // A pointer over the card belongs to the conversation, even when the first
+    // message hosts it. Don't select, reply to or open the menu for that message.
+    for (const type of ['click', 'dblclick', 'contextmenu']) {
+      this._on(intro, type, event => { if (messages.contains(intro)) event.stopPropagation(); });
+    }
     // Who is already in the room, so joining is not a step into the dark.
     const preview = this._make('div', { 'data-habitat-room-faces': '', role: 'img' }, intro);
     this._on(preview, 'error', event => {
@@ -857,8 +1161,17 @@ class HabitatLayout {
     const syncHistory = () => {
       const history = messages.getAttribute('data-history');
       const atStart = (history === 'start' || history === 'empty') && window.app?._noMoreHistory;
-      const heading = atStart ? title.textContent : '';
-      const description = atStart && !hint.hidden ? hint.textContent : '';
+      // The partner card has a real profile button. Keep it inside the oldest
+      // message so the scroller's children are still Haven's pagination anchors.
+      const isDm = messages.hasAttribute('data-habitat-dm-start');
+      const first = isDm && atStart && messages.querySelector(':scope > [data-msg-id]');
+      if (first) {
+        if (first.firstElementChild !== intro) first.prepend(intro);
+      } else if (messages.nextSibling !== intro) {
+        messages.parentNode.insertBefore(intro, messages.nextSibling);
+      }
+      const heading = atStart && !isDm ? title.textContent : '';
+      const description = atStart && !isDm && !hint.hidden ? hint.textContent : '';
       if (messages.getAttribute(historyTitle) !== heading) messages.setAttribute(historyTitle, heading);
       if (messages.getAttribute(historyHint) !== description) messages.setAttribute(historyHint, description);
     };
@@ -934,20 +1247,22 @@ class HabitatLayout {
       if (voiceRoom) header.setAttribute('data-habitat-voice-title', name.replace(/^#\s*/, ''));
       else header.removeAttribute('data-habitat-voice-title');
       const bare = name.replace(dm ? /^(?:@|👥)\s*/ : /^#\s*/, '');
-      const partner = dm && window.app?.channels?.find(ch => ch.code === channel && !ch.is_group)?.dm_target;
-      if (partner) {
-        const person = { ...window.app._memberById?.(partner.id), ...partner };
-        mark.replaceChildren(this._memberFace(person, bare));
-      } else {
-        mark.textContent = dm ? '@' : voiceRoom ? '' : '#';
+      const conversation = dm && window.app?.channels?.find(ch => ch.code === channel);
+      syncPartner(conversation, bare);
+      if (!partner) {
+        mark.textContent = conversation?.is_group ? '👥' : dm ? '@' : voiceRoom ? '' : '#';
       }
+      if (conversation?.is_group) mark.setAttribute('data-habitat-dm-group', '');
+      else mark.removeAttribute('data-habitat-dm-group');
       if (dm) messages.setAttribute('data-habitat-dm-start', '');
       else messages.removeAttribute('data-habitat-dm-start');
       intro.setAttribute('data-habitat-intro', voiceRoom ? 'voice' : dm ? 'dm' : 'channel');
       title.textContent = voiceRoom || dm || !bare ? bare : this._text('channelWelcome', { name: bare });
+      profile.hidden = !partner;
+      profile.textContent = window.t?.('context.view_profile') || 'View Profile';
       hint.hidden = voiceRoom;
       syncJoin();
-      hint.textContent = bare ? this._text(dm ? 'dmStart' : 'channelStart', { name: partner ? '@' + bare : bare }) : '';
+      hint.textContent = bare ? this._text(dm ? 'dmStart' : 'channelStart', { name: bare }) : '';
       syncHistory();
     };
     // Keep date labels inside their messages. Pagination, deletion and window trimming
@@ -980,7 +1295,7 @@ class HabitatLayout {
       }
     };
     syncDays();
-    this._historyObserver = new MutationObserver(() => { syncHistory(); syncDays(); });
+    this._historyObserver = new MutationObserver(() => { syncDays(); syncHistory(); });
     this._historyObserver.observe(messages, { childList: true, attributes: true, attributeFilter: ['data-history'] });
     this._on(messages, 'scrollend', syncHistory);
     const indicator = document.getElementById('voice-active-indicator');
@@ -1003,6 +1318,12 @@ class HabitatLayout {
     }
     this._nameObserver = new MutationObserver(sync);
     this._nameObserver.observe(header, { childList: true, characterData: true, subtree: true });
+    this._on(document, 'haven:presence-change', event => {
+      const code = event.detail?.channelCode;
+      if (!partner || (code && code !== HavenApi.currentChannel)) return;
+      const ch = window.app.channels?.find(ch => ch.code === HavenApi.currentChannel);
+      syncPartner(ch, title.textContent);
+    });
     this._on(document, 'haven:localechange', sync);
     sync();
   }
@@ -1293,6 +1614,13 @@ class HabitatLayout {
     const fullscreenBar = mode === 'compact' && controls
       ? this._make('div', { 'data-habitat-fullscreen-bar': '' }, stage) : null;
     let rowNext = null;
+    let toastHome = null;
+    const restoreToasts = () => {
+      if (!toastHome) return;
+      const { container, parent, next } = toastHome;
+      parent.insertBefore(container, next?.parentNode === parent ? next : null);
+      toastHome = null;
+    };
     const syncFullscreen = () => {
       const active = fullElement() === stage && stage.parentNode === area;
       const title = this._text(active ? 'exitStageFullscreen' : 'stageFullscreen');
@@ -1302,6 +1630,13 @@ class HabitatLayout {
       fullscreenMark.textContent = active ? '⤡' : '⛶';
       if (active && menu.parentNode !== stage) stage.appendChild(menu);
       else if (!active && menu.parentNode === stage) document.body.appendChild(menu);
+      if (active && !toastHome) {
+        const container = document.getElementById('toast-container');
+        if (container && !stage.contains(container)) {
+          toastHome = { container, parent: container.parentNode, next: container.nextSibling };
+          stage.appendChild(container);
+        }
+      } else if (!active) restoreToasts();
       if (active && fullscreenBar && controls.parentNode === area) {
         rowNext = controls.nextSibling;
         fullscreenBar.appendChild(controls);
@@ -1335,27 +1670,27 @@ class HabitatLayout {
       idleTimer = null;
       stage.removeAttribute('data-habitat-controls-awake');
     };
+    const tiles = '.screen-share-tile, .webcam-tile, .voice-user-item';
+    const tileControls = 'button, input, a, label, .user-item-name, .voice-stream-badge, .stream-audio-controls, .fullscreen-call-toolbar';
     if (mode === 'desktop') {
-      this._on(stage, 'pointermove', event => {
-        if (event.pointerType === 'touch' || tileFullscreen()) return;
+      const wakeControls = hold => {
         if (!stage.hasAttribute('data-habitat-controls-awake')) stage.setAttribute('data-habitat-controls-awake', '');
         clearTimeout(idleTimer);
-        // A pointer resting on the dock is about to click it: never fade under it.
-        if (event.target.closest?.('[data-habitat-stage-controls]')) { idleTimer = null; return; }
-        idleTimer = setTimeout(restControls, 2500);
+        idleTimer = hold ? null : setTimeout(restControls, 2500);
         idleTimer?.unref?.();
-      });
-      // A mouse press wakes the dock too, so a click after a still pause lands on it.
-      this._on(stage, 'pointerdown', event => {
+      };
+      const wakeOnPointer = event => {
         if (event.pointerType === 'touch' || tileFullscreen()) return;
-        if (!stage.hasAttribute('data-habitat-controls-awake')) stage.setAttribute('data-habitat-controls-awake', '');
-      }, true);
+        // A pointer resting on the dock can press a control without it fading.
+        wakeControls(!!event.target.closest?.('[data-habitat-stage-controls]'));
+      };
+      this._on(stage, 'pointermove', wakeOnPointer);
+      this._on(stage, 'pointerdown', wakeOnPointer, true);
       this._on(stage, 'pointerleave', event => { if (event.pointerType !== 'touch') restControls(); });
       this._on(stage, 'pointerup', event => {
-        if (event.pointerType !== 'touch' || event.target !== stage) return;
-        const awake = stage.hasAttribute('data-habitat-controls-awake');
-        restControls();
-        if (!awake) stage.setAttribute('data-habitat-controls-awake', '');
+        if (event.pointerType !== 'touch' || tileFullscreen()) return;
+        if (event.target.closest(tiles) && event.target.closest(tileControls)) return;
+        wakeControls(false);
       });
     }
     let mirrorFrame = null;
@@ -1855,6 +2190,8 @@ class HabitatLayout {
         restControls();
         stage.removeAttribute('data-habitat-settings-open');
         if (fullElement() === stage) void leaveFullscreen();
+        // The browser can deliver fullscreenchange after this stage is removed.
+        restoreToasts();
         if (menu.parentNode === stage) document.body.appendChild(menu);
         rowNext = null;
         this._stageObserver?.disconnect();
@@ -1901,9 +2238,8 @@ class HabitatLayout {
       arrange();
     };
     this._on(stage, 'click', event => {
-      const tile = event.target.closest?.('.screen-share-tile, .webcam-tile, .voice-user-item');
-      if (!tile || tileFullscreen()) return;
-      if (event.target.closest('button, input, a, label, .user-item-name, .voice-stream-badge, .stream-audio-controls, .fullscreen-call-toolbar')) return;
+      const tile = event.target.closest?.(tiles);
+      if (!tile || tileFullscreen() || event.target.closest(tileControls)) return;
       toggleTile(tile);
     });
     this._on(stage, 'keydown', event => {
@@ -3214,6 +3550,7 @@ class HabitatLayout {
     this._badgeObserver?.disconnect();
     this._mentionBadgeObserver?.disconnect();
     this._dmAvatarObserver?.disconnect();
+    document.querySelector('[data-habitat-start-dm]')?.remove();
     this._syncJoin = null;
     this._syncStage = null;
     this._voiceFaces?.disconnect();
@@ -3222,9 +3559,13 @@ class HabitatLayout {
     for (const live of channelList?.querySelectorAll('.cvu-live[data-habitat-live]') || []) live.removeAttribute('data-habitat-live');
     this._voiceCreateObserver?.disconnect();
     this._drawerObserver?.disconnect();
+    this._dmHeaderObserver?.disconnect();
     this._callLabelObserver?.disconnect();
-    for (const face of document.querySelectorAll('[data-habitat-dm-avatar]')) face.remove();
+    for (const node of document.querySelectorAll('[data-habitat-dm-avatar], [data-habitat-dm-close]')) node.remove();
+    for (const name of document.querySelectorAll('[data-habitat-dm-subtitle]')) name.removeAttribute('data-habitat-dm-subtitle');
     this._historyObserver?.disconnect();
+    this._stopDmMemberUpdates?.();
+    this._stopDmMemberUpdates = null;
     this._unreadObserver?.disconnect();
     this._historySize?.disconnect();
     for (const label of document.querySelectorAll('#messages .habitat-day-divider')) label.remove();
@@ -3313,11 +3654,13 @@ HabitatLayout.TEXT = Object.freeze({
     returnCamera: 'Return camera for {name}', returnScreen: 'Return screen for {name}', minimizeStreams: 'Minimize streams',
     showGrid: 'Return to grid', closeCameras: 'Close cameras', closeStreams: 'Close streams',
     callView: 'Call view', find: 'Find a conversation', messages: 'Messages',
+    findOrStart: 'Find or start a conversation', newConversation: 'New direct message', closeConversation: 'Hide conversation',
     attachFile: 'Attach a file', addTool: 'Add', slowModeOn: 'Slow mode is on',
     noteHeading: 'Note', noteHint: 'This note is kept in this browser only (500 characters maximum).',
     tools: 'Channel actions', noDM: 'No conversations yet. Open a member’s profile to send a message.',
     callAsk: 'Start a call with this person?', callLeaves: 'You will leave the call you are in.',
     roomEmpty: 'No one is here yet. Be the first in.', roomOne: '1 person is here', roomMany: '{n} people are here',
+    dmMemberOne: '1 member', dmMemberMany: '{n} members',
     channelWelcome: 'Welcome to #{name}!', channelStart: 'This is the start of the #{name} channel.',
     dmStart: 'This is the beginning of your direct message history with {name}.',
     olderMessages: 'You’re viewing older messages', jumpPresent: 'Jump to present',
@@ -3360,11 +3703,13 @@ HabitatLayout.TEXT = Object.freeze({
     returnCamera: '{name} için kamerayı geri getir', returnScreen: '{name} için ekranı geri getir', minimizeStreams: 'Yayınları küçült',
     showGrid: 'Izgaraya dön', closeCameras: 'Kameraları kapat', closeStreams: 'Yayınları kapat',
     callView: 'Arama görünümü', find: 'Sohbet bul', messages: 'Mesajlar',
+    findOrStart: 'Konuşma bul veya başlat', newConversation: 'Yeni özel mesaj', closeConversation: 'Konuşmayı gizle',
     attachFile: 'Dosya ekle', addTool: 'Ekle', slowModeOn: 'Yavaş mod açık',
     noteHeading: 'Not', noteHint: 'Bu not yalnızca bu tarayıcıda saklanır (en fazla 500 karakter).',
     tools: 'Kanal işlemleri', noDM: 'Henüz sohbet yok. Mesaj göndermek için bir üyenin profilini aç.',
     callAsk: 'Bu kişiyi aramak istiyor musun?', callLeaves: 'İçinde olduğun çağrıdan çıkacaksın.',
     roomEmpty: 'Henüz kimse yok. İlk sen katıl.', roomOne: '1 kişi burada', roomMany: '{n} kişi burada',
+    dmMemberOne: '1 üye', dmMemberMany: '{n} üye',
     channelWelcome: '#{name} kanalına hoş geldin!', channelStart: '#{name} kanalının başlangıcı.',
     dmStart: '{name} ile doğrudan mesaj geçmişinin başlangıcı.',
     olderMessages: 'Eski mesajları görüntülüyorsun', jumpPresent: 'Son mesaja git',
@@ -4120,6 +4465,19 @@ body.is-guest [data-habitat-inbox] { display: none; }
 }
 [data-habitat-room-members]:is(:hover, [aria-pressed="true"]) { color: var(--text-primary); background: var(--bg-hover); }
 [data-habitat-room-members][hidden] { display: none; }
+[data-habitat-dm-heading] { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+[data-habitat-dm-heading][hidden], [data-habitat-dm-action][hidden],
+[data-habitat-header-avatar][hidden], [data-habitat-header-group][hidden],
+[data-habitat-dm-heading]:not([hidden]) ~ #channel-header-name { display: none; }
+[data-habitat-header-avatar], [data-habitat-header-group] {
+  display: grid; place-items: center; width: 2rem; height: 2rem; flex: none;
+  padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit;
+}
+[data-habitat-header-avatar] { cursor: pointer; }
+[data-habitat-dm-heading-text] { display: grid; min-width: 0; }
+[data-habitat-dm-heading-text] > * { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+[data-habitat-dm-status] { font-size: .75rem; color: var(--text-muted); }
+.dm-pip-header:has([data-habitat-menu="dm-pip"]:not([hidden])) { z-index: 2; }
 /* Haven forces its mobile button visible even when the roster already has a trigger. */
 #mobile-users-btn[data-habitat-replaced] { display: none !important; }
 [data-habitat-reading-tools], [data-habitat-header-search] { display: flex; align-items: center; }
@@ -4150,6 +4508,8 @@ body.is-guest [data-habitat-inbox] { display: none; }
 [data-habitat-rooms] .channel-voice-user[draggable="true"] { cursor: grab; }
 [data-habitat-rooms] .channel-item[data-habitat-drop] { outline: .125rem solid var(--accent); outline-offset: -.125rem; }
 .dm-item > [data-habitat-dm-avatar] + .channel-hash { display: none; }
+[data-habitat-dm-home][hidden], [data-habitat-dm-home] #new-group-dm-btn { display: none; }
+[data-habitat-dm-avatar] { position: relative; display: inline-grid; flex: none; }
 [data-habitat-count]:not(:empty) {
   position: absolute; inset: auto 0 0 auto; border-radius: var(--hb-radius-pill); font-size: var(--hb-text-xs); line-height: 1;
   padding: .125rem .25rem; background: var(--danger); color: var(--danger-text);
@@ -4212,6 +4572,7 @@ html[data-habitat-layout] [data-habitat-channel-menu] > #voice-join-mobile > spa
 [data-habitat-channel-menu] .channel-code-tag:empty, html[data-habitat-layout] .header-actions-divider { display: none; }
 html[data-habitat-layout] .channel-header:has(details[open]) { z-index: 65; overflow: visible; }
 [data-habitat-intro] { display: none; }
+[data-msg-id] > [data-habitat-intro="dm"]:not([hidden]) { display: block; }
 /* DM privacy and key notices can share the empty feed with its introduction. */
 [data-habitat-intro="voice"]:not([hidden]),
 [data-haven-region="message-list"][data-history="empty"]:not(:has(> :not(#msg-more-btn, .dm-safety-notice, .e2e-notice))) + [data-habitat-intro]:not([hidden]) {

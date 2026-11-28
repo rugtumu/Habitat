@@ -266,6 +266,7 @@ _syncStatusPickerActivity() {
 _updateStatusPickerUI() {
   // Habitat fork: include the visible state in the status button's accessible name.
   const state = this._statusDotClass(this._ownPresence());
+  const textValue = (this.userStatusText || '').trim();
   const label = t(`app.profile.${state}`);
   const dot = document.getElementById('user-status-dot');
   if (dot) dot.className = 'user-dot status-picker-dot ' + state;
@@ -274,8 +275,10 @@ _updateStatusPickerUI() {
     button.title = t('app.profile.set_status') + ' · ' + label;
     button.setAttribute('aria-label', button.title);
   }
-  if (state !== this._displayedOwnPresence) {
+  // Habitat fork: an edit to the custom status also refreshes Notes to Self.
+  if (state !== this._displayedOwnPresence || textValue !== this._displayedOwnStatusText) {
     this._displayedOwnPresence = state;
+    this._displayedOwnStatusText = textValue;
     if (this.user?.id != null && this._openProfileUserId === this.user.id) {
       this._refreshOpenProfileCard(this._ownPresence(), true);
     }
@@ -285,7 +288,6 @@ _updateStatusPickerUI() {
   }
   const line = document.getElementById('user-bar-status-text');
   if (line) {
-    const textValue = (this.userStatusText || '').trim();
     if (textValue) {
       line.textContent = textValue;
       line.title = textValue;

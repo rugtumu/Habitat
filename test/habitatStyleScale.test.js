@@ -195,7 +195,7 @@ const spacingExceptions = [
   ['#settings-modal .settings-body', 'padding', '2.5rem var(--close-clearance) 3rem var(--page-inset)'],
 ];
 
-test('room participant faces and DM names align with the channel name', () => {
+test('room participants align with channels and DM rows have room for a face and status', () => {
   const value = (selector, property) => grafitRules.find(r => r.selector === selector && r.property === property)?.value;
   assert.equal(value(':root', '--hb-channel-mark'), '1.25rem');
   const mark = 'var(--hb-channel-mark)';
@@ -206,7 +206,22 @@ test('room participant faces and DM names align with the channel name', () => {
   }
   assert.equal(value(app + '.channel-item', 'height'), 'var(--hb-channel-height)');
   assert.equal(value(app + '.channel-item', 'gap'), '.5rem');
-  assert.equal(value(app + '.dm-item > [data-habitat-dm-avatar]', 'margin-inline-end'), 'calc(var(--hb-channel-mark) - 1.5rem)');
+  const dmFace = [app + '.dm-item > [data-habitat-dm-avatar]', app + '[data-habitat-dm-avatar] > [data-habitat-face]',
+    app + '#dm-list .dm-item > .channel-hash'].join(', ');
+  for (const property of ['height', 'width']) assert.equal(value(dmFace, property), '2rem');
+  assert.equal(value(app + '#dm-list .dm-item', 'height'), '2.625rem');
+  assert.equal(value(app + '#dm-list .dm-item > .channel-name', 'font-weight'), '500');
+  assert.equal(value(app + '#dm-list .dm-item > .channel-name', 'font-size'), '1rem');
+  assert.equal(value(app + '#dm-list .channel-name[data-habitat-dm-subtitle]::after', 'color'), 'var(--text-muted)');
+  assert.equal(value(app + '#dm-list .channel-name[data-habitat-dm-subtitle]::after', 'font'), '400 .75rem/1rem var(--font-main)');
+  assert.equal(value('[data-habitat-dm-close]', 'display'), 'none');
+  assert.equal(value('.dm-item:is(:hover, :focus-within) > [data-habitat-dm-close]', 'display'), 'inline-grid');
+  const heading = app + '[data-habitat-dm-home] #dm-toggle-header';
+  assert.equal(value(heading, 'font'), '600 .75rem/1.25 var(--font-main)');
+  assert.equal(value(heading, 'text-transform'), 'uppercase');
+  assert.equal(value(heading, 'color'), 'var(--text-muted)');
+  assert.ok(theme.indexOf(heading + ' {') > theme.indexOf(':is(#channels-toggle, #dm-toggle-header, #channel-list > .category-label'));
+  assert.match(theme, /@media \(hover: hover\) and \(pointer: fine\)\s*\{\s*\[data-haven-page="app"\] :is\(#channels-toggle, #dm-toggle-header,[^{]*:not\(:hover, :focus-within\) button:not\(\[aria-controls\]\) \{\s*opacity: 0 !important;/);
   const roster = habitat + '#channel-list .channel-voice-users';
   assert.equal(value(roster, 'margin'), '0 .5rem .125rem calc(.5rem + var(--hb-channel-mark) + .5rem)');
   assert.equal(value(roster, 'padding'), '0');

@@ -606,9 +606,9 @@ _statusDotClass(u) {
   return u.status === 'away' || u.status === 'dnd' ? u.status : 'online';
 },
 
-// Habitat fork: the account bar and Notes to Self share the tab's live connection state.
+// Habitat fork: the account bar and Notes to Self share the tab's connection and custom status.
 _ownPresence() {
-  return { ...this.user, status: this.userStatus, online: !!this.socket?.connected };
+  return { ...this.user, status: this.userStatus, statusText: this.userStatusText || '', online: !!this.socket?.connected };
 },
 
 // Habitat fork: a channel's own roster also tells us when someone leaves it.

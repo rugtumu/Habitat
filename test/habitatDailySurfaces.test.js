@@ -167,6 +167,158 @@ test('an existing forum renders its topics and a member can open one and submit 
   assert.equal(post.content, 'Try this.');
 });
 
+test('the Messages picker starts one direct conversation, invites a group, and keeps the original group-only flow', async () => {
+  const doc = page();
+  const HabitatSurface = vm.runInNewContext(read('public/js/surface-state.js') + '\nHabitatSurface', { document: doc, t });
+  const app = load(doc, ['groups'], { HabitatSurface });
+  const sent = [];
+  const members = [{ id: 4, username: 'Ada' }, { id: 5, username: 'Lee' }];
+  let readMembers = done => done(null, { members });
+  app._getNickname = (_, name) => name;
+  app.channels = [{ code: 'home' }];
+  app.socket = {
+    emit: (event, data) => sent.push([event, JSON.parse(JSON.stringify(data))]),
+    timeout(ms) {
+      assert.equal(ms, 4000);
+      return { emit(name, data, done) {
+        assert.equal(name, 'get-all-members');
+        assert.equal(data.channelCode, 'home');
+        readMembers(done);
+      } };
+    },
+  };
+  const opener = doc.createElement('button');
+  doc.body.appendChild(opener);
+  const open = async options => {
+    await app._openGroupPicker(options);
+    return doc.getElementById('group-picker-modal');
+  };
+  const select = (modal, number) => {
+    const box = modal.querySelectorAll('input[type="checkbox"]')[number];
+    box.checked = true;
+    box.dispatch('change');
+  };
+  let modal = await open({ directLabel: 'New direct message', query: 'Ad', opener });
+  assert.equal(modal.querySelector('.gp-search').value, 'Ad');
+  assert.equal(modal.querySelectorAll('.gp-row').length, 1);
+  assert.equal(doc.activeElement, modal.querySelector('.gp-search'));
+  select(modal, 0);
+  assert.equal(modal.querySelector('.gp-go').disabled, false);
+  assert.equal(modal.querySelector('.gp-name').style.display, 'none');
+  modal.querySelector('.gp-go').click();
+  assert.deepEqual(sent.pop(), ['start-dm', { targetUserId: 4 }]);
+  modal = await open({ directLabel: 'New direct message', opener });
+  select(modal, 0); select(modal, 1);
+  assert.equal(modal.querySelector('.gp-name').style.display, '');
+  modal.querySelector('.gp-name').value = 'Team';
+  modal.querySelector('.gp-go').click();
+  assert.deepEqual(sent.pop(), ['start-group-dm', { userIds: [4, 5], name: 'Team' }]);
+  modal = await open({});
+  select(modal, 0);
+  assert.equal(modal.querySelector('.gp-go').disabled, true);
+  assert.equal(doc.activeElement, modal.querySelector('.gp-name'));
+  modal.querySelector('.gp-cancel').click();
+  modal = await open({ directLabel: 'New direct message', opener });
+  modal.dispatch('keydown', { key: 'Escape' });
+  assert.equal(doc.getElementById('group-picker-modal'), null);
+  assert.equal(doc.activeElement, opener);
+  assert.equal(sent.length, 0);
+
+  // An empty cache, a timed-out read, a retry and a replacement must remain distinguishable.
+  const replies = [];
+  readMembers = done => replies.push(done);
+  modal = await open({ directLabel: 'New direct message', opener });
+  assert.equal(modal.querySelector('.gp-status').textContent, t('thread_list.loading'));
+  assert.equal(modal.querySelector('.gp-list').textContent, '');
+  replies.shift()(new Error('Timed out'));
+  assert.match(modal.querySelector('[role="alert"]').textContent, /member list/);
+  const retry = modal.querySelector('.gp-status').querySelector('button');
+  assert.equal(retry.textContent, t('history.retry'));
+  retry.click();
+  const staleReply = replies.shift();
+  app._onlineByChannel = new Map([['home', [members[0]]]]);
+  modal = await open({ directLabel: 'New direct message', opener });
+  assert.equal(doc.body.querySelectorAll('#group-picker-modal').length, 1);
+  assert.equal(modal.querySelectorAll('.gp-row').length, 1);
+  select(modal, 0);
+  staleReply(null, { members });
+  assert.equal(modal.querySelectorAll('.gp-row').length, 1);
+  replies.shift()(null, { error: 'Permission denied' });
+  assert.ok(modal.querySelector('[role="alert"]'));
+  assert.equal(modal.querySelector('.gp-go').disabled, false, 'cached selections remain usable');
+  modal.querySelector('.gp-status').querySelector('button').click();
+  replies.shift()(null, { members });
+  assert.equal(modal.querySelectorAll('.gp-row').length, 2);
+  assert.equal(modal.querySelector('.gp-row').querySelector('input').checked, true);
+  assert.ok(modal.querySelector('.gp-status').hidden);
+  modal.querySelector('.gp-go').click();
+  assert.deepEqual(sent.pop(), ['start-dm', { targetUserId: 4 }]);
+  app.channels.push({ code: 'friends', is_dm: 1, is_group: 1, group_members: [{ id: 5 }] });
+  modal = await open({ code: 'friends' });
+  select(modal, 0);
+  modal.querySelector('.gp-go').click();
+  assert.deepEqual(sent.pop(), ['invite-group-dm', { code: 'friends', userIds: [4] }]);
+  replies.shift()(null, { members });
+  assert.equal(doc.getElementById('group-picker-modal'), null);
+});
+
+test('a locally closed DM survives list redraws and reopens from search, a pop-out or new activity', async () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="channel-list"></div><div id="dm-pane"><div id="dm-list"></div></div><span id="dm-unread-badge"></span>';
+  const saved = new Map();
+  const localStorage = { getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k) };
+  const app = load(doc, ['channels', 'channel-context', 'channel-unread', 'dm-pins', 'pip-panels'],
+    { localStorage, sessionStorage: { getItem: () => null } });
+  Object.assign(app, {
+    user: { id: 1 }, currentChannel: 'dm', channels: [{ code: 'dm', id: 12, is_dm: 1, dm_target: { id: 4, username: 'Ada' } }],
+    unreadCounts: { dm: 2 }, _orderDms: dms => dms, _getNickname: (_, name) => name, _hasPerm: () => false,
+    _applyPersonalChannelOrder: a => a, _applyPersonalCategoryOrder: a => a,
+    _updateChannelVoiceIndicators() {}, _setupChannelDragDrop() {}, _setupDmDragDrop() {},
+    _setupPersonalChannelOrder() {}, _decorateArrangeMode() {}, _updateNestedIndicators() {},
+  });
+  const hidden = () => {
+    app._setHiddenChannels(['dm']);
+    app._renderChannels();
+    assert.equal(doc.querySelector('.dm-item'), null);
+    assert.equal(doc.getElementById('dm-pane').style.display, 'none');
+    app._updateDmSectionBadge();
+    assert.equal(doc.getElementById('dm-unread-badge').style.display, 'none');
+  };
+  hidden();
+  doc.body.appendChild(doc.createElement('div')).id = 'hidden-channels-content';
+  app._renderHiddenChannelsModal();
+  assert.match(doc.getElementById('hidden-channels-content').textContent, /Ada/);
+  app._rememberConversation(app.channels[0]);
+  doc.visibilityState = 'visible';
+  app.currentChannel = null;
+  app._restoreConversation();
+  assert.equal(doc.querySelector('.dm-item'), null);
+  assert.equal(saved.has('habitat_last_conversation_1'), false);
+  app.currentChannel = 'dm';
+  app._openQuickSwitcher();
+  const input = doc.getElementById('quick-switcher-input');
+  input.value = 'Ada'; input.dispatch('input');
+  assert.equal(doc.querySelector('.qs-name').textContent, 'Ada');
+  input.dispatch('keydown', { key: 'Enter' });
+  assert.equal(doc.querySelector('.dm-item').dataset.code, 'dm');
+  assert.equal(doc.getElementById('dm-unread-badge').textContent, '2');
+  hidden();
+  app._openDMPiP('dm');
+  assert.equal(doc.querySelector('.dm-item').dataset.code, 'dm');
+  hidden();
+  const sock = load(doc, ['socket-channels']);
+  const handlers = {};
+  app.socket = { on: (event, fn) => { handlers[event] = fn; } };
+  sock._listenChannelsAndMessages.call(app);
+  // Hold the decrypt promise to inspect the sidebar before the normal message-rendering path resumes.
+  app._dmPublicKeys = { 4: {} };
+  app._decryptMessages = () => new Promise(() => {});
+  handlers['new-message']({ channelCode: 'dm', message: { id: 10 } });
+  assert.equal(doc.querySelector('.dm-item').dataset.code, 'dm');
+  assert.equal(app.currentChannel, 'dm');
+  assert.equal(app.channels.length, 1);
+});
+
 test('the attachment preview names the queued picture and keeps spoiler and removal on the original file', () => {
   const doc = page();
   doc.body.innerHTML = '<div id="image-queue-bar"></div>';
@@ -1417,6 +1569,15 @@ test('member rows, opening and live profile cards, and DM pop-outs agree on visi
   app._updateStatusPickerUI();
   expectDot(cardDot, 'offline');
   assert.equal(doc.querySelector('.profile-popup-status-text').textContent, 'At work');
+
+  const changes = [];
+  doc.dispatchEvent = event => changes.push([event.type, event.detail.userId]);
+  app.userStatusText = 'Taking a break';
+  app._updateStatusPickerUI();
+  assert.deepEqual(changes, [['haven:presence-change', 1]]);
+  assert.equal(app._dmPartnerPresence({ is_self_dm: true }).statusText, 'Taking a break');
+  app._updateStatusPickerUI();
+  assert.equal(changes.length, 1, 'unchanged status text does not repaint DM surfaces');
 });
 
 test('avatar shape, animated photos and fitted frames leave the member dot outside the artwork', async () => {

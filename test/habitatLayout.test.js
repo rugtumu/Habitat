@@ -566,6 +566,113 @@ for (const [shape, options] of [
   });
 }
 
+test('the empty Messages view keeps its search, real shortcuts, creation and saved organization controls', () => {
+  const { doc, dms } = buildApp({ desktop: true });
+  const group = el(doc, 'button', { id: 'new-group-dm-btn' });
+  const sort = el(doc, 'button', { id: 'dm-sort-btn' });
+  const organize = el(doc, 'button', { id: 'organize-dms-btn' });
+  const heading = el(doc, 'h5', { id: 'dm-toggle-header' }, [group, sort, organize]);
+  dms.prepend(heading);
+  dms.style.display = 'none';
+  const events = [];
+  const app = window.app;
+  app.user = { id: 11 };
+  app.socket = { emit: (name, data) => events.push([name, data.targetUserId]) };
+  app._closeMobilePanels = () => events.push('close drawers');
+  app._openGroupPicker = ({ directLabel }) => events.push(directLabel);
+  doc.getElementById('mentions-btn').addEventListener('click', () => events.push('mentions'));
+  app._openQuickSwitcher = () => doc.body.appendChild(el(doc, 'div', {}, [el(doc, 'div', { class: 'quick-switcher-box' })]));
+  const before = snapshot(doc.body);
+  const layout = new HabitatLayout();
+  layout.start();
+  const dmHome = doc.querySelector('[data-habitat-dm-home]');
+  assert.ok(dmHome.hidden);
+  doc.querySelector('[data-habitat-inbox]').click();
+  assert.ok(!dmHome.hidden && dmHome.contains(heading) && !dms.contains(heading));
+  const jump = doc.querySelector('[data-habitat-jump]');
+  assert.equal(jump.querySelector('span').textContent, 'Find or start a conversation');
+  jump.click();
+  doc.querySelector('.quick-switcher-box button').click();
+  const fixed = dmHome.querySelectorAll('[data-habitat-dm-shortcut]');
+  assert.equal(fixed.length, 2);
+  fixed.forEach(button => button.click());
+  heading.querySelector('[data-habitat-new-dm]').click();
+  assert.deepEqual(events, ['New direct message', 'close drawers', 'mentions', ['start-dm', 11],
+    'close drawers', 'New direct message']);
+  assert.ok(heading.contains(sort) && heading.contains(organize));
+  jump.click();
+  const switcher = doc.querySelector('.quick-switcher-box');
+  layout.stop();
+  assert.ok(!switcher.querySelector('[data-habitat-start-dm]'));
+  switcher.parentNode.remove();
+  assert.equal(snapshot(doc.body), before);
+});
+
+test('DM rows keep Haven’s group glyph, refresh custom status, and close locally through either control', () => {
+  const { doc } = buildApp({ desktop: true });
+  const row = (code, text) => {
+    const name = el(doc, 'span', { class: 'channel-name' });
+    name.textContent = text;
+    return el(doc, 'div', { class: 'channel-item dm-item', 'data-code': code, role: 'listitem' }, [
+      el(doc, 'span', { class: 'channel-hash' }), name, el(doc, 'button', { class: 'channel-more-btn' })]);
+  };
+  const list = doc.getElementById('dm-list');
+  const direct = row('one', 'Ada');
+  const group = row('many', 'Friends');
+  list.appendChild(direct);
+  list.appendChild(group);
+  const menu = el(doc, 'div', { id: 'dm-ctx-menu' });
+  doc.body.appendChild(menu);
+  const partner = { id: 4, username: 'Ada', statusText: 'Reading', online: true, status: 'away' };
+  const dm = { is_dm: 1, code: 'one', dm_target: partner };
+  const app = window.app;
+  app.channels = [dm, { is_dm: 1, is_group: 1, code: 'many', group_members: [{}, {}, {}], group_pending: [{}] }];
+  app._onlineByChannel = new Map([['one', [partner]]]);
+  app._getUserColor = () => 'jade';
+  let hidden = [];
+  app._getHiddenChannels = () => hidden;
+  app._setHiddenChannels = codes => { hidden = codes; };
+  app._renderChannels = () => {};
+  const before = snapshot(doc.body);
+  const layout = new HabitatLayout();
+  layout.start();
+  const face = direct.querySelector('[data-habitat-dm-avatar]');
+  assert.ok(face.querySelector('[data-habitat-avatar-id="4"]'));
+  const dot = () => face.querySelector('.habitat-presence-dot');
+  assert.equal(dot().getAttribute('class'), 'habitat-presence-dot away');
+  assert.equal(dot().getAttribute('aria-label'), 'app.profile.away');
+  assert.equal(dot().getAttribute('role'), 'img');
+  const subtitle = 'data-habitat-dm-subtitle';
+  assert.equal(direct.querySelector('.channel-name').getAttribute(subtitle), 'Reading');
+  partner.avatar = '/uploads/ada.png';
+  doc.fire('haven:presence-change', { detail: { channelCode: dm.code } });
+  const photo = face.querySelector('img');
+  assert.equal(photo.src, '/uploads/ada.png');
+  partner.statusText = 'Writing';
+  doc.fire('haven:presence-change', { detail: { channelCode: dm.code } });
+  assert.equal(face.querySelector('img'), photo);
+  assert.equal(direct.querySelector('.channel-name').getAttribute(subtitle), 'Writing');
+  assert.ok(group.querySelector('.channel-hash') && !group.querySelector('[data-habitat-dm-avatar]'));
+  assert.equal(group.querySelector('.channel-name').getAttribute(subtitle), '3 members');
+  app._onlineByChannel.set('one', []);
+  doc.fire('haven:presence-change', { detail: { channelCode: dm.code } });
+  assert.equal(direct.querySelector('.channel-name').getAttribute(subtitle), null);
+  assert.equal(dot().getAttribute('class'), 'habitat-presence-dot offline');
+  assert.equal(dot().title, 'app.profile.offline');
+  const close = direct.querySelector('[data-habitat-dm-close]');
+  assert.equal(close.tabIndex, -1);
+  assert.match(close.getAttribute('aria-label'), /Ada/);
+  assert.ok(close.fire('click').stopped);
+  assert.deepEqual(hidden, ['one']);
+  app._dmCtxMenuCode = 'many';
+  menu.querySelector('[data-action="dm-hide"]').click();
+  assert.deepEqual(hidden, ['one', 'many']);
+  FakeMutationObserver.notify(list);
+  assert.equal(list.querySelectorAll('[data-habitat-dm-close]').length, 2);
+  layout.stop();
+  assert.equal(snapshot(doc.body), before);
+});
+
 test('guests stay on channels and the Messages button is hidden in both shapes', () => {
   const { doc, split, media } = buildApp();
   doc.body.setAttribute('class', 'is-guest');
@@ -1822,13 +1929,24 @@ test('the desktop dock wakes on movement, rests after 2.5 seconds, and cancels i
   stage.fire('pointerleave', { pointerType: 'mouse' });
   assert.ok(!stage.hasAttribute(awake));
   stage.fire('pointermove', { pointerType: 'touch' });
-  stage.fire('pointerup', { pointerType: 'touch', target: users.children[0] });
-  assert.ok(!stage.hasAttribute(awake), 'tapping a tile keeps its enlargement action');
+  assert.ok(!stage.hasAttribute(awake));
+  const person = users.children[0];
+  const tap = target => stage.fire('pointerup', { pointerType: 'touch', target });
+  const name = person.querySelector('.user-item-name');
+  tap(name);
+  stage.fire('click', { target: name });
+  assert.ok(!stage.hasAttribute(awake) && !stage.hasAttribute('data-habitat-focus'), 'the tile control owns this tap');
+  const touch = tap(person);
+  assert.ok(stage.hasAttribute(awake) && !touch.defaultPrevented && !touch.stopped);
+  stage.fire('click', { target: person });
+  assert.ok(person.hasAttribute('data-habitat-focused'), 'the same tap still enlarges the tile');
+  t.mock.timers.tick(2400);
   stage.fire('pointerup', { pointerType: 'touch' });
   stage.fire('pointerleave', { pointerType: 'touch' });
-  t.mock.timers.tick(3000);
-  assert.ok(stage.hasAttribute(awake));
-  stage.fire('pointerup', { pointerType: 'touch' });
+  t.mock.timers.tick(2499);
+  assert.ok(stage.hasAttribute(awake), 'a new tap restarted the timer');
+  tap(name);
+  t.mock.timers.tick(1);
   assert.ok(!stage.hasAttribute(awake));
   const settings = doc.querySelector('[data-haven-region="voice-settings"]');
   for (const display of ['block', 'none']) {
@@ -1895,6 +2013,49 @@ test('whole-call fullscreen keeps tile enlargement and leaves fullscreen tile in
   assert.equal(doc.fullscreenElement, null);
   assert.ok(full.querySelector('[data-habitat-mark="expand"]'));
   layout.stop();
+});
+
+test('toasts follow whole-stage fullscreen and return to their original sibling on exit or disengage', t => {
+  let finishExit;
+  t.mock.method(FakeDocument.prototype, 'exitFullscreen', function () {
+    return new Promise(resolve => {
+      finishExit = () => {
+        this.fullscreenElement = null;
+        this.fire('fullscreenchange');
+        resolve();
+      };
+    });
+  });
+  for (const desktop of [true, false]) {
+    const { doc, stage, layout, users, before } = buildCall({ desktop });
+    const alert = el(doc, 'div', { role: 'alert' });
+    const toast = el(doc, 'div', { id: 'toast-container' }, [alert]);
+    const next = el(doc, 'div');
+    const parent = el(doc, 'section', {}, [el(doc, 'div'), toast, next]);
+    doc.body.appendChild(parent);
+    const home = snapshot(parent);
+    const full = stage.querySelector('[data-habitat-stage-fullscreen]');
+    full.click();
+    doc.fire('webkitfullscreenchange');
+    assert.equal(toast.parentNode, stage);
+    assert.equal(doc.getElementById('toast-container').firstElementChild, alert);
+    users.children[0].requestFullscreen();
+    assert.equal(snapshot(parent), home, 'individual tiles keep native fullscreen');
+    stage.requestFullscreen();
+    assert.equal(toast.parentNode, stage);
+    full.click();
+    finishExit();
+    assert.equal(toast.parentNode, parent);
+    assert.equal(toast.nextSibling, next);
+    full.click();
+    layout._disengage();
+    assert.equal(snapshot(parent), home, 'restored before the browser delivers fullscreenchange');
+    finishExit();
+    assert.equal(snapshot(parent), home);
+    parent.remove();
+    assert.equal(snapshot(doc.body), before);
+    layout.stop();
+  }
 });
 
 test('compact fullscreen carries the real call row and menu, returning to the page for settings', async () => {
@@ -2434,6 +2595,198 @@ test('the header keeps native controls in tab order across desktop, tablet and p
   layout.stop();
 });
 
+test('DM headers show the identity of their own conversation and keep its native actions and roster', async () => {
+  const { doc, phoneMedia, context } = buildApp();
+  const title = el(doc, 'h3', { id: 'channel-header-name' });
+  title.textContent = '@ Ada';
+  const info = el(doc, 'div', { class: 'channel-info' }, [title]);
+  const buttons = (...ids) => ids.map(id => el(doc, 'button', { id }));
+  const [mobile, nativeCall, pins, search, encryption] = buttons('mobile-users-btn', 'voice-join-btn',
+    'pinned-toggle-btn', 'search-toggle-btn', 'e2e-menu-btn');
+  const box = el(doc, 'div', { id: 'header-actions-box' }, [pins, search, encryption]);
+  const head = region(doc, 'channel-header', [info, box, el(doc, 'div', { class: 'voice-controls' }, [mobile, nativeCall])]);
+  doc.body.appendChild(head);
+  doc.getElementById('app').setAttribute('id', 'app-body');
+  context.setAttribute('id', 'right-sidebar');
+  context.classList = { contains: value => context.matches('.' + value) };
+  context.appendChild(buttons('sidebar-toggle-btn')[0]);
+  const roster = doc.querySelector('[data-haven-region="member-list"]');
+  const participant = el(doc, 'div', { 'data-user-id': '2' });
+  roster.appendChild(participant);
+  const [expand, close] = buttons('dm-pip-fullscreen', 'dm-pip-close');
+  const pipName = el(doc, 'span', { id: 'dm-pip-title' });
+  const nativeFace = el(doc, 'div', { id: 'dm-pip-avatar-wrap' });
+  const nativeDot = el(doc, 'span', { class: 'dm-pip-status-dot' });
+  nativeFace.appendChild(nativeDot);
+  const pip = el(doc, 'div', { class: 'dm-pip-header' }, [nativeFace, pipName, expand, close]);
+  doc.body.appendChild(pip);
+  const searchInput = el(doc, 'input', { id: 'search-input' });
+  const searchBox = el(doc, 'div', { id: 'search-container' }, [searchInput, ...buttons('search-close-btn')]);
+  const pinClose = buttons('pinned-close')[0];
+  const pinPanel = el(doc, 'div', { id: 'pinned-panel' }, [pinClose]);
+  doc.body.appendChild(searchBox);
+  doc.body.appendChild(pinPanel);
+  const original = snapshot(doc.body);
+  const partner = { id: 2, username: 'Ada' };
+  const direct = { code: 'pair', is_dm: 1, dm_target: partner };
+  const group = { code: 'group', is_dm: 1, is_group: 1, name: 'Design', dm_target: partner,
+    group_members: [{ id: 1 }, partner], group_pending: [{ id: 3 }] };
+  const live = { ...partner, avatar: '/uploads/ada.png', statusText: 'Drawing', online: true };
+  const visits = [];
+  const methods = module => {
+    const file = fs.readFileSync(path.join(ROOT, 'public/js/modules/app-' + module + '.js'), 'utf8');
+    return Function('HabitatSurface', file.replace(/^import .*;$/m, '').replace('export default', 'return'))({ wait() {} });
+  };
+  const app = Object.assign(window.app, {
+    currentChannel: 'pair', _activeDMPip: 'group', user: { id: 1 }, channels: [direct, group],
+    _onlineByChannel: new Map([['pair', [live]]]), _groupName: ch => ch.name, _getNickname: (_, name) => name,
+    _getUserColor: () => 'jade', _voiceJoinAvailable: methods('voice')._voiceJoinAvailable, _hasPerm: p => p === 'use_voice',
+    _joinVoice: code => visits.push(['call', code]),
+    _openGroupPicker: options => visits.push(['invite', options.code]), socket: { emit: (...args) => visits.push(args) },
+    switchChannel(code) { this.currentChannel = code; },
+    _closeDMPiP() { this._activeDMPip = null; }
+  });
+  methods('pip-panels')._bindThreadAndDmPanels.call(app);
+  window.t = key => key;
+  const layout = new HabitatLayout();
+  layout.start();
+  const action = (host, key) => host.querySelector('[data-habitat-dm-action="' + key + '"]');
+  const status = host => host.querySelector('[data-habitat-dm-status]').textContent;
+  const face = host => host.querySelector('[data-habitat-header-avatar]');
+  const mainDot = () => face(info).querySelector('.habitat-presence-dot');
+  assert.equal(info.querySelector('[data-habitat-dm-heading-text] h3').textContent, 'Ada');
+  assert.equal(status(info), 'Drawing');
+  assert.equal(mainDot().getAttribute('aria-label'), 'app.profile.online');
+  assert.equal(mainDot().getAttribute('role'), 'img');
+  assert.equal(face(info).querySelector('img').src, '/uploads/ada.png');
+  face(info).click();
+  assert.equal(app._profilePopupAnchor, face(info));
+  assert.deepEqual(visits.pop(), ['get-user-profile', { userId: 2 }]);
+  assert.equal(head.querySelector('[data-habitat-room-members]').getAttribute('aria-controls'), 'right-sidebar');
+  assert.equal(roster.contains(participant), true);
+  for (const button of [nativeCall, pins, search, encryption]) assert.ok(head.contains(button));
+  assert.ok(action(head, 'plus').hidden);
+  assert.ok(action(head, 'call').hidden, 'desktop uses the native button');
+  assert.equal(status(pip), '2 members', 'pending invitees are not counted');
+  assert.ok(face(pip).hidden, 'a group cannot open an arbitrary member as its partner');
+  assert.ok(!pip.querySelector('[data-habitat-header-group]').hidden);
+  action(pip, 'plus').click();
+  action(pip, 'call').click();
+  assert.deepEqual(visits, [['invite', 'group'], ['call', 'group']]);
+  assert.equal(app.currentChannel, 'pair');
+  assert.ok(pip.contains(expand) && pip.contains(close) && pip.contains(nativeDot));
+  live.statusText = '';
+  live.status = 'away';
+  doc.fire('haven:presence-change', { detail: { channelCode: direct.code } });
+  assert.equal(status(info), 'app.profile.away');
+  assert.equal(mainDot().getAttribute('class'), 'habitat-presence-dot away');
+  assert.equal(mainDot().title, status(info));
+  app._memberById = () => live;
+  app._onlineByChannel.set('pair', []);
+  doc.fire('haven:presence-change', { detail: { channelCode: direct.code } });
+  assert.equal(status(info), 'app.profile.offline', 'an empty DM roster supersedes other channels');
+  assert.equal(mainDot().getAttribute('aria-label'), status(info));
+  app._activeDMPip = 'pair';
+  app.currentChannel = 'group';
+  group.group_pending = Array(48).fill({});
+  FakeMutationObserver.notify(pipName);
+  assert.equal(status(pip), 'app.profile.offline');
+  assert.deepEqual(face(pip).querySelectorAll('.dm-pip-status-dot, .habitat-presence-dot'), [nativeDot]);
+  assert.ok(!face(pip).hidden && action(pip, 'plus').hidden);
+  assert.ok(action(head, 'plus').hidden, 'a full group cannot take another invite');
+  const notes = { code: 'notes', is_dm: 1, is_self_dm: 1, dm_target: { id: 1, username: 'Kim' } };
+  app.channels.push(notes);
+  app._activeDMPip = notes.code;
+  app.userStatus = 'invisible';
+  app.socket.connected = true;
+  FakeMutationObserver.notify(pipName);
+  assert.equal(status(pip), 'app.profile.invisible');
+  app.userStatusText = 'Taking a break';
+  doc.fire('haven:presence-change', { detail: { userId: 1 } });
+  assert.equal(status(pip), 'Taking a break');
+  app.userStatusText = '';
+  app.socket.connected = false;
+  doc.fire('haven:presence-change', { detail: { userId: 1 } });
+  assert.equal(status(pip), 'app.profile.offline');
+  app._activeDMPip = 'pair';
+  FakeMutationObserver.notify(pipName);
+  phoneMedia.set(true);
+  assert.ok(!action(head, 'call').hidden);
+  action(head, 'call').click();
+  assert.deepEqual(visits.pop(), ['call', 'group']);
+  direct.voice_enabled = 0;
+  FakeMutationObserver.notify(title);
+  assert.ok(!action(head, 'call').hidden && action(pip, 'call').hidden, 'voice availability follows each DM code');
+  app._hasPerm = () => false;
+  FakeMutationObserver.notify(title);
+  assert.ok(action(head, 'call').hidden && action(pip, 'call').hidden);
+  app.currentChannel = 'public';
+  FakeMutationObserver.notify(title);
+  assert.ok(info.querySelector('[data-habitat-dm-heading]').hidden);
+  expand.click();
+  assert.equal(app._activeDMPip, null);
+  assert.equal(app.currentChannel, 'pair', 'expanding targets the PiP conversation');
+  Object.assign(app, methods('search'), methods('message-tools'), { _searchState: {}, _searchInit() {},
+    _searchRenderPanel() {}, _sfpSync() {}, _searchDmCacheLocally: query => visits.push(query) });
+  methods('ui')._bindSearchAndPins.call(app);
+  let finishKeys;
+  app.switchChannel = (code, options) => {
+    assert.equal(options.focusComposer, false);
+    app.currentChannel = code;
+    app._openingView = Symbol();
+    return new Promise(resolve => { finishKeys = resolve; });
+  };
+  const choose = (code, id) => {
+    app._activeDMPip = code;
+    const more = action(pip, 'more');
+    more.click();
+    const menu = pip.querySelector('[data-habitat-menu="dm-pip"]');
+    const row = menu.querySelector('[data-habitat-open-dm-tool="' + id + '"]');
+    assert.match(row.getAttribute('aria-label'), /media.open_full_pane/);
+    menu.fire('click', { target: row });
+    assert.equal(app._activeDMPip, null);
+    assert.equal(app.currentChannel, code);
+    assert.equal(menu.hidden, true);
+  };
+  choose('group', 'pinned-toggle-btn');
+  assert.notEqual(pinPanel.style.display, 'block');
+  finishKeys();
+  await Promise.resolve();
+  assert.equal(pinPanel.style.display, 'block');
+  assert.deepEqual(visits.pop(), ['get-pinned-messages', { code: 'group' }]);
+  assert.equal(doc.activeElement, pinClose);
+  choose('pair', 'search-toggle-btn');
+  finishKeys();
+  await Promise.resolve();
+  assert.equal(doc.activeElement, searchInput);
+  app._searchRun('jade');
+  assert.equal(app._searchState['dm:pair'].query, 'jade');
+  assert.equal(visits.pop(), 'jade', 'search uses the expanded DM’s local cache');
+  choose('pair', 'search-toggle-btn');
+  finishKeys();
+  await Promise.resolve();
+  assert.equal(searchBox.style.display, 'flex', 'restored search is focused without toggling it closed');
+  pinPanel.style.display = 'none';
+  choose('group', 'pinned-toggle-btn');
+  app.currentChannel = 'public';
+  finishKeys();
+  await Promise.resolve();
+  assert.equal(pinPanel.style.display, 'none', 'an intervening channel switch cancels the requested action');
+  searchBox.style.display = 'none';
+  choose('pair', 'search-toggle-btn');
+  app._openingView = Symbol();
+  finishKeys();
+  await Promise.resolve();
+  assert.equal(searchBox.style.display, 'none', 'leaving and returning to the same code cancels stale intent');
+  app._activeDMPip = 'group';
+  close.click();
+  assert.equal(app._activeDMPip, null);
+  assert.equal(app.currentChannel, 'pair', 'closing the pop-out preserves the main chat');
+  layout.stop();
+  assert.equal(snapshot(doc.body), original);
+  assert.equal(FakeMutationObserver.live.size, 0);
+});
+
 test('calendar labels follow the member timezone across prepends and deletions without adding feed rows', () => {
   const { doc } = buildApp();
   doc.body.appendChild(el(doc, 'h3', { id: 'channel-header-name' }));
@@ -2620,6 +2973,7 @@ test('explicit voice room re-entry settles from the voice bar without another ti
 
 test('a room heading follows the start of history without adding a row to the feed', () => {
   const { doc, api } = buildApp();
+  api.socket = new EventEmitter();
   const title = el(doc, 'h3', { id: 'channel-header-name' });
   title.textContent = '# oyun';
   const first = el(doc, 'div', { 'data-msg-id': '1' });
@@ -2647,18 +3001,62 @@ test('a room heading follows the start of history without adding a row to the fe
   api.currentChannel = 'dm';
   window.app.channels = [{ code: 'dm', is_dm: true, dm_target: { id: 4, username: 'Ela' } }];
   window.app._getUserColor = () => 'teal';
-  title.textContent = '@ Ela';
+  title.textContent = '@ Ela Kaya';
   FakeMutationObserver.notify(title);
-  assert.equal(feed.getAttribute('data-habitat-history-title'), 'Ela');
-  assert.equal(intro.querySelector('p').textContent, 'This is the beginning of your direct message history with @Ela.');
+  assert.deepEqual(feed.children, [first], 'pagination still sees the original message');
+  assert.equal(first.firstElementChild, intro, 'the card scrolls with the start of history');
+  for (const type of ['click', 'dblclick', 'contextmenu']) assert.ok(intro.fire(type).stopped);
+  assert.equal(feed.getAttribute('data-habitat-history-title'), '', 'only the actual card supplies the name');
+  assert.equal(intro.querySelector('h2').textContent, 'Ela Kaya');
+  const username = intro.querySelector('[data-habitat-dm-username]');
+  assert.ok(username.hidden, 'a display name is never presented as an account handle');
+  window.app.channelMembers = [{ id: 4, loginName: 'ekaya' }];
+  window.app._channelMembersCode = 'dm';
+  api.socket.emit('channel-members', { channelCode: 'other', members: window.app.channelMembers });
+  assert.ok(username.hidden);
+  api.socket.emit('channel-members', { channelCode: 'dm', members: window.app.channelMembers });
+  assert.equal(username.textContent, '@ekaya');
+  assert.equal(intro.querySelector('p').textContent, 'This is the beginning of your direct message history with Ela Kaya.');
   assert.equal(intro.querySelector('[data-habitat-face]').getAttribute('data-habitat-avatar-id'), '4');
+  window.app._onlineByChannel = new Map([['dm', [{ id: 4, avatar: '/uploads/ela.png' }]]]);
+  doc.fire('haven:presence-change', { detail: { channelCode: 'dm' } });
+  assert.equal(intro.querySelector('img').src, '/uploads/ela.png', 'a late photo replaces the initial');
+  const button = intro.querySelector('[data-habitat-intro-profile]');
+  let opened;
+  layout._openDmProfile = (userId, anchor) => { opened = { userId, anchor }; };
+  button.click();
+  assert.deepEqual(opened, { userId: 4, anchor: button });
+  const redrawn = el(doc, 'li', { 'data-msg-id': '2' });
+  feed.replaceChildren(redrawn);
+  FakeMutationObserver.notify(feed);
+  assert.equal(redrawn.firstElementChild, intro);
   doc.documentElement.lang = 'tr';
   doc.fire('haven:localechange');
-  assert.match(feed.getAttribute('data-habitat-history-hint'), /@Ela ile doğrudan/);
+  assert.match(intro.querySelector('p').textContent, /Ela Kaya ile doğrudan/);
   window.app._noMoreHistory = false;
   FakeMutationObserver.notify(feed);
-  assert.equal(feed.getAttribute('data-habitat-history-title'), '');
+  assert.equal(feed.nextSibling, intro, 'a trimmed DM page retires the card');
+  feed.replaceChildren(el(doc, 'div', { class: 'dm-safety-notice' }));
+  feed.setAttribute('data-history', 'empty');
+  window.app._noMoreHistory = true;
+  FakeMutationObserver.notify(feed);
+  assert.equal(feed.nextSibling, intro);
+  assert.equal(button.hidden, false, 'the empty DM has the same profile action');
+  api.currentChannel = 'group';
+  window.app.channels.push({ code: 'group', is_dm: true, is_group: true });
+  title.textContent = '👥 Friends';
+  FakeMutationObserver.notify(title);
+  assert.ok(button.hidden, 'a group has no individual profile');
+  assert.ok(intro.querySelector('[data-habitat-dm-username]').hidden);
+  assert.ok(intro.querySelector('[data-habitat-dm-group]'));
+  feed.replaceChildren(redrawn);
+  feed.setAttribute('data-history', 'start');
+  FakeMutationObserver.notify(feed);
+  assert.equal(redrawn.firstElementChild, intro, 'a group starts with its own name and mark');
+  assert.equal(intro.querySelector('h2').textContent, 'Friends');
   layout.stop();
+  assert.equal(redrawn.children.length, 0);
+  assert.equal(api.socket.listenerCount('channel-members'), 0);
   assert.ok(!feed.hasAttribute('data-habitat-history-title'));
   assert.ok(!feed.hasAttribute('data-habitat-history-hint'));
   assert.ok(!feed.hasAttribute('data-habitat-dm-start'));

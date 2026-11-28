@@ -44,7 +44,7 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - Grafit marks an unread channel with a short white pill at the sidebar edge and a semibold name. Muted channels omit the pill. Personal mentions and replies show their count. DMs and collapsed groups keep numeric badges. The quick switcher keeps its unread dot and groups text channels, voice rooms and DMs. Private text channels use a lock in the top-level icon slot.
 - Escape closes the front surface before it closes a thread or jumps to the latest message. Shift+Escape uses the same bulk read as the channel and DM menus.
 - The main conversation and composer share a density-dependent text column. The thread feed and reply field share a narrower column in docked and floating views. The Settings sample follows Cozy’s avatar and gap. Keep date labels inside messages so pagination still counts the original rows.
-- At the start of loaded history, the title and hint scroll with the first message as list pseudo-elements. The empty introduction is a sibling and can show a DM partner’s face. The default composer’s Add menu starts with Upload. The typing row reserves 24px under the field plus the device safe area. The opening unread banner overlays the top of the message list. Its button dismisses the count for the open conversation.
+- At the start of loaded channel history, the title and hint scroll with the first message as list pseudo-elements. A DM introduction shows the partner’s face, display name, username and profile action, or the group’s name and mark. Put it inside the first message so pagination keeps its original rows. Empty introductions sit beside the list. The default composer’s Add menu starts with Upload. The typing row reserves 24px under the field plus the device safe area. The opening unread banner overlays the top of the message list. Its button dismisses the count for the open conversation.
 - Channel, DM, member and message lists use one roving row stop. Preserve channel codes, user IDs and message IDs on redraw. The focused row’s own buttons stay reachable with Tab.
 - Member rows open profiles. Group online members by the highest visible role supplied for this channel, then show Online and Offline. Sort names alphabetically within each group and count only search matches. A member who chose Invisible sees their own row under Offline. Birthday marks appear beside member names and on profiles. On touch the profile carries the DM and moderation actions. Another member’s default card can show a personal note saved in this browser.
 - The default message toolbar shows React, Reply, Edit on your own messages, and More. Quote is under More. Personal orders fill available slots.
@@ -52,7 +52,7 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - Popovers use the Grafit surface, edge, shadow and directional entrance tokens. Keep tooltip timing and title ownership in Haven’s tooltip module, and context-menu navigation in the shared keyboard handler.
 - Desktop Settings fills the viewport. Keep its five member pages, four admin pages, permission filtering and native phone category picker.
 - Prompts focus the input. Confirmations focus the primary action, or Cancel for a destructive action or an external-link warning. Defer focus until the opening keystroke has finished and restore it on dismissal.
-- Layout labels belong under `habitat` in all thirteen locale catalogs. The plugin keeps English and Turkish fallbacks.
+- Layout labels belong under `habitat` in all thirteen locale catalogs. The new Messages labels ship in English and Turkish. The other eleven catalogs use the English wording until translated. The plugin keeps English and Turkish fallbacks.
 - Turkish (`public/locales/tr.json`) is Habitat's own locale and the default when the server has not chosen a language; an admin can choose another, and each member can choose their own. At the owner's request this is the one place the fork touches the server: `tr` is accepted in the two `default_locale` lists in `src/`.
 - Server and account dialogs reserve one filled action per footer. Put a Grafit mask on its own decorative span so a translated label can wrap and Haven’s mono and Glyphs styles each paint one mark.
 - Sizes in `rem`. Colours through the tokens at the top of the theme.
@@ -61,8 +61,9 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   to Haven's own `html.reduce-motion` switch.
 - A member's own profile theme (`.has-profile-theme`) and banner header mode
   are their choice: surface rules must stand aside for them. On phones the default banner ends at the opaque header.
-- The layout only moves whole `data-haven-region` elements and a few named
-  buttons, records where each came from, and must restore the page exactly.
+- The layout moves whole `data-haven-region` elements and named controls.
+  Messages also moves the DM list heading and the pop-out’s title and avatar.
+  Record each original position and restore the page exactly on disengage.
   Keep anything hidden by the layout reachable elsewhere. The owner removed games, scores and forum creation from the interface, and existing forums still support reading and posting.
 - It has two shapes: `desktop` (901px and wider) and `compact` (below).
   At 769–900px the rail and navigation stay on screen and Members opens in a
@@ -76,7 +77,9 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   phone’s server switcher. The server name and chevron open server actions. The
   avatar and name in the account bar open Edit profile and Log out. Status
   and Settings have their own buttons there.
-- The header’s Members icon shows or hides the list. Members stays fixed to the right at 15rem on desktop. On tablets and phones the same button follows the open drawer and returns to the header on dismissal. Invite Users lives in the
+- In Messages the shared search field reads “Find or start a conversation”. Mentions and replies and Notes to self precede Direct Messages. The heading’s + opens the recipient picker for a DM or a group. Rows keep a 2rem avatar, room for presence, an optional custom status or group count, and a numeric unread badge beside the edge pill. DM rows and headers use Haven’s DM roster and the same status dots and labels as Members. Closing a row hides the conversation and preserves its history.
+- A DM header identifies the partner or group in both the main pane and pop-out. The partner’s avatar opens their profile. Pins and Search in the pop-out’s More menu open that DM in the main pane. Haven supplies a participant list for DMs, so the Members toggle uses the same dock or compact drawer as a channel.
+- The header’s Members icon shows or hides the list and reflects its open state. Members stays fixed to the right at 15rem on desktop. On tablets and phones the same button follows the open drawer and returns to the header on dismissal. Invite Users lives in the
   server menu when Haven allows it. The voice roster stays available on the
   stage and each room lists its participants on the left. On phones the way into a text
   channel's call (`#voice-join-mobile`) follows pins, files and threads in
@@ -96,8 +99,9 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   largest tile that fits. Regular tiles use 16:9 and may narrow to 4:3
   below 30rem of usable stage width. Enter and Space enlarge a tile. Escape
   returns to the grid. A camera with its owner's name plate has one enlargement
-  tab stop. The participant strip can be collapsed and reopened. Full screen
-  keeps the call controls with the stage. Haven writes sizes and `display`
+  tab stop. The participant strip can be collapsed and reopened. Whole-stage
+  fullscreen brings the call controls and the live toast container into the stage.
+  Exiting or disengaging restores the toast container to its original position. Haven writes sizes and `display`
   inline on its panels, which is why the stage carries four `!important`
   rules. The layout test lists them.
 - Haven reuses identical roster snapshots and can redraw every voice row
@@ -105,7 +109,9 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   should happen once per person (the join and leave effects, the avatars on
   the stage) is keyed by who is there, never by which element is new.
 - Desktop call controls mirror Haven's real buttons, including availability.
-  The dock appears on pointer movement and stays available to keyboard users.
+  Pointer movement or a touch on the stage wakes the dock for 2.5 seconds.
+  Tapping a tile also enlarges it. Its own controls keep their actions.
+  The dock stays available to keyboard users.
   The compact stage keeps Haven's touch controls. A shared screen can be
   opened from the participant's Watch stream button with a pointer or keyboard.
   More opens call settings, connection details, Soundboard, Listen Together

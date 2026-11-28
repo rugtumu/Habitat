@@ -444,6 +444,8 @@ _listenChannelsAndMessages() {
     this._noteChannelDelivery?.(data?.channelCode);
     // E2E: ensure partner key is available before decrypting
     const msgCh = this.channels.find(c => c.code === data.channelCode);
+    // Habitat fork: new activity returns a closed conversation to the sidebar without opening it.
+    if (msgCh?.is_dm) this._revealHiddenDm?.(msgCh.code);
     if (msgCh && msgCh.is_dm && msgCh.dm_target && !this._dmPublicKeys[msgCh.dm_target.id]) {
       await this._fetchDMPartnerKey(msgCh);
     }

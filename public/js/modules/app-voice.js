@@ -318,9 +318,10 @@ _syncMuteDeafenButtons() {
 // Whether "Join Voice" makes sense right now: a channel is open, voice is
 // on in it, and this user may use voice. The welcome screen, text-only
 // channels and people without the permission get no button (#5598).
-_voiceJoinAvailable() {
-  if (!this.currentChannel) return false;
-  const ch = this.channels && this.channels.find(c => c.code === this.currentChannel);
+// Habitat fork: a popped-out DM can start its own call while a different channel is open.
+_voiceJoinAvailable(code = this.currentChannel) {
+  if (!code) return false;
+  const ch = this.channels && this.channels.find(c => c.code === code);
   if (ch && ch.voice_enabled === 0) return false;
   // Guests hold no roles, so voice for them is one server switch (#5687).
   if (this.user?.isGuest) return this.serverSettings?.guests_allow_voice !== 'false';

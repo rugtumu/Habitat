@@ -1932,6 +1932,33 @@ html:root[data-text-size]:not([data-text-size="100"]) [data-haven-page="app"] :i
   color: var(--text-primary); background-color: var(--hb-sky); font: 700 var(--hb-text-2xl)/1 var(--font-heading);
 }
 
+/* The same card sits beside an empty feed and above the first dated DM. */
+#messages > [data-msg-id] > [data-habitat-intro="dm"] {
+  display: block; padding: 1rem var(--hb-feed-inset);
+  background: var(--bg-primary); color: var(--text-primary); text-align: start;
+}
+#messages > :is(.message-compact, .system-message, .welcome-message) > [data-habitat-intro="dm"] {
+  margin-inline: calc(-1 * var(--hb-text-column)) calc(-1 * var(--hb-feed-inset));
+}
+#messages > .system-message:has(> [data-habitat-intro="dm"])::before {
+  height: 1.375rem; bottom: .125rem;
+}
+#messages > [data-msg-id]:has(> [data-habitat-intro="dm"]:hover) .msg-toolbar:not(:focus-within) { visibility: hidden; }
+[data-habitat-intro="dm"]:has(> [data-habitat-dm-group]) { --hb-start-symbol: var(--hb-icon-members); }
+[data-haven-page="app"] [data-habitat-intro="dm"] > span:has(> [data-habitat-face]) {
+  background: none;
+}
+[data-habitat-intro="dm"] [data-habitat-dm-username] {
+  margin-block-end: .5rem; overflow-wrap: anywhere;
+  color: var(--text-secondary); font: 500 var(--hb-text-md)/1.375 var(--font-main);
+}
+[data-habitat-intro-profile]:not([hidden]) {
+  min-height: 2rem; margin-block-start: .75rem; padding: .25rem .75rem;
+  border: 1px solid var(--border-light); border-radius: var(--radius-sm);
+  background: var(--bg-secondary); color: var(--text-primary); font: 600 var(--hb-text-sm)/1.25 var(--font-main);
+}
+[data-habitat-intro-profile]:is(:hover, :focus-visible) { background: var(--bg-hover); }
+
 #messages { scrollbar-width: thin; scrollbar-color: var(--border-light) transparent; }
 @supports selector(::-webkit-scrollbar) {
   #messages { scrollbar-color: auto; scrollbar-width: auto; }
@@ -2997,7 +3024,6 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
   /* A fixed slot keeps the last unread mark aligned whether the renderer
      appended it before or after the menu button. The hit box uses the row height. */
   [data-haven-page="app"] .dm-item:has(> .channel-more-btn) {
-    min-height: 2.75rem;
     --hb-channel-end: 3rem;
     padding-inline-end: 3rem;
   }
@@ -3023,11 +3049,48 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
   }
 }
 
-/* The mark and the name keep their slots when a counter or an action appears. */
-[data-haven-page="app"] .dm-item > [data-habitat-dm-avatar] {
-  width: 1.5rem; height: 1.5rem;
-  margin-inline-end: calc(var(--hb-channel-mark) - 1.5rem);
+/* The DM face has room for Haven's presence mark outside the clipped picture. */
+[data-haven-page="app"] .dm-item > [data-habitat-dm-avatar],
+[data-haven-page="app"] [data-habitat-dm-avatar] > [data-habitat-face],
+[data-haven-page="app"] #dm-list .dm-item > .channel-hash {
+  width: 2rem; height: 2rem;
 }
+[data-haven-page="app"] #dm-list .dm-item {
+  height: 2.625rem; min-height: 2.625rem;
+  border-radius: var(--radius-sm);
+}
+[data-haven-page="app"] #dm-list .dm-item > .channel-name {
+  min-width: 0; line-height: 1.1875rem; font-size: 1rem; font-weight: 500;
+}
+[data-haven-page="app"] #dm-list .channel-name[data-habitat-dm-subtitle]::after {
+  content: attr(data-habitat-dm-subtitle); display: block;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 400 .75rem/1rem var(--font-main); color: var(--text-muted);
+}
+[data-haven-page="app"] #dm-list .dm-item:not([data-muted]):has(> .channel-badge) .channel-name {
+  color: var(--text-primary); font-weight: 600;
+}
+[data-haven-page="app"] #dm-list .dm-item.active::before { content: none; }
+[data-habitat-dm-close] {
+  display: none; flex: none; border: 0; border-radius: var(--radius-sm);
+  width: 1.5rem; height: 1.5rem; padding: 0; cursor: pointer;
+  background: transparent; color: var(--text-secondary); font: 500 var(--hb-text-lg)/1 var(--font-main);
+}
+.dm-item:is(:hover, :focus-within) > [data-habitat-dm-close] { display: inline-grid; place-items: center; }
+[data-habitat-dm-close]:hover { background: var(--bg-active); color: var(--text-primary); }
+[data-habitat-dm-home] { flex: none; padding: 0 .5rem; }
+[data-habitat-dm-shortcut] {
+  display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 2.5rem;
+  border: 0; padding: .25rem .5rem; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-secondary); font: 500 1rem/1.25 var(--font-main);
+  text-align: start; cursor: pointer;
+}
+[data-habitat-dm-shortcut]:is(:hover, :focus-visible) { background: var(--bg-hover); color: var(--text-primary); }
+[data-habitat-dm-home] [data-habitat-new-dm] {
+  display: grid; place-items: center; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-secondary); font: 500 var(--hb-text-lg)/1 var(--font-main); cursor: pointer;
+}
+[data-habitat-dm-home] [data-habitat-new-dm]:hover { background: var(--bg-hover); }
 /* Haven gives nested rows important physical padding. The branch mark already
    identifies the child, so its name can sit in the same column as the parent. */
 [data-haven-page="app"] .channel-item.sub-channel-item {
@@ -3057,6 +3120,10 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
   letter-spacing: normal;
 }
 [data-haven-page="app"] :is(#channel-list > .category-label, .dm-category-header) { border-top: 1px solid var(--border); }
+[data-haven-page="app"] [data-habitat-dm-home] #dm-toggle-header {
+  margin-block-end: .25rem; padding: .75rem 0 .25rem .5rem;
+  font: 600 .75rem/1.25 var(--font-main); color: var(--text-muted); text-transform: uppercase;
+}
 /* List categories come from Haven with inline type and important pill padding.
    The optional grid of category tabs retains its own dimensions. */
 #channel-list > .category-label {
@@ -3433,9 +3500,9 @@ html[data-haven-theme-api="1"] [data-haven-region="composer"] > textarea:focus-v
 html[data-habitat-layout] [data-habitat-header] > [data-habitat-menu-button] {
   align-items: center; padding-block: 0;
 }
-[data-haven-page="app"] #channels-pane { padding-inline: 0; }
+[data-haven-page="app"] #channels-pane, [data-haven-page="app"] #dm-pane { padding-inline: 0; }
 [data-haven-page="app"] #channel-list { --hb-channel-height: 2rem; }
-[data-haven-page="app"] #channel-list, [data-haven-page="app"] #channels-toggle { padding-inline: .5rem; }
+[data-haven-page="app"] #channel-list, [data-haven-page="app"] #dm-list, [data-haven-page="app"] #channels-toggle { padding-inline: .5rem; }
 [data-haven-page="app"] #channel-list .channel-item[data-code] {
   border-radius: var(--radius-sm);
   color: var(--text-muted);
@@ -3452,6 +3519,7 @@ html[data-habitat-layout] [data-habitat-header] > [data-habitat-menu-button] {
 [data-haven-page="app"] #channel-list .channel-item:not([data-muted]):has(> :is(.channel-forum-dot, .channel-badge:not(.thread-mention-badge))) > .channel-name {
   color: var(--text-primary); font-weight: 600;
 }
+[data-haven-page="app"] #dm-list .dm-item:not([data-muted]):has(> .channel-badge)::before,
 [data-haven-page="app"] #channel-list .channel-item:not([data-muted]):has(> :is(.channel-forum-dot, .channel-badge:not(.thread-mention-badge, .channel-badge-bubble)))::before {
   content: ''; position: absolute; inset: 50% auto auto -.5rem; translate: 0 -50%;
   width: .25rem; height: .5rem; background: var(--hb-on-media);
@@ -4478,6 +4546,28 @@ html[data-haven-theme-api="1"] .rac-perm-item.disabled input:disabled { opacity:
 .invite-code-status > span::before { content: none; }
 #dm-pip-title[data-kind="self"]::before { mask-image: var(--hb-icon-edit); }
 
+/* A DM keeps the same name, face and status when it moves between panes. */
+html[data-habitat-layout] :is(.channel-info, .dm-pip-header) [data-habitat-dm-heading-text] > :is(h3, #dm-pip-title) {
+  margin: 0; max-width: none; color: var(--text-primary); font: 600 1rem/1.25 var(--font-main);
+}
+html[data-habitat-layout] [data-habitat-dm-status] { font: 400 .75rem/1.25 var(--font-main); }
+html[data-habitat-layout] [data-habitat-dm-heading-text] > #dm-pip-title::before { content: none; }
+html[data-habitat-layout] [data-habitat-header-avatar] > :is([data-habitat-face], #dm-pip-avatar-wrap) {
+  width: 2rem; height: 2rem;
+}
+html[data-habitat-layout] [data-habitat-header-group] {
+  color: var(--text-secondary); background: var(--bg-active);
+}
+html[data-habitat-layout] [data-habitat-dm-action] {
+  display: inline-grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem;
+  padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted);
+}
+html[data-habitat-layout] [data-habitat-dm-action][hidden] { display: none; }
+html[data-habitat-layout] [data-habitat-dm-action]:hover { color: var(--text-primary); background: var(--bg-hover); }
+html[data-habitat-layout] [data-habitat-dm-action] > span { width: 1.25rem; height: 1.25rem; }
+html[data-habitat-layout] .dm-pip-header { min-height: 3rem; padding: .25rem .75rem; }
+html[data-habitat-layout] .dm-pip-header > .dm-pip-spacer { flex: 1 0 0; }
+
 /* Keep the topic, the reading tools and the native search field on the same baseline. */
 html[data-habitat-layout] [data-haven-region="channel-header"] {
   --hb-header-gap: 1rem;
@@ -4551,6 +4641,11 @@ html[data-habitat-layout] [data-habitat-header-search]:has(#search-container[sty
   html[data-habitat-layout] [data-habitat-header-search]:has(#search-container[style*="flex"]) { max-width: 12rem; }
 }
 @media (max-width: 768px) {
+  /* The lock still identifies a private conversation beside a long name. */
+  html[data-habitat-layout] .viewing-dm .channel-info #dm-private-tag {
+    order: -1; width: .875rem; height: 1rem; padding: 0; border: 0; font-size: 0;
+    background: var(--accent); mask: var(--hb-icon-lock) center / contain no-repeat;
+  }
   html[data-habitat-layout] [data-haven-region="channel-header"] {
     --hb-header-gap: .25rem; padding-block-start: var(--safe-top, env(safe-area-inset-top, 0rem));
   }

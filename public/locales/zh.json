@@ -3,6 +3,11 @@
   "habitat": {
     "noForumImport": "导入时无法创建论坛频道。",
     "visualEffects": "视觉效果",
+    "findOrStart": "Find or start a conversation",
+    "newConversation": "New direct message",
+    "closeConversation": "Hide conversation",
+    "dmMemberOne": "1 member",
+    "dmMemberMany": "{{n}} members",
     "cameraOn": "摄像头已开启",
     "watchStream": "观看直播",
     "liveStream": "直播中",

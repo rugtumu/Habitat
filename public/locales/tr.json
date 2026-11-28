@@ -3,6 +3,11 @@
   "habitat": {
     "noForumImport": "Forum kanalları içe aktarma sırasında oluşturulamaz.",
     "visualEffects": "Görsel efektler",
+    "findOrStart": "Konuşma bul veya başlat",
+    "newConversation": "Yeni özel mesaj",
+    "closeConversation": "Konuşmayı gizle",
+    "dmMemberOne": "1 üye",
+    "dmMemberMany": "{{n}} üye",
     "cameraOn": "Kamera açık",
     "watchStream": "Yayını izle",
     "liveStream": "CANLI",

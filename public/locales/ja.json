@@ -3,6 +3,11 @@
   "habitat": {
     "noForumImport": "インポートでフォーラムチャンネルを作成することはできません。",
     "visualEffects": "視覚効果",
+    "findOrStart": "Find or start a conversation",
+    "newConversation": "New direct message",
+    "closeConversation": "Hide conversation",
+    "dmMemberOne": "1 member",
+    "dmMemberMany": "{{n}} members",
     "cameraOn": "カメラオン",
     "watchStream": "配信を視聴",
     "liveStream": "配信中",

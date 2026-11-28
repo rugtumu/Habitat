@@ -141,7 +141,8 @@ _restoreConversation(expectedId) {
     return;
   }
   const channel = this.channels.find(ch => String(ch.id) === id);
-  if (!channel) this._rememberConversation(null);
+  // Habitat fork: returning to the tab must not reopen a DM the member closed last time.
+  if (!channel || (channel.is_dm && this._getHiddenChannels?.().includes(channel.code))) this._rememberConversation(null);
   else if (channel.is_dm && !this._dmOpensInMain()) this._openDMPiP(channel.code);
   else this.switchChannel(channel.code);
 },
@@ -168,7 +169,10 @@ _requestOpeningHistory(code) {
   this.socket.emit('get-messages', this._getMessagesParams ? this._getMessagesParams(code) : { code });
 },
 
-async switchChannel(code) {
+// Habitat fork: an action that opens a DM's search or pins keeps keyboard focus in that surface.
+async switchChannel(code, { focusComposer = true } = {}) {
+  // Habitat fork: a direct link or the quick switcher puts a closed DM back in the list.
+  this._revealHiddenDm?.(code);
   if (this.currentChannel === code) return;
 
   // Clear any pending image queue from previous channel
@@ -423,10 +427,11 @@ async switchChannel(code) {
                      || navigator.maxTouchPoints > 0;
   // Habitat fork: a join or create reply returns focus to the channel dialog's opener.
   const addDialog = document.querySelector('[data-habitat-dialog]');
-  if (msgInput && !isTouchDevice && (!addDialog || addDialog.hidden)) {
+  if (focusComposer && msgInput && !isTouchDevice && (!addDialog || addDialog.hidden)) {
     setTimeout(() => {
       // Habitat fork: a keyboard activation should leave the channel list ready for another arrow.
-      if ((!addDialog || addDialog.hidden) && !document.activeElement?.closest?.('#channel-list [role="listitem"], #dm-list [role="listitem"]')) msgInput.focus();
+      if (this._openingView === view && (!addDialog || addDialog.hidden) &&
+          !document.activeElement?.closest?.('#channel-list [role="listitem"], #dm-list [role="listitem"]')) msgInput.focus();
     }, 50);
   }
 
@@ -603,7 +608,9 @@ _renderChannels() {
   // out from under us until we navigate away). Hiding a parent hides its
   // sub-channels too, since they're orphaned once the parent isn't rendered.
   const regularChannels = listedChannels(this);
-  const dmChannels = this.channels.filter(c => c.is_dm);
+  // Habitat fork: closing a DM uses Haven's local hidden list and preserves its history and membership.
+  const hiddenCodes = new Set(this._getHiddenChannels());
+  const dmChannels = this.channels.filter(c => c.is_dm && !hiddenCodes.has(c.code));
 
   // Build parent → sub-channel tree
   const parentChannels = regularChannels.filter(c => !c.parent_channel_id);
@@ -1172,8 +1179,9 @@ _renderChannels() {
   // ── Hidden channels restore bar (#5409) ──
   // Only counts hidden channels that still exist and aren't the one currently
   // being viewed (a hidden current channel is still shown in the list).
-  const _hiddenExisting = this._getHiddenChannels()
-    .filter(code => code !== this.currentChannel && this.channels.some(c => c.code === code));
+  // Habitat fork: closing a DM can leave its conversation open until the next explicit visit.
+  const _hiddenExisting = Array.from(hiddenCodes)
+    .filter(code => this.channels.some(c => c.code === code && (c.is_dm || code !== this.currentChannel)));
   if (_hiddenExisting.length) {
     const hiddenBar = document.createElement('div');
     hiddenBar.className = 'channel-item hidden-channels-bar';
@@ -1494,6 +1502,13 @@ _dmSnapshotState(pane = document.querySelector('[data-habitat-dm-empty]')) {
   };
   for (const host of [document.getElementById('dm-list'), pane]) {
     HabitatSurface.wait(host, 'surface.dm_failed', retry, this.socket);
+  }
+},
+
+// Habitat fork: an explicit visit or a new message restores a locally closed DM.
+_revealHiddenDm(code) {
+  if (this._getHiddenChannels?.().includes(code) && this.channels?.some(ch => ch.code === code && ch.is_dm)) {
+    this._unhideChannel(code);
   }
 },
 

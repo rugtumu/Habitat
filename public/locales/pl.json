@@ -3,6 +3,11 @@
   "habitat": {
     "noForumImport": "Podczas importu nie można tworzyć kanałów forum.",
     "visualEffects": "Efekty wizualne",
+    "findOrStart": "Find or start a conversation",
+    "newConversation": "New direct message",
+    "closeConversation": "Hide conversation",
+    "dmMemberOne": "1 member",
+    "dmMemberMany": "{{n}} members",
     "cameraOn": "Kamera włączona",
     "watchStream": "Oglądaj stream",
     "liveStream": "NA ŻYWO",

@@ -622,52 +622,67 @@ _groupName(ch) {
   const names = (ch.group_members || []).filter(m => m.id !== this.user?.id).map(m => this._getNickname(m.id, m.username));
   return ch.name && ch.name !== 'Group DM' ? ch.name : (names.join(', ') || t('groups.default_name'));
 },
-async _groupCandidates() {
+// Habitat fork: cached names are selectable while the picker waits for its member list.
+_groupCandidates(members = []) {
   const seen = new Map();
   const add = (id, name, bot) => { if (id && id !== this.user?.id && !bot) seen.set(id, name); };
-  const home = this.channels?.find(c => c.code === this.currentChannel && !c.is_dm) || this.channels?.find(c => !c.is_dm);
-  const res = await new Promise(r => { const tm = setTimeout(() => r(null), 4000); this.socket.emit('get-all-members', home ? { channelCode: home.code } : {}, (d) => { clearTimeout(tm); r(d); }); });
-  for (const u of (res?.members || [])) add(u.id, u.displayName || u.username, u.isBot || u.is_bot);
+  for (const u of members) add(u.id, u.displayName || u.username, u.isBot || u.is_bot);
   for (const list of (this._onlineByChannel?.values() || [])) for (const u of list) add(u?.id, u?.displayName || u?.username, u?.isBot);
   for (const ch of (this.channels || [])) if (ch.is_dm && !ch.is_group && ch.dm_target) add(ch.dm_target.id, ch.dm_target.username);
   return [...seen.entries()].map(([id, username]) => ({ id, username: this._getNickname(id, username) })).sort((a, b) => a.username.localeCompare(b.username));
 },
-async _openGroupPicker({ code = null } = {}) {
+// Habitat fork: the Messages heading can also start a one-person DM with Haven's people picker.
+_openGroupPicker({ code = null, directLabel = '', opener, query = '' } = {}) {
   document.getElementById('group-picker-modal')?.remove();
   const ch = code && this.channels.find(c => c.code === code);
   // People already in the group, or already invited, stay in the list but
   // greyed out with a note, so it is clear why they cannot be picked.
   const inGroup = new Set((ch?.group_members || []).map(m => m.id));
   const invited = new Set((ch?.group_pending || []).map(m => m.id));
-  const people = await this._groupCandidates();
+  let people = this._groupCandidates();
   const modal = document.createElement('div');
   modal.id = 'group-picker-modal';
   modal.className = 'modal-overlay';
   modal.style.display = 'flex';
-  modal.innerHTML = '<div class="modal group-picker"><h3 class="gp-title"></h3><input class="gp-name settings-text-input" maxlength="50"><input class="gp-search settings-text-input" type="search"><div class="gp-list"></div><p class="gp-hint"></p><div class="modal-actions"><button class="btn-sm gp-cancel"></button><button class="btn-sm btn-accent gp-go" disabled></button></div></div>';
+  modal.innerHTML = '<div class="modal group-picker"><h3 class="gp-title"></h3><input class="gp-name settings-text-input" maxlength="50"><input class="gp-search settings-text-input" type="search"><div class="gp-status"></div><div class="gp-list"></div><p class="gp-hint"></p><div class="modal-actions"><button class="btn-sm gp-cancel"></button><button class="btn-sm btn-accent gp-go" disabled></button></div></div>';
   const q = (sel) => modal.querySelector(sel);
-  q('.gp-title').textContent = t(code ? 'groups.add_people' : 'groups.new_group');
+  q('.gp-title').textContent = directLabel || t(code ? 'groups.add_people' : 'groups.new_group');
   q('.gp-name').placeholder = t('groups.name_placeholder');
   q('.gp-name').style.display = code ? 'none' : '';
   q('.gp-search').placeholder = t('groups.search_people');
+  // Habitat fork: continue the search the member already typed in the Messages sidebar.
+  q('.gp-search').value = query;
   q('.gp-hint').textContent = t('groups.e2e_hint');
   q('.gp-cancel').textContent = t('modals.common.cancel');
   q('.gp-go').textContent = t(code ? 'groups.invite' : 'groups.create');
   const picked = new Set();
-  const need = code ? 1 : 2;
+  const status = q('.gp-status');
+  // Habitat fork: show group-only fields when the selection actually creates a group.
+  const need = code || directLabel ? 1 : 2;
+  const selectionChanged = () => {
+    q('.gp-go').disabled = picked.size < need || picked.size > 49;
+    if (directLabel) {
+      const group = picked.size > 1;
+      q('.gp-go').textContent = group ? t('groups.create') : t('users.direct_message');
+      q('.gp-name').style.display = group ? '' : 'none';
+      q('.gp-hint').hidden = !group;
+    }
+  };
   const render = () => {
     const f = q('.gp-search').value.trim().toLowerCase();
     const list = q('.gp-list');
+    const focusedId = list.contains(document.activeElement) && document.activeElement?.dataset.userId;
     list.replaceChildren();
     people.filter(p => !f || p.username.toLowerCase().includes(f)).forEach(p => {
       const row = document.createElement('label');
       row.className = 'gp-row';
       const box = document.createElement('input');
       box.type = 'checkbox';
+      box.dataset.userId = String(p.id);
       const already = inGroup.has(p.id) ? 'groups.already_in_group' : invited.has(p.id) ? 'groups.already_invited' : null;
       box.checked = !already && picked.has(p.id);
       box.disabled = !!already;
-      box.addEventListener('change', () => { box.checked ? picked.add(p.id) : picked.delete(p.id); q('.gp-go').disabled = picked.size < need || picked.size > 49; });
+      box.addEventListener('change', () => { box.checked ? picked.add(p.id) : picked.delete(p.id); selectionChanged(); });
       const name = document.createElement('span');
       name.textContent = p.username;
       row.append(box, name);
@@ -679,21 +694,52 @@ async _openGroupPicker({ code = null } = {}) {
         row.appendChild(note);
       }
       list.appendChild(row);
+      if (box.dataset.userId === focusedId) box.focus();
     });
-    if (!list.children.length) { const e = document.createElement('p'); e.className = 'gp-empty'; e.textContent = t('groups.nobody'); list.appendChild(e); }
+    if (!list.children.length && status.hidden) list.appendChild(HabitatSurface.line('groups.nobody'));
   };
   q('.gp-search').addEventListener('input', render);
-  q('.gp-cancel').addEventListener('click', () => modal.remove());
-  modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+  // Habitat fork: cancelling returns keyboard users to the Messages control that opened the picker.
+  const cancel = () => { modal.remove(); opener?.focus(); };
+  q('.gp-cancel').addEventListener('click', cancel);
+  modal.addEventListener('click', (e) => { if (e.target === modal) cancel(); });
+  if (directLabel) modal.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
+  });
   q('.gp-go').addEventListener('click', () => {
     const userIds = [...picked];
     if (code) this.socket.emit('invite-group-dm', { code, userIds });
+    // Habitat fork: a single recipient opens the same DM as the button on their profile.
+    else if (directLabel && userIds.length === 1) this.socket.emit('start-dm', { targetUserId: userIds[0] });
     else { this._pendingGroupOpen = true; this.socket.emit('start-group-dm', { userIds, name: q('.gp-name').value.trim() }); }
     modal.remove();
   });
   render();
+  selectionChanged();
   document.body.appendChild(modal);
-  q(code ? '.gp-search' : '.gp-name').focus();
+  // Habitat fork: focus the people search while the optional group name is hidden.
+  q(code || directLabel ? '.gp-search' : '.gp-name').focus();
+  // Habitat fork: a late acknowledgement belongs to the picker and retry that requested it.
+  const home = this.channels?.find(c => c.code === this.currentChannel && !c.is_dm) || this.channels?.find(c => !c.is_dm);
+  const load = () => {
+    if (status.contains(document.activeElement)) q('.gp-search').focus();
+    const pending = HabitatSurface.line('thread_list.loading');
+    status.replaceChildren(pending);
+    const done = (err, reply) => {
+      if (document.getElementById('group-picker-modal') !== modal || status.firstChild !== pending) return;
+      if (err || reply?.error || !Array.isArray(reply?.members)) {
+        status.replaceChildren(HabitatSurface.line('surface.members_failed', load));
+        return;
+      }
+      people = this._groupCandidates(reply.members);
+      status.replaceChildren();
+      status.hidden = true;
+      render();
+    };
+    if (!this.socket || this.socket.connected === false) done(true);
+    else this.socket.timeout(4000).emit('get-all-members', home ? { channelCode: home.code } : {}, done);
+  };
+  load();
 },
 _showGroupInvite(d) {
   if (!d?.code || document.querySelector(`.group-invite[data-code="${d.code}"]`)) return;

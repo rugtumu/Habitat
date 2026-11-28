@@ -703,7 +703,9 @@ _applyChannelRead(channelCode, messageId) {
 _updateDmSectionBadge() {
   const badge = document.getElementById('dm-unread-badge');
   if (!badge) return;
-  const dmChannels = (this.channels || []).filter(c => c.is_dm);
+  // Habitat fork: an incremental count must agree with the visible DM list after someone closes a row.
+  const hidden = new Set(this._getHiddenChannels?.());
+  const dmChannels = (this.channels || []).filter(c => c.is_dm && !hidden.has(c.code));
   const total = dmChannels.reduce((sum, ch) => sum + (this.unreadCounts[ch.code] || 0), 0);
   if (total > 0) {
     badge.textContent = total > 99 ? '99+' : total;

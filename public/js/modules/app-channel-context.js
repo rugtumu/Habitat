@@ -259,7 +259,10 @@ _renderHiddenChannelsModal() {
     row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--border-color,rgba(255,255,255,0.08))';
     const nameSpan = document.createElement('span');
     nameSpan.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
-    nameSpan.textContent = (ch.is_private ? '🔒 ' : '# ') + ch.name;
+    // Habitat fork: locally closed DMs need their partner or group name in the restore list.
+    if (!ch.is_dm) nameSpan.textContent = (ch.is_private ? '🔒 ' : '# ') + ch.name;
+    else nameSpan.textContent = ch.is_group ? this._groupName(ch) : ch.dm_target
+      ? this._getNickname(ch.dm_target.id, ch.dm_target.username) : t('channels.unknown_user');
     const btn = document.createElement('button');
     btn.className = 'btn-sm';
     btn.textContent = t('channels.unhide_channel');

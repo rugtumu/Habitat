@@ -478,6 +478,8 @@ _bindThreadAndDmPanels() {
 // own message view, which receives `new-message` events filtered by code,
 // sends via `send-message` with the PiP channel code.
 _openDMPiP(code) {
+  // Habitat fork: opening the floating conversation restores its sidebar row too.
+  this._revealHiddenDm?.(code);
   // Don't open as PiP if this DM is already the active main channel; user is
   // already viewing it. This prevents sidebar clicks, dm-opened events, and
   // channel-link clicks from spawning a redundant PiP overlay.

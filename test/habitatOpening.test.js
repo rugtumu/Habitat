@@ -118,6 +118,20 @@ test('the opening banner remembers only the selected conversation’s unread cou
   assert.equal(c.el('messages').dataset.openingUnread, '0');
 });
 
+test('opening a DM tool keeps composer autofocus from the old or new conversation', async () => {
+  const c = client({ touch: false });
+  c.list([room, dm]);
+  let focused = 0;
+  c.el('message-input').focus = () => focused++;
+  await c.app.switchChannel(room.code);
+  await c.app.switchChannel(dm.code, { focusComposer: false });
+  c.tick(50);
+  assert.equal(focused, 0);
+  await c.app.switchChannel(room.code);
+  c.tick(50);
+  assert.equal(focused, 1, 'ordinary channel navigation still focuses the composer');
+});
+
 test('switching channels preserves the dialog opener’s focus after a server reply', async () => {
   const addDialog = { hidden: false };
   const c = client({ touch: false, addDialog });

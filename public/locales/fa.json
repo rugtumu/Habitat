@@ -3,6 +3,11 @@
   "habitat": {
     "noForumImport": "ایجاد کانال انجمن هنگام وارد کردن امکان‌پذیر نیست.",
     "visualEffects": "جلوه‌های بصری",
+    "findOrStart": "Find or start a conversation",
+    "newConversation": "New direct message",
+    "closeConversation": "Hide conversation",
+    "dmMemberOne": "1 member",
+    "dmMemberMany": "{{n}} members",
     "cameraOn": "دوربین روشن",
     "watchStream": "مشاهده استریم",
     "liveStream": "زنده",

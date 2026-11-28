@@ -30,6 +30,15 @@ test('intro and jump geometry belong to the history scrollport', () => {
   assert.match(layout, /#message-area:has\(> \[data-habitat-call-stage\]\[data-habitat-voice-room\], > \[data-habitat-intro="voice"\]:not\(\[hidden\]\)\)\s*> :is\(\[data-habitat-unread\], #jump-to-bottom\) \{ display: none/);
 });
 
+test('a DM starts with the same large face, display name and quiet profile action on either palette', () => {
+  assert.match(layout, /\[data-habitat-intro="dm"\] \[data-habitat-face\] \{ width: 5rem; height: 5rem/);
+  assert.match(rule(layout, '[data-habitat-intro] h2'), /700 var\(--hb-text-2xl\)/);
+  assert.match(rule(theme, ':root'), /--hb-text-2xl: 2rem/);
+  assert.match(rule(theme, '[data-habitat-intro="dm"] [data-habitat-dm-username]'), /var\(--text-secondary\)/);
+  assert.match(rule(theme, '[data-habitat-intro-profile]:not([hidden])'), /background: var\(--bg-secondary\)/);
+  assert.match(rule(theme, '[data-habitat-intro="dm"]:has(> [data-habitat-dm-group])'), /var\(--hb-icon-members\)/);
+});
+
 test('Grafit marks unread rooms at the scrollport edge and keeps mentions and collapsed counts numeric', () => {
   const ordinary = rule(theme, page + ' .channel-item:not(.dm-item) > .channel-badge:not([data-mentions], .channel-badge-bubble, .thread-mention-badge)');
   for (const declaration of ['position: absolute;', 'width: 0;', 'height: 0;', 'font-size: 0;']) assert.ok(ordinary.includes(declaration));

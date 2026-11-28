@@ -3,6 +3,11 @@
   "habitat": {
     "noForumImport": "가져오기로 포럼 채널을 만들 수 없습니다.",
     "visualEffects": "시각 효과",
+    "findOrStart": "Find or start a conversation",
+    "newConversation": "New direct message",
+    "closeConversation": "Hide conversation",
+    "dmMemberOne": "1 member",
+    "dmMemberMany": "{{n}} members",
     "cameraOn": "카메라 켜짐",
     "watchStream": "방송 시청",
     "liveStream": "방송 중",
