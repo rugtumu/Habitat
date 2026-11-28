@@ -121,9 +121,10 @@ test('your own invisible row is grouped where everyone else sees it', () => {
   assert.ok(render.indexOf('this._lastOnlineUsers = users;') < render.indexOf('users = users.map('));
 });
 
-test('in lists a picture frame keeps to the avatar, so every face is the same size', () => {
+test('a picture frame keeps to the avatar everywhere, so every face is the same size', () => {
   const theme = read('themes/habitat-grafit.theme.css');
-  assert.match(theme, /#messages, #channel-list, #dm-list, #thread-messages\) \.avatar-circle ~ \.pfp-border \{ clip-path: circle\(50%\); \}/);
+  assert.match(theme, /\[data-haven-page="app"\] \.avatar-circle ~ \.pfp-border,\n\[data-haven-page="app"\] :is\(\[data-habitat-call-avatar\], \[data-habitat-face\]\) > \.pfp-border \{ clip-path: circle\(50%\); \}/);
+  assert.doesNotMatch(theme, /circle\(62\.5%\)|inset\(-12\.5%/);
   assert.match(theme, /\.avatar-squircle ~ \.pfp-border \{ clip-path: inset\(0 round 28%\); \}/);
 });
 
