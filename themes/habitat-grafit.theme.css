@@ -321,7 +321,7 @@ html[data-haven-theme-api="1"] ::selection {
   margin: 0;
 }
 
-/* Keep the rail scrollable with any number of servers. The phone uses its drawer. */
+/* Keep the rail scrollable with any number of servers. */
 @media (min-width: 769px) {
   html[data-habitat-layout] [data-haven-region="server-rail"] {
     --hb-rail-gap: .75rem;
@@ -334,6 +334,14 @@ html[data-haven-theme-api="1"] ::selection {
 }
 [data-haven-region="server-rail"] [data-haven-region="server-list"] {
   display: flex; flex-direction: column; align-items: center; gap: .5rem;
+}
+@media (max-width: 768px) {
+  html[data-habitat-layout="compact"] #app-body [data-haven-region="server-rail"] {
+    --hb-rail-gap: .75rem; gap: .5rem; scrollbar-width: none; background: var(--hb-rail);
+  }
+  html[data-habitat-layout="compact"] [data-haven-region="server-rail"] .server-icon {
+    width: 3rem; height: 3rem;
+  }
 }
 
 /* Fade the resting circle over the jade tile. A photo stays in place while
@@ -2650,6 +2658,63 @@ html[data-habitat-layout] [data-habitat-call-bar] > .voice-panel-btn {
   transition: scale var(--hb-fast) var(--hb-ease);
 }
 html[data-habitat-layout] [data-habitat-call-bar] > .voice-panel-btn:active { scale: .94; }
+@media (max-width: 768px) {
+  html[data-habitat-layout="compact"] [data-habitat-call-bar] {
+    --hb-phone-call-size: clamp(2.75rem, calc((100vw - 2.25rem) / 6), 3.25rem);
+    justify-content: space-evenly;
+    gap: .25rem;
+    padding-inline: .5rem;
+  }
+  html[data-habitat-layout="compact"] [data-habitat-call-bar] > :is(.voice-panel-btn, .voice-header-btn) {
+    box-sizing: border-box; width: var(--hb-phone-call-size); height: var(--hb-phone-call-size);
+    flex: none; margin: 0; padding: 0; border: 0; border-radius: 50%;
+    background: var(--bg-active); color: var(--text-primary);
+  }
+  /* The sidebar voice preference hides the original header buttons inline. */
+  html[data-habitat-layout="compact"] [data-habitat-call-bar] > .voice-header-btn { display: inline-flex !important; }
+  [data-habitat-call-bar] #voice-cam-btn { --hb-call-icon: var(--hb-icon-camera); }
+  [data-habitat-call-bar] #screen-share-btn { --hb-call-icon: var(--hb-icon-screen); }
+  [data-habitat-call-bar] #voice-mute-btn-header { --hb-call-icon: var(--hb-icon-mic); }
+  [data-habitat-call-bar] #voice-mute-btn-header.muted { --hb-call-icon: var(--hb-icon-mic-off); }
+  [data-habitat-call-bar] #voice-deafen-btn-header { --hb-call-icon: var(--hb-icon-headphones); }
+  [data-habitat-call-bar] #voice-deafen-btn-header.muted { --hb-call-icon: var(--hb-icon-voice-off); }
+  [data-habitat-call-bar] #voice-leave-sidebar-btn { --hb-call-icon: var(--hb-icon-hangup); }
+  html[data-habitat-layout="compact"] [data-habitat-call-bar] > button[id] { font-size: 0; }
+  [data-habitat-call-bar] > button[id]::before {
+    content: ''; width: 1.5rem; height: 1.5rem; background: currentColor;
+    mask: var(--hb-call-icon) center / contain no-repeat;
+  }
+  [data-habitat-call-bar] > button[id] > .haven-glyph,
+  [data-habitat-call-bar] > .voice-header-btn.muted::after { display: none; }
+  html[data-habitat-layout="compact"] [data-habitat-call-bar] > :is(.active, .sharing) {
+    background: var(--accent); color: var(--accent-text);
+  }
+  html[data-habitat-layout="compact"] [data-habitat-call-bar] > :is(.muted, .voice-panel-leave) {
+    background: var(--danger); color: var(--danger-text);
+  }
+  html[data-habitat-layout="compact"] [data-habitat-call-bar] > :is(#voice-soundboard-btn, #voice-listen-together-btn, #voice-settings-toggle, .voice-panel-divider) { display: none; }
+  html[data-habitat-layout="compact"] [data-habitat-phone-call]:not([hidden]) {
+    display: flex; align-items: stretch; flex: none; min-height: 3rem; margin-inline: .75rem;
+    background: var(--bg-tertiary); color: var(--text-primary); border-radius: var(--radius);
+  }
+  [data-habitat-phone-call] button {
+    display: inline-flex; align-items: center; gap: .5rem; min-width: 2.75rem;
+    padding-inline: .75rem; border: 0; border-radius: inherit; color: inherit; background: transparent; font: inherit;
+  }
+  [data-habitat-phone-call] button:first-child { flex: 1; min-width: 0; }
+  [data-habitat-phone-call] button:first-child span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  [data-habitat-phone-call] [data-habitat-mark="call"] { color: var(--accent); }
+  [data-habitat-phone-call] [aria-pressed="true"] { color: var(--danger); }
+}
+@media (max-width: 360px) {
+  html[data-habitat-layout="compact"] [data-habitat-call-bar] { --hb-phone-call-size: clamp(2.75rem, calc((100vw - 2.25rem) / 6), 2.875rem); }
+}
+@media (max-width: 768px) and (pointer: coarse) {
+  /* The pop-out action stays at the left of the other over-video controls. */
+  html[data-habitat-layout="compact"] [data-habitat-call-stage] :is(.webcam-tile, .screen-share-tile) > .stream-popout-btn {
+    width: 2.75rem; height: 2.75rem;
+  }
+}
 /* Nothing in this theme loops, and these three of Haven's did: the dot on the
    update notice, which is on screen all day, and the live marks, which run
    for as long as someone shares a screen. A page that never stops animating
@@ -3574,6 +3639,59 @@ html[data-habitat-layout] [data-haven-region="sidebar-footer"] > [data-haven-reg
 }
 html[data-habitat-layout] #current-user { font-size: var(--hb-text-sm); font-weight: 600; }
 html[data-habitat-layout] #user-bar-status-text { font-size: var(--hb-text-xs); margin: 0; }
+@media (max-width: 768px) {
+  /* The account's native status picker and menu still need a rendered ancestor. */
+  html[data-habitat-layout="compact"] [data-haven-region="sidebar-footer"]:has(> [data-habitat-tabs]) > [data-haven-region="account"] {
+    display: contents;
+  }
+  html[data-habitat-layout="compact"] [data-haven-region="sidebar-footer"]:has(> [data-habitat-tabs]) [data-haven-region="account"] > :is(.user-names, [data-habitat-tools]) { display: none; }
+  html[data-habitat-layout="compact"] [data-habitat-tabs] {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    background: var(--bg-secondary); border-top: 1px solid var(--border);
+  }
+  html[data-habitat-layout="compact"] [data-habitat-tabs] [role="tablist"] { display: contents; }
+  html[data-habitat-layout="compact"] [data-habitat-tabs] button {
+    position: relative; box-sizing: border-box; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: .25rem; margin: 0; padding: .25rem 0;
+    width: 100%; height: auto; min-width: 0; min-height: 3.5rem; border: 0; border-radius: var(--radius-sm);
+    color: var(--text-muted); background: transparent; font: 600 var(--hb-text-xs)/1.2 var(--font-main);
+    text-align: center; overflow-wrap: anywhere;
+  }
+  html[data-habitat-layout="compact"] [data-habitat-tabs] button[aria-selected="true"] { color: var(--text-primary); }
+  [data-habitat-tabs] [aria-selected="true"]::after {
+    content: ''; position: absolute; inset: auto auto 0; width: .25rem; height: .25rem;
+    background: var(--accent); border-radius: 50%;
+  }
+  html[data-habitat-layout="compact"] [data-habitat-tabs] :is([data-habitat-mark], #user-bar-face) {
+    width: 1.5rem; height: 1.5rem;
+  }
+  html[data-habitat-layout="compact"] [data-habitat-tabs] #mentions-btn { font-size: 0; }
+  [data-habitat-tabs] #mentions-btn::before {
+    content: ''; width: 1.5rem; height: 1.5rem; background: currentColor;
+    mask: var(--hb-icon-at) center / contain no-repeat;
+  }
+  [data-habitat-tabs] [data-habitat-tab-label] { font-size: var(--hb-text-xs); }
+  /* Haven inserts a member's custom picture border beside the face. Both use the same grid cell. */
+  html[data-habitat-layout="compact"] [data-habitat-tabs] #user-bar-avatar {
+    display: grid; align-content: center; justify-items: center; grid-template: 1.5rem auto / minmax(0, 1fr);
+  }
+  [data-habitat-tabs] #user-bar-avatar > :is(#user-bar-face, .pfp-border, #connection-led) { grid-area: 1 / 1; }
+  [data-habitat-tabs] #user-bar-avatar > .pfp-border { position: relative; inset: auto; width: 1.5rem; height: 1.5rem; }
+  [data-habitat-tabs] #user-bar-avatar > [data-habitat-tab-label] { grid-row: 2; }
+  [data-habitat-tabs] #connection-led { position: relative; inset: auto; align-self: start; translate: -.625rem -.125rem; }
+  html[data-habitat-layout="compact"] [data-habitat-tabs] :is(#mentions-btn-count, [data-habitat-count]:not(:empty)) {
+    inset: .125rem auto auto 50%; animation: none;
+  }
+  html[data-habitat-layout="compact"] .is-guest [data-habitat-tabs] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html[data-habitat-layout="compact"] .is-guest [data-habitat-tabs] [role="tab"][aria-controls="dm-pane"] { display: none; }
+  /* These buttons also set the member's pre-call choices despite Haven's inline display values. */
+  html[data-habitat-layout="compact"] [data-habitat-menu="account"] > :is(#voice-mute-btn, #voice-deafen-btn) { display: flex !important; }
+  html[data-habitat-layout="compact"] [data-habitat-menu="account"] > .voice-header-btn.muted::after {
+    position: static; width: auto; height: auto; background: none; transform: none;
+  }
+  /* Settings carries its own translated text beside the gear. */
+  html[data-habitat-layout="compact"] [data-habitat-menu="account"] > #open-settings-btn::after { content: none; }
+}
 html[data-habitat-layout] #user-bar-status-text.is-empty[data-presence-label] { font-size: 0; }
 html[data-habitat-layout] #user-bar-status-text.is-empty[data-presence-label]::after {
   content: attr(data-presence-label); font-size: var(--hb-text-xs);
@@ -3582,6 +3700,84 @@ html[data-habitat-layout] #user-bar-status-text.is-empty[data-presence-label]::a
    The original buttons have an inline display setting for the native layout. */
 html[data-habitat-layout] [data-haven-region="account"] [data-habitat-tools] > :is(#voice-mute-btn, #voice-deafen-btn) {
   display: inline-flex !important;
+}
+
+@media (max-width: 768px) and (pointer: coarse) {
+  html[data-habitat-layout="compact"] { --hb-phone-sheets: 1; }
+  html[data-habitat-layout="compact"] [data-habitat-sheet-scrim]:not([hidden]) {
+    position: fixed; inset: 0; z-index: 100001; display: block;
+    width: 100%; height: 100%; max-width: none; max-height: none;
+    padding: 0; border: 0; margin: 0; background: var(--hb-scrim);
+    touch-action: none; animation: hb-fade var(--hb-base);
+  }
+  html[data-habitat-layout="compact"] [data-habitat-sheet-scrim][hidden] { display: none; }
+  /* Haven writes pointer coordinates inline and its small-screen picker
+     rules force individual edges. Give the promoted sheet the viewport. */
+  html[data-habitat-layout="compact"] [data-haven-page="app"] :is(#status-picker, [data-habitat-sheet])[data-habitat-sheet] {
+    position: fixed !important; inset: auto 0 0 !important; width: 100% !important;
+    min-width: 0; max-width: none !important; max-height: 70dvh !important; height: auto;
+    margin: 0; box-sizing: border-box; transform: none !important;
+    z-index: 100002; overflow-y: auto; overscroll-behavior: contain;
+    border-inline: 0; border-block-end: 0;
+    border-radius: var(--hb-radius-lg); border-end-start-radius: 0; border-end-end-radius: 0;
+    --hb-sheet-left: max(.5rem, env(safe-area-inset-left));
+    --hb-sheet-right: max(.5rem, env(safe-area-inset-right));
+    padding: 1.5rem var(--hb-sheet-right) calc(.5rem + env(safe-area-inset-bottom)) var(--hb-sheet-left);
+    --hb-arrival: 0 1rem;
+  }
+  html[data-habitat-layout="compact"] [data-habitat-sheet]:not(.has-profile-theme) {
+    animation: hb-popover var(--hb-base); color: var(--text-primary);
+  }
+  html[data-habitat-layout="compact"] [data-habitat-sheet]:not(.has-profile-theme)::before,
+  html[data-habitat-layout="compact"] .has-profile-theme[data-habitat-sheet]::after {
+    content: ''; position: absolute; inset: .5rem auto auto 50%; translate: -50% 0;
+    width: 2.25rem; height: .25rem; background: var(--border-light); border-radius: var(--hb-radius-pill);
+    pointer-events: none; z-index: 2;
+  }
+  html[data-habitat-layout="compact"] [data-haven-page="app"] [data-habitat-sheet]:is(.channel-ctx-menu, .user-context-menu, .image-context-menu,
+      .voice-user-menu, [data-habitat-menu], [data-habitat-channel-menu], #status-picker, .msg-toolbar-overflow, .thread-msg-overflow)
+      :is(button:not([hidden]), .cfn-row, a[href]):not([data-habitat-quick-emoji]) {
+    min-height: 3rem; gap: 1rem; font-size: 1rem;
+  }
+  html[data-habitat-layout="compact"] [data-habitat-sheet] button > :is(.ctx-icon, .haven-glyph, [data-habitat-mark], [data-habitat-icon]) {
+    width: 1.25rem; height: 1.25rem;
+  }
+  /* Search draws its mask before the translated label. Keep the native
+     magnifier text silent even when the sheet increases other rows' type. */
+  #habitat-channel-actions-sheet[data-habitat-sheet] #search-toggle-btn { font-size: 0; }
+  #habitat-channel-actions-sheet[data-habitat-sheet] button::after,
+  #habitat-channel-actions-sheet[data-habitat-sheet] #pinned-toggle-btn.has-pins::before {
+    font-size: 1rem;
+  }
+  html[data-habitat-layout="compact"] [data-habitat-sheet]:is(#emoji-picker, #gif-picker) {
+    height: min(50dvh, 24rem) !important;
+  }
+  html[data-habitat-layout="compact"] #message-area[data-habitat-picker-open] {
+    --hb-picker-height: min(50dvh, 24rem);
+    padding-block-end: var(--hb-picker-height);
+  }
+  html[data-habitat-layout="compact"] [data-habitat-sheet].reaction-picker { flex-wrap: wrap; }
+  html[data-habitat-layout="compact"] #messages { --hb-touch-action-space: 0rem; }
+  html[data-habitat-layout="compact"] #messages .msg-dots-btn:not(:focus-visible) {
+    position: absolute; inline-size: .0625rem; block-size: .0625rem; clip-path: inset(50%); overflow: hidden;
+  }
+  html[data-habitat-layout="compact"] #messages .msg-dots-btn:focus-visible {
+    width: 2.75rem; height: 2.75rem; background: var(--bg-active);
+  }
+  html[data-habitat-layout="compact"] #messages [data-habitat-pressed] { background: var(--bg-hover); }
+  html[data-habitat-layout="compact"] #messages > .message-compact[data-habitat-pressed] .compact-time { display: block !important; }
+  [data-habitat-quick-react] {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .25rem; padding-block-end: .5rem;
+  }
+  #message-context-menu [data-habitat-quick-emoji] {
+    display: grid; place-items: center; min-width: 0; min-height: 2.75rem; padding: 0;
+    border: 0; border-radius: var(--radius); background: var(--bg-active); font-size: var(--hb-text-xl);
+  }
+  #message-context-menu [data-habitat-quick-emoji][aria-checked="true"] { outline: .125rem solid var(--accent); outline-offset: -.125rem; }
+  #message-context-menu [data-habitat-quick-emoji] img { width: 1.5rem; height: 1.5rem; object-fit: contain; }
+  html[data-habitat-layout="compact"] [data-habitat-sheet] :is(.user-ctx-submenu, .channel-functions-panel) {
+    position: static !important; max-width: 100%; box-sizing: border-box;
+  }
 }
 
 /* HABITAT-ICONS:START (generated by scripts/habitat-icons.js, do not edit by hand) */
@@ -4634,23 +4830,80 @@ html[data-habitat-layout] [data-habitat-header-search]:has(#search-container[sty
   html[data-habitat-layout] #search-container[style*="none"] > :not(#search-input) { display: none; }
   html[data-habitat-layout] [data-habitat-header-search]:focus-within,
   html[data-habitat-layout] [data-habitat-header-search]:has(#search-container[style*="flex"]) { width: 14rem; }
+  html[data-habitat-layout="compact"] .viewing-dm [data-habitat-header-search]:has(#search-container[style*="none"]):not(:focus-within) {
+    width: 2.75rem;
+  }
 }
 @media (max-width: 1100px) {
   html[data-habitat-layout] [data-haven-region="channel-header"] { --hb-header-gap: .5rem; padding-inline: .5rem; }
   html[data-habitat-layout] [data-habitat-header-search] { max-width: 6rem; }
   html[data-habitat-layout] [data-habitat-header-search]:has(#search-container[style*="flex"]) { max-width: 12rem; }
 }
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   /* The lock still identifies a private conversation beside a long name. */
   html[data-habitat-layout] .viewing-dm .channel-info #dm-private-tag {
     order: -1; width: .875rem; height: 1rem; padding: 0; border: 0; font-size: 0;
     background: var(--accent); mask: var(--hb-icon-lock) center / contain no-repeat;
   }
+}
+@media (max-width: 768px) {
   html[data-habitat-layout] [data-haven-region="channel-header"] {
     --hb-header-gap: .25rem; padding-block-start: var(--safe-top, env(safe-area-inset-top, 0rem));
   }
   html[data-habitat-layout] [data-habitat-header-search]:has(#search-container[style*="flex"]) {
-    position: absolute; z-index: 1; inset-inline: .5rem 3.5rem; width: auto; max-width: none;
+    position: absolute; z-index: 1; inset-inline: .5rem; width: auto; max-width: none; background: var(--bg-input);
+  }
+  html[data-habitat-layout="compact"] [data-haven-region="channel-header"] {
+    min-height: calc(3rem + var(--safe-top, env(safe-area-inset-top)));
+  }
+  /* Haven forces smaller header dimensions after probing the iOS and Android insets. */
+  html[data-habitat-layout="compact"] body:is(.is-ios, .is-android) [data-haven-region="channel-header"] {
+    min-height: calc(3rem + var(--safe-top, env(safe-area-inset-top))) !important;
+    padding-top: var(--safe-top, env(safe-area-inset-top)) !important;
+  }
+  html[data-habitat-layout="compact"] .channel-header .channel-info {
+    position: relative; align-self: stretch; gap: .25rem; align-items: center;
+  }
+  html[data-habitat-layout="compact"] .channel-info:has([data-habitat-channel-title]) h3 {
+    --hb-phone-title-size: 1.0625rem; font-size: var(--hb-phone-title-size);
+  }
+  html[data-habitat-layout="compact"] .channel-info:has([data-habitat-channel-title])::after {
+    content: ''; flex: none; width: 1rem; height: 1rem; background: var(--text-muted);
+    mask: var(--hb-icon-chevron-down) center / contain no-repeat;
+  }
+  [data-habitat-channel-title] {
+    position: absolute; inset: 0; z-index: 1; width: 100%; min-height: 2.75rem;
+    border: 0; padding: 0; border-radius: var(--radius-sm); background: transparent; cursor: pointer;
+  }
+  /* The partner's face opens their profile even where the phone title covers the header. */
+  html[data-habitat-layout="compact"] .channel-info [data-habitat-header-avatar] { position: relative; z-index: 2; }
+  html[data-habitat-layout="compact"] [data-habitat-channel-menu] [data-habitat-dm-action]:not([hidden]) { display: flex; }
+  html[data-habitat-layout="compact"] .channel-header:has(#header-actions-box[style*="none"]) [data-habitat-channel-title],
+  html[data-habitat-layout="compact"] .channel-header:has(#header-actions-box[style*="none"]) .channel-info::after { display: none; }
+  html[data-habitat-layout="compact"] .channel-header :is([data-habitat-channel-tools] > summary, [data-habitat-show-results], #voice-join-btn) {
+    min-width: 2.75rem; min-height: 2.75rem;
+  }
+  html[data-habitat-layout="compact"] .channel-header [data-habitat-channel-menu] #search-toggle-btn {
+    width: 100%; height: auto; justify-content: start; padding: .5rem .75rem; gap: 1rem;
+  }
+  [data-habitat-show-results] {
+    display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-sm); color: var(--accent); background: transparent;
+  }
+  html[data-habitat-layout="compact"] .channel-header [data-habitat-channel-menu] :is(#channel-topic-bar, #channel-topic-bar.collapsed) {
+    height: auto; min-height: 0; padding: .5rem .75rem; margin: 0; white-space: normal; cursor: text !important;
+  }
+  html[data-habitat-layout="compact"] [data-habitat-channel-menu] #channel-topic-bar .channel-topic-text {
+    display: block; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-secondary);
+  }
+  html[data-habitat-layout="compact"] [data-habitat-channel-menu] .channel-topic-toggle,
+  html[data-habitat-layout="compact"] #header-actions-box > #e2e-menu-wrapper,
+  html[data-habitat-layout="compact"] #header-actions-box:has(#e2e-menu-wrapper[style*="none"]) .e2e-dropdown-item,
+  html[data-habitat-layout="compact"] .viewing-dm .channel-header [data-habitat-room-members],
+  html[data-habitat-layout="compact"] .channel-header:has([data-habitat-voice-title]) [data-habitat-room-members] { display: none; }
+  html[data-habitat-layout="compact"] body:not(.viewing-dm) .channel-header:has(#voice-join-mobile:not([style*="none"])) #voice-join-btn,
+  html[data-habitat-layout="compact"] .viewing-dm [data-habitat-channel-menu] #voice-join-mobile { display: none !important; }
+  html[data-habitat-layout="compact"] .channel-header [data-habitat-channel-menu] #thread-mentions-pill::after {
+    content: attr(title);
   }
 }
 
@@ -4663,4 +4916,72 @@ html[data-habitat-layout] [data-habitat-header-search]:has(#search-container[sty
 }
 @media (pointer: coarse) {
   [data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-voice-tools] button { min-height: 2.75rem; }
+}
+
+@media (max-width: 768px) {
+  html[data-habitat-layout="compact"] body:is(.ios-keyboard-open, .native-keyboard-open) #message-area {
+    --hb-safe-bottom: 0rem;
+  }
+  html[data-habitat-layout="compact"] :is([data-haven-region="navigation-sidebar"], [data-haven-region="context-sidebar"],
+      #channel-list, #online-users) { overscroll-behavior: contain; }
+  html[data-habitat-layout="compact"] [data-haven-region="navigation-sidebar"] { padding-bottom: 0; }
+  html[data-habitat-layout="compact"] [data-haven-region="sidebar-footer"] { padding-bottom: env(safe-area-inset-bottom, 0rem); }
+
+  /* The field and emoji share a pill. The first track preserves Cozy's text column
+     and leaves a full touch target for Add at the smaller density. */
+  html[data-habitat-layout="compact"] #message-input-area {
+    grid-template-columns: max(2.75rem, calc(var(--msg-gutter) - .75rem)) minmax(0, 1fr) auto auto;
+    margin-inline: .75rem; background: transparent;
+  }
+  html[data-habitat-layout="compact"] #message-input-area:not(:has(> [data-blocked]))::before {
+    content: ''; grid-column: 2 / 4; grid-row: 1; align-self: stretch; pointer-events: none;
+    margin-inline: .5rem; border-radius: var(--hb-radius-pill); background: var(--bg-input);
+  }
+  html[data-habitat-layout="compact"] #message-input-area > textarea {
+    position: relative; padding-inline: 1rem .75rem;
+  }
+  html[data-habitat-layout="compact"] #message-input-area > #emoji-btn {
+    grid-column: 3; margin-inline-end: .5rem;
+  }
+  html[data-habitat-layout="compact"] #message-input-area > #send-btn { grid-column: 4; color: var(--text-muted); }
+  html[data-habitat-layout="compact"] #message-input-area > :is(#composer-plus-btn, #send-btn) {
+    width: 2.75rem; height: 2.75rem; border: .125rem solid transparent; border-radius: 50%;
+    background-clip: padding-box;
+  }
+  html[data-habitat-layout="compact"] #message-input-area > #composer-plus-btn { background-color: var(--bg-tertiary); }
+  html[data-habitat-layout="compact"] #composer-plus-btn::before { content: none; }
+  html[data-habitat-layout="compact"] #composer-plus-btn::after { width: 1.5rem; height: 1.5rem; background: var(--text-secondary); }
+  html[data-habitat-layout="compact"] #message-input-area:has(> #message-input:not(:placeholder-shown)) > #send-btn,
+  html[data-habitat-layout="compact"] #image-queue-bar:not(:empty) ~ #message-input-area > #send-btn {
+    background-color: var(--accent); color: var(--accent-text);
+  }
+  html[data-habitat-layout="compact"] #message-area > :is(#reply-bar, #image-queue-bar, #tag-queue-bar,
+      #tag-frequent-bar, #upload-progress-bar, #read-only-note) { margin-inline: .75rem; }
+  html[data-habitat-layout="compact"] #typing-indicator {
+    flex-basis: calc(1.25rem + var(--hb-safe-bottom)); min-height: 1.25rem;
+  }
+}
+
+@media (max-width: 768px) and (pointer: coarse) {
+  html[data-habitat-layout="compact"] [data-haven-page="app"] :is(.voice-panel-btn, .profile-popup-close,
+      #reply-bar .reply-bar-close, #user-status-btn, #user-bar-avatar, [data-habitat-unread] button,
+      [data-habitat-strip-toggle], [data-habitat-stage-spread], [data-habitat-stage-fullscreen],
+      #search-close-btn, #search-filter-btn, .user-search-clear) {
+    min-width: 2.75rem; min-height: 2.75rem;
+  }
+  html[data-habitat-layout="compact"] :is(button, a, summary, .channel-item, .dm-item, .user-item) {
+    -webkit-tap-highlight-color: transparent;
+  }
+  html[data-habitat-layout="compact"] :is(.channel-item, .dm-item, .user-item, .icon-btn, .server-icon):active {
+    background-color: var(--bg-active);
+  }
+  html[data-habitat-layout="compact"] :is([data-haven-region="server-rail"], [data-haven-region="channel-header"],
+      .channel-item, .dm-item, .user-item, [data-haven-region="composer"] button, [data-habitat-call-bar],
+      [data-habitat-tabs], [role="menuitem"]) {
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  html[data-habitat-layout="compact"] [data-haven-region="channel-header"] input {
+    -webkit-user-select: text; user-select: text;
+  }
+  html[data-habitat-layout="compact"] #jump-to-bottom[data-habitat-present] { height: 2.5rem; }
 }

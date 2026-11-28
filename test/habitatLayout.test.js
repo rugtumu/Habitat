@@ -515,7 +515,7 @@ for (const [shape, options] of [
     const inbox = doc.querySelector('[data-habitat-inbox]');
     const nav = doc.querySelector('[data-habitat-nav]');
     const home = doc.getElementById('home-server');
-    assert.equal(inbox.parentNode, options.desktop ? rail : nav);
+    assert.equal(inbox.parentNode, options.desktop || options.phone ? rail : nav);
     if (options.desktop) {
       assert.equal(inbox.nextSibling, divider);
       assert.equal(divider.nextSibling, home);
@@ -697,7 +697,7 @@ test('a saved "off" choice is respected on start', () => {
   plugin.stop();
 });
 
-test('on a tablet or phone the sidebar is tidied inside Haven\'s own drawer', () => {
+test('on a tablet the sidebar keeps its account footer and native panels', () => {
   const app = buildApp({ desktop: false });
   const before = snapshot(app.doc.documentElement);
   const plugin = new HabitatLayout();
@@ -738,6 +738,80 @@ test('crossing the desktop breakpoint swaps one shape for the other cleanly', ()
 
   plugin.stop();
   assert.equal(snapshot(app.doc.documentElement), before);
+});
+
+test('phone footer tabs share the rail selection and count, and restore every account control on rotation', async () => {
+  const { doc, footer, account, phoneMedia, badge } = buildApp({ desktop: false, phone: true });
+  const searchClose = el(doc, 'button', { id: 'search-panel-close' });
+  const search = el(doc, 'div', { id: 'search-panel' }, [searchClose]);
+  const right = el(doc, 'button', { id: 'mobile-users-btn' });
+  doc.body.appendChild(search);
+  doc.body.appendChild(right);
+  search.style.display = 'none';
+  const hits = [];
+  right.addEventListener('click', () => hits.push('drawer'));
+  window.app._mentionsOpen = async () => {
+    hits.push('mentions');
+    await Promise.resolve();
+    search.style.display = 'flex';
+  };
+  const nativeAvatar = doc.getElementById('user-bar-avatar');
+  const face = el(doc, 'span', { id: 'user-bar-face' });
+  const frame = el(doc, 'span', { class: 'pfp-border' });
+  nativeAvatar.appendChild(face);
+  nativeAvatar.appendChild(frame);
+  const mentionsCount = el(doc, 'span', { id: 'mentions-btn-count' });
+  mentionsCount.textContent = '7';
+  doc.getElementById('mentions-btn').appendChild(mentionsCount);
+  badge.textContent = '3';
+  const original = snapshot(doc.body);
+  const layout = new HabitatLayout();
+  layout.start();
+  const tabs = footer.querySelector('[data-habitat-tabs]');
+  Object.defineProperty(tabs, 'isConnected', { get() { return doc.body.contains(tabs); } });
+  assert.equal(footer.children.at(-1), tabs);
+  const [servers, messages, mentions, you] = tabs.querySelectorAll('button');
+  const inbox = doc.querySelector('[data-habitat-inbox]');
+  const menu = doc.getElementById('habitat-menu-account');
+  assert.equal(you, nativeAvatar);
+  assert.deepEqual(you.children.slice(0, 2), [face, frame]);
+  assert.equal(mentions, doc.getElementById('mentions-btn'));
+  assert.equal(mentions.getAttribute('aria-describedby'), mentionsCount.id);
+  mentionsCount.style.display = 'none';
+  FakeMutationObserver.notify(mentionsCount);
+  assert.equal(mentions.getAttribute('aria-describedby'), null);
+  assert.equal(messages.getAttribute('aria-label'), 'Messages · 3');
+  inbox.click();
+  assert.equal(messages.getAttribute('aria-selected'), 'true');
+  messages.click();
+  assert.equal(inbox.getAttribute('aria-pressed'), 'true');
+  servers.click();
+  assert.equal(inbox.getAttribute('aria-pressed'), 'false');
+  tabs.querySelector('[role="tablist"]').fire('keydown', { key: 'ArrowRight', target: servers });
+  assert.equal(doc.activeElement, messages);
+  assert.equal(messages.getAttribute('tabindex'), '0');
+  badge.style.display = 'none';
+  FakeMutationObserver.notify(badge);
+  assert.equal(messages.getAttribute('aria-label'), 'Messages');
+  you.click();
+  assert.deepEqual(menu.children.map(row => row.id),
+    ['rename-btn', 'user-status-btn', 'open-settings-btn', 'voice-mute-btn', 'voice-deafen-btn', 'logout-btn']);
+  assert.equal(menu.hidden, false);
+  mentions.click();
+  await new Promise(setImmediate);
+  assert.deepEqual(hits, ['mentions', 'drawer']);
+  assert.equal(doc.activeElement, searchClose);
+  for (const phone of [false, true, false]) {
+    phoneMedia.set(phone);
+    assert.equal(doc.body.contains(tabs), phone);
+    assert.equal(account.contains(you), !phone);
+    assert.equal(menu.contains(doc.getElementById('open-settings-btn')), phone);
+    assert.equal(menu.contains(doc.getElementById('user-status-btn')), phone);
+    assert.equal(tabs.contains(mentions), phone);
+  }
+  phoneMedia.set(true);
+  layout.stop();
+  assert.equal(snapshot(doc.body), original);
 });
 
 test('at phone width the message box tools fold into one button, and unfold again', () => {
@@ -2164,6 +2238,14 @@ for (const desktop of [true, false]) {
     gear.addEventListener('click', () => { settings.style.display = settings.style.display === 'none' ? '' : 'none'; });
     const sound = action(voiceControls, { id: 'voice-soundboard-btn' });
     const listen = action(voiceControls, { id: 'voice-listen-together-btn' });
+    if (!desktop) {
+      sound.style.display = listen.style.display = 'none';
+      listen.disabled = true;
+      more.click();
+      assert.equal(menu.querySelector('[aria-label="Listen together"]').disabled, true);
+      doc.fire('keydown', { key: 'Escape' });
+      listen.disabled = false;
+    }
     const camera = tile('webcam-tile-1', 'webcam-tile');
     cameras.appendChild(camera);
     const label = el(doc, 'span', { class: 'webcam-tile-label' });
@@ -2292,6 +2374,63 @@ test('on a phone the call buttons sit under the stage, and go back to the drawer
   assert.equal(voiceControls.style.getPropertyValue('top'), '');
   layout.stop();
   assert.equal(snapshot(doc.body), before);
+});
+
+test('the phone call dock, return pill and native audio actions follow the active room and rotation', async () => {
+  const { doc, phoneMedia, voiceBar, voiceControls } = buildApp({ desktop: false, phone: true });
+  const reply = el(doc, 'div', { id: 'reply-bar' });
+  const area = region(doc, 'message-area', [reply]);
+  doc.body.appendChild(area);
+  doc.body.appendChild(el(doc, 'div', { id: 'voice-active-indicator' }));
+  const roster = doc.querySelector('[data-haven-region="voice-roster"]');
+  const audio = ['voice-mute-btn-header', 'voice-deafen-btn-header'].map(id => el(doc, 'button', { id }));
+  for (const control of audio) roster.appendChild(control);
+  const camera = el(doc, 'button', { id: 'voice-cam-btn' });
+  const share = el(doc, 'button', { id: 'screen-share-btn' });
+  const leave = doc.getElementById('voice-leave-sidebar-btn');
+  voiceControls.insertBefore(camera, leave);
+  voiceControls.insertBefore(share, leave);
+  const original = snapshot(doc.body);
+  const visits = [];
+  Object.assign(window.app, {
+    currentChannel: 'other', voice: { currentChannel: 'room', inVoice: true, isMuted: false },
+    _getVoiceChannelLabel: () => '# Call room',
+    switchChannel(code) { this.currentChannel = code; visits.push(code); },
+    _isVoiceOnlyChannel: () => false
+  });
+  const layout = new HabitatLayout();
+  layout.start();
+  const pill = doc.querySelector('[data-habitat-phone-call]');
+  Object.defineProperty(pill, 'isConnected', { get() { return doc.body.contains(pill); } });
+  assert.equal(pill.nextSibling, reply);
+  assert.equal(pill.hidden, false);
+  const [room, mute] = pill.children;
+  assert.equal(room.getAttribute('aria-label'), 'Return to call in # Call room');
+  doc.getElementById('voice-mute-btn').addEventListener('click', () => {
+    window.app.voice.isMuted = true;
+    FakeMutationObserver.notify(voiceBar);
+  });
+  mute.click();
+  assert.equal(mute.getAttribute('aria-label'), 'Unmute');
+  assert.equal(mute.getAttribute('aria-pressed'), 'true');
+  room.click();
+  await new Promise(setImmediate);
+  assert.deepEqual(visits, ['room']);
+  assert.equal(pill.hidden, true);
+  const more = doc.querySelector('[data-habitat-call-more]');
+  assert.deepEqual(voiceControls.children, [camera, share, ...audio, more, leave]);
+  phoneMedia.set(false);
+  assert.deepEqual(roster.children.filter(node => audio.includes(node)), audio);
+  phoneMedia.set(true);
+  assert.deepEqual(voiceControls.children, [camera, share, ...audio, more, leave]);
+  doc.querySelector('[data-habitat-call-view]').click();
+  assert.equal(pill.hidden, false);
+  assert.deepEqual(roster.children.filter(node => audio.includes(node)), audio);
+  window.app.voice.inVoice = false;
+  FakeMutationObserver.notify(voiceBar);
+  assert.equal(pill.hidden, true);
+  layout.stop();
+  assert.equal(snapshot(doc.body), original);
 });
 
 test('a voice room already joined when the phone layout is built gets its call buttons too', () => {
@@ -2496,6 +2635,184 @@ test('the channel disclosure preserves its original buttons and their visibility
   assert.equal(snapshot(box), before);
 });
 
+test('touch sheets escape their stacking context without moving menus and return through the native Escape handler', t => {
+  const { doc, account } = buildApp({ desktop: false, phone: true });
+  const events = new FakeTarget();
+  window.addEventListener = events.addEventListener.bind(events);
+  window.removeEventListener = events.removeEventListener.bind(events);
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '1' });
+  t.mock.method(doc, 'createElement', function (tag) {
+    const node = new FakeElement(tag, doc);
+    node.showPopover = () => { node.inTopLayer = true; };
+    node.hidePopover = () => { node.inTopLayer = false; };
+    Object.defineProperty(node, 'isConnected', { get() { return doc.body.contains(node); } });
+    return node;
+  });
+  const menu = el(doc, 'div', { 'data-habitat-menu': 'account' });
+  const first = el(doc, 'button', { tabindex: '0' });
+  const last = el(doc, 'button', { tabindex: '0' });
+  menu.appendChild(first);
+  menu.appendChild(last);
+  menu.hidden = true;
+  account.appendChild(menu);
+  const area = region(doc, 'message-area');
+  const picker = el(doc, 'div', { id: 'emoji-picker' });
+  const composer = region(doc, 'composer', [picker]);
+  area.appendChild(composer);
+  doc.body.appendChild(area);
+  picker.style.display = 'none';
+  const plugin = new HabitatLayout();
+  const stop = plugin._installPhoneSheets();
+  t.after(stop);
+  const scrim = doc.querySelector('[data-habitat-sheet-scrim]');
+  doc.flushFrames();
+  assert.equal(scrim.hidden, true);
+  menu.hidden = false;
+  FakeMutationObserver.notify(menu);
+  doc.flushFrames();
+  assert.ok(menu.inTopLayer && scrim.inTopLayer);
+  assert.ok(menu.parentNode === account && plugin._phoneSheet === menu && doc.activeElement === first);
+  last.focus();
+  assert.ok(doc.fire('keydown', { key: 'Tab' }).defaultPrevented);
+  assert.ok(doc.activeElement === first);
+  menu.dispatchEvent = event => {
+    assert.equal(event.key, 'Escape');
+    menu.hidden = true;
+    FakeMutationObserver.notify(menu);
+  };
+  const keyboard = globalThis.KeyboardEvent;
+  globalThis.KeyboardEvent = class { constructor(type, init) { Object.assign(this, { type }, init); } };
+  t.after(() => { if (keyboard) globalThis.KeyboardEvent = keyboard; else delete globalThis.KeyboardEvent; });
+  assert.ok(events.fire('pointerdown', { target: scrim }).immediate);
+  assert.equal(menu.hidden, false, 'the finger must lift on the scrim');
+  assert.ok(events.fire('click', { target: scrim }).immediate);
+  doc.flushFrames();
+  assert.ok(scrim.hidden && !menu.inTopLayer && !menu.hasAttribute('popover') && !menu.hasAttribute('data-habitat-sheet'));
+  picker.style.display = 'flex';
+  FakeMutationObserver.notify(picker);
+  doc.flushFrames();
+  assert.ok(picker.inTopLayer && area.hasAttribute('data-habitat-picker-open'));
+  const child = el(doc, 'div', { class: 'emoji-skin-menu' });
+  doc.body.appendChild(child);
+  FakeMutationObserver.notify(doc.body, [{ addedNodes: [child] }]);
+  doc.flushFrames();
+  assert.ok(plugin._phoneSheet === child);
+  child.remove();
+  FakeMutationObserver.notify(doc.body);
+  doc.flushFrames();
+  assert.ok(plugin._phoneSheet === picker);
+  stop();
+  assert.ok(!area.hasAttribute('data-habitat-picker-open') && !picker.hasAttribute('popover'));
+  assert.equal(events.listenerCount(), 0);
+  assert.equal(FakeMutationObserver.live.size, 0);
+});
+
+test('a touch hold opens one native message menu, cancels for movement and scroll and shields its click', t => {
+  const { doc } = buildApp({ desktop: false, phone: true });
+  const list = region(doc, 'message-list');
+  const row = el(doc, 'li', { class: 'message-compact', 'data-msg-id': '19' });
+  const dots = el(doc, 'button', { class: 'msg-dots-btn' });
+  const link = el(doc, 'a');
+  row.appendChild(dots);
+  row.appendChild(link);
+  row.isConnected = true;
+  list.appendChild(row);
+  doc.body.appendChild(list);
+  const events = new FakeTarget();
+  window.addEventListener = events.addEventListener.bind(events);
+  const oldMouse = globalThis.MouseEvent;
+  globalThis.MouseEvent = class { constructor(type, init) { Object.assign(this, { type }, init); } };
+  t.after(() => { if (oldMouse) globalThis.MouseEvent = oldMouse; else delete globalThis.MouseEvent; });
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  let opens = 0;
+  row.dispatchEvent = event => {
+    assert.equal(event.type, 'contextmenu');
+    assert.ok(event.bubbles && event.cancelable);
+    if (!events.fire(event.type, { target: row }).immediate) opens++;
+  };
+  const plugin = new HabitatLayout();
+  const stop = plugin._watchPhonePress((node, type, fn, opts) => node.addEventListener(type, fn, opts), () => {});
+  const touch = (type, target = row, x = 20) => list.fire(type, { target, touches: [{ clientX: x, clientY: 21 }] });
+  touch('touchstart');
+  t.mock.timers.tick(449);
+  assert.equal(opens, 0);
+  t.mock.timers.tick(1);
+  assert.equal(opens, 1);
+  assert.ok(events.fire('contextmenu', { target: row }).immediate);
+  touch('touchend');
+  assert.ok(events.fire('click', { target: row, detail: 1 }).defaultPrevented);
+  for (const cancel of ['touchend', 'scroll', 'touchcancel', 'touchmove']) {
+    touch('touchstart');
+    touch(cancel, row, 42);
+    t.mock.timers.tick(500);
+  }
+  touch('touchstart', link);
+  t.mock.timers.tick(500);
+  assert.equal(opens, 1);
+  touch('touchstart');
+  assert.ok(!events.fire('contextmenu', { target: row }).immediate, 'Android gets the first native menu');
+  t.mock.timers.tick(500);
+  assert.equal(opens, 1);
+  touch('touchend');
+  touch('touchstart');
+  stop();
+  t.mock.timers.tick(500);
+  assert.equal(opens, 1);
+  assert.ok(list.fire('click', { target: dots, detail: 0 }).defaultPrevented);
+  assert.equal(opens, 2, 'keyboard and screen-reader activation open the same menu');
+  const grid = el(doc, 'div', { class: 'media-grid' });
+  const image = el(doc, 'img', { class: 'chat-image' });
+  grid.appendChild(image);
+  row.appendChild(grid);
+  touch('touchstart', image);
+  t.mock.timers.tick(500);
+  assert.equal(opens, 2, 'Android thumbnails keep the native image menu');
+  doc.body.setAttribute('class', 'is-ios');
+  touch('touchstart', image);
+  t.mock.timers.tick(500);
+  assert.equal(opens, 3, 'iOS thumbnails also work inside a media grid');
+  grid.scrollWidth = 100;
+  grid.clientWidth = 50;
+  globalThis.getComputedStyle = () => ({ overflowX: 'auto' });
+  touch('touchstart', image);
+  t.mock.timers.tick(500);
+  assert.equal(opens, 3, 'an actual horizontal scroller keeps the gesture');
+});
+
+test('the message sheet uses the real quick list, toggles the current member’s reaction and respects channel permissions', () => {
+  const { doc } = buildApp({ desktop: false, phone: true });
+  const row = el(doc, 'li', { 'data-msg-id': '73', 'data-raw-content': 'Hello' }, [
+    el(doc, 'button', { class: 'reaction-badge own', 'data-emoji': '👍' })
+  ]);
+  const order = ['reply', 'quote', 'react', 'edit', 'pin', 'thread', 'delete'];
+  const menu = el(doc, 'div', { id: 'message-context-menu' }, order.map(action => el(doc, 'button', { 'data-action': action })));
+  menu._anchorEl = row;
+  const emitted = [];
+  Object.assign(window.app, {
+    currentChannel: 'home', _channelAllowsReactions: code => code === 'home',
+    _getQuickEmojis: () => ['👍', '🌲'], _toneEmoji: emoji => emoji,
+    _copyTextFallback() {}, _reactionUsage() {}, _hideMessageContextMenu() {},
+    socket: { emit: (...args) => emitted.push(args) }
+  });
+  const plugin = new HabitatLayout();
+  const clear = plugin._phoneMessageActions(menu);
+  assert.ok(row.hasAttribute('data-habitat-pressed'));
+  const buttons = menu.querySelectorAll('[data-habitat-quick-emoji]');
+  assert.deepEqual(buttons.map(b => b.textContent), ['👍', '🌲']);
+  assert.deepEqual(buttons.map(b => b.getAttribute('aria-checked')), ['true', 'false']);
+  buttons.forEach(button => button.click());
+  assert.deepEqual(emitted, [['remove-reaction', { messageId: 73, emoji: '👍' }], ['add-reaction', { messageId: 73, emoji: '🌲' }]]);
+  assert.ok(menu.querySelectorAll('span').some(node => node.textContent === 'Copy text'));
+  assert.deepEqual(menu.children.map(node => node.dataset.action || (node.hasAttribute('data-habitat-quick-react') ? 'quick' : 'copy')),
+    ['quick', 'reply', 'edit', 'copy', 'thread', 'pin', 'quote', 'react', 'delete']);
+  clear();
+  assert.equal(row.hasAttribute('data-habitat-pressed'), false);
+  assert.deepEqual(menu.children.map(node => node.dataset.action), order);
+  window.app._channelAllowsReactions = () => false;
+  plugin._phoneMessageActions(menu)();
+  assert.equal(menu.querySelector('[data-habitat-quick-emoji]'), null);
+});
+
 test('the header keeps native controls in tab order across desktop, tablet and phone', () => {
   const { doc, media, phoneMedia, context } = buildApp();
   const workspace = doc.getElementById('app');
@@ -2513,7 +2830,9 @@ test('the header keeps native controls in tab order across desktop, tablet and p
   const search = el(doc, 'div', { id: 'search-container' }, [input]);
   search.style.display = 'none';
   searchButton.addEventListener('click', () => { search.style.display = 'flex'; input.focus(); });
-  const info = el(doc, 'div', { class: 'channel-info' });
+  const channelName = el(doc, 'h3', { id: 'channel-header-name' });
+  channelName.textContent = '#habitat';
+  const info = el(doc, 'div', { class: 'channel-info' }, [channelName]);
   const voices = el(doc, 'div', { class: 'voice-controls' }, [mobile, call]);
   const update = el(doc, 'a', { id: 'update-banner' });
   const head = region(doc, 'channel-header', [info, box, search, update, voices]);
@@ -2537,6 +2856,11 @@ test('the header keeps native controls in tab order across desktop, tablet and p
   };
   openClose(toggle, context, 'collapsed');
   openClose(mobile, workspace, 'mobile-right-open');
+  // Compare node identity without asking a failed assertion to print the whole document.
+  const assertOrder = (actual, expected) => {
+    assert.equal(actual.length, expected.length);
+    expected.forEach((node, index) => assert.ok(actual[index] === node, `Unexpected header child at index ${index}`));
+  };
   const before = snapshot(doc.body);
   const layout = new HabitatLayout();
   layout.start();
@@ -2547,13 +2871,27 @@ test('the header keeps native controls in tab order across desktop, tablet and p
     const menu = head.querySelector('[data-habitat-channel-menu]');
     const reading = head.querySelector('[data-habitat-reading-tools]');
     const slot = head.querySelector('[data-habitat-header-search]');
-    assert.equal(topic.parentNode, info);
-    assert.deepEqual(head.children, [info, update, voices, box]);
-    assert.deepEqual(voices.children, [reading, members, mobile, call]);
-    assert.deepEqual(box.children, [slot, menu.parentNode]);
-    assert.deepEqual(slot.children, [search, searchButton]);
-    assert.deepEqual(reading.children, phone ? [] : [threads, pins]);
-    assert.deepEqual(menu.children.slice(0, phone ? 4 : 2), phone ? [pins, gallery, threads, join] : [gallery, join]);
+    assert.ok(topic.parentNode === (phone ? menu : info));
+    assertOrder(head.children, [info, update, voices, box]);
+    const dmActions = head.querySelectorAll('[data-habitat-dm-action]');
+    assert.deepEqual(dmActions.map(node => node.dataset.habitatDmAction).sort(), ['call', 'plus']);
+    assert.ok(dmActions.every(node => node.hidden), 'DM actions stay out of a channel’s tab order');
+    assertOrder(voices.children.filter(node => !node.hidden), [reading, members, mobile, call]);
+    assertOrder(box.children, [slot, menu.parentNode]);
+    assert.deepEqual(slot.children.map(node => node.id), phone ? ['search-container'] : ['search-container', 'search-toggle-btn']);
+    assertOrder(reading.children, phone ? [] : [threads, pins]);
+    assert.deepEqual(menu.children.slice(0, phone ? 6 : 2).map(node => node.id),
+      (phone ? [topic, searchButton, pins, gallery, threads, join] : [gallery, join]).map(node => node.id));
+    const title = info.querySelector('[data-habitat-channel-title]');
+    assert.equal(!!title, phone);
+    if (title) {
+      assert.equal(title.getAttribute('aria-label'), 'Channel options, #habitat');
+      title.click();
+      menu.parentNode.fire('toggle');
+      assert.equal(title.getAttribute('aria-expanded'), 'true');
+      doc.fire('keydown', { key: 'Escape' });
+      assert.ok(!menu.parentNode.open && doc.activeElement === title);
+    }
     // The toggle names what it does, not Haven's "All Members" window.
     assert.match(members.getAttribute('aria-label'), /^(Show|Hide) member list$/);
     assert.equal(members.title, members.getAttribute('aria-label'));
@@ -2596,7 +2934,7 @@ test('the header keeps native controls in tab order across desktop, tablet and p
 });
 
 test('DM headers show the identity of their own conversation and keep its native actions and roster', async () => {
-  const { doc, phoneMedia, context } = buildApp();
+  const { doc, media, phoneMedia, context } = buildApp();
   const title = el(doc, 'h3', { id: 'channel-header-name' });
   title.textContent = '@ Ada';
   const info = el(doc, 'div', { class: 'channel-info' }, [title]);
@@ -2606,7 +2944,9 @@ test('DM headers show the identity of their own conversation and keep its native
   const box = el(doc, 'div', { id: 'header-actions-box' }, [pins, search, encryption]);
   const head = region(doc, 'channel-header', [info, box, el(doc, 'div', { class: 'voice-controls' }, [mobile, nativeCall])]);
   doc.body.appendChild(head);
-  doc.getElementById('app').setAttribute('id', 'app-body');
+  const workspace = doc.getElementById('app');
+  workspace.setAttribute('id', 'app-body');
+  workspace.classList = { contains: value => workspace.matches('.' + value) };
   context.setAttribute('id', 'right-sidebar');
   context.classList = { contains: value => context.matches('.' + value) };
   context.appendChild(buttons('sidebar-toggle-btn')[0]);
@@ -2710,6 +3050,17 @@ test('DM headers show the identity of their own conversation and keep its native
   assert.equal(status(pip), 'app.profile.offline');
   app._activeDMPip = 'pair';
   FakeMutationObserver.notify(pipName);
+  media.set(false);
+  const add = action(head, 'plus');
+  group.group_pending = [];
+  FakeMutationObserver.notify(title);
+  assert.ok(!add.hidden && add.parentNode === nativeCall.parentNode, 'tablet keeps Add People in the header');
+  phoneMedia.set(true);
+  assert.ok(add.parentNode === head.querySelector('[data-habitat-channel-menu]'), 'phone offers Add People in the sheet');
+  add.click();
+  assert.deepEqual(visits.pop(), ['invite', 'group']);
+  phoneMedia.set(false);
+  assert.ok(add.parentNode === nativeCall.parentNode, 'leaving the phone layout restores the same action');
   phoneMedia.set(true);
   assert.ok(!action(head, 'call').hidden);
   action(head, 'call').click();
@@ -3177,7 +3528,7 @@ for (const [shape, options] of [
     layout.start();
     const trigger = doc.querySelector('[data-habitat-servers-button]');
     const menu = doc.getElementById(trigger.getAttribute('aria-controls'));
-    assert.equal(trigger.parentNode, options.phone ? doc.getElementById('mobile-servers-row') : rail);
+    assert.equal(trigger.parentNode, rail);
     assert.equal(trigger.parentNode.children.at(-1), trigger);
     assert.deepEqual(menu.children, rows);
     for (const row of rows) {
@@ -3293,27 +3644,31 @@ test('channel actions put reading tools first and gate topic editing and rotatio
   assert.equal(snapshot(doc.body), before);
 });
 
-test('the server actions mark changes when the same compact control moves between rail and drawer', () => {
+test('the phone drawer and tablet share the rail and its server actions', () => {
   const { doc, phoneMedia, rail } = buildApp({ desktop: false });
   const plugin = new HabitatLayout();
   plugin.start();
   const button = doc.querySelector('[data-habitat-servers-button]');
   for (const phone of [false, true, false]) {
     phoneMedia.set(phone);
-    assert.equal(button.parentNode, phone ? doc.getElementById('mobile-servers-row') : rail);
-    assert.equal(button.children[0].textContent, phone ? '⋯' : '+');
+    assert.equal(button.parentNode, rail);
+    assert.equal(button.children[0].textContent, '+');
+    const inbox = doc.querySelector('[data-habitat-inbox]');
+    assert.equal(inbox.parentNode, phone ? rail : doc.querySelector('[data-habitat-nav]'));
+    if (phone) assert.equal(rail.firstElementChild, inbox);
     assert.ok(button.getAttribute('aria-label'));
   }
   plugin.stop();
 });
 
 test('toast clearance follows multiline input, a docked call bar and the keyboard, and restores on stop', t => {
-  const { doc, voiceControls } = buildApp({ desktop: false, phone: true });
+  const { doc, voiceControls, voiceBar } = buildApp({ desktop: false, phone: true });
   const events = new FakeTarget();
   window.addEventListener = events.addEventListener.bind(events);
   window.removeEventListener = events.removeEventListener.bind(events);
   const composer = region(doc, 'composer');
-  const workspace = region(doc, 'workspace', [composer]);
+  const area = region(doc, 'message-area', [el(doc, 'div', { id: 'reply-bar' }), composer]);
+  const workspace = region(doc, 'workspace', [el(doc, 'div', { id: 'voice-active-indicator' }), area]);
   const toast = el(doc, 'div', { id: 'toast-container' });
   doc.body.appendChild(workspace);
   doc.body.appendChild(toast);
@@ -3332,7 +3687,8 @@ test('toast clearance follows multiline input, a docked call bar and the keyboar
   t.after(() => { delete globalThis.ResizeObserver; });
   const plugin = new HabitatLayout();
   plugin.start();
-  assert.deepEqual(observed, new Set([workspace, composer, voiceControls]));
+  const pill = doc.querySelector('[data-habitat-phone-call]');
+  assert.deepEqual(observed, new Set([workspace, composer, voiceControls, pill]));
   const check = expected => {
     resize();
     assert.equal(toast.style.getPropertyValue(property), expected + 'px');
@@ -3346,6 +3702,10 @@ test('toast clearance follows multiline input, a docked call bar and the keyboar
   check(60);
   voiceControls.removeAttribute('data-habitat-call-bar');
   check(20);
+  window.app.voice = { inVoice: true, currentChannel: 'another-room' };
+  FakeMutationObserver.notify(voiceBar);
+  pill.getBoundingClientRect = () => ({ height: 48, top: 700 });
+  check(200);
   plugin.stop();
   assert.equal(observed.size, 0);
   assert.equal(toast.style.getPropertyValue(property), '1rem');
@@ -3661,4 +4021,290 @@ test('dedicated rooms show capacity while empty, and camera changes keep the liv
   assert.equal(self.querySelector('[data-habitat-self-live]'), null);
   assert.equal(guest.querySelector('[data-habitat-camera-mark]'), null);
   assert.equal(live.hasAttribute('data-habitat-live'), false);
+});
+
+function buildDrawerNavigation({ shell = false, enabled = true } = {}) {
+  const app = buildApp({ desktop: false, phone: true });
+  const { doc, context, rail } = app;
+  const workspace = doc.getElementById('app');
+  workspace.setAttribute('id', 'app-body');
+  workspace.setAttribute('data-haven-region', 'workspace');
+  workspace.classList = { contains: name => workspace.matches('.' + name) };
+  const main = workspace.querySelector('[data-haven-region="main"]');
+  const nav = workspace.querySelector('[data-haven-region="navigation-sidebar"]');
+  const hamburger = el(doc, 'button', { id: 'mobile-menu-btn' });
+  const members = el(doc, 'button', { 'data-habitat-room-members': '' });
+  main.appendChild(hamburger);
+  main.appendChild(members);
+  const selected = el(doc, 'div', { role: 'listitem', class: 'active', tabindex: '-1' });
+  doc.getElementById('channel-list').appendChild(selected);
+  const change = side => {
+    if (side) workspace.setAttribute('class', side === 'left' ? 'mobile-sidebar-open' : 'mobile-right-open');
+    else workspace.removeAttribute('class');
+    FakeMutationObserver.notify(workspace);
+  };
+  hamburger.addEventListener('click', () => change('left'));
+  members.addEventListener('click', () => change('right'));
+  window.app._closeMobilePanels = () => change(null);
+  doc.getElementById('theme-popup').style.display = 'none';
+  doc.body.appendChild(el(doc, 'div', { id: 'layout-style-subsection' }));
+  for (const [node, width] of [[rail, 72], [nav, 247], [context, 319]]) node.getBoundingClientRect = () => ({ width });
+  const events = new FakeTarget();
+  window.addEventListener = events.addEventListener.bind(events);
+  window.removeEventListener = events.removeEventListener.bind(events);
+  window.app._isMobileApp = shell;
+  const entries = [{ earlierPage: true }, { original: true }];
+  let index = 1;
+  window.history = {
+    get state() { return entries[index]; },
+    pushState(state) { entries.splice(++index, Infinity, state); },
+    back() { if (index) { index--; events.fire('popstate', { state: this.state }); } }
+  };
+  const media = window.matchMedia;
+  window.matchMedia = query => query.includes('pointer') ? new FakeMedia(false) : media(query);
+  if (!enabled) app.data.set('HabitatLayout/gestures', '0');
+  const plugin = new HabitatLayout();
+  const before = snapshot(doc.body);
+  plugin.start();
+  const touch = (type, x, y, time, target = main, count = 1) => {
+    const point = { clientX: x, clientY: y };
+    return workspace.fire(type, { target, timeStamp: time, cancelable: true,
+      touches: Array(count).fill(point), changedTouches: [point] });
+  };
+  return { ...app, workspace, main, nav, members, events, plugin, before, selected, hamburger, change, touch };
+}
+
+test('a phone drag follows the finger on both sides and uses distance or flick speed on release', () => {
+  const { doc, workspace, main, nav, context, rail, hamburger, members, selected, touch, change, plugin, before } = buildDrawerNavigation();
+  const shown = () => workspace.style.getPropertyValue('--hb-drag');
+  touch('touchstart', 35, 90, 100);
+  assert.ok(touch('touchmove', 85, 92, 400).defaultPrevented);
+  assert.equal(shown(), '50px');
+  assert.equal(workspace.getAttribute('data-habitat-dragging'), 'left');
+  assert.equal(Number(workspace.style.getPropertyValue('--hb-drag-ratio')), 50 / 319);
+  touch('touchend', 85, 92, 600);
+  assert.equal(workspace.matches('.mobile-sidebar-open'), false, 'a short slow drag snaps back');
+  assert.equal(shown(), '');
+  touch('touchstart', 40, 90, 1000);
+  touch('touchmove', 200, 92, 1500);
+  touch('touchend', 205, 92, 1600);
+  assert.ok(workspace.matches('.mobile-sidebar-open'));
+  assert.equal(doc.activeElement, selected);
+  for (const node of [main, context]) assert.ok(node.hasAttribute('inert'));
+  for (const node of [nav, rail]) assert.ok(!node.hasAttribute('inert'));
+  const overlay = el(doc, 'div', { id: 'mobile-overlay' });
+  workspace.appendChild(overlay);
+  touch('touchstart', 335, 90, 2000, overlay);
+  touch('touchmove', 300, 90, 2050, overlay);
+  assert.equal(shown(), '284px');
+  touch('touchend', 295, 90, 2060, overlay);
+  assert.ok(!workspace.matches('.mobile-sidebar-open'));
+  assert.equal(doc.activeElement, hamburger, 'closing returns focus to the drawer opener');
+  overlay.remove();
+  touch('touchstart', 280, 90, 3000);
+  touch('touchmove', 245, 90, 3040);
+  assert.equal(workspace.getAttribute('data-habitat-dragging'), 'right');
+  touch('touchend', 238, 90, 3055);
+  assert.ok(workspace.matches('.mobile-right-open'));
+  for (const node of [main, nav, rail]) assert.ok(node.hasAttribute('inert'));
+  assert.ok(!context.hasAttribute('inert'));
+  touch('touchstart', 60, 90, 4000, context);
+  touch('touchmove', 220, 90, 4500, context);
+  touch('touchend', 220, 90, 4600, context);
+  assert.ok(!workspace.matches('.mobile-right-open'));
+  members.hidden = true;
+  touch('touchstart', 280, 90, 5000);
+  touch('touchmove', 100, 90, 5300);
+  touch('touchend', 100, 90, 5400);
+  assert.ok(!workspace.matches('.mobile-right-open'));
+  members.hidden = false;
+  change(null);
+  plugin.stop();
+  assert.equal(snapshot(doc.body), before);
+});
+
+test('native edges, scroll, text selection and controls keep their touch; the phone switch survives rotation', () => {
+  const { doc, workspace, main, data, phoneMedia, touch, plugin, before } = buildDrawerNavigation();
+  const marker = 'data-habitat-gestures';
+  const input = doc.querySelector('[data-habitat-gesture-setting]');
+  const dragging = () => workspace.hasAttribute('data-habitat-dragging');
+  assert.ok(input.checked && doc.documentElement.hasAttribute(marker));
+  for (const [tag, attrs] of [['pre', {}], ['input', { type: 'range' }], ['video', {}]]) {
+    const node = el(doc, tag, attrs);
+    main.appendChild(node);
+    touch('touchstart', 45, 50, 100, node);
+    touch('touchmove', 220, 50, 150, node);
+    assert.ok(!dragging(), tag);
+    node.remove();
+  }
+  for (const x of [12, 365]) {
+    touch('touchstart', x, 50, 200);
+    touch('touchmove', 140, 50, 260);
+    assert.ok(!dragging(), 'system edge');
+  }
+  window.getSelection = () => ({ isCollapsed: false });
+  touch('touchstart', 45, 50, 300);
+  touch('touchmove', 200, 50, 340);
+  assert.ok(!dragging());
+  delete window.getSelection;
+  main.scrollWidth = 600;
+  main.clientWidth = 375;
+  globalThis.getComputedStyle = () => ({ overflowX: 'auto' });
+  touch('touchstart', 45, 50, 350);
+  touch('touchmove', 200, 50, 380);
+  assert.ok(!dragging(), 'horizontal scroller');
+  main.scrollWidth = 375;
+  touch('touchstart', 45, 50, 400);
+  assert.equal(touch('touchmove', 60, 70, 440).defaultPrevented, undefined, 'vertical scroll wins');
+  touch('touchmove', 240, 70, 500);
+  assert.ok(!dragging(), 'a vertical touch cannot later change direction and open a drawer');
+  touch('touchstart', 45, 50, 600);
+  touch('touchmove', 220, 50, 700);
+  assert.ok(dragging());
+  input.checked = false;
+  input.fire('change');
+  assert.ok(!dragging() && !doc.documentElement.hasAttribute(marker));
+  assert.equal(data.get('HabitatLayout/gestures'), '0');
+  touch('touchstart', 45, 50, 800);
+  touch('touchmove', 220, 50, 900);
+  assert.ok(!dragging());
+  phoneMedia.set(false);
+  assert.equal(workspace.listeners.get('touchstart')?.size, 0);
+  assert.equal(doc.querySelector('[data-habitat-gesture-setting]'), null);
+  assert.ok(!main.hasAttribute('inert'));
+  phoneMedia.set(true);
+  const restored = doc.querySelector('[data-habitat-gesture-setting]');
+  assert.equal(restored.checked, false);
+  restored.checked = true;
+  restored.fire('change');
+  assert.equal(data.get('HabitatLayout/gestures'), '1');
+  touch('touchstart', 45, 50, 1000);
+  touch('touchmove', 180, 50, 1050);
+  assert.ok(dragging());
+  plugin.stop();
+  assert.ok(!dragging() && !doc.documentElement.hasAttribute(marker));
+  assert.equal(workspace.style.getPropertyValue('--hb-drag'), '');
+  assert.equal(workspace.style.getPropertyValue('--hb-drag-ratio'), '');
+  assert.equal(snapshot(doc.body), before);
+});
+
+test('phone Back closes the front surface, opens channels, then traverses the underlying URL', t => {
+  const { doc, workspace, plugin, hamburger, events } = buildDrawerNavigation();
+  assert.deepEqual(window.history.state, { original: true, habitatPhoneDrawer: true });
+  const sheet = el(doc, 'div');
+  doc.body.appendChild(sheet);
+  plugin._phoneSheet = sheet;
+  t.mock.method(sheet, 'dispatchEvent', event => {
+    assert.equal(event.key, 'Escape');
+    sheet.remove();
+    plugin._phoneSheet = null;
+  });
+  const previous = globalThis.KeyboardEvent;
+  globalThis.KeyboardEvent = class { constructor(type, init) { this.type = type; Object.assign(this, init); } };
+  t.after(() => { if (previous) globalThis.KeyboardEvent = previous; else delete globalThis.KeyboardEvent; });
+  window.history.back();
+  assert.ok(!plugin._phoneSheet);
+  assert.ok(!workspace.matches('.mobile-sidebar-open'));
+  assert.ok(window.history.state.habitatPhoneDrawer);
+  window.history.back();
+  assert.ok(workspace.matches('.mobile-sidebar-open'));
+  assert.ok(window.history.state.habitatPhoneDrawer);
+  assert.ok(events.fire('keydown', { key: 'Escape' }).immediate);
+  assert.ok(!workspace.matches('.mobile-sidebar-open'), 'Escape closes the drawer without jumping through history');
+  hamburger.click();
+  window.history.back();
+  assert.deepEqual(window.history.state, { earlierPage: true });
+  plugin.stop();
+});
+
+test('the native phone shell retains its own Back bridge', () => {
+  const { plugin, events } = buildDrawerNavigation({ shell: true });
+  assert.deepEqual(window.history.state, { original: true });
+  assert.equal(events.listeners.get('popstate'), undefined);
+  plugin.stop();
+});
+
+test('phone Back cancels reauthentication, then closes a thread with its draft through Haven', () => {
+  const { doc, plugin } = buildDrawerNavigation();
+  const thread = el(doc, 'div', { id: 'thread-panel' });
+  const field = el(doc, 'textarea', { id: 'thread-input' });
+  field.value = 'unsent';
+  thread.appendChild(field);
+  doc.body.appendChild(thread);
+  const cancel = el(doc, 'button', { class: 'reauth-cancel' });
+  const overlay = el(doc, 'div', { class: 'modal-overlay' }, [cancel]);
+  doc.body.appendChild(overlay);
+  let cancelled = false;
+  cancel.addEventListener('click', () => { cancelled = true; overlay.remove(); field.focus(); });
+  cancel.focus();
+  let draft;
+  window.app._closeThread = () => { draft = field.value; thread.remove(); };
+  window.history.back();
+  assert.ok(cancelled);
+  assert.equal(draft, undefined, 'the underlying thread stayed open');
+  window.history.back();
+  assert.equal(draft, 'unsent');
+  assert.ok(window.history.state.habitatPhoneDrawer);
+  plugin.stop();
+});
+
+test('a preexisting inert panel and a saved drag style survive a phone drag and rotation', () => {
+  const app = buildDrawerNavigation();
+  const { workspace, context, phoneMedia, plugin, touch } = app;
+  phoneMedia.set(false);
+  context.setAttribute('inert', 'original');
+  workspace.style.setProperty('--hb-drag', '3px', 'important');
+  phoneMedia.set(true);
+  touch('touchstart', 45, 60, 100);
+  touch('touchmove', 100, 60, 130);
+  assert.equal(workspace.style.getPropertyValue('--hb-drag'), '55px');
+  phoneMedia.set(false);
+  assert.equal(workspace.style.getPropertyValue('--hb-drag'), '3px');
+  assert.equal(workspace.style.getPropertyPriority('--hb-drag'), 'important');
+  assert.equal(context.getAttribute('inert'), 'original');
+  plugin.stop();
+});
+
+test('open sheets, modals, inert panels and composer controls cannot start or finish a drawer gesture', () => {
+  const { doc, workspace, main, nav, touch, plugin } = buildDrawerNavigation();
+  const composer = region(doc, 'composer', [el(doc, 'button')]);
+  main.appendChild(composer);
+  const drag = target => {
+    touch('touchstart', 45, 50, 100, target);
+    touch('touchmove', 220, 50, 200, target);
+    touch('touchend', 220, 50, 250, target);
+    assert.ok(!workspace.matches('.mobile-sidebar-open'));
+  };
+  drag(composer.firstElementChild);
+  drag(nav);
+  const dialog = el(doc, 'div', { class: 'modal-overlay' });
+  doc.body.appendChild(dialog);
+  drag(main);
+  dialog.style.display = 'none';
+  plugin._phoneSheet = el(doc, 'div');
+  drag(main);
+  plugin._phoneSheet = null;
+  touch('touchstart', 45, 50, 500, main);
+  touch('touchmove', 220, 50, 600, main);
+  assert.ok(workspace.hasAttribute('data-habitat-dragging'));
+  dialog.style.display = 'flex';
+  touch('touchend', 220, 50, 620, main);
+  assert.ok(!workspace.matches('.mobile-sidebar-open'));
+  assert.ok(!workspace.hasAttribute('data-habitat-dragging'));
+  plugin.stop();
+});
+
+test('a drawer swipe owns its compatibility click while a fresh tap or keyboard activation still works', () => {
+  const { workspace, rail, touch, change, events, plugin } = buildDrawerNavigation();
+  change('left');
+  const bubble = rail.querySelector('#home-server');
+  touch('touchstart', 65, 100, 100, bubble);
+  touch('touchmove', 30, 101, 130, bubble);
+  assert.ok(touch('touchend', 26, 101, 150, bubble).defaultPrevented);
+  assert.ok(!workspace.matches('.mobile-sidebar-open'), 'the flick closed without switching server');
+  assert.ok(!events.fire('click', { target: bubble, detail: 0, timeStamp: 151 }).immediate);
+  assert.ok(events.fire('click', { target: bubble, detail: 1, timeStamp: 152 }).immediate);
+  events.fire('pointerdown', { target: bubble, timeStamp: 200 });
+  assert.ok(!events.fire('click', { target: bubble, detail: 1, timeStamp: 202 }).immediate);
+  plugin.stop();
 });

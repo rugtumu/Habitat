@@ -41,6 +41,7 @@ function createDocument() {
   const links = [];
   const listeners = new Map();
   const themeColor = { content: '#1a1a2e' };
+  const statusBar = { content: 'black-translucent' };
   const documentElement = {
     attributes,
     style: {
@@ -64,7 +65,11 @@ function createDocument() {
     },
     createElement(tag) { return { tagName: tag.toUpperCase(), remove() {} }; },
     getElementById() { return null; },
-    querySelector(selector) { return selector === 'meta[name="theme-color"]' ? themeColor : null; },
+    querySelector(selector) {
+      if (selector === 'meta[name="theme-color"]') return themeColor;
+      if (selector === 'meta[name="apple-mobile-web-app-status-bar-style"]') return statusBar;
+      return null;
+    },
     querySelectorAll() { return []; },
     addEventListener(type, listener) {
       if (!listeners.has(type)) listeners.set(type, new Set());
@@ -131,7 +136,8 @@ function runThemeInit({ serverTheme, theme = 'file:test.theme.css', search = '',
     window,
   });
   return { documentElement, fetches, links, localStorage, sessionStorage, window,
-    themeColor: document.querySelector('meta[name="theme-color"]') };
+    themeColor: document.querySelector('meta[name="theme-color"]'),
+    statusBar: document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]') };
 }
 
 function createAdminThemeHarness() {
@@ -683,8 +689,11 @@ test('only a verified Grafit app uses its header color and its first-frame fonts
     const basePreload = file === base ? [] : [['preload', '/themes/' + base]];
     for (const options of [{ theme, cache }, { theme: null, serverTheme: theme }, { theme, themes: cache }]) {
       const boot = runThemeInit(options);
+      // A cached choice or server default must configure iOS before the first paint.
+      if (!options.themes) assert.equal(boot.statusBar.content, file === base ? 'black-translucent' : 'default');
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(boot.themeColor.content, expectedColor);
+      assert.equal(boot.statusBar.content, file === base ? 'black-translucent' : 'default');
       assert.deepEqual(boot.links.filter(l => l.as === 'style').map(l => [l.rel, l.href]), basePreload);
       assert.equal(boot.links.find(l => l.rel === 'stylesheet').href, '/themes/' + file);
       assert.deepEqual(boot.links.filter(l => l.as === 'font').map(l => [l.rel, l.href, l.type, l.crossOrigin]),
@@ -697,6 +706,7 @@ test('only a verified Grafit app uses its header color and its first-frame fonts
       const boot = runThemeInit({ theme, cache, ...options });
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(boot.themeColor.content, '#1a1a2e');
+      assert.equal(boot.statusBar.content, 'black-translucent');
       assert.equal(boot.links.some(l => l.as === 'font'), false);
       assert.deepEqual(boot.links.filter(l => l.as === 'style').map(l => [l.rel, l.href]),
         options.appPage === false ? basePreload : []);

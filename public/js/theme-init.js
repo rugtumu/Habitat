@@ -217,6 +217,9 @@
     if (habitatApp && Object.prototype.hasOwnProperty.call(grafitHeaders, file)) {
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.content = grafitHeaders[file];
+      // Habitat fork: the installed iOS app needs dark status text over Grafit Light's white header.
+      var statusBar = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+      if (statusBar) statusBar.content = file === 'habitat-grafit-light.theme.css' ? 'default' : 'black-translucent';
       if (!_a11yState || _a11yState.prefs.font === 'theme') {
         ['figtree', 'bricolage-grotesque'].forEach(function(font) {
           var preload = document.createElement('link');

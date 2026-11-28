@@ -169,7 +169,8 @@ _toggleGifPicker(target, anchor) {
     picker.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
   }
   searchInput.value = '';
-  searchInput.focus();
+  // Habitat fork: GIF search uses the same keyboard behavior as the phone emoji sheet.
+  this._focusForPicker(picker, searchInput);
   // Re-open on whichever tab was last used this session
   this._switchGifTab(this._gifTab);
 },

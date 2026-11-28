@@ -48,6 +48,17 @@ test('a shared video can be resized and audio players keep their own height', ()
   assert.match(plugin, /#music-embed-container:has\(iframe\[src\*="youtube-nocookie\.com\/embed\/"\]\) \{\s*height: var\(--hb-music-height, min\(22\.5rem, 56\.25vw\)\); max-height: 70vh;/);
 });
 
+test('the phone dock fits the six primary actions and keeps the picture pop-out reachable on touch', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  const phone = theme.slice(theme.indexOf('--hb-phone-call-size:'), theme.indexOf('/* Nothing in this theme loops'));
+  assert.match(phone, /clamp\(2\.75rem, calc\(\(100vw - 2\.25rem\) \/ 6\), 3\.25rem\)/);
+  assert.match(phone, /@media \(max-width: 360px\)[^}]*\{[^}]*2\.875rem/);
+  assert.match(phone, /\[data-habitat-call-bar\] > \.voice-header-btn \{ display: inline-flex !important/);
+  assert.match(phone, /\[data-habitat-call-bar\] > :is\(#voice-soundboard-btn, #voice-listen-together-btn, #voice-settings-toggle, \.voice-panel-divider\) \{ display: none/);
+  assert.match(phone, /\[data-habitat-call-bar\] > :is\(\.muted, \.voice-panel-leave\) \{\s*background: var\(--danger\)/);
+  assert.match(phone, /@media \(max-width: 768px\) and \(pointer: coarse\)[^{]*\{[^}]*\.stream-popout-btn \{\s*width: 2\.75rem; height: 2\.75rem/);
+});
+
 test('camera and share keep their own marks while they are on', () => {
   const theme = read('themes/habitat-grafit.theme.css');
   assert.match(theme, /#voice-cam-btn, \[data-habitat-for="voice-cam-btn"\], #screen-share-btn, \[data-habitat-for="screen-share-btn"\]\) \.haven-glyph\.fa-stop::before \{[^}]*mask: var\(--hb-icon-camera\)/);

@@ -1,6 +1,16 @@
 {
   "_comment_habitat": "Habitat fork: la interfaz y los controles de llamada usan el idioma que elige cada miembro.",
+  "_comment_phone": "Habitat fork: phone navigation, message sheets and the call dock use these labels.",
   "habitat": {
+    "showSearchResults": "Show search results",
+    "swipePanels": "Swipe to open panels",
+    "channelOptions": "Channel options, {{name}}",
+    "copyMessageText": "Copy text",
+    "tabServers": "Servers",
+    "tabMentions": "Mentions",
+    "tabYou": "You",
+    "drawerNavigation": "Drawer navigation",
+    "returnToCall": "Return to call in {{name}}",
     "noForumImport": "No se pueden crear canales de foro al importar.",
     "visualEffects": "Efectos visuales",
     "findOrStart": "Find or start a conversation",

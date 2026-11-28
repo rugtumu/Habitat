@@ -1,6 +1,16 @@
 {
   "_comment_habitat": "Habitat fork: چیدمان و کنترل‌های تماس به زبانی نمایش داده می‌شوند که عضو انتخاب کرده است.",
+  "_comment_phone": "Habitat fork: phone navigation, message sheets and the call dock use these labels.",
   "habitat": {
+    "showSearchResults": "Show search results",
+    "swipePanels": "Swipe to open panels",
+    "channelOptions": "Channel options, {{name}}",
+    "copyMessageText": "Copy text",
+    "tabServers": "Servers",
+    "tabMentions": "Mentions",
+    "tabYou": "You",
+    "drawerNavigation": "Drawer navigation",
+    "returnToCall": "Return to call in {{name}}",
     "noForumImport": "ایجاد کانال انجمن هنگام وارد کردن امکان‌پذیر نیست.",
     "visualEffects": "جلوه‌های بصری",
     "findOrStart": "Find or start a conversation",

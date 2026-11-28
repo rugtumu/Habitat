@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
 const { makeDocument } = require('./fakeDom');
 
@@ -94,20 +95,90 @@ test('Habitat Grafit keeps the phone screens inside the screen', () => {
   assert.match(header, /\.channel-info\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-width:\s*0;/, 'the channel name takes the free space in the header');
   // Text is only dropped where an icon stands in for it.
   assert.match(header, /\.btn-voice > span:has\(> \.haven-glyph\)\s*\{[^}]*font-size:\s*0;/);
+  assert.match(header, /body:is\(\.is-ios, \.is-android\) \[data-haven-region="channel-header"\] \{[^}]*min-height: calc\(3rem \+ var\(--safe-top,[^;]+!important;[^}]*padding-top: var\(--safe-top,[^;]+!important;/);
 });
 
 const theme = read('themes/habitat-grafit.theme.css');
 const { CSS: layout } = require('../plugins/HabitatLayout.plugin.js');
 
+test('the installed splash uses the Grafit rail and the Light status bar keeps its measured inset', () => {
+  const manifest = JSON.parse(read('public/manifest.webmanifest'));
+  const rail = theme.match(/--hb-rail:\s*(#[a-f0-9]+);/)[1];
+  assert.deepEqual([manifest.background_color, manifest.theme_color], [rail, rail]);
+  for (const [style, standalone, measured, expected] of [
+    ['default', true, 0, 0], ['default', true, 12, 12], ['default', false, 0, 47],
+    ['black-translucent', true, 0, 47], ['black-translucent', true, 59, 59],
+  ]) {
+    const doc = makeDocument();
+    const insets = {};
+    doc.documentElement = { style: { setProperty(k, v) { insets[k] = v; } } };
+    doc.querySelector = () => ({ content: style });
+    const create = doc.createElement;
+    doc.createElement = tag => Object.assign(create(tag), { offsetHeight: measured });
+    const navigator = { userAgent: 'iPhone', standalone };
+    const window = { innerWidth: 390, navigator, screen: { height: 844 }, matchMedia: () => ({ matches: false }) };
+    const mobile = vm.runInNewContext(read('public/js/modules/app-mobile.js').replace('export default', 'const mobile =') + '\nmobile',
+      { document: doc, navigator, window, requestAnimationFrame: fn => fn() });
+    mobile._setupIOSKeyboard();
+    assert.equal(insets['--safe-top'], expected + 'px');
+    assert.equal(insets['--safe-bottom'], Math.max(34, measured) + 'px');
+  }
+});
+
+test('only the open Habitat phone drawer lends its colour to the browser bar', async t => {
+  ownClock(t);
+  const page = fakePage({ 'channel-header': 'rgb(255,255,255)', 'server-rail': 'rgb(224,229,228)' });
+  const workspace = { classList: { contains: () => open } };
+  const query = document.querySelector;
+  document.querySelector = selector => selector.includes('"workspace"') ? workspace : query(selector);
+  let open = false, layout = 'compact';
+  document.documentElement.getAttribute = () => layout;
+  const phone = { matches: true, addEventListener(type, fn) { this.resize = fn; } };
+  window.matchMedia = () => phone;
+  (await mobileMethods())._setupThemeColorMeta();
+  assert.equal(page.meta.content, '#ffffff');
+  open = true;
+  page.listeners.mutation();
+  assert.equal(page.meta.content, '#e0e5e4');
+  phone.matches = false;
+  phone.resize();
+  assert.equal(page.meta.content, '#ffffff');
+  phone.matches = true;
+  layout = null;
+  page.listeners.mutation();
+  assert.equal(page.meta.content, '#ffffff');
+});
+
 function media(css, condition) {
   return css.split('@media ' + condition + ' {').slice(1).map(block => block.split('\n}')[0]).join('\n');
 }
 
-test('the phone layout leaves server switching in the drawer', () => {
-  assert.match(media(layout, '(max-width: 768px)'), /html\[data-habitat-layout="compact"\] #mobile-server-dropdown\s*\{ display: none;/);
+test('the phone field shares a pill with emoji and exposes ready and empty Send at the same width', () => {
+  const phone = media(theme, '(max-width: 768px)');
+  assert.match(phone, /html\[data-habitat-layout="compact"\] #message-input-area \{[^}]*grid-template-columns: max\(2\.75rem, calc\(var\(--msg-gutter\) - \.75rem\)\)[^}]*margin-inline: \.75rem/);
+  assert.match(phone, /#message-input-area:not\(:has\(> \[data-blocked\]\)\)::before \{[^}]*grid-column: 2 \/ 4;[^}]*border-radius: var\(--hb-radius-pill\)/);
+  assert.match(phone, /#message-input-area > #emoji-btn \{[^}]*grid-column: 3;/);
+  assert.match(phone, /#message-input-area > #send-btn \{ grid-column: 4; color: var\(--text-muted\)/);
+  assert.match(phone, /#message-input-area:has\(> #message-input:not\(:placeholder-shown\)\) > #send-btn,[^{}]*#image-queue-bar:not\(:empty\) ~ #message-input-area > #send-btn \{\s*background-color: var\(--accent\); color: var\(--accent-text\)/);
+  assert.match(phone, /#typing-indicator \{\s*flex-basis: calc\(1\.25rem \+ var\(--hb-safe-bottom\)\); min-height: 1\.25rem/);
+  assert.match(phone, /body:is\(\.ios-keyboard-open, \.native-keyboard-open\) #message-area \{\s*--hb-safe-bottom: 0rem/);
+  const touch = media(theme, '(max-width: 768px) and (pointer: coarse)');
+  assert.match(touch, /#jump-to-bottom\[data-habitat-present\] \{ height: 2\.5rem/);
+  assert.match(touch, /\[data-habitat-unread\] button,[^{}]*\.user-search-clear\) \{\s*min-width: 2\.75rem; min-height: 2\.75rem/);
+});
+
+test('the phone drawer shows the real server rail in place of the two native copies', () => {
+  const phone = media(layout, '(max-width: 768px)');
+  assert.match(phone, /html\[data-habitat-layout="compact"\] #mobile-server-dropdown\s*\{ display: none;/);
   const core = media(read('public/css/style-mobile.css'), '(max-width: 768px)');
   assert.match(core, /\.mobile-servers-section\s*\{ display: block;/);
-  assert.doesNotMatch(layout, /#mobile-servers-section\s*\{[^}]*display:\s*none/);
+  assert.match(phone, /#mobile-servers-section\s*\{ display: none;/);
+  assert.match(phone, /#app-body \[data-haven-region="server-rail"\]\s*\{\s*display: flex; position: fixed;/);
+  assert.match(phone, /--hb-phone-drawer: min\(26rem, calc\(100vw - 3\.5rem\)\);/);
+  assert.match(phone, /--hb-phone-rail: calc\(4\.5rem \+ env\(safe-area-inset-left/);
+  assert.match(phone, /transform: none; transition: translate/);
+  assert.match(phone, /#app-body\.mobile-right-open \[data-haven-region="context-sidebar"\] \{ translate: none;/);
+  assert.match(phone, /#app-body\[data-habitat-dragging\] #mobile-overlay \{\s*opacity: var\(--hb-drag-ratio\)/);
 });
 
 test('the coarse pointer minimum covers both axes of the phone controls', () => {
@@ -130,10 +201,14 @@ test('touch keeps room options in its 32px row and reserves the DM overflow slot
     'max-width: none', 'opacity: 1', 'pointer-events: auto']) assert.ok(button.includes(rule), rule);
 });
 
-test('main emoji and GIF pickers follow the composer padding box as the input grows', () => {
-  const css = media(theme, '(max-width: 480px)');
-  assert.match(css, /\[data-haven-region="composer"\] > :is\(\.emoji-picker, \.gif-picker\) \{\s*position: absolute;\s*bottom: 100% !important;/);
-  assert.match(read('public/css/style-messages.css'), /\.message-input-area \{[^}]*position: relative;/);
+test('touch phone pickers occupy the bottom of the viewport and reserve their height below the composer', () => {
+  const css = media(theme, '(max-width: 768px) and (pointer: coarse)');
+  assert.match(css, /\[data-habitat-sheet\]\s*\{[^}]*position: fixed !important; inset: auto 0 0 !important; width: 100% !important;/);
+  assert.match(css, /\[data-habitat-sheet\]:is\(#emoji-picker, #gif-picker\)\s*\{[^}]*height: min\(50dvh, 24rem\)/);
+  assert.match(css, /#message-area\[data-habitat-picker-open\][^}]*padding-block-end: var\(--hb-picker-height\)/);
+  assert.match(css, /\[data-habitat-sheet\]:not\(\.has-profile-theme\)::before,[^{]+\.has-profile-theme\[data-habitat-sheet\]::after\s*\{[^}]*width: 2.25rem; height: .25rem;/);
+  assert.match(css, /#messages \{ --hb-touch-action-space: 0rem; \}/);
+  assert.match(css, /\.msg-dots-btn:not\(:focus-visible\)[^}]*clip-path: inset\(50%\)/);
 });
 
 test('the compact toast placement outranks both native shell selectors', () => {
@@ -147,6 +222,14 @@ test('phone popovers can leave the header and the name ellipsizes at the availab
   assert.match(media(theme, '(max-width: 768px)'), /\.channel-info > h3 \{[^}]*max-width: none;[^}]*text-overflow: ellipsis/);
 });
 
+test('the channel sheet sizes its translated action labels independently of the Search drawing', () => {
+  const css = media(theme, '(max-width: 768px) and (pointer: coarse)');
+  const sheet = '#habitat-channel-actions-sheet[data-habitat-sheet]';
+  assert.ok(css.includes(sheet + ' #search-toggle-btn { font-size: 0; }'));
+  assert.ok(css.includes(sheet + ' button::after,\n  ' + sheet + ' #pinned-toggle-btn.has-pins::before {\n    font-size: 1rem;'));
+  assert.match(theme, /#search-toggle-btn > \.haven-glyph,[^{]+\{ display: none; \}/);
+});
+
 test('the header call button takes its accessible name from the label updated for DMs', () => {
   const html = read('public/app.html');
   const id = html.match(/<button id="voice-join-btn"[^>]+aria-labelledby="([^"]+)"/)[1];
@@ -156,6 +239,10 @@ test('the header call button takes its accessible name from the label updated fo
 
 test('the compact Members drawer has room for the header toggle and the tablet header owns voice join', () => {
   assert.match(layout, /\[data-habitat-fixed-members="compact"\] > \[data-habitat-room-members\] \{[^}]*min-height: 2\.5rem;/);
+  assert.match(layout, /\[data-habitat-fixed-members="compact"\] > \[data-habitat-room-members\] ~ #search-panel \{[^}]*position: static;/,
+    'search results take their own row below the toggle');
+  assert.match(layout, /#search-panel\[style\*="flex"\] ~ \[data-haven-region="member-list"\] \{\s*display: none;/,
+    'the results can use the full remaining drawer height');
   const escape = read('public/js/modules/app-ui.js');
   assert.match(escape, /const panels = \[[\s\S]*?\['\.mobile-right-open \[data-habitat-fixed-members="compact"\]', \(\) => this\._closeMobilePanels\(\)\],/);
   assert.match(media(layout, '(min-width: 769px)'), /#voice-join-mobile \{ display: none;/);
@@ -203,6 +290,27 @@ test('rotating from phone to tablet dismisses only a drawer that becomes permane
     handlers.touchend({ changedTouches: [{ clientX: end, clientY: 50 }] });
   };
   const overlay = doc.getElementById('mobile-overlay');
+  const members = doc.createElement('button');
+  members.setAttribute('data-habitat-room-members', '');
+  body.appendChild(members);
+  let membersVisible = false;
+  members.getClientRects = () => membersVisible ? [{}] : [];
+  members.click = () => doc.getElementById('mobile-users-btn').dispatch('click');
+  doc.querySelector = selector => body.querySelector(selector);
+  globalThis.getComputedStyle = () => ({ visibility: 'visible' });
+  doc.documentElement.setAttribute('data-habitat-layout', 'compact');
+  doc.documentElement.setAttribute('data-habitat-gestures', '');
+  swipe(4, 140);
+  assert.equal(overlay.classList.contains('active'), false, 'Habitat handles its own touch sequence exactly once');
+  doc.documentElement.removeAttribute('data-habitat-gestures');
+  swipe(371, 220);
+  assert.equal(body.classList.contains('mobile-right-open'), false, 'a DM has no Members entry');
+  membersVisible = true;
+  swipe(371, 220);
+  assert.ok(body.classList.contains('mobile-right-open'), 'the native phone edge opens the available Members toggle');
+  swipe(371, 220);
+  assert.ok(body.classList.contains('mobile-right-open'), 'another opening swipe keeps the drawer open');
+  app._closeMobilePanels();
   swipe(4, 140);
   assert.ok(overlay.classList.contains('active'));
   left.matches = false;
@@ -211,9 +319,8 @@ test('rotating from phone to tablet dismisses only a drawer that becomes permane
   assert.equal(overlay.classList.contains('active'), false);
   swipe(4, 140);
   assert.equal(overlay.classList.contains('active'), false);
-  doc.documentElement.setAttribute('data-habitat-layout', 'compact');
   swipe(797, 620);
-  assert.equal(body.classList.contains('mobile-right-open'), false, 'only the Habitat header opens Members');
+  assert.equal(body.classList.contains('mobile-right-open'), false, 'only the Habitat header opens Members on tablets');
   doc.documentElement.removeAttribute('data-habitat-layout');
   swipe(797, 620);
   assert.ok(body.classList.contains('mobile-right-open'));

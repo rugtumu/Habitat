@@ -1,6 +1,16 @@
 {
   "_comment_habitat": "Habitat fork: レイアウトと通話の操作項目は、メンバーが選んだ言語で表示します。",
+  "_comment_phone": "Habitat fork: phone navigation, message sheets and the call dock use these labels.",
   "habitat": {
+    "showSearchResults": "Show search results",
+    "swipePanels": "Swipe to open panels",
+    "channelOptions": "Channel options, {{name}}",
+    "copyMessageText": "Copy text",
+    "tabServers": "Servers",
+    "tabMentions": "Mentions",
+    "tabYou": "You",
+    "drawerNavigation": "Drawer navigation",
+    "returnToCall": "Return to call in {{name}}",
     "noForumImport": "インポートでフォーラムチャンネルを作成することはできません。",
     "visualEffects": "視覚効果",
     "findOrStart": "Find or start a conversation",

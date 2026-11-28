@@ -67,6 +67,8 @@ _setupMobile() {
   }, { passive: true });
 
   document.addEventListener('touchend', (e) => {
+    // Habitat fork: a tracked phone drag has already decided which panel to open.
+    if (document.documentElement.hasAttribute('data-habitat-gestures')) return;
     const dx = e.changedTouches[0].clientX - touchStartX;
     const dy = e.changedTouches[0].clientY - touchStartY;
     // Only process horizontal swipes (not scrolling)
@@ -78,9 +80,16 @@ _setupMobile() {
       appBody.classList.add('mobile-sidebar-open');
       appBody.classList.remove('mobile-right-open');
       overlay.classList.add('active');
-    } else if (dx < 0 && touchStartX > window.innerWidth - 40 && rightDrawer.matches &&
-               !document.documentElement.hasAttribute('data-habitat-layout')) {
-      // Habitat fork: its header button is the single entry to the Members drawer.
+    } else if (dx < 0 && touchStartX > window.innerWidth - 40 && rightDrawer.matches) {
+      // Habitat fork: on phones the native edge uses the same Members toggle as a drag.
+      if (document.documentElement.hasAttribute('data-habitat-layout')) {
+        if (!leftDrawer.matches || appBody.classList.contains('mobile-right-open')) return;
+        const members = document.querySelector('[data-habitat-room-members]');
+        if (members?.getClientRects().length && !members.disabled && getComputedStyle(members).visibility !== 'hidden') {
+          members.click();
+        }
+        return;
+      }
       // Swipe left from right edge → open right sidebar
       appBody.classList.add('mobile-right-open');
       appBody.classList.remove('mobile-sidebar-open');
@@ -398,7 +407,10 @@ _setupIOSKeyboard() {
             else { minTop = 20; minBottom = 0; }
           }
 
-          const safeTop = Math.max(measuredTop, minTop);
+          // Habitat fork: in Light's standalone mode iOS already reserves the status bar above the app.
+          const reserved = document.body.classList.contains('is-ios-pwa') &&
+            document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.content === 'default';
+          const safeTop = Math.max(measuredTop, reserved ? 0 : minTop);
           const safeBottom = Math.max(measuredBottom, minBottom);
           const root = document.documentElement;
           root.style.setProperty('--safe-top', safeTop + 'px');
@@ -618,13 +630,19 @@ _handleMobileBack() {
 _setupThemeColorMeta() {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (!meta) return;
+  // Habitat fork: the open phone drawer puts its rail against the browser's status bar.
+  const phone = window.matchMedia?.('(max-width: 768px)');
+  const workspace = document.querySelector('[data-haven-region="workspace"]');
   const solid = (el) => {
     const parts = el && getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
     if (!parts || parts.length < 3 || (parts.length > 3 && Number(parts[3]) < 1)) return null;
     return '#' + parts.slice(0, 3).map(n => Math.round(Number(n)).toString(16).padStart(2, '0')).join('');
   };
   const sync = () => {
-    const hex = solid(document.querySelector('[data-haven-region="channel-header"]'))
+    const drawer = phone?.matches && workspace?.classList.contains('mobile-sidebar-open') &&
+      document.documentElement.getAttribute('data-habitat-layout') === 'compact';
+    const hex = (drawer && solid(document.querySelector('[data-haven-region="server-rail"]')))
+      || solid(document.querySelector('[data-haven-region="channel-header"]'))
       || solid(document.querySelector('[data-haven-region="main"]'))
       || solid(document.body);
     if (hex && meta.getAttribute('content') !== hex) meta.setAttribute('content', hex);
@@ -634,8 +652,10 @@ _setupThemeColorMeta() {
   // A theme file can finish loading after this runs, and switching themes
   // changes these attributes or fires the event.
   new MutationObserver(soon).observe(document.documentElement, {
-    attributes: true, attributeFilter: ['data-theme', 'data-haven-theme-pending']
+    attributes: true, attributeFilter: ['data-theme', 'data-haven-theme-pending', 'data-habitat-layout']
   });
+  if (workspace) new MutationObserver(sync).observe(workspace, { attributes: true, attributeFilter: ['class'] });
+  phone?.addEventListener('change', sync);
   document.addEventListener('haven:themes-changed', soon);
   window.addEventListener('load', soon);
   setTimeout(sync, 1500);

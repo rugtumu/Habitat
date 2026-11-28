@@ -1,6 +1,16 @@
 {
   "_comment_habitat": "Habitat fork: düzen, arama kontrolleri, görsel efektler ve içe aktarma bildirimleri üyenin seçtiği dili kullanır.",
+  "_comment_phone": "Habitat fork: phone navigation, message sheets and the call dock use these labels.",
   "habitat": {
+    "showSearchResults": "Arama sonuçlarını göster",
+    "swipePanels": "Panelleri açmak için kaydır",
+    "channelOptions": "{{name}} kanalının seçenekleri",
+    "copyMessageText": "Metni kopyala",
+    "tabServers": "Sunucular",
+    "tabMentions": "Bahsedenler",
+    "tabYou": "Sen",
+    "drawerNavigation": "Gezinme menüsü",
+    "returnToCall": "{{name}} aramasına dön",
     "noForumImport": "Forum kanalları içe aktarma sırasında oluşturulamaz.",
     "visualEffects": "Görsel efektler",
     "findOrStart": "Konuşma bul veya başlat",

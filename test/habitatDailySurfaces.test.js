@@ -40,6 +40,7 @@ function page() {
     el.contains = node => node === el || el.children.some(child => child.contains(node));
     return el;
   };
+  doc.documentElement = doc.createElement('html');
   doc.body = doc.createElement('body');
   doc.querySelectorAll = s => doc.body.querySelectorAll(s);
   doc.querySelector = s => doc.body.querySelector(s);
@@ -1323,6 +1324,47 @@ test('clicking an emoji category then pressing ArrowRight and Enter inserts the 
   }
   assert.equal(input.value, '🐱');
   assert.equal(picker.style.display, 'none');
+});
+
+test('touch phone pickers leave search and the keyboard to an explicit tap', () => {
+  for (const [width, coarse, layout, grafit, sheet] of [[390, true, 'compact', true, true], [800, true, 'compact', true, false],
+    [375, false, 'compact', true, false], [375, true, '', true, false], [375, true, 'compact', false, false]]) {
+    const doc = page();
+    doc.body.innerHTML = '<textarea id="message-input"></textarea><div id="emoji-picker"></div>' +
+      '<div id="gif-picker"><input id="gif-search-input"></div>';
+    doc.documentElement.setAttribute('data-habitat-layout', layout);
+    const window = { innerWidth: width };
+    const getComputedStyle = () => ({ getPropertyValue(key) {
+      return key === '--hb-phone-sheets' && width <= 768 && coarse && layout === 'compact' && grafit ? '1' : '';
+    } });
+    const app = load(doc, ['emoji-picker', 'gif-picker'], { window, getComputedStyle, requestAnimationFrame() {} });
+    Object.assign(app, { _skinTone: 'default', emojiCategories: { Smileys: ['😀'] }, _getEmojiFavorites: () => [],
+      _findNamedEmoji: () => null, _switchGifTab() {} });
+    const draft = doc.getElementById('message-input');
+    draft.value = 'unfinished';
+    for (const [open, panel, search] of [
+      [() => app._toggleEmojiPicker(), '#emoji-picker', '.emoji-search-input'],
+      [() => app._toggleGifPicker('main'), '#gif-picker', '#gif-search-input'],
+      [() => app._showFullReactionPicker(null, 42, null), '.reaction-full-picker', '.reaction-full-search-input'],
+    ]) {
+      draft.focus();
+      open();
+      const surface = doc.querySelector(panel);
+      assert.equal(doc.activeElement, sheet ? surface : surface.querySelector(search));
+      surface.querySelector(search).focus();
+      assert.equal(doc.activeElement, surface.querySelector(search));
+      assert.equal(draft.value, 'unfinished');
+      if (panel === '#emoji-picker') {
+        surface._catalogRefresh('StandardEmojis');
+        assert.equal(doc.activeElement, surface.querySelector(search), 'refresh preserves an explicit search');
+        draft.selectionStart = draft.selectionEnd = draft.value.length;
+        surface.querySelector('.emoji-item').click();
+        assert.equal(draft.value, 'unfinished😀');
+        assert.equal(doc.activeElement, sheet ? surface : draft);
+        draft.value = 'unfinished';
+      }
+    }
+  }
 });
 
 test('quick-edit and full reaction searches keep their categories and select the filtered emoji', () => {

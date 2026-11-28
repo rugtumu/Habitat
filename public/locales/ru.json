@@ -1,6 +1,16 @@
 {
   "_comment_habitat": "Habitat fork: подписи в интерфейсе и на кнопках звонка отображаются на языке, выбранном участником.",
+  "_comment_phone": "Habitat fork: phone navigation, message sheets and the call dock use these labels.",
   "habitat": {
+    "showSearchResults": "Show search results",
+    "swipePanels": "Swipe to open panels",
+    "channelOptions": "Channel options, {{name}}",
+    "copyMessageText": "Copy text",
+    "tabServers": "Servers",
+    "tabMentions": "Mentions",
+    "tabYou": "You",
+    "drawerNavigation": "Drawer navigation",
+    "returnToCall": "Return to call in {{name}}",
     "noForumImport": "При импорте нельзя создавать каналы-форумы.",
     "visualEffects": "Визуальные эффекты",
     "findOrStart": "Find or start a conversation",

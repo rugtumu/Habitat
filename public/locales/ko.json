@@ -1,6 +1,16 @@
 {
   "_comment_habitat": "Habitat fork: 레이아웃과 통화 조작 항목은 멤버가 선택한 언어로 표시합니다.",
+  "_comment_phone": "Habitat fork: phone navigation, message sheets and the call dock use these labels.",
   "habitat": {
+    "showSearchResults": "Show search results",
+    "swipePanels": "Swipe to open panels",
+    "channelOptions": "Channel options, {{name}}",
+    "copyMessageText": "Copy text",
+    "tabServers": "Servers",
+    "tabMentions": "Mentions",
+    "tabYou": "You",
+    "drawerNavigation": "Drawer navigation",
+    "returnToCall": "Return to call in {{name}}",
     "noForumImport": "가져오기로 포럼 채널을 만들 수 없습니다.",
     "visualEffects": "시각 효과",
     "findOrStart": "Find or start a conversation",

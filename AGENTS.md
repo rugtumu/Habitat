@@ -44,12 +44,14 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - Grafit marks an unread channel with a short white pill at the sidebar edge and a semibold name. Muted channels omit the pill. Personal mentions and replies show their count. DMs and collapsed groups keep numeric badges. The quick switcher keeps its unread dot and groups text channels, voice rooms and DMs. Private text channels use a lock in the top-level icon slot.
 - Escape closes the front surface before it closes a thread or jumps to the latest message. Shift+Escape uses the same bulk read as the channel and DM menus.
 - The main conversation and composer share a density-dependent text column. The thread feed and reply field share a narrower column in docked and floating views. The Settings sample follows Cozy’s avatar and gap. Keep date labels inside messages so pagination still counts the original rows.
-- At the start of loaded channel history, the title and hint scroll with the first message as list pseudo-elements. A DM introduction shows the partner’s face, display name, username and profile action, or the group’s name and mark. Put it inside the first message so pagination keeps its original rows. Empty introductions sit beside the list. The default composer’s Add menu starts with Upload. The typing row reserves 24px under the field plus the device safe area. The opening unread banner overlays the top of the message list. Its button dismisses the count for the open conversation.
+- At the start of loaded channel history, the title and hint scroll with the first message as list pseudo-elements. A DM introduction shows the partner’s face, display name, username and profile action, or the group’s name and mark. Put it inside the first message so pagination keeps its original rows. Empty introductions sit beside the list. The default composer’s Add menu starts with Upload. On phones the round Add and Send controls flank the pill containing the draft and emoji. Send keeps its place, muted until there is text or an upload. The typing row reserves 20px on phones and 24px elsewhere, plus the bottom safe area while the keyboard is closed. The opening unread banner overlays the top of the message list. Its button dismisses the count for the open conversation.
 - Channel, DM, member and message lists use one roving row stop. Preserve channel codes, user IDs and message IDs on redraw. The focused row’s own buttons stay reachable with Tab.
 - Member rows open profiles. Group online members by the highest visible role supplied for this channel, then show Online and Offline. Sort names alphabetically within each group and count only search matches. A member who chose Invisible sees their own row under Offline. Birthday marks appear beside member names and on profiles. On touch the profile carries the DM and moderation actions. Another member’s default card can show a personal note saved in this browser.
 - The default message toolbar shows React, Reply, Edit on your own messages, and More. Quote is under More. Personal orders fill available slots.
+- On touch phones a 450ms hold opens the message action sheet. Preserve scrolling, selection, media actions and the keyboard and screen-reader path through the dots. Show the dots on keyboard focus and use the freed trailing space for message text.
 - List placeholders use `.surface-state` on the status line. Keep interactive lists outside live regions. A read that waits for a server reply needs a deadline and a Retry action in its own panel.
 - Popovers use the Grafit surface, edge, shadow and directional entrance tokens. Keep tooltip timing and title ownership in Haven’s tooltip module, and context-menu navigation in the shared keyboard handler.
+- Touch phones use bottom sheets for action menus, status, profiles and pickers. Keep the sheet above the drawer and its dismissing scrim, with room for the home indicator and landscape cutouts. Opening emoji, GIF or full reaction search focuses the panel. Tapping its search field brings up the keyboard.
 - Desktop Settings fills the viewport. Keep its five member pages, four admin pages, permission filtering and native phone category picker.
 - Prompts focus the input. Confirmations focus the primary action, or Cancel for a destructive action or an external-link warning. Defer focus until the opening keystroke has finished and restore it on dismissal.
 - Layout labels belong under `habitat` in all thirteen locale catalogs. The new Messages labels ship in English and Turkish. The other eleven catalogs use the English wording until translated. The plugin keeps English and Turkish fallbacks.
@@ -67,24 +69,43 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   Keep anything hidden by the layout reachable elsewhere. The owner removed games, scores and forum creation from the interface, and existing forums still support reading and posting.
 - It has two shapes: `desktop` (901px and wider) and `compact` (below).
   At 769–900px the rail and navigation stay on screen and Members opens in a
-  drawer. At 768px and below navigation also becomes a drawer. Check 375px,
-  800px and 1440px after layout changes.
-- Messages on the desktop rail switches the sidebar to Haven's DM list. In
-  compact it sits beside Find a conversation in the navigation sidebar. A
-  second press or the server icon returns to channels. Guests see channels.
-  The + at the end of the rail opens Add, Manage and Sync. On phones the
-  same actions use ⋯ beside the drawer’s server bubbles. Only server bubbles and Messages carry the unread, hover and selection edge pills. The drawer is the
-  phone’s server switcher. The server name and chevron open server actions. The
-  avatar and name in the account bar open Edit profile and Log out. Status
-  and Settings have their own buttons there.
+  drawer. At 768px and below navigation also opens in a drawer. Each phone
+  drawer leaves at least 3.5rem of the conversation visible and grows to
+  26rem. Check 375, 390, 430, 800 and 1440px in both Grafit palettes.
+- Messages sits on the desktop rail, beside Find a conversation at 769–900px,
+  and at the top of the phone drawer’s real 4.5rem server rail. It switches
+  to Haven’s DM list. A second press or the server icon returns to channels.
+  Guests see channels. The rail’s + opens Add, Manage and Sync. Only server
+  bubbles and Messages carry unread, hover and selection edge pills.
+  The server name and chevron open server actions.
+- The phone drawer footer holds Servers, Messages, Mentions and You. Both
+  Messages controls share a list and badge. Mentions opens its search results.
+  You opens Edit profile, Status, Settings and Log out and keeps the member’s
+  pre-call audio controls reachable. On larger screens the avatar and name
+  open the account menu, with dedicated Status and Settings buttons.
+- Phone swipes follow the finger in either direction. Leave vertical scroll,
+  horizontal scrollers, selections, call media and the system edges alone.
+  Swipe to open panels defaults on beside the Sidebar Layout picker. Switching
+  it off restores Haven’s edge gestures. Focus follows the open drawer.
+  Browser Back dismisses the front surface, opens the channel list, then leaves.
+  The native shell handles its own Back. A same-URL history entry can survive
+  disengagement. Release the handlers, inert state and drag styles on teardown.
+- The Members panel has a fixed position on the right and a fixed width of
+  15rem on desktop. Its header button shows or hides the list. On tablets
+  and phones the same button moves into the open drawer and returns to the
+  header on dismissal. Invite Users lives in the server menu when Haven
+  allows it. The voice roster stays on the stage and each room lists its
+  participants on the left.
+- Tapping the phone title or More opens the channel sheet. It starts with
+  the current topic and offers Search, pins, files, threads and the action to
+  join a text channel’s call (`#voice-join-mobile`). Text channels show
+  Members in the header when the drawer is closed, DMs show Call, and an
+  active call keeps its stage shortcut.
+  Tablets use the header call button. Topic editing lives in the channel menu
+  above code and move actions.
 - In Messages the shared search field reads “Find or start a conversation”. Mentions and replies and Notes to self precede Direct Messages. The heading’s + opens the recipient picker for a DM or a group. Rows keep a 2rem avatar, room for presence, an optional custom status or group count, and a numeric unread badge beside the edge pill. DM rows and headers use Haven’s DM roster and the same status dots and labels as Members. Closing a row hides the conversation and preserves its history.
 - A DM header identifies the partner or group in both the main pane and pop-out. The partner’s avatar opens their profile. Pins and Search in the pop-out’s More menu open that DM in the main pane. Haven supplies a participant list for DMs, so the Members toggle uses the same dock or compact drawer as a channel.
-- The header’s Members icon shows or hides the list and reflects its open state. Members stays fixed to the right at 15rem on desktop. On tablets and phones the same button follows the open drawer and returns to the header on dismissal. Invite Users lives in the
-  server menu when Haven allows it. The voice roster stays available on the
-  stage and each room lists its participants on the left. On phones the way into a text
-  channel's call (`#voice-join-mobile`) follows pins, files and threads in
-  the channel menu. Tablets use the header call button. Topic editing lives
-  in the channel menu above code and move actions.
+- The header’s Members icon reflects the list’s open state.
 - The connected voice bar, header title and voice indicator trigger a check
   of the live call's channel. Joining the displayed voice room hides its
   introduction and gives the open stage the full conversation area. The
@@ -116,7 +137,10 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   opened from the participant's Watch stream button with a pointer or keyboard.
   More opens call settings, connection details, Soundboard, Listen Together
   and actions for the pictures on stage. More sits just before Disconnect in
-  both stage docks. Voice settings open below the stage, and their close
+  both stage docks. On phones the real dock buttons are Camera, Share, Mute,
+  Deafen, More and Disconnect. Undocking restores the header audio buttons.
+  A bar above the composer returns to the live call or toggles mute while
+  the stage is closed. Voice settings open below the stage, and their close
   button returns focus to More.
 
 - A server banner larger than a 4K frame is shown, and uploaded, as a copy
@@ -136,6 +160,10 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   conversation marks it read, so a new device starts at Welcome. The message list carries
   `data-history` (pending, loading, ready, start, empty, failed), and the
   conversation introduction shows only for `start` and `empty`.
+- The manifest uses the dark Grafit rail colour for the installed splash.
+  For a saved Grafit palette, theme-init chooses the iOS status-bar style at
+  startup. Light uses the space iOS reserves above the page. The browser
+  theme colour follows the open phone rail and returns to the channel header.
 
 ## Running and testing
 
@@ -180,8 +208,7 @@ server's owner; the steps, checks and rollback are in
    Speaking, mute, room changes, a camera and a screen share have been checked
    with two browser accounts and generated audio and video (canvas streams in
    place of real devices). Real cameras, real screen capture, more than two
-   live participants and phones still need a real call. On a phone the camera,
-   share and leave buttons move from the drawer to a row below the open stage.
+   live participants and the six-button phone dock still need a real call.
    An automatic rejoin preserves and announces the current mute and deafen choices.
 2. **Call quality.** A call is a mesh: a shared screen and a camera are sent
    once to every other person. `public/js/voice.js` gives up to three viewers
@@ -215,3 +242,7 @@ server's owner; the steps, checks and rollback are in
    both themes, remains open.
 4. **Native apps.** The TestFlight and Play Store apps are upstream's and
    probably do not show the Habitat theme or layout. Not started.
+5. **Installed phone web app.** Check cold launch and relaunch on an iPhone in
+   both palettes, status text and safe areas, keyboard opening and dismissal,
+   long-press selection and Android system Back. Check sheets with 125% text
+   and a camera and screen share in a two-account call.

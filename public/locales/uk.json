@@ -1,6 +1,16 @@
 {
   "_comment_habitat": "Habitat fork: підписи в інтерфейсі та на кнопках виклику відображаються мовою, яку вибрав учасник.",
+  "_comment_phone": "Habitat fork: phone navigation, message sheets and the call dock use these labels.",
   "habitat": {
+    "showSearchResults": "Show search results",
+    "swipePanels": "Swipe to open panels",
+    "channelOptions": "Channel options, {{name}}",
+    "copyMessageText": "Copy text",
+    "tabServers": "Servers",
+    "tabMentions": "Mentions",
+    "tabYou": "You",
+    "drawerNavigation": "Drawer navigation",
+    "returnToCall": "Return to call in {{name}}",
     "noForumImport": "Під час імпорту не можна створювати канали-форуми.",
     "visualEffects": "Візуальні ефекти",
     "findOrStart": "Find or start a conversation",

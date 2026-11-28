@@ -29,6 +29,19 @@ const EMOJI_MODIFIER_BASE = new Set(
 
 export default {
 
+// Habitat fork: touch sheets take focus without opening the keyboard until the member taps Search.
+_focusForPicker(panel, fallback) {
+  if (typeof getComputedStyle === 'function' && getComputedStyle(document.documentElement).getPropertyValue?.('--hb-phone-sheets')?.trim()) {
+    if (!panel.hasAttribute('tabindex')) {
+      panel.setAttribute('tabindex', '-1');
+      panel.addEventListener('blur', () => panel.removeAttribute('tabindex'), { once: true });
+    }
+    panel.focus({ preventScroll: true });
+  } else {
+    fallback?.focus();
+  }
+},
+
 // ═══════════════════════════════════════════════════════
 // EMOJI PICKER (categorized + searchable)
 // ═══════════════════════════════════════════════════════
@@ -149,6 +162,8 @@ _toggleEmojiPicker(anchorEl) {
     this._toggleEmojiPicker(anchorEl);
     const next = picker.querySelector('.emoji-search-input');
     if (filter && next) { next.value = filter; next.dispatchEvent(new Event('input')); }
+    // Habitat fork: a catalog refresh must keep the search the member explicitly focused.
+    if (search && previous === search) next?.focus({ preventScroll: true });
     const grid = picker.querySelector('.emoji-grid, .sticker-grid');
     if (grid) grid.scrollTop = scroll;
     if (previous?.isConnected && !picker.contains(previous)) previous.focus({ preventScroll: true });
@@ -299,6 +314,8 @@ _toggleEmojiPicker(anchorEl) {
       picker.style.cssText += '; position:fixed; top:' + top + 'px; left:' + left + 'px; bottom:auto; right:auto; z-index:100030;';
     }
     picker.style.display = 'flex';
+    // Habitat fork: the sticker section can also be the first sheet opened over the keyboard.
+    this._focusForPicker(picker);
     return;
   }
 
@@ -454,7 +471,8 @@ _toggleEmojiPicker(anchorEl) {
       const end = input.selectionEnd;
       input.value = input.value.substring(0, start) + value + input.value.substring(end);
       input.selectionStart = input.selectionEnd = start + value.length;
-      input.focus();
+      // Habitat fork: inserting another emoji leaves the phone sheet above a closed keyboard.
+      self._focusForPicker(picker, input);
     });
     parent.appendChild(btn);
   }
@@ -609,9 +627,12 @@ _toggleEmojiPicker(anchorEl) {
         if (e.shiftKey) {
           // Shift+Enter: keep the menu open to pick more; clicking moved focus
           // to the message box, so hand it back to the search field.
-          picker.querySelector('.emoji-search-input')?.focus();
+          this._focusForPicker(picker, picker.querySelector('.emoji-search-input'));
         } else {
+          // Habitat fork: a keyboard user closing the phone sheet returns to its trigger.
+          const inPicker = picker.contains(document.activeElement);
           this._toggleEmojiPicker(); // plain Enter closes after one pick
+          if (inPicker) picker._opener?.focus({ preventScroll: true });
         }
       }
     });
@@ -648,7 +669,8 @@ _toggleEmojiPicker(anchorEl) {
   }
 
   picker.style.display = 'flex';
-  searchInput.focus();
+  // Habitat fork: the picker replaces the keyboard on a touch phone.
+  this._focusForPicker(picker, searchInput);
 
   // Always open scrolled to the top, so the view and the keyboard highlight
   // both start on the first category in every browser. Chromium discards the
@@ -1194,7 +1216,8 @@ _showFullReactionPicker(msgEl, msgId, quickPicker) {
       panel.dataset.side = 'below';
     }
   });
-  searchInput.focus();
+  // Habitat fork: the full reaction sheet follows the composer picker's focus behavior.
+  this._focusForPicker(panel, searchInput);
 },
 
 };

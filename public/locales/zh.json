@@ -1,6 +1,16 @@
 {
   "_comment_habitat": "Habitat fork: 布局和通话控件使用成员所选的语言。",
+  "_comment_phone": "Habitat fork: phone navigation, message sheets and the call dock use these labels.",
   "habitat": {
+    "showSearchResults": "Show search results",
+    "swipePanels": "Swipe to open panels",
+    "channelOptions": "Channel options, {{name}}",
+    "copyMessageText": "Copy text",
+    "tabServers": "Servers",
+    "tabMentions": "Mentions",
+    "tabYou": "You",
+    "drawerNavigation": "Drawer navigation",
+    "returnToCall": "Return to call in {{name}}",
     "noForumImport": "导入时无法创建论坛频道。",
     "visualEffects": "视觉效果",
     "findOrStart": "Find or start a conversation",

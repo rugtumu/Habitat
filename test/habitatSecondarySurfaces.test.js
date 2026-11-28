@@ -75,6 +75,8 @@ test('the emoji, reaction and GIF pickers adapt their targets to touch', () => {
   assert.match(css, /@media \(pointer: coarse\)\s*\{\s*:is\(#emoji-picker,[^{]+\{ --picker-cell: 2.5rem/);
   hasRule('.reaction-picker .reaction-pick-btn', ['width: var(--picker-cell)', 'border-radius: var(--radius-sm)']);
   hasRule('#gif-grid', ['grid-template-columns: repeat(2, minmax(0, 1fr))', 'gap: .5rem']);
+  hasRule('[data-habitat-sheet]:is(#emoji-picker, #gif-picker)', ['height: min(50dvh, 24rem)']);
+  hasRule(':is(#status-picker, [data-habitat-sheet])[data-habitat-sheet]', ['max-height: 70dvh', 'overscroll-behavior: contain']);
 });
 
 test('both media viewers use one toolbar, scrim and set of target sizes', () => {
