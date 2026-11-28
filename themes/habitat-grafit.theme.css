@@ -511,6 +511,13 @@ html[data-haven-theme-api="1"] ::selection {
    covered the avatar as a hard square. On the round shapes the frame now
    keeps to that shape at its largest size; a ring or ornament drawn inside
    that outline is untouched. Hexagon and diamond frames stay as uploaded. */
+/* In a list every face is the same size. A frame may reach a quarter past
+   the avatar, which made one member's picture larger than the next and
+   pushed it out of line; in rows the frame keeps to the avatar's own box.
+   The profile card still shows it whole. */
+[data-haven-page="app"] :is([data-haven-region="member-list"], #messages, #channel-list, .dm-list, #thread-messages) .avatar-circle ~ .pfp-border { clip-path: circle(50%); }
+[data-haven-page="app"] :is([data-haven-region="member-list"], #messages, #channel-list, .dm-list, #thread-messages) .avatar-squircle ~ .pfp-border { clip-path: inset(0 round 28%); }
+[data-haven-page="app"] :is([data-haven-region="member-list"], #messages, #channel-list, .dm-list, #thread-messages) .avatar-rounded ~ .pfp-border { clip-path: inset(0 round .5rem); }
 [data-haven-page="app"] .avatar-circle ~ .pfp-border,
 [data-haven-page="app"] :is([data-habitat-call-avatar], [data-habitat-face]) > .pfp-border { clip-path: circle(62.5%); }
 [data-haven-page="app"] .avatar-squircle ~ .pfp-border { clip-path: inset(-12.5% round 28%); }

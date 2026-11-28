@@ -40,6 +40,12 @@ _renderOnlineUsers(users) {
     return;
   }
 
+  // Habitat fork: the server hides an invisible member from everyone else
+  // but sends that member their own real entry, so after choosing Invisible
+  // you still found yourself under Online and could not tell it had worked.
+  // Your own row now sits where everyone else sees it: under Offline.
+  users = users.map(u => (u.status === 'invisible' && u.online !== false ? { ...u, online: false } : u));
+
   // Habitat fork: only opening a profile needs a score lookup.
   // Sort: online first, then by role level, then alphabetically inside each
   // level. Straight alphabetical buried whoever is actually in charge somewhere

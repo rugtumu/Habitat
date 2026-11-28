@@ -79,3 +79,17 @@ test('the Call tooltip does not repeat the telephone emoji', () => {
   const plugin = read('plugins/HabitatLayout.plugin.js');
   assert.match(plugin, /add\('call', window\.t\('calls\.start'\)\.replace\(\/\^\\p\{Extended_Pictographic\}\\uFE0F\?\\s\*\/u, ''\)/);
 });
+
+test('your own invisible row is grouped where everyone else sees it', () => {
+  const users = read('public/js/modules/app-users.js');
+  const render = users.slice(users.indexOf('_renderOnlineUsers(users) {'), users.indexOf('const levelOf'));
+  assert.match(render, /users = users\.map\(u => \(u\.status === 'invisible' && u\.online !== false \? \{ \.\.\.u, online: false \} : u\)\);/);
+  // The cached roster keeps the server's entry; only the drawing changes.
+  assert.ok(render.indexOf('this._lastOnlineUsers = users;') < render.indexOf('users = users.map('));
+});
+
+test('in lists a picture frame keeps to the avatar, so every face is the same size', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  assert.match(theme, /#messages, #channel-list, \.dm-list, #thread-messages\) \.avatar-circle ~ \.pfp-border \{ clip-path: circle\(50%\); \}/);
+  assert.match(theme, /\.avatar-squircle ~ \.pfp-border \{ clip-path: inset\(0 round 28%\); \}/);
+});
