@@ -1,6 +1,12 @@
 // The "..." menus on channels and DMs, hiding channels from your own
 // sidebar, and the Channel Functions panel with its per-channel switches.
 
+// Habitat fork: Haven records the Persian locale in lang while the page layout stays left to right.
+function rtlSubmenus() {
+  const root = document.documentElement;
+  return root?.lang === 'fa' || root?.dir === 'rtl';
+}
+
 export default {
 
 /* ── Channel context menu helpers ─────────────────────── */
@@ -739,6 +745,8 @@ _focusContextMenu(menu, opener, focusFirst = true) {
       divider = null;
     }
   }
+  // Habitat fork: sideways keys follow the reading direction even when a viewport edge flips the flyout.
+  const rtl = rtlSubmenus();
   menu.onkeydown = event => {
     if (event.ctrlKey || event.altKey || event.metaKey || event.target.closest('input, select, textarea')) return;
     const items = visibleItems(event.target.closest('.channel-functions-panel, .user-ctx-submenu') || menu);
@@ -750,14 +758,14 @@ _focusContextMenu(menu, opener, focusFirst = true) {
       ? ({ ArrowLeft: 'ArrowUp', ArrowRight: 'ArrowDown' }[event.key] || event.key) : event.key;
     switch (key) {
       // Habitat fork: sideways keys enter or leave the open branch without activating its first action.
-      case 'ArrowRight': {
+      case rtl ? 'ArrowLeft' : 'ArrowRight': {
         const trigger = items[i];
         if (!trigger?.hasAttribute('aria-haspopup')) return;
         if (trigger.getAttribute('aria-expanded') !== 'true') trigger.click();
         next = visibleItems(trigger.nextElementSibling)[0];
         break;
       }
-      case 'ArrowLeft': {
+      case rtl ? 'ArrowRight' : 'ArrowLeft': {
         const trigger = menu.querySelector('[aria-expanded="true"]');
         if (!trigger) return;
         trigger.click();
@@ -802,9 +810,11 @@ _toggleContextSubmenu(panel, trigger, open) {
   panel.setAttribute('popover', 'manual');
   panel.showPopover?.();
   const rect = trigger.getBoundingClientRect();
-  // Meet the row edge so the pointer can cross directly into the flyout.
+  // Habitat fork: meet the trailing edge, switching sides when the other side has more usable space.
   const width = panel.offsetWidth, edge = 8;
-  const right = rect.right + width <= window.innerWidth - edge;
+  const roomLeft = rect.left - edge, roomRight = window.innerWidth - edge - rect.right;
+  let right = !rtlSubmenus();
+  if ((right ? roomRight : roomLeft) < width) right = roomRight > roomLeft;
   panel.dataset.side = right ? 'right' : 'left';
   panel.style.left = Math.max(edge, Math.min(right ? rect.right : rect.left - width, window.innerWidth - width - edge)) + 'px';
   panel.style.top = Math.max(edge, Math.min(rect.top, window.innerHeight - panel.offsetHeight - edge)) + 'px';

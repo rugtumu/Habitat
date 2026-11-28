@@ -1,5 +1,5 @@
 {
-  "_comment_habitat": "Habitat fork: layout and call controls use the member's chosen language.",
+  "_comment_habitat": "Habitat fork: レイアウトと通話の操作項目は、メンバーが選んだ言語で表示します。",
   "habitat": {
     "cameraOn": "カメラオン",
     "watchStream": "配信を視聴",
@@ -415,7 +415,7 @@
       "unknown_user": "不明",
       "placeholder": "メッセージを入力...",
       "placeholder_short": "メッセージ...",
-      "_destination_note": "Habitat fork: the chat field names the channel or recipient.",
+      "_destination_note": "Habitat fork: メッセージ入力欄には、送信先のチャンネル名または相手の名前を表示します。",
       "placeholder_channel": "#{{name}} にメッセージを送信",
       "placeholder_dm": "@{{name}} にメッセージを送信",
       "placeholder_forum": "新しいトピックを始める...（/ でコマンド）",

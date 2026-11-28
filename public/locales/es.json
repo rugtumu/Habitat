@@ -1,5 +1,5 @@
 {
-  "_comment_habitat": "Habitat fork: layout and call controls use the member's chosen language.",
+  "_comment_habitat": "Habitat fork: la interfaz y los controles de llamada usan el idioma que elige cada miembro.",
   "habitat": {
     "cameraOn": "Cámara activada",
     "watchStream": "Ver stream",
@@ -57,7 +57,7 @@
     "addVoice": "Crear un canal de voz",
     "callActions": "Más acciones de llamada",
     "voiceSettings": "Configuración de voz",
-    "soundboard": "Soundboard",
+    "soundboard": "Panel de sonidos",
     "listenTogether": "Escuchar juntos",
     "participant": "Participante",
     "enlargePerson": "Ampliar el recuadro de {{name}}",
@@ -125,8 +125,8 @@
     "limitBandwidth": "limitada por la conexión",
     "limitCpu": "limitada por este equipo",
     "sfu": "A través del servidor (retransmisión de voz)",
-    "hardware": "hardware",
-    "software": "software",
+    "hardware": "codificación por hardware",
+    "software": "codificación por software",
     "preferences": "Preferencias"
   },
   "admin_reauth": {
@@ -448,7 +448,7 @@
       "unknown_user": "Desconocido",
       "placeholder": "Escribe un mensaje...",
       "placeholder_short": "Mensaje...",
-      "_destination_note": "Habitat fork: the chat field names the channel or recipient.",
+      "_destination_note": "Habitat fork: el campo de mensaje indica el canal o el destinatario.",
       "placeholder_channel": "Enviar un mensaje a #{{name}}",
       "placeholder_dm": "Enviar un mensaje a @{{name}}",
       "placeholder_forum": "Empieza un tema nuevo... (/ para comandos)",

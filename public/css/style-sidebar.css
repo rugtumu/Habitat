@@ -1770,7 +1770,8 @@ select.cfn-select.cfn-input {
 }
 /* Arrow indicator on the Channel Functions button */
 .channel-ctx-item [class="cfn-arrow"] {
-  margin-left: auto;
+  /* Habitat fork: the functions arrow follows its label in either reading direction. */
+  margin-inline-start: auto;
   font-size: 0.5625rem;
   color: var(--text-muted);
 }

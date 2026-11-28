@@ -1,5 +1,5 @@
 {
-  "_comment_habitat": "Habitat fork: layout and call controls use the member's chosen language.",
+  "_comment_habitat": "Habitat fork: l’interface et les commandes d’appel utilisent la langue choisie par chaque membre.",
   "habitat": {
     "cameraOn": "Caméra activée",
     "watchStream": "Regarder le stream",
@@ -122,8 +122,8 @@
     "upload": "Envoi",
     "download": "Réception",
     "video": "Image envoyée",
-    "limitBandwidth": "limité par la connexion",
-    "limitCpu": "limité par cet ordinateur",
+    "limitBandwidth": "limitée par la connexion",
+    "limitCpu": "limitée par cet ordinateur",
     "sfu": "Via le serveur (relais vocal)",
     "hardware": "matériel",
     "software": "logiciel",
@@ -457,7 +457,7 @@
       "unknown_user": "Inconnu",
       "placeholder": "Écrivez un message...",
       "placeholder_short": "Message...",
-      "_destination_note": "Habitat fork: the chat field names the channel or recipient.",
+      "_destination_note": "Habitat fork: le champ de saisie indique le salon ou le destinataire du message.",
       "placeholder_channel": "Envoyer un message dans #{{name}}",
       "placeholder_dm": "Envoyer un message à @{{name}}",
       "placeholder_forum": "Lancer un nouveau sujet... (/ pour les commandes)",

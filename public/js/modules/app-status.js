@@ -57,7 +57,7 @@ _setupStatusPicker() {
   picker.id = 'status-picker';
   picker.className = 'status-picker';
   picker.style.display = 'none';
-  // Habitat fork: the same choices work with Tab, Enter and Space in their visual order.
+  // Habitat fork: native buttons and inputs put the choices, text field and switches in visual Tab order.
   picker.innerHTML = `
     <button type="button" class="status-option status-set-custom" data-focus-custom="1">${t('app.profile.set_status')}</button>
     <button type="button" class="status-option" data-status="online"><span class="user-dot"></span> ${t('app.profile.online')}</button>
@@ -209,15 +209,14 @@ _toggleStatusPicker(opts = {}) {
     }
   }
   picker.style.display = 'block';
-  // Habitat fork: status choices share menu keys, while the text field and switches retain native keys.
-  this._focusContextMenu?.(picker, dot);
+  // Habitat fork: keep native Tab stops while sharing the menu's arrow keys.
+  this._focusContextMenu?.(picker, dot, false);
   picker.dataset.side = picker.style.top === 'auto' ? 'above' : 'below';
-  if (opts.focusCustom) {
-    const custom = document.getElementById('status-text-input');
-    if (custom) {
-      custom.focus();
-      custom.select();
-    }
+  if (opts.focusCustom && input) {
+    input.focus();
+    input.select();
+  } else {
+    picker.querySelector('.status-option')?.focus({ preventScroll: true });
   }
 },
 

@@ -1,5 +1,5 @@
 {
-  "_comment_habitat": "Habitat fork: layout and call controls use the member's chosen language.",
+  "_comment_habitat": "Habitat fork: 布局和通话控件使用成员所选的语言。",
   "habitat": {
     "cameraOn": "摄像头已开启",
     "watchStream": "观看直播",
@@ -437,7 +437,7 @@
       "unknown_user": "未知",
       "placeholder": "输入消息…",
       "placeholder_short": "消息…",
-      "_destination_note": "Habitat fork: the chat field names the channel or recipient.",
+      "_destination_note": "Habitat fork: 消息输入框显示目标频道或收件人的名称。",
       "placeholder_channel": "发消息到 #{{name}}",
       "placeholder_dm": "发消息给 @{{name}}",
       "placeholder_forum": "开启新话题…（/ 打开指令）",

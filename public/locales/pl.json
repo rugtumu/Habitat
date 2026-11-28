@@ -1,5 +1,5 @@
 {
-  "_comment_habitat": "Habitat fork: layout and call controls use the member's chosen language.",
+  "_comment_habitat": "Habitat fork: elementy interfejsu i przyciski rozmowy są wyświetlane w języku wybranym przez użytkownika.",
   "habitat": {
     "cameraOn": "Kamera włączona",
     "watchStream": "Oglądaj stream",
@@ -48,7 +48,7 @@
     "notifications": "Powiadomienia serwera",
     "topic": "Ustaw lub edytuj temat",
     "rotate": "Wygeneruj nowy kod kanału",
-    "joinRoom": "Dołącz do głosu",
+    "joinRoom": "Dołącz do rozmowy głosowej",
     "moveMember": "Przenieś na kanał głosowy…",
     "permissions": "Role i uprawnienia",
     "speaking": "Mówi",
@@ -448,7 +448,7 @@
       "unknown_user": "Nieznany",
       "placeholder": "Wpisz wiadomość...",
       "placeholder_short": "Wiadomość...",
-      "_destination_note": "Habitat fork: the chat field names the channel or recipient.",
+      "_destination_note": "Habitat fork: pole wiadomości pokazuje nazwę kanału lub odbiorcy.",
       "placeholder_channel": "Napisz na #{{name}}",
       "placeholder_dm": "Napisz do @{{name}}",
       "placeholder_forum": "Rozpocznij nowy temat... (/ dla poleceń)",

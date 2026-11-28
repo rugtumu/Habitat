@@ -489,26 +489,40 @@ test('a category opens its existing short-name action with menu keys and returns
   assert.equal(doc.listeners.pointerdown.length, 0);
 });
 
-test('Right enters a flyout, Up and Down wrap within it and Left returns to its trigger', () => {
-  const doc = page();
-  const app = load(doc, ['channel-context']);
-  doc.body.innerHTML = '<div class="user-context-menu"><button>Profile</button><div class="user-ctx-submenu-wrapper">' +
-    '<button aria-haspopup="menu" aria-expanded="false">Invite</button><div class="user-ctx-submenu">' +
-    '<button>Garden</button><button>Library</button></div></div></div>';
-  const root = doc.querySelector('.user-context-menu'), panel = doc.querySelector('.user-ctx-submenu');
-  const [profile, trigger, garden, library] = root.querySelectorAll('button');
-  for (const el of root.children) el.matches = selector => selector.split(', ').some(part => el._matches(part));
-  trigger.nextElementSibling = panel;
-  trigger.click = () => trigger.setAttribute('aria-expanded', String(trigger.getAttribute('aria-expanded') !== 'true'));
-  app._focusContextMenu(root, null);
-  const key = name => root.onkeydown({ key: name, target: doc.activeElement, preventDefault() {}, stopPropagation() {} });
-  assert.equal(doc.activeElement, profile);
-  for (const [name, row] of [['End', trigger], ['ArrowRight', garden], ['ArrowUp', library], ['ArrowDown', garden], ['ArrowLeft', trigger]]) {
-    key(name);
-    assert.equal(doc.activeElement, row, name);
-  }
-  assert.equal(trigger.getAttribute('aria-expanded'), 'false');
-});
+for (const [lang, enter, leave, side, left] of [
+  ['en', 'ArrowRight', 'ArrowLeft', 'right', '480px'],
+  ['fa', 'ArrowLeft', 'ArrowRight', 'left', '120px'],
+]) {
+  test(`the ${lang} member flyout opens on the reading side and returns focus with the opposite arrow`, () => {
+    const doc = page();
+    doc.documentElement = { lang };
+    const app = load(doc, ['channel-context'], { window: { innerWidth: 800, innerHeight: 600 } });
+    doc.body.innerHTML = '<div class="user-context-menu"><button>Profile</button><div class="user-ctx-submenu-wrapper">' +
+      '<button aria-haspopup="menu" aria-expanded="false">Invite</button><div class="user-ctx-submenu">' +
+      '<button>Garden</button><button>Library</button></div></div></div>';
+    const root = doc.querySelector('.user-context-menu'), panel = doc.querySelector('.user-ctx-submenu');
+    const [profile, trigger, garden, library] = root.querySelectorAll('button');
+    trigger.nextElementSibling = panel;
+    trigger.getBoundingClientRect = () => ({ left: 320, right: 480, top: 550 });
+    Object.assign(panel, { offsetWidth: 200, offsetHeight: 120 });
+    trigger.click = () => app._toggleContextSubmenu(panel, trigger, trigger.getAttribute('aria-expanded') !== 'true');
+    app._focusContextMenu(root, null);
+    assert.equal(doc.activeElement, profile);
+    menuKey(root, 'End');
+    assert.ok(!menuKey(root, leave).defaultPrevented);
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+    menuKey(root, enter);
+    assert.equal(doc.activeElement, garden);
+    assert.deepEqual([panel.dataset.side, panel.style.left, panel.style.top], [side, left, '472px']);
+    menuKey(root, 'ArrowUp');
+    assert.equal(doc.activeElement, library);
+    menuKey(root, 'ArrowDown');
+    assert.equal(doc.activeElement, garden);
+    menuKey(root, leave);
+    assert.equal(doc.activeElement, trigger);
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+  });
+}
 
 function menuKey(control, key, extra = {}) {
   const event = { key, target: control.ownerDocument.activeElement, ...extra,
@@ -516,6 +530,38 @@ function menuKey(control, key, extra = {}) {
   control.onkeydown(event);
   return event;
 }
+
+test('the status picker keeps a native Tab stop for each choice, the custom field and both switches', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div class="user-bar"><div class="user-names"></div></div>';
+  const app = load(doc, ['status', 'channel-context'], { window: { innerWidth: 800, innerHeight: 600 } });
+  app._setupStatusPicker();
+  const opener = doc.getElementById('user-status-btn');
+  opener.getBoundingClientRect = () => ({ left: 20, top: 550, bottom: 580 });
+  const picker = doc.getElementById('status-picker');
+  const input = doc.getElementById('status-text-input');
+  doc.getElementById('user-bar-status-text').click();
+  assert.equal(doc.activeElement, input);
+  const stops = picker.querySelectorAll('button, input').filter(el => !el.disabled && el.getClientRects().length);
+  assert.deepEqual(stops.map(el => el.dataset.status || el.id || el.className), [
+    'status-option status-set-custom', 'online', 'away', 'dnd', 'invisible',
+    'status-text-input', 'status-music-activity', 'status-game-activity',
+  ]);
+  for (const stop of stops) {
+    assert.equal(stop.tabIndex ?? Number(stop.getAttribute('tabindex')), 0);
+    stop.focus();
+    for (const shiftKey of [false, true]) assert.ok(!menuKey(picker, 'Tab', { shiftKey }).defaultPrevented);
+  }
+  input.focus();
+  assert.ok(!menuKey(picker, 'ArrowLeft').defaultPrevented);
+  opener.click();
+  opener.click();
+  assert.equal(doc.activeElement, stops[0]);
+  menuKey(picker, 'ArrowUp');
+  assert.equal(doc.activeElement, stops[4]);
+  menuKey(picker, 'ArrowDown');
+  assert.equal(doc.activeElement, stops[0]);
+});
 
 test('hovering More preserves the draft focus, and both toolbars reopen by keyboard after Escape', () => {
   const doc = page(), window = { addEventListener() {} };
@@ -1131,6 +1177,13 @@ test('Channel Functions opens beside its row, stays inside the viewport and reop
   assert.equal(panel.style.display, 'none');
   assert.equal(trigger.getAttribute('aria-expanded'), 'false');
   assert.equal(arrow.textContent, '▶');
+  doc.documentElement = { lang: 'fa' };
+  trigger.dispatch('click');
+  assert.deepEqual([panel.dataset.side, panel.style.left], ['right', '262px'], 'the left edge forces the Persian flyout right');
+  trigger.dispatch('click');
+  trigger.getBoundingClientRect = () => ({ left: 320, right: 554, top: 40 });
+  trigger.dispatch('click');
+  assert.deepEqual([panel.dataset.side, panel.style.left], ['left', '120px'], 'Persian uses the left when both sides fit');
 });
 
 test('a profile keeps its coordinates after presence replaces its anchor', () => {

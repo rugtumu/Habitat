@@ -1232,9 +1232,19 @@ img[data-lazy="loaded"] { animation: lazy-media-in 0.15s ease; }
   background: var(--bg-hover, rgba(124,92,252,0.15));
 }
 .user-ctx-arrow {
-  float: right;
+  /* Habitat fork: the branch indicator belongs at the trailing edge of its row. */
+  float: inline-end;
   opacity: 0.5;
   font-size: 0.6875rem;
+}
+
+/* Habitat fork: Persian side-menu triggers point toward the flyout and read from the right. */
+html:lang(fa) :is(.user-ctx-submenu-trigger, [data-action="channel-functions"]) {
+  direction: rtl;
+  text-align: start;
+}
+html:is(:lang(fa), [dir="rtl"]) :is(.user-ctx-arrow, .cfn-arrow) {
+  rotate: 180deg;
 }
 
 /* Habitat fork: each scrolling menu is bounded independently so a flyout can open beside it. */
