@@ -84,13 +84,20 @@ _setupComposerButtons() {
 },
 _bindSettings() {
   // ── Settings popout modal ────────────────────────────
-  const openSettingsModal = () => {
+  // Habitat fork: remember the visible opener when a settings shortcut forwards its click.
+  const settingsModal = document.getElementById('settings-modal');
+  let settingsOpener, settingsMenuId;
+  const restoreSettingsFocus = () => this._focusSurfaceOpener(this._surfaceTrigger(settingsOpener, settingsMenuId));
+  settingsModal.addEventListener('modal-dismiss', restoreSettingsFocus);
+  const openSettingsModal = event => {
+    settingsMenuId = document.activeElement?.closest('[data-habitat-menu]')?.id;
+    settingsOpener = event.currentTarget;
     // Habitat fork: layout changes can change the default after settings are bound.
     const dmMode = document.getElementById('dm-fullscreen-default');
     if (dmMode) dmMode.checked = this._dmOpensInMain();
     this._renderComposerButtons?.();
     this._snapshotAdminSettings();
-    document.getElementById('settings-modal').style.display = 'flex';
+    settingsModal.style.display = 'flex';
     this._syncSettingsNav();
     // Always open on User tab
     this._switchSettingsTab('user');
@@ -133,13 +140,17 @@ _bindSettings() {
     }
   };
   document.getElementById('open-settings-btn').addEventListener('click', openSettingsModal);
-  document.getElementById('mobile-settings-btn')?.addEventListener('click', () => {
-    openSettingsModal();
+  document.getElementById('mobile-settings-btn')?.addEventListener('click', event => {
+    openSettingsModal(event);
+    // Habitat fork: closing the drawer leaves its header button as the way back to the opener.
+    settingsOpener = document.getElementById('mobile-menu-btn') || settingsOpener;
+    settingsMenuId = null;
     document.getElementById('app-body')?.classList.remove('mobile-sidebar-open');
     document.getElementById('mobile-overlay')?.classList.remove('active');
   });
   document.getElementById('close-settings-btn').addEventListener('click', () => {
     this._cancelAdminSettings();
+    restoreSettingsFocus();
   });
   document.getElementById('settings-modal').addEventListener('click', (e) => {
     if (e.target !== e.currentTarget) return;
@@ -149,9 +160,11 @@ _bindSettings() {
     if ((setupArea  && setupArea.style.display  !== 'none') ||
         (backupArea && backupArea.style.display !== 'none')) return;
     this._cancelAdminSettings();
+    restoreSettingsFocus();
   });
   document.getElementById('admin-save-btn')?.addEventListener('click', () => {
     this._saveAdminSettings();
+    if (settingsModal.style.display === 'none') restoreSettingsFocus();
   });
 
   // ── Settings tab switching (User / Admin) ────────────

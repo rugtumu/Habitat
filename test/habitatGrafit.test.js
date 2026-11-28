@@ -21,13 +21,14 @@ function rule(css, selector) {
 test('intro and jump geometry belong to the history scrollport', () => {
   const intro = part => '#messages[data-habitat-history-' + part + ']:not([data-habitat-history-' + part
     + '=""], .forum-view, .forum-gallery, .forum-feed):has(> [data-msg-id])';
-  assert.match(rule(theme, intro('title') + '::before'), /content: attr\(data-habitat-history-title\)/);
+  assert.match(rule(theme, intro('title') + '::before'), /content: attr\(data-habitat-history-title\) \/ ""/);
+  assert.match(rule(theme, intro('hint') + '::after'), /content: attr\(data-habitat-history-hint\) \/ ""/);
   assert.match(rule(theme, intro('hint') + '::after'), /order: -1/);
   assert.match(theme, /order: -2; margin-block-start: auto/);
   assert.match(theme, /@supports selector\(::-webkit-scrollbar\) \{\s*#messages \{ scrollbar-color: auto; scrollbar-width: auto/);
   assert.match(rule(theme, '#messages::-webkit-scrollbar'), /width: 1rem/);
   assert.match(rule(theme, '#jump-to-bottom[data-habitat-present]'), /calc\(var\(--hb-below-list, 6rem\) \+ .5rem\)/);
-  assert.match(layout, /#message-area:has\(> \[data-habitat-call-stage\]\[data-habitat-voice-room\], > \[data-habitat-intro="voice"\]:not\(\[hidden\]\)\)\s*> :is\(\[data-habitat-unread\], #jump-to-bottom\) \{ display: none/);
+  assert.match(layout, /#message-area:has\(> \[data-habitat-call-stage\]\[data-habitat-voice-room\], > \[data-habitat-intro="voice"\]:not\(\[hidden\]\)\)\s*> :is\(\[data-habitat-history-preface\], \[data-habitat-unread\], #jump-to-bottom\) \{ display: none/);
 });
 
 test('a DM starts with the same large face, display name and quiet profile action on either palette', () => {
@@ -51,7 +52,7 @@ test('Grafit marks unread rooms at the scrollport edge and keeps mentions and co
   assert.doesNotMatch(numbers, /font-size: 0/);
   assert.match(rule(theme, page + ' .channel-badge[data-mentions]'), /font-size: 0;/);
   const count = rule(theme, page + ' .channel-badge[data-mentions]::after');
-  assert.match(count, /content: attr\(data-mentions\)/);
+  assert.ok(count.includes('content: attr(data-mentions) / "";'), 'the badge name already speaks the mention count');
   assert.match(count, /font-size: var\(--hb-text-xs\)/);
   const name = rule(theme, page + ' #channel-list .channel-item:not([data-muted]):has(> :is(.channel-forum-dot, .channel-badge:not(.thread-mention-badge))) > .channel-name');
   assert.match(name, /font-weight: 600;/);
@@ -65,7 +66,7 @@ test('channel rows use the navigation sizes, palette states and focus-accessible
   assert.match(rule(theme, row), /border-radius: var\(--radius-sm\);\s*color: var\(--text-muted\);\s*font-weight: 500;/);
   assert.match(rule(theme, row + ':hover'), /background: var\(--bg-hover\); color: var\(--text-secondary\);/);
   assert.match(rule(theme, row + '.active'), /background: var\(--bg-active\); color: var\(--text-primary\);/);
-  assert.match(rule(theme, page + ' #channel-list .channel-item[data-muted]'), /opacity: var\(--hb-disabled-opacity\)/);
+  assert.match(rule(theme, page + ' #channel-list .channel-item[data-muted]'), /opacity: 1;/);
   assert.match(rule(theme, '[data-habitat-row-action]'), /position: absolute; opacity: 0; pointer-events: none;/);
   assert.match(rule(theme, ':is(.channel-item, .category-label):is(:hover, :focus-within) > [data-habitat-row-action]'), /position: static; opacity: 1; pointer-events: auto;/);
   const account = rule(theme, 'html[data-habitat-layout] [data-haven-region="sidebar-footer"] > [data-haven-region="account"]');
@@ -187,7 +188,9 @@ test('reply spines can reach the gutter and only unquoted mentions colour a row'
   for (const part of ['overflow: visible', 'flex-wrap: nowrap', 'height: 1.375rem']) assert.ok(banner.includes(part));
   assert.match(rule(theme, '#messages .reply-preview'), /text-overflow: ellipsis; white-space: nowrap/);
   assert.match(rule(theme, '#messages .reply-banner::before'), /inset-inline-start: calc\(-1 \* \(var\(--msg-gap\) \+ var\(--msg-avatar\) \/ 2\)\)/);
-  assert.match(theme, /\.message-content :is\(\.mention-self, \.mention-everyone\):not\(blockquote \*\), \.reply-banner\.reply-to-self\)/);
+  assert.match(rule(theme, '#messages > :is(.message, .message-compact)[data-mentions-me]:where(:not(.msg-selected, .highlight-flash, .editing[data-mentions-me="body"]))'), /--hb-row-hover: transparent;/);
+  assert.match(rule(theme, '#messages > [data-mentions-me]:hover'), /--hb-mention-wash: 12%/);
+  assert.doesNotMatch(theme, /:has\(\s*\.message-content :is\(\.mention-self/);
   assert.match(rule(theme, '#messages > :is(.message, .message-compact).highlight-flash'), /animation: none; background: color-mix\(in srgb, var\(--accent\) 12%, transparent\)/);
 });
 

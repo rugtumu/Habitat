@@ -330,9 +330,8 @@ async switchChannel(code, { focusComposer = true } = {}) {
   this._draftRestore(code);
   document.getElementById('no-channel-msg').style.display = 'none';
 
-  document.querySelectorAll('.channel-item').forEach(el => el.classList.remove('active'));
-  const activeEl = document.querySelector(`.channel-item[data-code="${code}"]`);
-  if (activeEl) activeEl.classList.add('active');
+  // Habitat fork: switch the visible and spoken current row together.
+  this._selectConversationRow(code);
 
   // Habitat fork: retain the opening count for the history banner before clearing the sidebar.
   messagesEl.dataset.openingUnread = String(this.unreadCounts[code] ?? channel?.unreadCount ?? 0);
@@ -555,7 +554,21 @@ _markDmView(isDm) {
   if (tag) tag.style.display = isDm ? '' : 'none';
 },
 
+// Habitat fork: returning to Welcome also clears the last conversation's current-page mark.
+_selectConversationRow(code) {
+  for (const row of document.querySelectorAll('.channel-item.active')) {
+    row.classList.remove('active');
+    row.removeAttribute('aria-current');
+  }
+  const row = code && document.querySelector(`.channel-item[data-code="${code}"]`);
+  if (row) {
+    row.classList.add('active');
+    row.setAttribute('aria-current', 'page');
+  }
+},
+
 _showWelcome() {
+  this._selectConversationRow(null);
   this._markDmView(false);
   document.getElementById('message-area').style.display = 'none';
   document.getElementById('no-channel-msg').style.display = 'flex';
@@ -755,6 +768,8 @@ _renderChannels() {
     el.className = 'channel-item' + (isSub ? ' sub-channel-item' : '') + (ch.is_private ? ' private-channel' : '') + (ch.code === this.currentChannel ? ' active' : '');
     // Habitat fork: a list item can contain a separate options button.
     el.setAttribute('role', 'listitem');
+    // Habitat fork: redrawing the sidebar preserves the open conversation for assistive technology.
+    if (ch.code === this.currentChannel) el.setAttribute('aria-current', 'page');
     el.dataset.code = ch.code;
     if (isSub) el.dataset.parentId = ch.parent_channel_id;
 
@@ -1271,6 +1286,8 @@ _renderChannels() {
       const el = document.createElement('div');
       el.setAttribute('role', 'listitem');
       el.className = 'channel-item dm-item' + (ch.code === this.currentChannel ? ' active' : '');
+      // Habitat fork: a DM opened in the main pane is the current page.
+      if (ch.code === this.currentChannel) el.setAttribute('aria-current', 'page');
       el.dataset.code = ch.code;
       // Habitat fork: muted DM names follow the same state as channel names.
       if (mutedChannels.has(ch.code)) el.dataset.muted = '';

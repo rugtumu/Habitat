@@ -355,8 +355,11 @@ class HabitatLayout {
       this._move(divider, rail, home);
     }
     this._setAttr(home, 'aria-pressed', 'true');
+    const navigation = this._region('navigation-sidebar');
+    this._setAttr(navigation, 'aria-labelledby', 'channel-list');
     const select = name => {
       this._list = document.body.classList.contains('is-guest') ? 'channels' : name;
+      navigation.setAttribute('aria-labelledby', this._list === 'messages' ? 'dm-list' : 'channel-list');
       inbox.setAttribute('aria-pressed', String(this._list === 'messages'));
       home?.setAttribute('aria-pressed', String(this._list === 'channels'));
       split.setAttribute('data-habitat-list', this._list);
@@ -2004,6 +2007,12 @@ class HabitatLayout {
     // message. Haven relies on its real first child to paginate and trim.
     const historyTitle = 'data-habitat-history-title';
     const historyHint = 'data-habitat-history-hint';
+    // The scroller paints the same words. Keep a real heading in reading order
+    // without making it a message, or duplicating the empty room introduction.
+    const preface = this._make('div', { 'data-habitat-history-preface': '', hidden: '' });
+    messages.parentNode.insertBefore(preface, messages);
+    const spokenTitle = this._make('h2', {}, preface);
+    const spokenHint = this._make('p', {}, preface);
     this._setAttr(messages, historyTitle, '');
     this._setAttr(messages, historyHint, '');
     this._setAttr(messages, 'data-habitat-dm-start', null);
@@ -2013,14 +2022,20 @@ class HabitatLayout {
       // The partner card has a real profile button. Keep it inside the oldest
       // message so the scroller's children are still Haven's pagination anchors.
       const isDm = messages.hasAttribute('data-habitat-dm-start');
-      const first = isDm && atStart && messages.querySelector(':scope > [data-msg-id]');
-      if (first) {
+      const first = atStart && messages.querySelector(':scope > [data-msg-id]');
+      if (isDm && first) {
         if (first.firstElementChild !== intro) first.prepend(intro);
       } else if (messages.nextSibling !== intro) {
         messages.parentNode.insertBefore(intro, messages.nextSibling);
       }
       const heading = atStart && !isDm ? title.textContent : '';
       const description = atStart && !isDm && !hint.hidden ? hint.textContent : '';
+      const hidePreface = !heading || !first || messages.matches('.forum-view, .forum-gallery, .forum-feed');
+      if (preface.hidden !== hidePreface) preface.hidden = hidePreface;
+      if (!hidePreface) {
+        if (spokenTitle.textContent !== heading) spokenTitle.textContent = heading;
+        if (spokenHint.textContent !== description) spokenHint.textContent = description;
+      }
       if (messages.getAttribute(historyTitle) !== heading) messages.setAttribute(historyTitle, heading);
       if (messages.getAttribute(historyHint) !== description) messages.setAttribute(historyHint, description);
     };
@@ -2138,14 +2153,17 @@ class HabitatLayout {
           const divider = label || document.createElement('div');
           divider.setAttribute('class', 'habitat-day-divider');
           divider.textContent = day;
-          if (!label) row.prepend(divider);
+          if (!label) {
+            if (row.firstElementChild === intro) row.insertBefore(divider, intro.nextSibling);
+            else row.prepend(divider);
+          }
         }
         previous = day;
       }
     };
     syncDays();
-    this._historyObserver = new MutationObserver(() => { syncDays(); syncHistory(); });
-    this._historyObserver.observe(messages, { childList: true, attributes: true, attributeFilter: ['data-history'] });
+    this._historyObserver = new MutationObserver(() => { syncHistory(); syncDays(); });
+    this._historyObserver.observe(messages, { childList: true, attributes: true, attributeFilter: ['data-history', 'class'] });
     this._on(messages, 'scrollend', syncHistory);
     const indicator = document.getElementById('voice-active-indicator');
     if (indicator) {
@@ -2190,9 +2208,11 @@ class HabitatLayout {
     const sync = () => {
       const n = Number(messages.getAttribute('data-opening-unread'));
       // History that fits without scrolling has been seen whole.
-      banner.hidden = !(n > 0 && ['start', 'ready'].includes(messages.getAttribute('data-history')))
+      const hidden = !(n > 0 && ['start', 'ready'].includes(messages.getAttribute('data-history')))
         || messages.matches('.forum-view, .forum-gallery, .forum-feed')
         || messages.scrollHeight <= messages.clientHeight + 1;
+      if (hidden && banner.contains(document.activeElement)) messages.focus({ preventScroll: true });
+      banner.hidden = hidden;
       if (!banner.hidden) count.textContent = this._text(n === 1 ? 'oneUnread' : 'manyUnread', { n });
     };
     // Ignore the opening scroll to the unread divider. A member scrolling back to the live end has read it.
@@ -2229,8 +2249,11 @@ class HabitatLayout {
     // Bars, media panels and a multiline draft can all move the bottom edge of the scroller.
     if (typeof ResizeObserver !== 'function') return;
     const prop = '--hb-below-list';
-    this._inlineRestores.push([area, prop, area.style.getPropertyValue(prop), area.style.getPropertyPriority(prop)]);
-    const measure = () => area.style.setProperty(prop, Math.max(0, area.clientHeight - messages.offsetTop - messages.offsetHeight) + 'px');
+    this._inlineRestores.push([jump, prop, jump.style.getPropertyValue(prop), jump.style.getPropertyPriority(prop)]);
+    const measure = () => {
+      const offset = Math.max(0, area.clientHeight - messages.offsetTop - messages.offsetHeight) + 'px';
+      if (jump.style.getPropertyValue(prop) !== offset) jump.style.setProperty(prop, offset);
+    };
     this._historySize = new ResizeObserver(measure);
     for (const el of [area, ...area.children]) this._historySize.observe(el);
     measure();
@@ -2375,12 +2398,15 @@ class HabitatLayout {
     let cast = null;       // what was on the stage at the last arrangement: tile -> its row and where it sat
     let lastSize = '';     // the stage's own size then, to tell a regrouping from a window being resized
     const glides = new WeakMap();
-    let keyboardRow = null;
-    let keyboardOffer = null;
+    let keyboardAction = null;
     this._on(document, 'focusin', event => {
       const target = stage.contains(event.target) ? event.target : null;
-      keyboardOffer = target?.matches('.voice-stream-badge[data-habitat-watch-label]') ? target : null;
-      keyboardRow = keyboardOffer?.closest('.voice-user-item') || (target?.matches('.voice-user-item[tabindex="0"]') ? target : null);
+      const offer = target?.matches('.voice-stream-badge[data-habitat-watch-label]');
+      keyboardAction = null;
+      if (!offer && !target?.matches('[data-habitat-enlarge]')) return;
+      const id = target.closest('.voice-user-item')?.dataset.userId
+        || target.closest('.webcam-tile[data-habitat-paired]')?.id.slice('webcam-tile-'.length);
+      if (id) keyboardAction = { id, target, offer };
     });
     // Alone in a room, the stage says so and offers the way to bring people in.
     const alone = this._make('div', { 'data-habitat-alone': '', hidden: '' }, stage);
@@ -2514,6 +2540,7 @@ class HabitatLayout {
       }
     }, true);
     let idleTimer = null;
+    let idleAt = 0;
     const restControls = () => {
       clearTimeout(idleTimer);
       idleTimer = null;
@@ -2521,24 +2548,38 @@ class HabitatLayout {
     };
     const tiles = '.screen-share-tile, .webcam-tile, .voice-user-item';
     const tileControls = 'button, input, a, label, .user-item-name, .voice-stream-badge, .stream-audio-controls, .fullscreen-call-toolbar';
+    const isTileControl = target => {
+      const control = target.closest(tileControls);
+      return control && !control.hasAttribute('data-habitat-enlarge');
+    };
     if (mode === 'desktop') {
+      const checkIdle = () => {
+        const remaining = idleAt - performance.now();
+        if (remaining <= 0) { restControls(); return; }
+        idleTimer = setTimeout(checkIdle, Math.ceil(remaining));
+        idleTimer?.unref?.();
+      };
       const wakeControls = hold => {
         if (!stage.hasAttribute('data-habitat-controls-awake')) stage.setAttribute('data-habitat-controls-awake', '');
-        clearTimeout(idleTimer);
-        idleTimer = hold ? null : setTimeout(restControls, 2500);
-        idleTimer?.unref?.();
+        if (hold) {
+          if (idleTimer !== null) clearTimeout(idleTimer);
+          idleTimer = null;
+        } else {
+          idleAt = performance.now() + 2500;
+          if (idleTimer === null) checkIdle();
+        }
       };
       const wakeOnPointer = event => {
         if (event.pointerType === 'touch' || tileFullscreen()) return;
         // A pointer resting on the dock can press a control without it fading.
-        wakeControls(!!event.target.closest?.('[data-habitat-stage-controls]'));
+        wakeControls(controls.contains(event.target));
       };
       this._on(stage, 'pointermove', wakeOnPointer);
       this._on(stage, 'pointerdown', wakeOnPointer, true);
       this._on(stage, 'pointerleave', event => { if (event.pointerType !== 'touch') restControls(); });
       this._on(stage, 'pointerup', event => {
         if (event.pointerType !== 'touch' || tileFullscreen()) return;
-        if (event.target.closest(tiles) && event.target.closest(tileControls)) return;
+        if (event.target.closest(tiles) && isTileControl(event.target)) return;
         wakeControls(false);
       });
     }
@@ -2660,6 +2701,7 @@ class HabitatLayout {
       }
     };
     const restoreTile = part => {
+      part.querySelector('[data-habitat-enlarge]')?.remove();
       for (const [name, value] of tileAttrs.get(part) || []) {
         if (value === null) part.removeAttribute(name); else part.setAttribute(name, value);
       }
@@ -2786,21 +2828,27 @@ class HabitatLayout {
           now.add(part);
           if (!tileStyles.has(part)) tileStyles.set(part, ['grid-area', 'left', 'top', 'width', 'height']
             .map(name => [name, part.style.getPropertyValue(name), part.style.getPropertyPriority(name)]));
-          // The camera and its name plate form one tile. Only its picture takes a tab stop.
-          if (part === slot.parts[0]) {
-            if (!tileAttrs.has(part)) tileAttrs.set(part, ['tabindex', 'role', 'aria-label', 'aria-pressed', 'aria-describedby']
-              .map(name => [name, part.getAttribute(name)]));
-            const name = slot.row?.querySelector('.user-item-name')?.textContent
-              || part.querySelector('.webcam-tile-label, .screen-share-tile-label')?.textContent || this._text('participant');
+          // Both panels keep their native controls. A paired camera owns their one enlarge button.
+          if (!tileAttrs.has(part)) tileAttrs.set(part, ['tabindex', 'role', 'aria-label', 'aria-pressed']
+            .map(name => [name, part.getAttribute(name)]));
+          const name = slot.row?.querySelector('.user-item-name')?.textContent
+            || part.querySelector('.webcam-tile-label, .screen-share-tile-label')?.textContent || this._text('participant');
+          part.setAttribute('role', 'group');
+          part.setAttribute('aria-label', name);
+          part.removeAttribute('aria-pressed');
+          let enlarge = part.querySelector('[data-habitat-enlarge]');
+          if (part === slot.parts[0] && !slot.away && all.length > 1) {
+            if (!enlarge) {
+              enlarge = this._make('button', { type: 'button', 'data-habitat-enlarge': '' }, part);
+              part.insertBefore(enlarge, part.firstElementChild);
+            }
             const key = slot.share ? 'enlargeScreen' : part === slot.row ? 'enlargePerson' : 'enlargeCamera';
-            const canEnlarge = !slot.away && all.length > 1;
-            part.setAttribute('role', canEnlarge ? 'button' : 'group');
-            part.setAttribute('tabindex', '0');
-            if (canEnlarge) part.setAttribute('aria-pressed', String(!cell)); else part.removeAttribute('aria-pressed');
-            part.setAttribute('aria-label', canEnlarge ? this._text(key, { name }) : name);
-            // A named enlargement button needs an explicit reference to its avatar's live status.
-            if (part === slot.row) part.setAttribute('aria-describedby', 'habitat-call-presence-' + part.dataset.userId);
-          } else restoreTile(part);
+            enlarge.setAttribute('aria-label', this._text(key, { name }));
+            enlarge.setAttribute('aria-pressed', String(!cell));
+            if (slot.row) enlarge.setAttribute('aria-describedby', 'habitat-call-presence-' + slot.row.dataset.userId);
+            else enlarge.removeAttribute('aria-describedby');
+          } else enlarge?.remove();
+          if (part === slot.parts[0]) part.setAttribute('tabindex', '-1'); else part.removeAttribute('tabindex');
           if (cell) part.style.setProperty('grid-area', cell); else part.style.removeProperty('grid-area');
           for (const side of ['left', 'top', 'width', 'height']) {
             if (side in box) part.style.setProperty(side, `${(box[side] / rem).toFixed(3)}rem`);
@@ -2840,14 +2888,14 @@ class HabitatLayout {
       placed = now;
       // A redraw may replace the focused badge. Accepting it may also turn
       // that same span back into a label while its screen takes the large spot.
-      if (keyboardRow && (!now.has(keyboardRow) || (keyboardOffer && !labels.has(keyboardOffer)))
-          && (document.activeElement === document.body || document.activeElement === keyboardOffer)) {
-        const id = keyboardRow.dataset.userId;
+      if (keyboardAction && (!stage.contains(keyboardAction.target) || (keyboardAction.offer && !labels.has(keyboardAction.target)))
+          && (document.activeElement === document.body || document.activeElement === keyboardAction.target)) {
+        const { id, offer } = keyboardAction;
         const person = all.find(slot => slot.row?.dataset.userId === id);
-        const replacement = (keyboardOffer && (person?.row.querySelector('.voice-stream-badge[data-habitat-watch-label]')
+        const replacement = (offer && (person?.row.querySelector('.voice-stream-badge[data-habitat-watch-label]')
           || shares.find(slot => slot.key === 'screen-tile-' + id)?.parts[0])) || person?.parts[0];
-        keyboardRow = keyboardOffer = null;
-        if (replacement?.getAttribute('tabindex') === '0') replacement.focus({ preventScroll: true });
+        keyboardAction = null;
+        (replacement?.querySelector('[data-habitat-enlarge]') || replacement)?.focus({ preventScroll: true });
       }
       // A newcomer's tile settles in, and the tile of someone who left stays
       // where it was for the length of a fade. Haven redraws every row when
@@ -3047,7 +3095,7 @@ class HabitatLayout {
         dockBar(true);
         arrange();
       } else {
-        keyboardRow = keyboardOffer = null;
+        keyboardAction = null;
         restControls();
         stage.removeAttribute('data-habitat-settings-open');
         if (fullElement() === stage) void leaveFullscreen();
@@ -3101,20 +3149,19 @@ class HabitatLayout {
     };
     this._on(stage, 'click', event => {
       const tile = event.target.closest?.(tiles);
-      if (!tile || tileFullscreen() || event.target.closest(tileControls)) return;
+      if (!tile || tileFullscreen() || isTileControl(event.target)) return;
       toggleTile(tile);
     });
     this._on(stage, 'keydown', event => {
       if (tileFullscreen() || event.defaultPrevented) return;
       if (plainEscape(event) && stage.hasAttribute('data-habitat-focus')
-          && (event.target === stripButton || event.target.closest?.('.screen-share-tile, .webcam-tile, .voice-user-item'))) {
+          && (event.target === stripButton || event.target.closest?.(tiles))) {
         showGrid();
-        if (event.target === stripButton) stage.querySelector('.screen-share-tile[tabindex="0"], .voice-user-item[tabindex="0"], .webcam-tile[tabindex="0"]')?.focus();
+        if (event.target === stripButton) stage.querySelector('[data-habitat-enlarge]')?.focus();
       } else if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.voice-stream-badge.live') && labelAttrs.has(event.target)) {
         if (!event.repeat) event.target.click();
-      } else if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[tabindex="0"][aria-pressed]')
-          && event.target.matches('.screen-share-tile, .webcam-tile, .voice-user-item')) {
-        if (!event.repeat) toggleTile(event.target);
+      } else if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-habitat-enlarge]')) {
+        if (!event.repeat) toggleTile(event.target.parentNode);
       } else return;
       event.preventDefault();
       event.stopPropagation();
@@ -3449,9 +3496,9 @@ class HabitatLayout {
   _buildConnectionInfo() {
     const bar = document.getElementById('voice-bar');
     if (!bar) return;
-    const panel = this._make('div', { 'data-habitat-connection': '', role: 'status', hidden: '' });
+    const panel = this._make('div', { 'data-habitat-connection': '', role: 'region', 'aria-label': this._text('connection'), hidden: '' });
     document.body.appendChild(panel);
-    const head = this._make('strong', {}, panel);
+    const head = this._make('strong', { role: 'status' }, panel);
     const table = this._make('dl', {}, panel);
     const cells = {};
     for (const key of ['people', 'serverPing', 'voicePing', 'loss', 'jitter', 'upload', 'download', 'video', 'route', 'server']) {
@@ -3571,8 +3618,9 @@ class HabitatLayout {
         : worst > 120 || loss > 3 || held ? 'fair' : 'good';
       if (bar.getAttribute('data-habitat-signal') !== grade) bar.setAttribute('data-habitat-signal', grade);
       if (panel.hidden) return;
-      panel.setAttribute('data-habitat-connection', grade);
-      head.textContent = this._text(grade);
+      if (panel.getAttribute('data-habitat-connection') !== grade) panel.setAttribute('data-habitat-connection', grade);
+      const gradeLabel = this._text(grade);
+      if (head.textContent !== gradeLabel) head.textContent = gradeLabel;
       cells.people.textContent = call.peers ? `${call.live} / ${call.peers}`
         : call.others ? String(call.others) : this._text('alone');
       cells.serverPing.textContent = ms(Number.isFinite(ping) ? ping : null);
@@ -3706,8 +3754,10 @@ class HabitatLayout {
     if (!bar || typeof MutationObserver !== 'function') return;
     const sync = () => {
       const inCall = bar.style.display !== 'none' && bar.children.length > 0;
-      if (inCall) document.documentElement.setAttribute('data-habitat-in-voice', '');
-      else document.documentElement.removeAttribute('data-habitat-in-voice');
+      const root = document.documentElement;
+      if (inCall !== root.hasAttribute('data-habitat-in-voice')) {
+        if (inCall) root.setAttribute('data-habitat-in-voice', ''); else root.removeAttribute('data-habitat-in-voice');
+      }
       // Haven redraws the bar after voice.join resolves, on moves and on leave.
       this._syncJoin?.();
       this._syncStage?.();
@@ -5194,7 +5244,12 @@ html:not([data-habitat-layout-desktop="1"]) [data-habitat-call-stage]:has(.voice
   width: 100%; height: 100%; max-height: none !important; object-fit: cover;
 }
 [data-habitat-call-stage] .screen-share-tile > video { object-fit: contain; }
-[data-habitat-call-stage] :is(.voice-user-item, .webcam-tile, .screen-share-tile):focus-visible {
+[data-habitat-call-stage] [data-habitat-enlarge] {
+  position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0;
+  border-radius: inherit; background: transparent; pointer-events: none;
+}
+[data-habitat-call-stage] :is(:fullscreen, :-webkit-full-screen, .haven-manual-fullscreen) > [data-habitat-enlarge] { display: none; }
+[data-habitat-call-stage] [role="group"]:has(> [data-habitat-enlarge]:focus-visible) {
   outline: .125rem solid var(--accent); outline-offset: -.1875rem;
 }
 [data-habitat-call-stage] + [data-haven-region="voice-settings"] {
@@ -5498,6 +5553,9 @@ html[data-habitat-layout] [data-habitat-channel-menu] > #voice-join-mobile > spa
 html[data-habitat-layout] .channel-header:has(details[open]) { z-index: 65; overflow: visible; }
 [data-habitat-intro] { display: none; }
 [data-msg-id] > [data-habitat-intro="dm"]:not([hidden]) { display: block; }
+[data-habitat-history-preface]:not([hidden]) {
+  position: absolute; width: .0625rem; height: .0625rem; overflow: hidden; clip-path: inset(50%);
+}
 /* DM privacy and key notices can share the empty feed with its introduction. */
 [data-habitat-intro="voice"]:not([hidden]),
 [data-haven-region="message-list"][data-history="empty"]:not(:has(> :not(#msg-more-btn, .dm-safety-notice, .e2e-notice))) + [data-habitat-intro]:not([hidden]) {
@@ -5524,7 +5582,7 @@ html[data-habitat-layout] .channel-header:has(details[open]) { z-index: 65; over
 }
 [data-habitat-unread] button { padding: .25rem; border: 0; color: inherit; background: transparent; font: inherit; cursor: pointer; }
 #message-area:has(> [data-habitat-call-stage][data-habitat-voice-room], > [data-habitat-intro="voice"]:not([hidden]))
-  > :is([data-habitat-unread], #jump-to-bottom) { display: none; }
+  > :is([data-habitat-history-preface], [data-habitat-unread], #jump-to-bottom) { display: none; }
 [data-habitat-room-people][hidden] { display: none; }
 /* A voice room has no history to sit under, so its way in takes the middle
    of the room instead of a corner, and the empty list gives it the space.

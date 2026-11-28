@@ -330,12 +330,16 @@ _wireBurnMessages(root) {
     const content = el.querySelector('.message-content');
     if (!content) return;
     const real = content.innerHTML;
+    // Habitat fork: a covered body only shows its mention band after the reader reveals it.
+    const bodyMention = el.dataset.mentionsMe === 'body';
+    if (bodyMention) delete el.dataset.mentionsMe;
     el.dataset.burnRealContent = real;
     const revealText = t('messages.burn_reveal');
     content.innerHTML = `<button type="button" class="burn-reveal-btn">🔥 ${this._escapeHtml(revealText)} <span class="muted-text">${t('messages.burn_reveal_hint', { seconds: burnSeconds })}</span></button>`;
     const btn = content.querySelector('.burn-reveal-btn');
     btn.addEventListener('click', () => {
       content.innerHTML = el.dataset.burnRealContent || '';
+      if (bodyMention) el.dataset.mentionsMe = 'body';
       // Habitat fork: resolve late mentions only after the recipient opens the covered message.
       if (el._mentionsPending) this._refreshMessageMentions(el);
       // In a PiP DM the main pane is on a different channel, so currentChannel
@@ -383,6 +387,8 @@ _replaceBurnedMessage(el) {
   content.innerHTML = `<span class="muted-text burn-complete-label" style="font-style:italic">🔥 ${this._escapeHtml(doneText)}</span>`;
   el.classList.remove('message-burn-pending');
   el.classList.add('message-burned');
+  // Habitat fork: only a still-visible reply can carry a band once this body is gone.
+  if (el.dataset.mentionsMe === 'body') delete el.dataset.mentionsMe;
   this._labelMessageRow(el);
 },
 
@@ -600,6 +606,8 @@ _refreshMentionableRoles() {
       this._mentionableRoles = roles
         .filter(r => r && r.name && r.mentionable !== 0)
         .map(r => ({ id: r.id, name: String(r.name), color: r.color || null, color2: r.color2 || null, color_shimmer: r.color_shimmer || 0, level: r.level }));
+      // Habitat fork: update mounted mentions if their role arrived after the history page.
+      this._refreshFeedMentions();
     });
   } catch { /* offline: keep whatever we had */ }
 },

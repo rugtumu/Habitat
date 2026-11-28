@@ -531,6 +531,8 @@ for (const [shape, options] of [
     assert.equal(doc.querySelector('[data-habitat-lists], [data-habitat-inbox-page]'), null);
     const state = name => {
       assert.equal(split.getAttribute('data-habitat-list'), name);
+      assert.equal(doc.querySelector('[data-haven-region="navigation-sidebar"]').getAttribute('aria-labelledby'),
+        name === 'messages' ? 'dm-list' : 'channel-list');
       assert.equal(inbox.getAttribute('aria-pressed'), String(name === 'messages'));
       assert.equal(home.getAttribute('aria-pressed'), String(name === 'channels'));
     };
@@ -1403,6 +1405,21 @@ test('a call that is already on when the layout starts is picked up straight awa
   plugin.stop();
 });
 
+test('repeated redraws of the connected voice bar leave the root attribute alone', t => {
+  const { doc, call } = buildApp();
+  const layout = new HabitatLayout();
+  layout.start();
+  const root = doc.documentElement;
+  const set = t.mock.method(root, 'setAttribute');
+  const remove = t.mock.method(root, 'removeAttribute');
+  for (let i = 0; i < 100; i++) call(true);
+  for (let i = 0; i < 100; i++) call(false);
+  const writes = method => method.mock.calls.filter(({ arguments: args }) => args[0] === 'data-habitat-in-voice').length;
+  assert.equal(writes(set), 1);
+  assert.equal(writes(remove), 1);
+  layout.stop();
+});
+
 test('switching the layout off mid-call leaves no call state or watcher behind', () => {
   const app = buildApp();
   const plugin = new HabitatLayout();
@@ -1543,7 +1560,7 @@ function buildCall({ people = 2, width = 1000, height = 600, desktop = true, ope
 }
 
 test('DM, voice directory and call avatars update every presence state in place', () => {
-  const { doc, layout } = buildCall({ people: 1, prepare({ doc, api }) {
+  const { doc, layout } = buildCall({ prepare({ doc, api }) {
     api.currentChannel = 'voice';
     const partner = { id: 1, username: 'Mel', avatarShape: 'diamond' };
     const list = doc.getElementById('channel-list');
@@ -1565,7 +1582,8 @@ test('DM, voice directory and call avatars update every presence state in place'
     const faces = ['[data-habitat-dm-avatar]', '.channel-voice-user [data-habitat-face]', '[data-habitat-call-avatar]']
       .map(selector => doc.querySelector(selector));
     const dots = faces.map(face => face.querySelector('.habitat-presence-dot'));
-    assert.equal(doc.getElementById(faces[2].parentNode.getAttribute('aria-describedby')), dots[2]);
+    const enlarge = faces[2].parentNode.querySelector('button[data-habitat-enlarge]');
+    assert.equal(doc.getElementById(enlarge.getAttribute('aria-describedby')), dots[2]);
     for (const [status, online, self, expected] of [
       ['online', true, false, 'online'], ['away', true, false, 'away'], ['dnd', true, false, 'dnd'],
       ['away', false, false, 'offline'], ['invisible', true, false, 'offline'], ['invisible', true, true, 'invisible']
@@ -1648,7 +1666,7 @@ test('an unwatched share uses the real LIVE badge, keeps its keyboard action, an
   settle();
   assert.ok(!row.hasAttribute('data-habitat-offer'));
   assert.equal(snapshot(badge), original);
-  assert.equal(doc.activeElement, share, 'accepting the focused offer moves focus to the live picture');
+  assert.equal(doc.activeElement, share.querySelector('[data-habitat-enlarge]'), 'the live picture receives keyboard focus');
   assert.equal(plate.getAttribute('data-habitat-live'), 'LIVE');
   share.setAttribute('data-hidden', 'true');
   settle();
@@ -1987,7 +2005,8 @@ test('the stage carries stand-ins for the call buttons on a desktop, and they pr
 });
 
 test('the desktop dock wakes on movement, rests after 2.5 seconds, and cancels its timer on close or disengage', t => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  t.mock.method(performance, 'now', () => Date.now());
   const { doc, stage, users, layout } = buildCall();
   const awake = 'data-habitat-controls-awake';
   const move = () => stage.fire('pointermove', { pointerType: 'mouse' });
@@ -2054,6 +2073,14 @@ test('the desktop dock wakes on movement, rests after 2.5 seconds, and cancels i
   layout.stop();
 });
 
+test('a burst of 120 pointer moves arms one dock timeout', t => {
+  const { stage, layout } = buildCall();
+  const timeout = t.mock.method(globalThis, 'setTimeout');
+  for (let i = 0; i < 120; i++) stage.fire('pointermove', { pointerType: 'mouse' });
+  assert.equal(timeout.mock.callCount(), 1);
+  layout.stop();
+});
+
 test('whole-call fullscreen keeps tile enlargement and leaves fullscreen tile input to Haven', () => {
   const { doc, stage, layout, cameras, tile, users, settle } = buildCall();
   const camera = tile('webcam-tile-2', 'webcam-tile');
@@ -2073,7 +2100,7 @@ test('whole-call fullscreen keeps tile enlargement and leaves fullscreen tile in
   assert.ok(camera.hasAttribute('data-habitat-focused'));
   assert.ok(stage.fire('keydown', { target: camera, key: 'Escape' }).defaultPrevented);
   assert.ok(!stage.hasAttribute('data-habitat-focus'));
-  stage.fire('keydown', { target: users.children[0], key: ' ' });
+  stage.fire('keydown', { target: users.children[0].querySelector('[data-habitat-enlarge]'), key: ' ' });
   assert.ok(users.children[0].hasAttribute('data-habitat-focused'));
   stage.fire('click', { target: nativeFull });
   assert.equal(doc.fullscreenElement, camera);
@@ -2315,7 +2342,7 @@ for (const desktop of [true, false]) {
   });
 }
 
-test('one tab stop per enlargable tile preserves native controls and restores original attributes', () => {
+test('named tile groups keep one enlarge button alongside their native controls and restore on teardown', () => {
   const { doc, layout, stage, users, cameras, shares, tile, settle } = buildCall();
   users.children[0].querySelector('.user-item-name').textContent = 'Deniz';
   const camera = tile('webcam-tile-1', 'webcam-tile');
@@ -2329,32 +2356,69 @@ test('one tab stop per enlargable tile preserves native controls and restores or
   const screen = tile('screen-tile-2', 'screen-share-tile');
   shares.appendChild(screen);
   settle();
-  assert.equal(camera.getAttribute('aria-label'), 'Enlarge camera for Deniz');
-  assert.equal(users.children[0].getAttribute('tabindex'), null, 'the overlay has no duplicate tab stop');
-  for (const target of [camera, users.children[1], screen]) assert.equal(target.getAttribute('tabindex'), '0');
-  camera.focus();
+  assert.equal(camera.getAttribute('aria-label'), 'Deniz');
+  assert.equal(users.children[0].querySelector('button[data-habitat-enlarge]'), null, 'the name plate adds no enlarge stop');
+  for (const target of [camera, users.children[1], screen]) {
+    assert.equal(target.getAttribute('role'), 'group');
+    assert.ok(target.getAttribute('aria-label'));
+    assert.equal(target.getAttribute('tabindex'), '-1');
+    assert.equal(target.getAttribute('aria-pressed'), null);
+    assert.equal(target.querySelectorAll('button[data-habitat-enlarge]').length, 1);
+  }
+  const enlarge = camera.querySelector('button[data-habitat-enlarge]');
+  assert.equal(enlarge.getAttribute('aria-label'), 'Enlarge camera for Deniz');
+  const presenceDot = users.children[0].querySelector('.habitat-presence-dot');
+  assert.ok(presenceDot);
+  assert.equal(doc.getElementById(enlarge.getAttribute('aria-describedby')), presenceDot);
+  assert.equal(native.parentNode, enlarge.parentNode);
+  stage.fire('click', { target: enlarge });
+  assert.ok(camera.hasAttribute('data-habitat-focused'));
+  stage.fire('click', { target: native });
+  assert.ok(camera.hasAttribute('data-habitat-focused'), 'the camera control keeps its action');
+  stage.fire('click', { target: enlarge });
+  assert.ok(!camera.hasAttribute('data-habitat-focused'));
+  enlarge.focus();
   for (const [key, state] of [['Enter', 'true'], [' ', 'false'], [' ', 'true'], ['Escape', 'false']]) {
-    assert.ok(stage.fire('keydown', { target: camera, key }).defaultPrevented);
-    assert.equal(camera.getAttribute('aria-pressed'), state);
+    assert.ok(stage.fire('keydown', { target: enlarge, key }).defaultPrevented);
+    assert.equal(enlarge.getAttribute('aria-pressed'), state);
     assert.equal(camera.hasAttribute('data-habitat-focused'), state === 'true');
-    assert.equal(doc.activeElement, camera);
+    assert.equal(doc.activeElement, enlarge);
   }
   assert.ok(!stage.fire('keydown', { target: native, key: ' ' }).defaultPrevented);
+  doc.fire('focusin', { target: enlarge });
+  camera.remove();
+  doc.activeElement = doc.body;
+  settle();
+  const rowEnlarge = users.children[0].querySelector('[data-habitat-enlarge]');
+  assert.equal(doc.activeElement, rowEnlarge, 'the same person retains focus when their camera closes');
+  doc.fire('focusin', { target: rowEnlarge });
+  doc.activeElement = doc.body;
+  cameras.appendChild(camera);
+  settle();
+  assert.equal(doc.activeElement, camera.querySelector('[data-habitat-enlarge]'), 'reopening the camera carries focus to its button');
   layout._disengage();
   assert.equal(camera.getAttribute('role'), 'group');
   assert.equal(camera.getAttribute('tabindex'), '-1');
   assert.equal(camera.getAttribute('aria-label'), 'Original camera');
   assert.equal(camera.style.getPropertyValue('width'), '11rem');
   assert.equal(camera.getAttribute('aria-pressed'), null);
+  assert.equal(camera.querySelector('[data-habitat-enlarge]'), null);
   assert.equal(screen.getAttribute('role'), null);
   assert.equal(screen.getAttribute('tabindex'), null);
   assert.equal(stage.listenerCount(), 0);
   layout.stop();
 });
 
-test('a phone gets no stand-ins: the real row is under the stage', () => {
-  const { stage, layout } = buildCall({ desktop: false });
+test('a phone keeps its real call controls and taps enlarge the tile', () => {
+  const { stage, users, layout } = buildCall({ desktop: false });
   assert.equal(stage.querySelector('[data-habitat-stage-controls]'), null);
+  const row = users.children[0];
+  stage.fire('click', { target: row });
+  assert.ok(row.hasAttribute('data-habitat-focused'));
+  stage.fire('click', { target: row.querySelector('.user-item-name') });
+  assert.ok(row.hasAttribute('data-habitat-focused'), 'the name keeps its profile action');
+  stage.fire('click', { target: row.querySelector('button[data-habitat-enlarge]') });
+  assert.ok(!row.hasAttribute('data-habitat-focused'));
   layout.stop();
 });
 
@@ -3329,10 +3393,13 @@ test('a room heading follows the start of history without adding a row to the fe
   title.textContent = '# oyun';
   const first = el(doc, 'div', { 'data-msg-id': '1' });
   const feed = region(doc, 'message-list', [first]);
+  feed.setAttribute('id', 'messages');
   doc.body.appendChild(title);
   doc.body.appendChild(feed);
   const layout = new HabitatLayout();
   layout.start();
+  const preface = doc.querySelector('[data-habitat-history-preface]');
+  assert.ok(preface.hidden);
   assert.equal(feed.getAttribute('data-habitat-history-title'), '');
   window.app._noMoreHistory = true;
   for (const state of ['pending', 'loading', 'failed', 'ready']) {
@@ -3345,6 +3412,28 @@ test('a room heading follows the start of history without adding a row to the fe
   FakeMutationObserver.notify(feed);
   assert.equal(feed.getAttribute('data-habitat-history-title'), 'Welcome to #oyun!');
   assert.equal(feed.getAttribute('data-habitat-history-hint'), 'This is the start of the #oyun channel.');
+  assert.equal(preface.nextSibling, feed);
+  assert.equal(preface.hidden, false);
+  assert.equal(preface.children[0].tagName, 'h2');
+  assert.equal(preface.children[0].textContent, 'Welcome to #oyun!');
+  assert.equal(preface.children[1].textContent, feed.getAttribute('data-habitat-history-hint'));
+  doc.documentElement.lang = 'tr';
+  doc.fire('haven:localechange');
+  assert.equal(preface.children[0].textContent, '#oyun kanalına hoş geldin!');
+  assert.equal(preface.children[1].textContent, '#oyun kanalının başlangıcı.');
+  assert.equal(preface.children[1].textContent, feed.getAttribute('data-habitat-history-hint'));
+  doc.documentElement.lang = 'en';
+  doc.fire('haven:localechange');
+  feed.setAttribute('class', 'forum-view');
+  FakeMutationObserver.notify(feed);
+  assert.ok(preface.hidden);
+  feed.removeAttribute('class');
+  feed.replaceChildren();
+  FakeMutationObserver.notify(feed);
+  assert.ok(preface.hidden);
+  feed.appendChild(first);
+  FakeMutationObserver.notify(feed);
+  assert.equal(preface.hidden, false);
   assert.deepEqual(feed.children, [first]);
   const intro = feed.nextSibling;
   assert.equal(intro.querySelector('h2').textContent, feed.getAttribute('data-habitat-history-title'));
@@ -3377,16 +3466,21 @@ test('a room heading follows the start of history without adding a row to the fe
   layout._openDmProfile = (userId, anchor) => { opened = { userId, anchor }; };
   button.click();
   assert.deepEqual(opened, { userId: 4, anchor: button });
-  const redrawn = el(doc, 'li', { 'data-msg-id': '2' });
+  const redrawn = el(doc, 'li', { 'data-msg-id': '2', 'data-time': '2026-06-11T12:00:00Z' });
   feed.replaceChildren(redrawn);
   FakeMutationObserver.notify(feed);
   assert.equal(redrawn.firstElementChild, intro);
+  assert.ok(intro.nextSibling.matches('.habitat-day-divider'));
   doc.documentElement.lang = 'tr';
   doc.fire('haven:localechange');
   assert.match(intro.querySelector('p').textContent, /Ela Kaya ile doğrudan/);
+  assert.equal(feed.getAttribute('data-habitat-history-hint'), '');
+  assert.ok(preface.hidden, 'the DM card already supplies its translated hint');
   window.app._noMoreHistory = false;
   FakeMutationObserver.notify(feed);
   assert.equal(feed.nextSibling, intro, 'a trimmed DM page retires the card');
+  assert.equal(feed.getAttribute('data-habitat-history-title'), '');
+  assert.ok(preface.hidden);
   feed.replaceChildren(el(doc, 'div', { class: 'dm-safety-notice' }));
   feed.setAttribute('data-history', 'empty');
   window.app._noMoreHistory = true;
@@ -3422,6 +3516,13 @@ test('opening unreads and the jump bar follow this scroller, including composer 
   feed.offsetTop = 30;
   feed.offsetHeight = 500;
   area.style.setProperty('--hb-below-list', '1rem');
+  jump.style.setProperty('--hb-below-list', '2rem', 'important');
+  const setJumpStyle = jump.style.setProperty.bind(jump.style);
+  const offsets = [];
+  jump.style.setProperty = (key, value, priority) => {
+    if (key === '--hb-below-list') offsets.push(value);
+    setJumpStyle(key, value, priority);
+  };
   doc.body.appendChild(area);
   const observers = [];
   globalThis.ResizeObserver = class {
@@ -3439,10 +3540,14 @@ test('opening unreads and the jump bar follow this scroller, including composer 
   assert.match(HabitatLayout.CSS, /\[data-habitat-unread\] \{[^}]*position: relative;[^}]*flex: none; height: 0;/);
   assert.match(HabitatLayout.CSS, /\[data-habitat-unread-bar\] \{\s*position: absolute; inset-block-start: 0;/);
   const observer = observers.find(o => o.targets.has(feed));
-  assert.equal(area.style.getPropertyValue('--hb-below-list'), '70px');
+  assert.equal(jump.style.getPropertyValue('--hb-below-list'), '70px');
+  observer.resize();
   feed.offsetHeight = 410;
   observer.resize();
-  assert.equal(area.style.getPropertyValue('--hb-below-list'), '160px');
+  assert.equal(jump.style.getPropertyValue('--hb-below-list'), '160px');
+  observer.resize();
+  assert.deepEqual(offsets, ['70px', '160px']);
+  assert.equal(area.style.getPropertyValue('--hb-below-list'), '1rem');
   assert.equal(jump.getAttribute('data-habitat-present'), 'Jump to present');
   feed.setAttribute('data-opening-unread', '4');
   // History that fits on screen has been seen whole and shows no bar.
@@ -3464,11 +3569,14 @@ test('opening unreads and the jump bar follow this scroller, including composer 
   // The button dismisses this channel's bar and never marks other conversations read.
   let reads = 0;
   window.app._markAllRead = () => reads++;
-  banner.querySelector('button').fire('click');
+  const markRead = banner.querySelector('button');
+  markRead.focus();
+  markRead.fire('click');
   assert.equal(reads, 0);
   assert.equal(feed.getAttribute('data-opening-unread'), null);
   FakeMutationObserver.notify(feed);
   assert.ok(banner.hidden);
+  assert.equal(doc.activeElement, feed);
   feed.setAttribute('data-opening-unread', '4');
   FakeMutationObserver.notify(feed);
   assert.equal(banner.hidden, false);
@@ -3488,6 +3596,8 @@ test('opening unreads and the jump bar follow this scroller, including composer 
   feed.removeAttribute('data-history');
   layout.stop();
   assert.equal(observer.targets.size, 0);
+  assert.equal(jump.style.getPropertyValue('--hb-below-list'), '2rem');
+  assert.equal(jump.style.getPropertyPriority('--hb-below-list'), 'important');
   assert.equal(snapshot(doc.body), before);
 });
 
@@ -3886,6 +3996,39 @@ test('a connection reading from a departed call cannot grade the next call', asy
     finish(new Map());
     await new Promise(setImmediate);
     assert.equal(voiceBar.getAttribute('data-habitat-signal'), 'good');
+  } finally {
+    layout.stop();
+  }
+});
+
+test('connection details refresh measurements and announce a grade only when its translated text changes', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const { doc, call } = buildApp();
+  const ping = el(doc, 'span', { id: 'status-ping' });
+  doc.body.appendChild(ping);
+  window.app.voice = { inVoice: true };
+  const layout = new HabitatLayout();
+  layout.start();
+  try {
+    const panel = doc.querySelector('[data-habitat-connection]');
+    assert.equal(panel.getAttribute('role'), 'region');
+    assert.equal(panel.getAttribute('aria-label'), 'Connection details');
+    const grade = panel.querySelector('strong[role="status"]');
+    assert.ok(grade && !grade.contains(panel.querySelector('dl')));
+    const announcements = [];
+    Object.defineProperty(grade, 'textContent', { get() { return announcements.at(-1) || ''; }, set(value) { announcements.push(value); } });
+    ping.textContent = '25 ms';
+    call(true);
+    layout._openConnection(null);
+    await new Promise(setImmediate);
+    for (const [ms, lang] of [[30, 'en'], [35, 'tr'], [40, 'tr'], [450, 'tr']]) {
+      doc.documentElement.lang = lang;
+      ping.textContent = ms + ' ms';
+      t.mock.timers.tick(4000);
+      await new Promise(setImmediate);
+      assert.equal(panel.querySelectorAll('dd')[1].textContent, ping.textContent);
+    }
+    assert.deepEqual(announcements, [HabitatLayout.TEXT.en.good, HabitatLayout.TEXT.tr.good, HabitatLayout.TEXT.tr.poor]);
   } finally {
     layout.stop();
   }

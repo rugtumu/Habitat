@@ -43,7 +43,8 @@
       </nav>
 
       <!-- ─── Left Sidebar ────────────────────────────── -->
-      <aside class="sidebar" data-haven-region="navigation-sidebar">
+      <!-- Habitat fork: the navigation landmark takes its translated name from the displayed list. -->
+      <aside class="sidebar" role="navigation" aria-labelledby="channel-list" data-haven-region="navigation-sidebar">
         <div class="sidebar-resize-handle" id="sidebar-resize-handle"></div>
         <div class="sidebar-header">
           <div class="brand">
@@ -514,7 +515,8 @@
               <polyline points="6 9 12 15 18 9"/>
             </svg>
           </button>
-          <div class="typing-indicator" id="typing-indicator"></div>
+          <!-- Habitat fork: announce changes of typers in the main conversation as well as the pop-out. -->
+          <div class="typing-indicator" id="typing-indicator" aria-live="polite" aria-atomic="true"></div>
           <div id="timeout-notice" class="timeout-notice" role="status" style="display:none"></div>
           <div id="reply-bar" class="reply-bar" style="display:none">
             <button class="reply-bar-close reply-ping-btn" type="button" aria-pressed="true" data-i18n-title="header.reply_ping_on" title="A push notification will be sent to this user if applicable"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
@@ -675,7 +677,8 @@
            The note marks it apart from the members handle right above it, which
            is otherwise the same little arrow in the same place. (#5534) -->
       <button id="sb-sidebar-toggle-btn" class="sb-sidebar-toggle-btn" style="display:none" data-i18n-title="media.toggle_soundboard" title="Toggle soundboard panel"><span class="sb-toggle-mark" aria-hidden="true">♪</span><span class="sb-toggle-arrow">&#x276E;</span></button>
-      <aside id="sb-sidebar-panel" class="sb-sidebar-panel sb-hidden" data-haven-region="soundboard">
+      <!-- Habitat fork: distinguish the soundboard and member sidebars in landmark navigation. -->
+      <aside id="sb-sidebar-panel" class="sb-sidebar-panel sb-hidden" data-i18n-aria-label="voice.panel.soundboard" aria-label="Soundboard" data-haven-region="soundboard">
         <div id="sb-sidebar-resize-handle" class="sb-sidebar-resize-handle"></div>
         <div class="sb-sidebar-header">&#x1F3B5; <span data-i18n="voice.panel.soundboard">Soundboard</span></div>
         <div class="sb-sidebar-body">
@@ -688,7 +691,8 @@
       <button id="sidebar-toggle-btn" class="sidebar-collapse-btn" data-i18n-title="app.actions.toggle_members_panel" data-i18n-aria-label="app.actions.toggle_members_panel" title="Toggle members panel" aria-label="Toggle members panel">&#x276F;</button>
 
       <!-- ─── Right Sidebar ───────────────────────────── -->
-      <aside class="right-sidebar" id="right-sidebar" data-haven-region="context-sidebar">
+      <!-- Habitat fork: the member list already has the current translation of this landmark name. -->
+      <aside class="right-sidebar" id="right-sidebar" aria-labelledby="online-users" data-haven-region="context-sidebar">
         <div class="right-sidebar-resize-handle" id="right-sidebar-resize-handle"></div>
         <!-- Search results overlay: sits over voice + member list, persists across
              channel switches, only closes on the X. (search-overhaul phase 1) -->
@@ -746,8 +750,8 @@
                       data-i18n-title="right_sidebar.search_clear" title="Clear"
                       data-i18n-aria-label="right_sidebar.search_clear" aria-label="Clear">&times;</button>
             </div>
-            <!-- Habitat fork: the member list keeps its name across presence updates. -->
-            <div id="online-users" role="list" tabindex="0" data-i18n-aria-label="settings.nav.members" aria-label="Members" class="user-list">
+            <!-- Habitat fork: each member heading introduces its own list inside this named group. -->
+            <div id="online-users" role="group" tabindex="0" data-i18n-aria-label="settings.nav.members" aria-label="Members" class="user-list">
               <p class="surface-state" role="status" data-i18n="right_sidebar.select_channel">Select a channel</p>
             </div>
           </div>

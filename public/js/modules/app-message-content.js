@@ -128,7 +128,8 @@ _formatContent(str, opts) {
       const flush = () => {
         const chunk = text.join('\n');
         text = [];
-        if (chunk.trim()) parts.push(`<div class="content-text-part">${this._formatContent(chunk)}</div>`);
+        // Habitat fork: text on either side of an upload can mention the reader.
+        if (chunk.trim()) parts.push(`<div class="content-text-part">${this._formatContent(chunk, opts)}</div>`);
       };
       for (let i = 0; i < lines.length; i++) {
         const l = lines[i];
@@ -724,6 +725,8 @@ _formatContent(str, opts) {
     html = html.replace(new RegExp(`(?:<br>)?${ph('TABLE', idx)}(?:<br>)?`), () => tbl);
   });
 
+  // Habitat fork: quoted mentions and literal code are still set aside here.
+  if (opts?.mentionsMe === false) opts.mentionsMe = /<span class="mention (?:mention-role )?mention-(?:self|everyone)"/.test(html);
   blockquotes.forEach((block, idx) => {
     html = html.replace(new RegExp(`(?:<br>)?${ph('BLOCKQUOTE', idx)}(?:<br>)?`), () => block);
   });
@@ -954,7 +957,7 @@ _replyPreviewText(content) {
   }).filter(l => l !== null).join(' ');
 },
 
-_renderReplyBanner(replyCtx, authorId = null) {
+_renderReplyBanner(replyCtx, authorId = null, row = null) {
   const text = this._replyPreviewText(replyCtx.content);
   const previewText = text.length > 80 ? text.substring(0, 80) + '…' : text;
   // The same color the name has on the message itself: the role's color in
@@ -975,6 +978,8 @@ _renderReplyBanner(replyCtx, authorId = null) {
     : this._escapeHtml((replyCtx.username || '?').charAt(0).toUpperCase());
   // Habitat fork: answering your own message is not someone replying to you.
   const toSelf = this.user?.id != null && replyCtx.user_id === this.user.id && authorId !== this.user.id;
+  // Habitat fork: when the body changes, a visible reply still addresses its original reader.
+  if (toSelf && row?.localName === 'li') row.dataset.mentionsMe = 'reply';
   return `
     <div class="reply-banner${toSelf ? ' reply-to-self' : ''}" data-reply-msg-id="${replyCtx.id}">
       <span class="reply-line" style="background:${color}"></span>

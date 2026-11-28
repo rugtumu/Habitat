@@ -466,6 +466,11 @@ _restyleMessageAuthors() {
   });
 },
 
+// Habitat fork: role definitions and channel members can arrive after the messages they describe.
+_refreshFeedMentions() {
+  for (const row of document.querySelectorAll('#messages > [data-raw-content*="@"]')) this._refreshMessageMentions(row);
+},
+
 // Habitat fork: reformat only the live message body. Compact tags and burn covers belong to the row.
 _refreshMessageMentions(row) {
   const content = row.querySelector('.message-content');
@@ -479,7 +484,8 @@ _refreshMessageMentions(row) {
   const before = keep('.msg-highlight-badge, .burn-countdown-pill, .pinned-tag, .archived-tag, .ephemeral-tag');
   const after = keep('.edited-tag, .silent-tag, .message-inline-status, .burn-pending-label');
   const raw = this._roleMenuText(Number(row.dataset.msgId), row.dataset.rawContent);
-  content.innerHTML = this._formatContent(raw, { e2e: row.dataset.e2e === '1' });
+  // Habitat fork: a late role or member lookup can change the mention band.
+  content.innerHTML = this._formatRowContent(row, raw, row.dataset.e2e === '1');
   content.prepend(...before.flatMap(el => el.matches('.msg-highlight-badge') ? [el, ' '] : [el]));
   content.append(...after);
   this._fetchLinkPreviews(row);
@@ -1026,6 +1032,16 @@ _renderAttachmentTags(tags) {
   return `<div class="message-tags">${icon}<span class="message-tags-label">${t('tags.attachment_tags')}</span>${chips}</div>`;
 },
 
+// Habitat fork: record the formatter's result once per body change. A reply keeps its band across edits.
+_formatRowContent(row, raw, e2e) {
+  if (row.localName !== 'li' || row.dataset.mentionsMe === 'reply') return this._formatContent(raw, { e2e });
+  const options = { e2e, mentionsMe: false };
+  const html = this._formatContent(raw, options);
+  if (options.mentionsMe) row.dataset.mentionsMe = 'body';
+  else delete row.dataset.mentionsMe;
+  return html;
+},
+
 // Habitat fork: name the row from data already on it. Covered content stays covered in the spoken excerpt.
 _labelMessageRow(row) {
   if (row.localName !== 'li') return;
@@ -1217,7 +1233,6 @@ _createMessageEl(msg, prevMsg) {
     ? `<button class="msg-shift-delete" data-action="delete" title="${t('msg_toolbar.delete')}">${icons.delete}</button>`
     : '';
   const toolbarHtml = `<div class="msg-toolbar"><div class="msg-toolbar-group">${coreToolbarBtns}${shiftDeleteHtml}</div>${moreMenuHtml}</div>`;
-  const replyHtml = msg.replyContext ? this._renderReplyBanner(msg.replyContext, msg.user_id) : '';
 
   if (isCompact) {
     // Habitat fork: native list items need only a spoken label. The floating DM keeps its own markup.
@@ -1260,7 +1275,7 @@ _createMessageEl(msg, prevMsg) {
     el.innerHTML = `
       <span class="compact-time">${this._fmtTime(msg.created_at)}</span>
       <div class="message-body">
-        <div class="message-content">${pinnedTag}${archivedTag}${ephemeralTag}${this._formatContent(this._roleMenuText(msg.id, msg.content), { e2e: !!msg._e2e })}${editedHtml}${statusSlotHtml}</div>
+        <div class="message-content">${pinnedTag}${archivedTag}${ephemeralTag}${this._formatRowContent(el, this._roleMenuText(msg.id, msg.content), !!msg._e2e)}${editedHtml}${statusSlotHtml}</div>
         ${pollHtml}${roleMenuHtml}${destructHtml}
         ${reactionsHtml}
         ${tagsHtml}
@@ -1388,6 +1403,8 @@ _createMessageEl(msg, prevMsg) {
     if (msg.burning_started_at) el.dataset.burnStartedAt = msg.burning_started_at;
   }
   if (msg.poll && msg.poll.anonymous) el.dataset.pollAnonymous = '1';
+  // Habitat fork: the reply belongs to the full row that displays its banner.
+  const replyHtml = msg.replyContext ? this._renderReplyBanner(msg.replyContext, msg.user_id, el) : '';
   el.innerHTML = `
     <div class="message-row">
       ${this._avatarWithBorder(avatarHtml, msg)}
@@ -1409,7 +1426,7 @@ _createMessageEl(msg, prevMsg) {
           ${statusSlotHtml}
           <span class="message-header-spacer"></span>
         </div>
-        <div class="message-content">${this._formatContent(this._roleMenuText(msg.id, msg.content), { e2e: !!msg._e2e })}${editedHtml}</div>
+        <div class="message-content">${this._formatRowContent(el, this._roleMenuText(msg.id, msg.content), !!msg._e2e)}${editedHtml}</div>
         ${pollHtml}${roleMenuHtml}${destructHtml}
         ${reactionsHtml}
         ${tagsHtml}

@@ -80,6 +80,75 @@ test('late members repair mentions in live history and preserve intervening arri
   assert.equal(rows[0].firstChild, only, 'a page without mentions is never replayed');
 });
 
+test('the feed tracks visible personal mentions on build, edit, purge and late role lookup', async () => {
+  const doc = makeDocument();
+  doc.documentElement = doc.createElement('html');
+  const createElement = doc.createElement;
+  doc.createElement = tag => Object.assign(createElement(tag), {
+    localName: tag, matches(selectors) { return selectors.split(', ').some(selector => this._matches(selector)); },
+  });
+  const app = client(['messages', 'message-content', 'utilities', 'context', 'appearance', 'socket-events', 'message-nsfw'], doc,
+    { HavenE2E: { isEncrypted: () => false } });
+  const events = new Map();
+  const role = { id: 4, name: 'Hosts' };
+  const rows = [];
+  Object.assign(app, { currentChannel: 'room', serverSettings: {}, _mentionableRoles: [role],
+    socket: { on: (name, fn) => events.set(name, fn), emit: (_, __, reply) => reply({ roles: [role] }) },
+    _escapeHtml: s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
+    _groupsWithPrevious: () => true, _highlightGroups: () => true, _stampGroupSource() {},
+    _silentTagHtml: () => '', _hasPerm: () => false, _canModerate: () => false,
+    _roleMenuText: (_, text) => text, _avatarWithBorder: html => html, _birthdayMarkHtml: () => '',
+    _lazySrcAttr: src => src,
+    _fmtTime: () => '', _fmtDateTime: () => '', _formatTime: () => '', _timeAttr: () => '',
+    _getUserColor: () => '', _getNickname: (_, n) => n, _isDmContainer: () => false,
+    _fetchLinkPreviews() {}, _setupVideos() {}, _decryptE2EImages() {}, _decryptE2EFiles() {},
+  });
+  app.user.roles = [role];
+  function build(content, prev = null, extra = {}) {
+    const row = app._createMessageEl({ id: rows.length + 10, user_id: 2, username: 'Ada', content, ...extra }, prev);
+    const body = doc.createElement('div');
+    body.className = 'message-content';
+    body.prepend = () => {};
+    row.appendChild(body);
+    rows.push(row);
+    return row;
+  }
+  for (const prev of [null, {}]) {
+    for (const content of ['@me', '@Hosts', '@here', '@everyone', '> quoted @me\nhello @Hosts', '@me\n/uploads/p.png']) {
+      assert.equal(build(content, prev).dataset.mentionsMe, 'body', content);
+    }
+    for (const content of ['plain mention-self', '@unknown', '> @everyone\n> @me', '`@me`', '```@here```']) {
+      assert.equal(build(content, prev).dataset.mentionsMe, undefined, content);
+    }
+  }
+  const reply = { replyContext: { id: 7, user_id: 1, username: 'me', content: 'earlier' } };
+  const replyRow = build('plain', null, reply);
+  assert.equal(replyRow.dataset.mentionsMe, 'reply');
+  assert.equal(build('plain', null, { ...reply, user_id: 1 }).dataset.mentionsMe, undefined);
+
+  app._listenMessageChanges();
+  const edited = build('plain');
+  doc.querySelectorAll = () => [replyRow, edited];
+  const edit = content => events.get('message-edited')({ channelCode: 'room', messageId: 10, content });
+  await edit('@everyone');
+  assert.equal(edited.dataset.mentionsMe, 'body');
+  await edit('> @everyone');
+  assert.equal(edited.dataset.mentionsMe, undefined);
+  assert.equal(replyRow.dataset.mentionsMe, 'reply');
+  await edit('@me');
+  events.get('user-messages-purged')({ channelCode: 'room', userId: 2, placeholder: 'removed' });
+  assert.equal(edited.dataset.mentionsMe, undefined);
+  assert.equal(replyRow.dataset.mentionsMe, 'reply');
+  app._mentionableRoles = [];
+  await edit('@Hosts');
+  assert.equal(edited.dataset.mentionsMe, undefined);
+  app._refreshMentionableRoles();
+  assert.equal(edited.dataset.mentionsMe, 'body');
+  app.user.roles = [];
+  app._refreshMentionableRoles();
+  assert.equal(edited.dataset.mentionsMe, undefined);
+});
+
 test('a viewed Habitat room receives its roster with the native voice panel hidden', () => {
   const doc = makeDocument();
   doc.documentElement = doc.createElement('html');

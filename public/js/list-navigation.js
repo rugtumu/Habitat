@@ -185,5 +185,27 @@
       event.stopPropagation();
     });
   }
+  // Habitat fork: keep each role heading outside its list. A range groups the
+  // existing rows together so their profile and moderation buttons keep their handlers.
+  const members = document.getElementById('online-users');
+  const groups = new MutationObserver(() => {
+    const headings = Array.from(members.getElementsByClassName('user-group-label'));
+    groups.disconnect();
+    for (let i = 0; i < headings.length; i++) {
+      const heading = headings[i];
+      if (heading.parentElement !== members || heading.nextElementSibling?.getAttribute('role') !== 'listitem') continue;
+      const rows = document.createRange();
+      rows.setStartAfter(heading);
+      rows.setEndAfter(headings[i + 1]?.previousElementSibling || members.lastElementChild);
+      heading.id = 'habitat-member-group-' + i;
+      const list = document.createElement('div');
+      list.className = 'user-list';
+      list.setAttribute('role', 'list');
+      list.setAttribute('aria-labelledby', heading.id);
+      rows.surroundContents(list);
+    }
+    groups.observe(members, { childList: true });
+  });
+  groups.observe(members, { childList: true });
   for (const id of ['channel-list', 'dm-list', 'online-users', 'messages']) bind(document.getElementById(id));
 })();

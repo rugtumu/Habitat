@@ -15,7 +15,7 @@ test('Grafit shares the focus, disabled, pending and invalid states across surfa
   assert.match(theme, /html\[data-haven-theme-api="1"\] :focus-visible[^{]*\{\s*outline: \.125rem solid var\(--accent\) !important;\s*outline-offset: \.125rem/);
   const inset = theme.match(/html\[data-haven-theme-api="1"\] :is\((#quick-switcher-input,[^{]+)\):focus-visible \{([^}]+)\}/);
   assert.ok(inset, 'clipped fields have a focused inset rule');
-  for (const selector of ['#thread-input', '#search-input', '#settings-search', '#gif-search-input', '.emoji-search-input',
+  for (const selector of ['#thread-input', '#search-input', '#user-search', '#settings-search', '#gif-search-input', '.emoji-search-input',
     '.reaction-full-search-input', '#theme-search', '.modal', '[role="dialog"]', 'textarea']) assert.ok(inset[1].includes(selector), selector);
   assert.doesNotMatch(inset[1], /select|#sfp-date-input|type="(?:date|number|checkbox|radio)"/);
   const controls = theme.match(/html\[data-haven-theme-api="1"\] :is\(#sfp-date-input, ([^{]+)\{([^}]+)\}/);
@@ -64,8 +64,9 @@ test('a refused profile name describes its field until edited and preserves its 
 function navigation() {
   const doc = makeDocument();
   const observers = new Map();
+  const create = doc.createElement;
   function element(tag) {
-    const el = doc.createElement(tag);
+    const el = create(tag);
     const simple = el._matches.bind(el);
     el._matches = selector => {
       if (selector.includes(' ')) return false;
@@ -73,6 +74,7 @@ function navigation() {
       return parts.every(part => simple(part));
     };
     el.matches = selector => el._matches(selector);
+    el.getElementsByClassName = name => el.querySelectorAll('.' + name);
     el.closest = selector => {
       for (let p = el; p; p = p.parentElement) if (p._matches(selector)) return p;
       return null;
@@ -93,6 +95,7 @@ function navigation() {
     el.dispatchEvent = event => el.dispatch(event.type, event);
     return el;
   }
+  doc.createElement = element;
   for (const id of ['channel-list', 'dm-list', 'online-users', 'messages']) {
     const list = element('div');
     list.id = id;
@@ -101,7 +104,7 @@ function navigation() {
   }
   const NodeFilter = { SHOW_ELEMENT: 1, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 };
   doc.createTreeWalker = (root, _, filter) => {
-    const visible = () => root.children.filter(el => filter.acceptNode(el) === NodeFilter.FILTER_ACCEPT);
+    const visible = () => root.querySelectorAll('*').filter(el => filter.acceptNode(el) === NodeFilter.FILTER_ACCEPT);
     return {
       firstChild() { return visible()[0]; },
       lastChild() { return visible().at(-1); },
@@ -121,6 +124,69 @@ function navigation() {
     CSS: { escape: String }, window: { getSelection: () => ({ isCollapsed: true }) }, MouseEvent });
   return { doc, element, observers };
 }
+
+test('member headings introduce named lists while the keyboard moves between groups', () => {
+  assert.match(read('public/app.html'), /id="online-users" role="group" tabindex="0"/);
+  const { doc, element, observers } = navigation();
+  const members = doc.getElementById('online-users');
+  const groupRows = observers.get(members);
+  let ranges = 0;
+  doc.createRange = () => {
+    let start, end;
+    return {
+      setStartAfter(heading) { start = members.children.indexOf(heading) + 1; },
+      setEndAfter(last) { end = members.children.indexOf(last) + 1; },
+      surroundContents(list) {
+        const children = members.children;
+        list.append(...children.slice(start, end));
+        members.replaceChildren(...children.slice(0, start), list, ...children.slice(end));
+        ranges++;
+      },
+    };
+  };
+  const heading = name => {
+    const h = element('h6');
+    h.className = 'user-group-label';
+    h.textContent = name;
+    return h;
+  };
+  const row = id => {
+    const el = element('div');
+    el.setAttribute('role', 'listitem');
+    el.setAttribute('data-user-id', id);
+    return el;
+  };
+  const admins = heading('Admins — 2'), online = heading('Online — 1');
+  const a = row('1'), b = row('2'), c = row('3');
+  members.append(admins, a, b, online, c);
+  groupRows();
+  groupRows();
+  assert.equal(ranges, 2);
+  const lists = members.querySelectorAll('[role="list"]');
+  assert.deepEqual(members.children, [admins, lists[0], online, lists[1]]);
+  assert.deepEqual(lists.map(list => doc.getElementById(list.getAttribute('aria-labelledby')).textContent), ['Admins — 2', 'Online — 1']);
+  assert.deepEqual(lists[0].children, [a, b]);
+  assert.deepEqual(lists[1].children, [c]);
+  members.dispatch('focusin');
+  assert.equal(doc.activeElement, a);
+  members.dispatch('keydown', { key: 'ArrowDown', target: a });
+  members.dispatch('keydown', { key: 'ArrowDown', target: b });
+  assert.equal(doc.activeElement, c);
+
+  const restoreFocus = observers.get(members);
+  const fresh = row('3'), offline = heading('Offline — 1');
+  members.replaceChildren(offline, fresh);
+  doc.activeElement = doc.body;
+  groupRows();
+  restoreFocus();
+  assert.equal(fresh.parentElement.getAttribute('aria-labelledby'), offline.id);
+  assert.equal(doc.activeElement, fresh);
+  const status = element('p');
+  status.setAttribute('role', 'status');
+  members.replaceChildren(status);
+  groupRows();
+  assert.deepEqual(members.children, [status]);
+});
 
 for (const [listId, attr] of [['channel-list', 'data-code'], ['dm-list', 'data-code'],
   ['online-users', 'data-user-id'], ['messages', 'data-msg-id']]) {

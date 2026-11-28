@@ -44,6 +44,7 @@
   --hb-elev-popover: 0 0 0 .0625rem var(--hb-shadow-line), 0 .5rem 1.5rem var(--hb-shadow-ink);
   --hb-elev-dialog: 0 0 0 .0625rem var(--hb-shadow-line), 0 1.5rem 4rem var(--hb-shadow-ink);
   --hb-ring-hairline: inset 0 0 0 .0625rem color-mix(in srgb, var(--text-primary) 10%, transparent);
+  --hb-ring-speaking: inset 0 0 0 .125rem var(--success), inset 0 0 0 .1875rem var(--bg-primary);
 
   --accent:        #146a55;
   --accent-hover:  #0f5645;

@@ -237,9 +237,8 @@ _listenFeatureEvents() {
       this.channelMembers = data.members;
       if (firstList && data.members?.length) {
         this._syncBirthdayMarks?.();
-        for (const row of document.querySelectorAll('#messages > [data-raw-content*="@"]')) {
-          this._refreshMessageMentions(row);
-        }
+        // Habitat fork: role and member lookups repair the same live message bodies.
+        this._refreshFeedMentions();
       }
     }
   });
@@ -517,7 +516,8 @@ _listenMessageChanges() {
       msgEls.forEach((msgEl) => {
         const contentEl = msgEl.querySelector('.message-content, .thread-msg-content');
         if (!contentEl) return;
-        contentEl.innerHTML = this._formatContent(this._roleMenuText(data.messageId, displayContent), { e2e: wasE2E });
+        // Habitat fork: edits can add or remove the row's mention band.
+        contentEl.innerHTML = this._formatRowContent(msgEl, this._roleMenuText(data.messageId, displayContent), wasE2E);
         msgEl.dataset.rawContent = displayContent;
         // Habitat fork: edits and purges replace the spoken excerpt along with the rendered text.
         this._labelMessageRow(msgEl);
@@ -543,8 +543,12 @@ _listenMessageChanges() {
       userMsgs.forEach(msgEl => {
         const contentEl = msgEl.querySelector('.message-content, .thread-msg-content');
         if (contentEl) {
-          try { contentEl.innerHTML = this._formatContent(placeholder); }
-          catch { contentEl.textContent = placeholder; }
+          // Habitat fork: keep a reply band when the original body is purged.
+          try { contentEl.innerHTML = this._formatRowContent(msgEl, placeholder); }
+          catch {
+            contentEl.textContent = placeholder;
+            if (msgEl.dataset.mentionsMe === 'body') delete msgEl.dataset.mentionsMe;
+          }
         }
         msgEl.dataset.rawContent = placeholder;
         this._labelMessageRow(msgEl);

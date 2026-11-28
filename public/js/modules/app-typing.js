@@ -80,7 +80,11 @@ _typingText(names) {
 _typingRender() {
   clearTimeout(this._typingTimer);
   const main = document.getElementById('typing-indicator');
-  if (main) main.textContent = this._typingText(this._typingNames(this.currentChannel));
+  // Habitat fork: repeated typing signals extend the deadline without repeating the announcement.
+  if (main) {
+    const text = this._typingText(this._typingNames(this.currentChannel));
+    if (main.textContent !== text) main.textContent = text;
+  }
   const pip = document.getElementById('dm-pip-typing');
   if (pip) pip.textContent = this._typingText(this._typingNames(this._activeDMPip));
   let next = Infinity;

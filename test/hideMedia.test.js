@@ -169,6 +169,7 @@ test('the same tooltip waits for hover, opens immediately from keyboard focus an
     el.isConnected = true;
     el.matches = selector => el._matches(selector);
     el.closest = selector => el.matches(selector) ? el : null;
+    el.contains = node => node === el || el.children.some(child => child.contains(node));
     el.toggleAttribute = (attr, on) => on ? el.setAttribute(attr, '') : el.removeAttribute(attr);
     el.style.setProperty = (key, value) => { el.style[key] = value; };
     return el;
@@ -187,6 +188,19 @@ test('the same tooltip waits for hover, opens immediately from keyboard focus an
   assert.equal(tip.hidden, false);
   assert.equal(tip.dataset.side, 'below');
   assert.equal(target.getAttribute('aria-describedby'), 'shortcut haven-tooltip');
+  const gap = doc.createElement('div');
+  fire('pointerover', { pointerType: 'mouse', target: gap });
+  ctx.mock.timers.tick(125);
+  fire('pointerover', { pointerType: 'mouse', target: tip });
+  ctx.mock.timers.tick(1000);
+  assert.equal(tip.hidden, false);
+  assert.equal(target.getAttribute('title'), null);
+  fire('pointerover', { pointerType: 'mouse', target: gap });
+  ctx.mock.timers.tick(300);
+  assert.equal(tip.hidden, true);
+  assert.equal(target.title, 'Microphone');
+  fire('pointerover', { pointerType: 'mouse' });
+  ctx.mock.timers.tick(300);
   fire('pointerout', { relatedTarget: null });
   assert.equal(target.title, 'Microphone');
   assert.equal(target.getAttribute('aria-describedby'), 'shortcut');
@@ -199,6 +213,10 @@ test('the same tooltip waits for hover, opens immediately from keyboard focus an
   fire('focusin');
   assert.equal(tip.hidden, false);
   assert.equal(doc.body.querySelectorAll('.haven-tooltip').length, 1);
+  fire('pointerover', { pointerType: 'mouse', target: gap });
+  fire('focusin');
+  ctx.mock.timers.tick(450);
+  assert.equal(tip.hidden, false);
   fire('focusout');
   assert.equal(tip.hidden, true);
   assert.equal(target.title, 'Microphone');

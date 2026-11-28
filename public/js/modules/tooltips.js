@@ -44,6 +44,8 @@ export function startTooltips(doc = document) {
   let anchor = null;     // the element whose title is set aside
   let text = '';
   let timer = 0;
+  // Habitat fork: allow a pointer to cross the gap between a control and its visible hint.
+  let leaveTimer = 0;
   let poll = 0;
   let watch = null;
   let hiddenAt = 0;
@@ -113,6 +115,8 @@ export function startTooltips(doc = document) {
   };
 
   const release = () => {
+    clearTimeout(leaveTimer);
+    leaveTimer = 0;
     clearTimeout(timer);
     timer = 0;
     clearInterval(poll);
@@ -161,10 +165,24 @@ export function startTooltips(doc = document) {
     if (e.pointerType !== 'mouse' || !(e.target instanceof win.Element)) return;
     pointer.x = e.clientX;
     pointer.y = e.clientY;
+    // Habitat fork: the hint owns its original title until the pointer leaves both surfaces.
+    if (isOpen() && tip.contains(e.target)) {
+      clearTimeout(leaveTimer);
+      leaveTimer = 0;
+      return;
+    }
     const next = e.target.closest('[title]');
     // Still inside the same element: its title is set aside, so closest()
     // finds an ancestor's instead, which does not count.
-    if (anchor && anchor.contains(e.target) && !(next && anchor.contains(next) && next !== anchor)) return;
+    if (anchor && anchor.contains(e.target) && !(next && anchor.contains(next) && next !== anchor)) {
+      clearTimeout(leaveTimer);
+      leaveTimer = 0;
+      return;
+    }
+    if (!next && isOpen()) {
+      if (!leaveTimer) leaveTimer = setTimeout(release, 300);
+      return;
+    }
     release();
     if (!next || next.tagName === 'IFRAME' || !next.getAttribute('title').trim()) return;
     take(next);
@@ -190,7 +208,14 @@ export function startTooltips(doc = document) {
   doc.addEventListener('focusin', e => {
     if (!keyboard || !(e.target instanceof win.Element)) return;
     const next = e.target;
-    if (next === anchor) { clearTimeout(timer); show(); return; }
+    if (next === anchor) {
+      // Habitat fork: keyboard focus can reclaim the hint while the pointer is crossing its gap.
+      clearTimeout(leaveTimer);
+      leaveTimer = 0;
+      clearTimeout(timer);
+      show();
+      return;
+    }
     release();
     if (next.tagName !== 'IFRAME' && next.getAttribute('title')?.trim()) take(next, true);
   }, true);

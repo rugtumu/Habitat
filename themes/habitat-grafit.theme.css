@@ -104,7 +104,7 @@
   --hb-ink-night:  #152d2d;
   --hb-ease:       cubic-bezier(.2, .8, .2, 1);
   --hb-disabled-opacity: .65;
-  --hb-field-focus: color-mix(in srgb, var(--text-primary) 32%, transparent);
+  --hb-field-focus: var(--accent);
   --hb-invalid-ring: var(--danger);
   --hb-fast:       .12s;
   --hb-base:       .18s;
@@ -439,7 +439,7 @@ html[data-haven-theme-api="1"] ::selection {
 }
 [data-haven-page="app"] .channel-badge[data-mentions] { font-size: 0; }
 [data-haven-page="app"] .channel-badge[data-mentions]::after {
-  content: attr(data-mentions);
+  content: attr(data-mentions) / "";
   font-size: var(--hb-text-xs);
 }
 [data-haven-page="app"] .announcement-badge[data-mentions] {
@@ -1923,13 +1923,13 @@ html:root[data-text-size]:not([data-text-size="100"]) [data-haven-page="app"] :i
   content: ''; order: -2; margin-block-start: auto;
 }
 #messages[data-habitat-history-title]:not([data-habitat-history-title=""], .forum-view, .forum-gallery, .forum-feed):has(> [data-msg-id])::before {
-  content: attr(data-habitat-history-title);
+  content: attr(data-habitat-history-title) / "";
   flex: none; margin-inline: var(--hb-feed-inset); padding: calc(4.25rem + .5rem) 0 0;
   background: var(--hb-start-mark); color: var(--text-primary);
   font: 700 var(--hb-text-2xl)/1.25 var(--font-heading); overflow-wrap: anywhere;
 }
 #messages[data-habitat-history-hint]:not([data-habitat-history-hint=""], .forum-view, .forum-gallery, .forum-feed):has(> [data-msg-id])::after {
-  content: attr(data-habitat-history-hint); order: -1;
+  content: attr(data-habitat-history-hint) / ""; order: -1;
   flex: none; margin: 0 var(--hb-feed-inset) 1rem; overflow-wrap: anywhere;
   color: var(--text-secondary); font: 400 var(--hb-text-md)/1.25 var(--font-main);
 }
@@ -3267,18 +3267,17 @@ html[data-density="compact"] :is(#message-area, .density-sample) {
 #messages > :is(.message, .message-compact, .welcome-message, .system-message):has(> .habitat-day-divider) {
   --hb-day-height: calc(.5rem + .75rem * 1.25 + .25rem);
 }
-#messages > .message-compact:where(:not(.msg-selected, .highlight-flash)):has(> .habitat-day-divider):hover {
+#messages > .message-compact:where(:not(.msg-selected, .highlight-flash):has(> .habitat-day-divider)):hover {
   background: linear-gradient(color-mix(in srgb, var(--bg-hover) 55%, transparent) 0 0)
     bottom / 100% calc(100% - var(--hb-day-height)) no-repeat;
 }
-#messages > :is(.message, .message-compact):where(:not(.msg-selected, .highlight-flash)):has(
-    .message-content :is(.mention-self, .mention-everyone):not(blockquote *), .reply-banner.reply-to-self) {
+#messages > :is(.message, .message-compact)[data-mentions-me]:where(:not(.msg-selected, .highlight-flash, .editing[data-mentions-me="body"])) {
   --hb-row-hover: transparent;
   background: linear-gradient(var(--warning) 0 0) left bottom / .125rem calc(100% - var(--hb-day-height, 0rem)) no-repeat,
     linear-gradient(color-mix(in srgb, var(--warning) var(--hb-mention-wash, 8%), transparent) 0 0)
     bottom / 100% calc(100% - var(--hb-day-height, 0rem)) no-repeat;
 }
-#messages > :is(.message, .message-compact):hover { --hb-mention-wash: 12%; }
+#messages > [data-mentions-me]:hover { --hb-mention-wash: 12%; }
 [data-haven-page="app"] .highlight-flash,
 #messages > :is(.message, .message-compact).highlight-flash {
   --hb-row-hover: transparent; animation: none; background: color-mix(in srgb, var(--accent) 12%, transparent);
@@ -3496,7 +3495,6 @@ html:not([data-compact-composer]) #message-input-area:has(> #emoji-btn) > .input
   min-height: var(--hb-search-height); padding-inline: calc(.75rem + 1.25rem + .5rem) 2rem; font-size: var(--hb-text-sm);
   border-color: var(--border-light);
 }
-#user-search:focus-visible { border-color: var(--accent); }
 #user-search-wrap::before {
   content: ''; position: absolute; pointer-events: none;
   inset-inline-start: calc(.5rem + .75rem); top: calc((var(--hb-search-height) - 1.25rem) / 2);
@@ -3593,7 +3591,7 @@ html[data-habitat-layout] [data-habitat-header] > [data-habitat-menu-button] {
   box-sizing: border-box; border: .0625rem solid var(--hb-rail-mark-edge, transparent);
   border-radius: 0; border-start-end-radius: var(--hb-radius-pill); border-end-end-radius: var(--hb-radius-pill);
 }
-[data-haven-page="app"] #channel-list .channel-item[data-muted] { opacity: var(--hb-disabled-opacity); }
+[data-haven-page="app"] #channel-list .channel-item[data-muted] { opacity: 1; }
 [data-haven-page="app"] #channel-list .channel-item[data-muted] .channel-name { opacity: 1; }
 [data-haven-page="app"] #channel-list .channel-forum-dot,
 [data-haven-page="app"] #channel-list .channel-item[data-muted] > .channel-badge-nested-dot { display: none; }
@@ -4522,7 +4520,7 @@ html[data-haven-theme-api="1"] :focus-visible,
 }
 
 /* These fields sit against clipped surfaces and stay focused while the member types. */
-html[data-haven-theme-api="1"] :is(#quick-switcher-input, #thread-input, #search-input, #settings-search,
+html[data-haven-theme-api="1"] :is(#quick-switcher-input, #thread-input, #search-input, #user-search, #settings-search,
     #theme-search, #threads-list-search, #gif-search-input, .emoji-search-input, .reaction-full-search-input,
     #sfp-filter-input, #tag-popup-input,
     :where(.modal, [role="dialog"], dialog) :is(input:not([type]), input:is([type="text"], [type="search"],

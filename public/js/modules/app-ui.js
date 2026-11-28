@@ -77,6 +77,23 @@ function bindSidebarResize(handleId, storageKey, defaultSide) {
   });
 }
 
+// Habitat fork: the row that opened a menu or profile may have been replaced while it was open.
+function focusRowOpener(opener) {
+  if (opener && !opener.isConnected) {
+    const row = opener.closest?.('[role="listitem"], li[data-msg-id]');
+    const d = row?.dataset;
+    if (d?.msgId) opener = document.querySelector('#messages > [data-msg-id="' + CSS.escape(d.msgId) + '"]');
+    else if (d?.userId) opener = document.querySelector('#online-users [data-user-id="' + CSS.escape(d.userId) + '"]');
+    else if (d?.code) opener = document.querySelector('.channel-item[data-code="' + CSS.escape(d.code) + '"]');
+  }
+  if (!opener?.isConnected) return;
+  if (opener.tabIndex < 0 && !opener.hasAttribute('tabindex')) {
+    opener.tabIndex = -1;
+    opener.addEventListener('blur', () => opener.removeAttribute('tabindex'), { once: true });
+  }
+  opener.focus({ preventScroll: true });
+}
+
 export default {
 
 _setupUI() {
@@ -240,6 +257,22 @@ _focusSurfaceOpener(opener) {
   }
 },
 
+// Habitat fork: resizing can replace a menu or close the drawer while its gallery or settings stay open.
+_surfaceTrigger(button, menuId = button?.closest?.('[data-habitat-menu]')?.id) {
+  const trigger = (menuId && document.querySelector('[aria-controls="' + CSS.escape(menuId) + '"]')) || button;
+  if (trigger?.closest?.('[data-haven-region="navigation-sidebar"]') && !document.getElementById('app-body')?.classList.contains('mobile-sidebar-open')) {
+    const drawer = document.getElementById('mobile-menu-btn');
+    if (drawer?.getClientRects().length) return drawer;
+  }
+  return trigger;
+},
+
+// Habitat fork: the gallery's close button and Escape return to the same visible opener.
+_closeThemePopup(popup) {
+  popup.style.display = 'none';
+  this._focusSurfaceOpener(this._surfaceTrigger(popup._opener || document.getElementById('theme-popup-toggle')));
+},
+
 // Habitat fork: decide once in capture, while the surfaces are still visible.
 // The thread and jump shortcuts share this guard, including for Back's synthetic Escape.
 _bindEscapeShortcuts() {
@@ -265,23 +298,10 @@ _bindEscapeShortcuts() {
       trigger.focus();
       return;
     }
-    let opener = el._anchorEl;
+    const opener = el._anchorEl;
     if (menus[el.id]) menus[el.id]();
     else closeEvent(el);
-    // Habitat fork: a presence or history redraw can replace the row while focus is in its menu.
-    if (opener && !opener.isConnected) {
-      const row = opener.closest?.('[role="listitem"], li[data-msg-id]');
-      const d = row?.dataset;
-      if (d?.msgId) opener = document.querySelector('#messages > [data-msg-id="' + CSS.escape(d.msgId) + '"]');
-      else if (d?.userId) opener = document.querySelector('#online-users [data-user-id="' + CSS.escape(d.userId) + '"]');
-      else if (d?.code) opener = document.querySelector('.channel-item[data-code="' + CSS.escape(d.code) + '"]');
-    }
-    if (!opener?.isConnected) return;
-    if (opener.tabIndex < 0 && !opener.hasAttribute('tabindex')) {
-      opener.tabIndex = -1;
-      opener.addEventListener('blur', () => opener.removeAttribute('tabindex'), { once: true });
-    }
-    opener.focus({ preventScroll: true });
+    focusRowOpener(opener);
   };
   const leading = [
     ['#emoji-dropdown, #slash-dropdown, #mention-dropdown, #channel-dropdown, #persona-dropdown, #ferry-dropdown',
@@ -291,7 +311,12 @@ _bindEscapeShortcuts() {
     ['#video-lightbox', closeEvent],
     ['#image-lightbox', () => this._closeLightbox()],
     ['#user-context-menu', closeMenu],
-    ['.profile-popup', () => this._closeProfilePopup()],
+    ['.profile-popup', el => {
+      const returnFocus = el.contains(document.activeElement) || (!this._isHoverPopup && document.activeElement === document.body);
+      const opener = this._profilePopupAnchor;
+      this._closeProfilePopup();
+      if (returnFocus) focusRowOpener(opener);
+    }],
     // Habitat fork: the status picker takes focus when it opens, so Escape
     // closes it and returns to its button instead of the surface behind it.
     ['#status-picker', el => { el.style.display = 'none'; document.getElementById('user-status-btn')?.focus({ preventScroll: true }); }],
@@ -306,7 +331,7 @@ _bindEscapeShortcuts() {
     // Habitat fork: dismiss a hover-only toolbar without moving focus out of the member's draft.
     ['.msg-toolbar-more:hover > .msg-toolbar-overflow, .thread-msg-more:hover > .thread-msg-overflow', closeEvent],
     ['#mobile-server-menu.open', closeMenu],
-    ['#theme-popup', el => { el.style.display = 'none'; }],
+    ['#theme-popup', el => this._closeThemePopup(el)],
     ['#search-filter-popover', el => { el.style.display = 'none'; document.getElementById('search-input')?.focus(); }],
   ];
   // Habitat fork: an edit field handles Escape before either pins panel or the search behind it.
@@ -453,7 +478,11 @@ _bindAppChrome() {
     if (dd.style.display === 'block') keepInColumn(dd);
   });
   // Close dropdown on outside click
-  document.addEventListener('click', () => {
+  document.addEventListener('click', event => {
+    // Habitat fork: a profile's close button has already disappeared when its click reaches the page.
+    if (event.target.closest?.('.profile-popup-close') && document.activeElement === document.body) {
+      focusRowOpener(this._profilePopupAnchor);
+    }
     const dd = document.getElementById('e2e-dropdown');
     if (dd) dd.style.display = 'none';
   });
@@ -555,13 +584,15 @@ _bindAppChrome() {
   this._bindEscapeShortcuts();
 
   // Theme popup toggle
-  document.getElementById('theme-popup-toggle')?.addEventListener('click', () => {
+  document.getElementById('theme-popup-toggle')?.addEventListener('click', event => {
     const popup = document.getElementById('theme-popup');
+    // Habitat fork: remember the opener before the gallery moves focus into its search field.
+    if (popup.style.display === 'none') popup._opener = event.currentTarget;
     // Habitat fork: the gallery scrolls independently of the custom colour editor.
     popup.style.display = popup.style.display === 'none' ? 'flex' : 'none';
   });
   document.getElementById('theme-popup-close')?.addEventListener('click', () => {
-    document.getElementById('theme-popup').style.display = 'none';
+    this._closeThemePopup(document.getElementById('theme-popup'));
   });
 
   // Logout

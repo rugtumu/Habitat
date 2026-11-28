@@ -989,6 +989,8 @@ html[lang="fa"] :is(input:not([type]), input[type="text"], input[type="search"],
 }
 
 .user-list { display: flex; flex-direction: column; gap: 0.25rem; }
+/* Habitat fork: each role group follows the spacing chosen for the member list. */
+#online-users > .user-list { gap: inherit; }
 
 .muted-text { font-size: 0.75rem; color: var(--text-muted); font-style: italic; }
 

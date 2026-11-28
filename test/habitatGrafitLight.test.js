@@ -101,6 +101,53 @@ test('offline status text remains readable on both member-row surfaces in each p
   }
 });
 
+const darkPalette = Object.fromEntries(declarations(roots(base)[0]));
+const palettes = [darkPalette, { ...darkPalette, ...tokens }];
+
+test('the one-pixel field and composer focus line clears 3:1 in both palettes', () => {
+  assert.match(base, /#message-input-area \{ background: var\(--bg-input\); \}/);
+  for (const palette of palettes) {
+    assert.equal(palette['--hb-field-focus'], 'var(--accent)');
+    for (const surface of ['--bg-input', '--bg-primary', '--bg-card']) {
+      check(palette['--accent'], palette[surface], 3, 'field focus on ' + surface);
+    }
+  }
+});
+
+test('muting a channel preserves text contrast at rest, on hover and when selected', () => {
+  for (const selector of ['', ' .channel-name']) {
+    assert.ok(base.includes('#channel-list .channel-item[data-muted]' + selector + ' { opacity: 1; }'));
+  }
+  for (const palette of palettes) {
+    for (const [ink, surface] of [['--text-muted', '--bg-secondary'], ['--text-secondary', '--bg-hover'], ['--text-primary', '--bg-active']]) {
+      check(palette[ink], palette[surface], 4.5, 'muted channel on ' + surface);
+    }
+  }
+});
+
+test('the speaking ring clears 3:1 on default, coloured and photo tiles', () => {
+  const faces = [...base.matchAll(/--hb-face-bg: (#[\da-f]+);/g)].map(match => match[1]);
+  assert.ok(faces.length > 0);
+  const tint = fraction(base, /\.voice-user-item:not\(\[data-habitat-on-camera\]\) \{([^}]+)/);
+  for (const palette of palettes) {
+    const ring = palette['--hb-ring-speaking'].match(/^inset 0 0 0 \.125rem var\((--[\w-]+)\)/);
+    assert.ok(ring);
+    const ink = palette[ring[1]];
+    const backdrop = palette['--bg-secondary'];
+    check(ink, backdrop, 3, 'photo tile');
+    for (const face of [palette['--accent'], ...faces]) {
+      check(ink, mix(face, tint, backdrop), 3, 'tile with face ' + face);
+    }
+  }
+  assert.match(color('hb-ring-speaking'), /, inset 0 0 0 \.1875rem var\(--bg-primary\)$/);
+  pair('success', 'bg-primary', 3);
+});
+
+test('the light rail pill edge remains visible at rest, on hover and when selected', () => {
+  assert.equal(color('hb-rail-mark-edge'), 'var(--text-muted)');
+  for (const surface of ['hb-rail', 'hb-rail-hover', 'hb-rail-active']) pair('text-muted', surface, 3);
+});
+
 test('mentions, reactions, hover, selection and search hits keep their contrast after mixing', () => {
   const primary = color('bg-primary');
   const accent = color('accent');

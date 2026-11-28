@@ -6,12 +6,16 @@ const test = require('node:test');
 const vm = require('node:vm');
 const { makeDocument } = require('./fakeDom');
 
-function setup() {
+function setup(currentChannel = 'room') {
   const document = makeDocument();
   const list = document.createElement('div');
   list.id = 'channel-list';
   document.body.appendChild(list);
-  document.querySelector = selector => list.children.find(row => selector === `.channel-item[data-code="${row.dataset.code}"]`);
+  const dms = document.createElement('div');
+  dms.id = 'dm-list';
+  document.body.appendChild(dms);
+  document.querySelector = selector => [...list.children, ...dms.children].find(row => selector === `.channel-item[data-code="${row.dataset.code}"]`);
+  document.querySelectorAll = selector => document.body.querySelectorAll(selector);
   const data = new Map([['haven_mentions_seen_upto', '20']]);
   const localStorage = {
     getItem: key => data.get(key) ?? null,
@@ -25,13 +29,14 @@ function setup() {
       { document, localStorage, t: k => k, setTimeout() {}, clearTimeout() {} }));
   }
   Object.assign(app, {
-    user: { id: 1, username: 'alex' }, currentChannel: 'room', channels: [
+    user: { id: 1, username: 'alex' }, currentChannel, channels: [
       { code: 'room', name: 'General', id: 1 }, { code: 'dm', is_dm: 1, id: 2 },
     ], unreadCounts: { room: 12, dm: 3 }, _threadMentions: { room: [1] },
     _getHiddenChannels: () => [], _applyPersonalChannelOrder: a => a, _applyPersonalCategoryOrder: a => a,
     _escapeHtml: s => s, _hasPerm: () => false, _updateChannelVoiceIndicators() {}, _setupChannelDragDrop() {},
     _setupDmDragDrop() {}, _setupPersonalChannelOrder() {}, _decorateArrangeMode() {}, _updateNestedIndicators() {},
     _updateTabTitle() {}, _updateDesktopBadge() {}, _searchRun() {},
+    _orderDms: items => items, _splitPinnedDms: items => ({ pinned: [], rest: items }),
   });
   app._mentionsMerge([{ code: 'room', unreadMentionIds: [10, 21] }, { code: 'dm', is_dm: 1, unreadMentionIds: [22] }]);
   app._renderChannels();
@@ -39,8 +44,22 @@ function setup() {
   // The fixture DOM supports simple selectors. Honor each exclusion in the actual badge lookup.
   row.querySelector = selector => row.children.find(node => node.classList.contains('channel-badge') &&
     ![...selector.matchAll(/:not\(\.([\w-]+)\)/g)].some(([, name]) => node.classList.contains(name)));
-  return { app, row };
+  return { app, row, dm: dms.querySelector('.dm-item') };
 }
+
+test('the current page follows channel and DM rows through a redraw, a switch and Welcome', () => {
+  for (const code of ['room', 'dm']) {
+    const { app, row, dm } = setup(code);
+    const [current, other] = code === 'dm' ? [dm, row] : [row, dm];
+    assert.equal(current.getAttribute('aria-current'), 'page');
+    assert.equal(other.hasAttribute('aria-current'), false);
+    app._selectConversationRow(other.dataset.code);
+    assert.equal(current.hasAttribute('aria-current'), false);
+    assert.equal(other.getAttribute('aria-current'), 'page');
+    app._selectConversationRow(null);
+    assert.ok([row, dm].every(el => !el.hasAttribute('aria-current') && !el.classList.contains('active')));
+  }
+});
 
 test('the server rail marks unread rooms and the tab also counts private conversations', () => {
   const source = fs.readFileSync(path.join(__dirname, '../public/js/modules/app-channel-unread.js'), 'utf8');

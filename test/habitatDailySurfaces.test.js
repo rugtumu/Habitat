@@ -58,6 +58,35 @@ function load(doc, files, globals = {}) {
   return app;
 }
 
+test('the main typing line speaks once per change of typers', () => {
+  const doc = page();
+  const markup = read('public/app.html').match(/<div[^>]+id="typing-indicator"[^>]*><\/div>/)[0];
+  doc.body.innerHTML = markup;
+  const line = doc.getElementById('typing-indicator');
+  assert.equal(line.getAttribute('aria-live'), 'polite');
+  const writes = [];
+  let value = '';
+  Object.defineProperty(line, 'textContent', { get: () => value, set: text => { writes.push(text); value = text; } });
+  const app = load(doc, ['typing'], { t: (_, { name }) => name + ' is typing' });
+  Object.assign(app, { _typers: new Map(), currentChannel: 'room', _getNickname: (_, name) => name });
+  app._typingAdd('room', 4, 'Ayşe');
+  app._typingAdd('room', 4, 'Ayşe');
+  app._typingAdd('elsewhere', 7, 'Ali');
+  app._typers.delete('room');
+  app._typingRender();
+  assert.deepEqual(writes, ['Ayşe is typing', '']);
+});
+
+test('the navigation, members and soundboard landmarks have localized names', () => {
+  const html = read('public/app.html');
+  assert.match(html, /<aside[^>]+role="navigation"[^>]+aria-labelledby="channel-list"[^>]+data-haven-region="navigation-sidebar"/);
+  assert.match(html, /id="channel-list"[^>]*data-i18n-aria-label="app.sidebar.channels"/);
+  assert.match(html, /id="dm-list"[^>]*data-i18n-aria-label="app.sidebar.direct_messages"/);
+  assert.match(html, /<aside[^>]+aria-labelledby="online-users"[^>]+data-haven-region="context-sidebar"/);
+  assert.match(html, /id="online-users"[^>]*data-i18n-aria-label="settings.nav.members"/);
+  assert.match(html, /<aside[^>]+data-i18n-aria-label="voice.panel.soundboard"[^>]+data-haven-region="soundboard"/);
+});
+
 test('channel creation omits Forum and keeps saved non-forum presets addressable', async () => {
   for (const file of ['public/app.html', 'public/theme-preview.html']) {
     assert.doesNotMatch(read(file), /id="new-channel-forum"|value="b:forum"|data-i18n="app.sidebar.forum_channel"/);
@@ -499,6 +528,97 @@ test('Escape steps through context, reaction, theme, search and thread before ju
   assert.ok(doc.getElementById('thread-panel'));
   key(); assert.equal(doc.getElementById('thread-panel'), null); assert.equal(app.jumped, undefined);
   key(); assert.equal(app.jumped, true);
+});
+
+// Crossing the desktop breakpoint replaces the layout's menu button while Haven keeps the dialog.
+function replaceServerMenuButton(doc) {
+  const old = doc.querySelector('[aria-controls="server-menu"]');
+  const next = doc.createElement('button');
+  next.setAttribute('aria-controls', 'server-menu');
+  old.parentNode.appendChild(next);
+  old.remove();
+  return next;
+}
+
+test('Themes restores the current server menu opener on Escape and Close', () => {
+  const doc = page();
+  doc.body.innerHTML = '<button aria-controls="server-menu">Server</button><div data-habitat-menu id="server-menu"><button id="theme-popup-toggle">Themes</button></div>'
+    + '<div id="theme-popup"><input id="theme-search"><button id="theme-popup-close">Close</button></div>'
+    + '<button id="sidebar-toggle-btn"></button><aside id="right-sidebar"></aside><button id="logout-btn"></button>';
+  const app = load(doc, ['ui'], { window: { addEventListener() {} }, localStorage: { getItem: () => null }, CSS: { escape: String } });
+  app._bindAppChrome();
+  const menu = doc.getElementById('server-menu');
+  const popup = doc.getElementById('theme-popup');
+  popup.style.display = 'none';
+  for (const close of [() => pressKey(doc, 'Escape'), () => doc.getElementById('theme-popup-close').click()]) {
+    menu.hidden = false;
+    const themes = doc.getElementById('theme-popup-toggle');
+    themes.focus();
+    themes.click();
+    menu.hidden = true;
+    assert.equal(popup.style.display, 'flex');
+    doc.getElementById('theme-search').focus();
+    const trigger = replaceServerMenuButton(doc);
+    close();
+    assert.equal(popup.style.display, 'none');
+    assert.equal(doc.activeElement, trigger);
+  }
+});
+
+test('Settings Escape returns to the account gear or the server menu that forwarded its click', () => {
+  const doc = page();
+  doc.body.innerHTML = '<button aria-controls="server-menu">Server</button><div id="server-menu" data-habitat-menu><button id="admin-settings">Server settings</button></div>'
+    + '<button id="open-settings-btn"></button><div class="modal-overlay" id="settings-modal"><button id="close-settings-btn"></button></div>'
+    + '<button id="change-password-btn"></button><button id="delete-account-btn"></button>';
+  const app = load(doc, ['ui', 'settings'], { window: {}, CSS: { escape: String } });
+  Object.assign(app, { _snapshotAdminSettings() {}, _syncSettingsNav() {} });
+  app._bindSettings();
+  app._bindEscapeShortcuts();
+  const modal = doc.getElementById('settings-modal'), menu = doc.getElementById('server-menu');
+  const gear = doc.getElementById('open-settings-btn'), forwarded = doc.getElementById('admin-settings');
+  forwarded.addEventListener('click', () => gear.click());
+  for (const opener of [gear, forwarded]) {
+    menu.hidden = opener === gear;
+    opener.focus();
+    opener.click();
+    menu.hidden = true;
+    assert.equal(modal.style.display, 'flex');
+    doc.getElementById('close-settings-btn').focus();
+    const trigger = replaceServerMenuButton(doc);
+    pressKey(doc, 'Escape');
+    assert.equal(modal.style.display, 'none');
+    assert.equal(doc.activeElement, opener === gear ? gear : trigger);
+  }
+  const sidebar = doc.createElement('aside');
+  sidebar.setAttribute('data-haven-region', 'navigation-sidebar');
+  doc.body.appendChild(sidebar);
+  sidebar.appendChild(gear);
+  const drawer = doc.createElement('button');
+  drawer.id = 'mobile-menu-btn';
+  doc.body.appendChild(drawer);
+  assert.equal(app._surfaceTrigger(gear), drawer, 'a closed phone drawer leaves the header menu button visible');
+});
+
+test('Escape on a member profile restores the row and leaves a draft focused for a hover preview', () => {
+  const doc = page();
+  doc.body.innerHTML = '<button class="user-item" data-user-id="7">Deniz</button><textarea></textarea>';
+  const app = load(doc, ['ui', 'users'], { clearInterval });
+  app._bindEscapeShortcuts();
+  const row = doc.querySelector('.user-item'), draft = doc.querySelector('textarea');
+  row.isConnected = true;
+  app._profilePopupAnchor = row;
+  for (const hover of [false, true]) {
+    app._isHoverPopup = hover;
+    const card = doc.createElement('div');
+    card.id = 'profile-popup';
+    card.className = 'profile-popup';
+    card.innerHTML = '<button class="profile-popup-close">Close</button>';
+    doc.body.appendChild(card);
+    (hover ? draft : card.querySelector('button')).focus();
+    pressKey(doc, 'Escape');
+    assert.equal(doc.getElementById('profile-popup'), null);
+    assert.equal(doc.activeElement, hover ? draft : row);
+  }
 });
 
 test('bulk read waits for success then clears and persists all mention indicators', () => {

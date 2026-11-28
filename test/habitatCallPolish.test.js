@@ -170,7 +170,7 @@ test('the unread bar dismisses only this channel and the reply band skips your o
   assert.match(plugin, /this\._on\(read, 'click', dismiss\);/);
   assert.match(plugin, /\|\| messages\.scrollHeight <= messages\.clientHeight \+ 1;/);
   assert.match(read('public/js/modules/app-message-content.js'), /replyCtx\.user_id === this\.user\.id && authorId !== this\.user\.id/);
-  assert.match(read('public/js/modules/app-messages.js'), /this\._renderReplyBanner\(msg\.replyContext, msg\.user_id\)/);
+  assert.match(read('public/js/modules/app-messages.js'), /this\._renderReplyBanner\(msg\.replyContext, msg\.user_id, el\)/);
 });
 
 test('the add-reaction button and the composer placeholder hold up outside Grafit and across languages', () => {
