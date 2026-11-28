@@ -135,7 +135,7 @@ test('the tooltip stays inside the window', async () => {
   const { placeTooltip } = await import(pathToFileURL(path.join(ROOT, 'public/js/modules/tooltips.js')).href);
   const view = { width: 1000, height: 700 };
   const size = { width: 320, height: 60 };
-  assert.deepEqual(placeTooltip({ x: 100, y: 100 }, size, view), { left: 100, top: 118 }, 'under the pointer');
+  assert.deepEqual(placeTooltip({ x: 100, y: 100 }, size, view), { left: 100, top: 118, side: 'below', pointer: true }, 'under the pointer');
   const right = placeTooltip({ x: 990, y: 100 }, size, view);
   assert.equal(right.left + size.width, view.width - 8, 'pulled in from the right edge');
   const low = placeTooltip({ x: 100, y: 690 }, size, view);

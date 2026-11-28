@@ -32,8 +32,9 @@ export function placeTooltip(pointer, size, view, bubble, anchor) {
   }
   const left = Math.max(EDGE, Math.min(pointer.x, view.width - size.width - EDGE));
   let top = pointer.y + BELOW;
-  if (top + size.height > view.height - EDGE) top = pointer.y - size.height - EDGE;
-  return { left, top: Math.max(EDGE, top) };
+  const above = top + size.height > view.height - EDGE;
+  if (above) top = pointer.y - size.height - EDGE;
+  return { left, top: Math.max(EDGE, top), side: above ? 'above' : 'below', pointer: true };
 }
 
 export function startTooltips(doc = document) {
@@ -87,10 +88,13 @@ export function startTooltips(doc = document) {
     const rect = anchor.getBoundingClientRect();
     const bubble = anchor.matches('.server-icon') && doc.documentElement.hasAttribute('data-habitat-layout')
       && anchor.closest('[data-haven-region="server-rail"]') && rect;
-    const at = placeTooltip(pointer, r, view, bubble, rect);
+    // Habitat fork: a small control takes its hint centred under it; on a wide
+    // row the hint stays by the pointer instead of half a screen away.
+    const keyboard = !(pointer.x || pointer.y);
+    const at = placeTooltip(pointer, r, view, bubble, keyboard || rect.width <= 320 ? rect : null);
     tip.toggleAttribute('data-rail-tooltip', !!at.rail);
     tip.dataset.side = at.rail ? 'right' : at.side;
-    const midpoint = at.rail ? (rect.top + rect.bottom) / 2 - at.top : (rect.left + rect.right) / 2 - at.left;
+    const midpoint = at.rail ? (rect.top + rect.bottom) / 2 - at.top : (at.pointer ? pointer.x : (rect.left + rect.right) / 2) - at.left;
     tip.style.setProperty('--hb-tip-arrow', Math.max(EDGE, Math.min(midpoint, (at.rail ? r.height : r.width) - EDGE)) + 'px');
     tip.style.left = `${at.left}px`;
     tip.style.top = `${at.top}px`;

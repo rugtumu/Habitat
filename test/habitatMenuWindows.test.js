@@ -220,3 +220,12 @@ test('Escape closes the status picker first and returns focus to its button', ()
   const status = read('public/js/modules/app-status.js');
   assert.match(status, /const hadFocus = picker\.contains\(document\.activeElement\);\s*picker\.style\.display = 'none';\s*if \(hadFocus\) document\.getElementById\('user-status-btn'\)/);
 });
+
+test('a hint stays by the pointer on a wide row, and other themes give the member side menu a card', () => {
+  const tips = read('public/js/modules/tooltips.js');
+  assert.match(tips, /placeTooltip\(pointer, r, view, bubble, keyboard \|\| rect\.width <= 320 \? rect : null\)/);
+  assert.match(tips, /\(at\.pointer \? pointer\.x : \(rect\.left \+ rect\.right\) \/ 2\) - at\.left/);
+  const core = read('public/css/style.css');
+  assert.match(core, /:where\(\.user-ctx-submenu\) \{[^}]*background: var\(--bg-secondary, Canvas\);/);
+  assert.match(core, /:where\(\.modal\) :where\(p, div\) \{ overflow-wrap: anywhere; \}/);
+});

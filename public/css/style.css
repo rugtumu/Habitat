@@ -45,6 +45,13 @@
 /* Habitat fork: member group labels are headings now; browser margins and
    size give way to each theme's own label rule. */
 :where(h6.user-group-label) { margin: 0; font-size: inherit; }
+/* Habitat fork: the member menu's side menu became a popover; it keeps a
+   card's face in every theme. A long link in a warning wraps inside its card. */
+:where(.user-ctx-submenu) {
+  padding: .25rem; border: 1px solid var(--border, rgba(128,128,128,.4)); border-radius: .5rem;
+  background: var(--bg-secondary, Canvas); color: var(--text-primary, CanvasText);
+}
+:where(.modal) :where(p, div) { overflow-wrap: anywhere; }
 /* Habitat fork: the add-reaction button beside a message's reactions takes
    the reaction pill's shape in every theme, not the browser's button face. */
 :where(button.reaction-add) {
