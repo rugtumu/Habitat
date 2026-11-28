@@ -34,7 +34,7 @@ test('in a blog a reply to the root is a comment on the first picture and stays'
 
 test('the thread panel drops the banner and groups such replies like plain ones', () => {
   const src = read('public/js/modules/app-threads.js');
-  assert.match(src, /const replyHtml = msg\.replyContext && !toRoot \? this\._renderReplyBanner\(msg\.replyContext\) : '';/);
+  assert.match(src, /const replyHtml = msg\.replyContext && !toRoot \? this\._renderReplyBanner\(msg\.replyContext(, msg\.user_id)?\) : '';/);
   assert.match(src, /\(!msg\.reply_to \|\| toRoot\)/);
 });
 
