@@ -594,7 +594,10 @@ _setupImageModePicker() {
   const saved = localStorage.getItem('haven-image-mode');
   this._applyImageMode(saved);
   picker.querySelectorAll('[data-image-mode]').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.imageMode === (saved || 'thumbnail'));
+    // Habitat fork: with no saved choice the Habitat layout shows its own larger
+    // default, so neither button claims to be the current one.
+    const fallback = document.documentElement?.hasAttribute('data-habitat-layout') ? '' : 'thumbnail';
+    btn.classList.toggle('active', btn.dataset.imageMode === (saved || fallback));
   });
 
   picker.addEventListener('click', (e) => {

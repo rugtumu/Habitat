@@ -4144,11 +4144,14 @@ html[data-haven-theme-api="1"] .rac-perm-item.disabled input:disabled { opacity:
 #dm-pip-panel .dm-pip-input-area { flex-wrap: wrap; }
 #dm-pip-panel span[data-habitat-mark] > .tb-icon { display: none; }
 #pins-pip-panel.pins-pip-maximized #pins-pip-fullscreen span { --hb-mark-image: var(--hb-icon-compress); }
-#pinned-count::before, #dm-pip-title:is([data-kind="group"], [data-kind="self"])::before {
+#pinned-count::before, #dm-pip-title:is([data-kind="direct"], [data-kind="group"], [data-kind="self"])::before {
   content: ''; display: inline-block; vertical-align: middle; width: 1.125rem; height: 1.125rem; margin-inline-end: .25rem;
   background: currentColor; mask: var(--hb-icon-pin) center / contain no-repeat;
 }
+#dm-pip-title[data-kind="direct"]::before { mask-image: var(--hb-icon-at); }
 #dm-pip-title[data-kind="group"]::before { mask-image: var(--hb-icon-members); }
+/* The invite's state is already in its coloured label; the core dot is for other themes. */
+.invite-code-status > span::before { content: none; }
 #dm-pip-title[data-kind="self"]::before { mask-image: var(--hb-icon-edit); }
 
 /* Keep the topic, the reading tools and the native search field on the same baseline. */

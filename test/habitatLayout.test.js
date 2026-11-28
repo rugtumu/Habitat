@@ -2139,6 +2139,12 @@ test('opening unreads and the jump bar follow this scroller, including composer 
   assert.equal(area.style.getPropertyValue('--hb-below-list'), '160px');
   assert.equal(jump.getAttribute('data-habitat-present'), 'Jump to present');
   feed.setAttribute('data-opening-unread', '4');
+  // History that fits on screen has been seen whole and shows no bar.
+  Object.assign(feed, { scrollHeight: 300, clientHeight: 300, scrollTop: 0 });
+  feed.setAttribute('data-history', 'ready');
+  FakeMutationObserver.notify(feed);
+  assert.ok(banner.hidden);
+  Object.assign(feed, { scrollHeight: 900, clientHeight: 300, scrollTop: 0 });
   for (const state of ['pending', 'failed', 'empty', 'ready', 'start']) {
     feed.setAttribute('data-history', state);
     FakeMutationObserver.notify(feed);
@@ -2149,10 +2155,16 @@ test('opening unreads and the jump bar follow this scroller, including composer 
   Object.assign(feed, { scrollHeight: 900, clientHeight: 300, scrollTop: 600 });
   feed.fire('scroll');
   assert.equal(feed.getAttribute('data-opening-unread'), '4', 'initial positioning');
+  // The button dismisses this channel's bar and never marks other conversations read.
   let reads = 0;
   window.app._markAllRead = () => reads++;
   banner.querySelector('button').fire('click');
-  assert.equal(reads, 1);
+  assert.equal(reads, 0);
+  assert.equal(feed.getAttribute('data-opening-unread'), null);
+  FakeMutationObserver.notify(feed);
+  assert.ok(banner.hidden);
+  feed.setAttribute('data-opening-unread', '4');
+  FakeMutationObserver.notify(feed);
   assert.equal(banner.hidden, false);
   feed.setAttribute('class', 'forum-gallery');
   FakeMutationObserver.notify(feed);

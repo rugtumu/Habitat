@@ -25,6 +25,15 @@ export default {
 // ── Channel Management ────────────────────────────────
 
 _updateComposerVisibility(channel) {
+  // Habitat fork: the placeholder names the destination in the member's
+  // language, so it is written again when the language changes.
+  if (!this._composerLocaleBound) {
+    this._composerLocaleBound = true;
+    document.addEventListener('haven:localechange', () => {
+      const current = (this.channels || []).find(c => c.code === this.currentChannel);
+      if (current) this._updateComposerVisibility(current);
+    });
+  }
   // Show/hide message input; keep upload button visible for media-only channels
   const msgInputArea = document.getElementById('message-input-area');
   const _textOff = !!(channel && channel.text_enabled === 0);

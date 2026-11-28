@@ -954,7 +954,7 @@ _replyPreviewText(content) {
   }).filter(l => l !== null).join(' ');
 },
 
-_renderReplyBanner(replyCtx) {
+_renderReplyBanner(replyCtx, authorId = null) {
   const text = this._replyPreviewText(replyCtx.content);
   const previewText = text.length > 80 ? text.substring(0, 80) + '…' : text;
   // The same color the name has on the message itself: the role's color in
@@ -973,7 +973,8 @@ _renderReplyBanner(replyCtx) {
   const avatar = member?.avatar
     ? `<img ${this._imgSrcAttr(member.avatar)} loading="lazy" alt="">`
     : this._escapeHtml((replyCtx.username || '?').charAt(0).toUpperCase());
-  const toSelf = this.user?.id != null && replyCtx.user_id === this.user.id;
+  // Habitat fork: answering your own message is not someone replying to you.
+  const toSelf = this.user?.id != null && replyCtx.user_id === this.user.id && authorId !== this.user.id;
   return `
     <div class="reply-banner${toSelf ? ' reply-to-self' : ''}" data-reply-msg-id="${replyCtx.id}">
       <span class="reply-line" style="background:${color}"></span>

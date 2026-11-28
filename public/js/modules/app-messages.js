@@ -1217,7 +1217,7 @@ _createMessageEl(msg, prevMsg) {
     ? `<button class="msg-shift-delete" data-action="delete" title="${t('msg_toolbar.delete')}">${icons.delete}</button>`
     : '';
   const toolbarHtml = `<div class="msg-toolbar"><div class="msg-toolbar-group">${coreToolbarBtns}${shiftDeleteHtml}</div>${moreMenuHtml}</div>`;
-  const replyHtml = msg.replyContext ? this._renderReplyBanner(msg.replyContext) : '';
+  const replyHtml = msg.replyContext ? this._renderReplyBanner(msg.replyContext, msg.user_id) : '';
 
   if (isCompact) {
     // Habitat fork: native list items need only a spoken label. The floating DM keeps its own markup.

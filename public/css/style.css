@@ -45,6 +45,13 @@
 /* Habitat fork: member group labels are headings now; browser margins and
    size give way to each theme's own label rule. */
 :where(h6.user-group-label) { margin: 0; font-size: inherit; }
+/* Habitat fork: the add-reaction button beside a message's reactions takes
+   the reaction pill's shape in every theme, not the browser's button face. */
+:where(button.reaction-add) {
+  display: inline-flex; align-items: center; min-height: 1.5rem; margin: 0; padding: 0 .5rem;
+  border: 1px solid var(--border, rgba(128,128,128,.4)); border-radius: .5rem;
+  background: transparent; color: var(--text-muted, inherit); font: inherit; cursor: pointer;
+}
 :where(button.status-option, button.role-sidebar-item) {
   width: 100%; margin: 0; border: 0; background: transparent; color: inherit;
   font: inherit; text-align: start; -webkit-appearance: none; appearance: none;

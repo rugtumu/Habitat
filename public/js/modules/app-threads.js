@@ -475,7 +475,7 @@ _appendThreadMessage(msg, opts = {}) {
   // first message; in the thread that says nothing, so no banner. A blog
   // keeps it: there it is a comment on the post's first picture (#5753).
   const toRoot = this._isThreadRootReply(msg);
-  const replyHtml = msg.replyContext && !toRoot ? this._renderReplyBanner(msg.replyContext) : '';
+  const replyHtml = msg.replyContext && !toRoot ? this._renderReplyBanner(msg.replyContext, msg.user_id) : '';
   const canDelete = msg.user_id === this.user.id || this.user.isAdmin || this._canModerate();
   const canEdit = msg.user_id === this.user.id;
   const iconPair = (emoji, monoSvg) => `<span class="tb-icon tb-icon-emoji" aria-hidden="true">${emoji}</span><span class="tb-icon tb-icon-mono" aria-hidden="true">${monoSvg}</span>`;

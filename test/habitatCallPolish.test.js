@@ -118,3 +118,18 @@ test('joining while deafened tells the room, and group headings drop browser mar
   assert.match(read('public/js/voice.js'), /if \(this\.isDeafened\) \{\s*try \{ this\.socket\.emit\('voice-deafen-state', \{ code: channelCode, deafened: true \}\)/);
   assert.match(read('public/css/style.css'), /:where\(h6\.user-group-label\) \{ margin: 0; font-size: inherit; \}/);
 });
+
+test('the unread bar dismisses only this channel and the reply band skips your own replies', () => {
+  const plugin = read('plugins/HabitatLayout.plugin.js');
+  assert.doesNotMatch(plugin, /_markAllRead\(\)\);/);
+  assert.match(plugin, /this\._on\(read, 'click', dismiss\);/);
+  assert.match(plugin, /\|\| messages\.scrollHeight <= messages\.clientHeight \+ 1;/);
+  assert.match(read('public/js/modules/app-message-content.js'), /replyCtx\.user_id === this\.user\.id && authorId !== this\.user\.id/);
+  assert.match(read('public/js/modules/app-messages.js'), /this\._renderReplyBanner\(msg\.replyContext, msg\.user_id\)/);
+});
+
+test('the add-reaction button and the composer placeholder hold up outside Grafit and across languages', () => {
+  assert.match(read('public/css/style.css'), /:where\(button\.reaction-add\) \{[^}]*background: transparent;/);
+  assert.match(read('public/js/modules/app-channels.js'), /document\.addEventListener\('haven:localechange', \(\) => \{\s*const current/);
+  assert.match(read('public/js/modules/app-appearance.js'), /const fallback = document\.documentElement\?\.hasAttribute\('data-habitat-layout'\) \? '' : 'thumbnail';/);
+});

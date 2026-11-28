@@ -862,8 +862,10 @@ class HabitatLayout {
     const read = this._make('button', { type: 'button' }, banner);
     const sync = () => {
       const n = Number(messages.getAttribute('data-opening-unread'));
+      // History that fits without scrolling has been seen whole.
       banner.hidden = !(n > 0 && ['start', 'ready'].includes(messages.getAttribute('data-history')))
-        || messages.matches('.forum-view, .forum-gallery, .forum-feed');
+        || messages.matches('.forum-view, .forum-gallery, .forum-feed')
+        || messages.scrollHeight <= messages.clientHeight + 1;
       if (!banner.hidden) count.textContent = this._text(n === 1 ? 'oneUnread' : 'manyUnread').replace('{n}', n);
     };
     // Ignore the opening scroll to the unread divider. A member scrolling back to the live end has read it.
@@ -876,13 +878,21 @@ class HabitatLayout {
       browsingView = null;
       messages.removeAttribute('data-opening-unread');
     }, { passive: true });
-    this._on(read, 'click', () => window.app?._markAllRead());
+    // The channel was marked read when it opened; the bar only says what was
+    // new. Like Discord's, its button dismisses it for this channel and never
+    // touches other conversations.
+    const dismiss = () => { browsingView = null; messages.removeAttribute('data-opening-unread'); };
+    this._on(read, 'click', dismiss);
+    // Reading by keyboard from the composer counts as browsing too.
+    this._on(document, 'keydown', event => {
+      if (['PageDown', 'PageUp', 'End', 'Home'].includes(event.key)) browsing();
+    }, true);
     this._setAttr(jump, 'data-habitat-older', '');
     this._setAttr(jump, 'data-habitat-present', '');
     const label = () => {
       jump.setAttribute('data-habitat-older', this._text('olderMessages'));
       jump.setAttribute('data-habitat-present', this._text('jumpPresent'));
-      read.textContent = this._text('markAllRead');
+      read.textContent = this._text('markRead');
       sync();
     };
     label();
@@ -2850,7 +2860,7 @@ HabitatLayout.TEXT = Object.freeze({
     channelWelcome: 'Welcome to #{name}!', channelStart: 'This is the start of the #{name} channel.',
     dmStart: 'This is the beginning of your direct message history with {name}.',
     olderMessages: 'You’re viewing older messages', jumpPresent: 'Jump to present',
-    oneUnread: '1 new message', manyUnread: '{n} new messages', markAllRead: 'Mark all as read',
+    oneUnread: '1 new message', manyUnread: '{n} new messages', markRead: 'Mark as read',
     volume: 'User volume', mute: 'Mute', unmute: 'Unmute', connection: 'Connection details',
     good: 'Connection is good', fair: 'Connection is unsteady', poor: 'Connection is poor',
     people: 'Connected to', alone: 'No one else here yet', serverPing: 'Server ping', voicePing: 'Voice delay',
@@ -2895,7 +2905,7 @@ HabitatLayout.TEXT = Object.freeze({
     channelWelcome: '#{name} kanalına hoş geldin!', channelStart: '#{name} kanalının başlangıcı.',
     dmStart: '{name} ile doğrudan mesaj geçmişinin başlangıcı.',
     olderMessages: 'Eski mesajları görüntülüyorsun', jumpPresent: 'Son mesaja git',
-    oneUnread: '1 yeni mesaj', manyUnread: '{n} yeni mesaj', markAllRead: 'Tümünü okundu işaretle',
+    oneUnread: '1 yeni mesaj', manyUnread: '{n} yeni mesaj', markRead: 'Okundu işaretle',
     volume: 'Ses düzeyi', mute: 'Sustur', unmute: 'Sesini aç', connection: 'Bağlantı ayrıntıları',
     good: 'Bağlantı iyi', fair: 'Bağlantı dalgalı', poor: 'Bağlantı zayıf',
     people: 'Bağlı kişiler', alone: 'Henüz başka kimse yok', serverPing: 'Sunucu gecikmesi', voicePing: 'Ses gecikmesi',
