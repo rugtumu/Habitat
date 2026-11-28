@@ -57,12 +57,13 @@ _setupStatusPicker() {
   picker.id = 'status-picker';
   picker.className = 'status-picker';
   picker.style.display = 'none';
+  // Habitat fork: the same choices work with Tab, Enter and Space in their visual order.
   picker.innerHTML = `
-    <div class="status-option status-set-custom" data-focus-custom="1">${t('app.profile.set_status')}</div>
-    <div class="status-option" data-status="online"><span class="user-dot"></span> ${t('app.profile.online')}</div>
-    <div class="status-option" data-status="away"><span class="user-dot away"></span> ${t('app.profile.away')}</div>
-    <div class="status-option" data-status="dnd"><span class="user-dot dnd"></span> ${t('app.profile.dnd')}</div>
-    <div class="status-option" data-status="invisible"><span class="user-dot invisible"></span> ${t('app.profile.invisible')}</div>
+    <button type="button" class="status-option status-set-custom" data-focus-custom="1">${t('app.profile.set_status')}</button>
+    <button type="button" class="status-option" data-status="online"><span class="user-dot"></span> ${t('app.profile.online')}</button>
+    <button type="button" class="status-option" data-status="away"><span class="user-dot away"></span> ${t('app.profile.away')}</button>
+    <button type="button" class="status-option" data-status="dnd"><span class="user-dot dnd"></span> ${t('app.profile.dnd')}</button>
+    <button type="button" class="status-option" data-status="invisible"><span class="user-dot invisible"></span> ${t('app.profile.invisible')}</button>
     <div class="status-text-row">
       <input type="text" id="status-text-input" placeholder="${t('app.profile.custom_status_placeholder')}" maxlength="128">
     </div>
@@ -191,7 +192,8 @@ _toggleStatusPicker(opts = {}) {
     } else {
       picker.style.left = rect.left + 'px';
       picker.style.right = 'auto';
-      picker.style.width = '220px';
+      // Habitat fork: the sheet width follows the member’s text scale.
+      picker.style.width = '';
       // Open above or below depending on space
       const spaceBelow = window.innerHeight - rect.bottom;
       if (spaceBelow > 220) {
@@ -204,6 +206,7 @@ _toggleStatusPicker(opts = {}) {
     }
   }
   picker.style.display = 'block';
+  if (!opts.focusCustom) picker.querySelector('.status-option')?.focus();
   if (opts.focusCustom) {
     const custom = document.getElementById('status-text-input');
     if (custom) {

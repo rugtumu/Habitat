@@ -5,6 +5,7 @@
 
 export default {
 
+// Habitat fork: give moderation controls their own artwork and keep long member names available.
 _renderBanList(bans) {
   const list = document.getElementById('bans-list');
   if (bans.length === 0) {
@@ -14,20 +15,20 @@ _renderBanList(bans) {
   list.innerHTML = bans.map(b => `
     <div class="ban-item${b.appeal ? ' has-appeal' : ''}">
       <div class="ban-info">
-        <strong>${this._escapeHtml(b.username)}</strong>
+        <strong title="${this._escapeHtml(b.username)}">${this._escapeHtml(b.username)}</strong>
         <span class="ban-reason">${b.reason ? this._escapeHtml(b.reason) : t('settings.admin.no_reason')}</span>
         <span class="ban-date">${this._fmtDate(b.created_at)}</span>
         ${b.appeal ? `
         <div class="ban-appeal">
-          <span class="ban-appeal-label">📝 ${t('settings.admin.ban_appeal_label')}${b.appeal_at ? ' · ' + this._fmtDate(b.appeal_at) : ''}</span>
+          <span class="ban-appeal-label"><span data-habitat-mark="edit" aria-hidden="true">📝</span> ${t('settings.admin.ban_appeal_label')}${b.appeal_at ? ' · ' + this._fmtDate(b.appeal_at) : ''}</span>
           <span class="ban-appeal-text">${this._escapeHtml(b.appeal)}</span>
         </div>` : ''}
       </div>
       <div class="ban-actions">
         <button class="btn-sm btn-unban" data-uid="${b.user_id}">${t('settings.admin.unban_btn')}</button>
-        <button class="btn-sm btn-scrub-user" data-uid="${b.user_id}" data-uname="${this._escapeHtml(b.username)}" title="${t('settings.admin.scrub_title')}">🧹 ${t('settings.admin.scrub_btn')}</button>
+        <button class="btn-sm btn-scrub-user" data-uid="${b.user_id}" data-uname="${this._escapeHtml(b.username)}" title="${t('settings.admin.scrub_title')}"><span data-habitat-mark="broom" aria-hidden="true">🧹</span> ${t('settings.admin.scrub_btn')}</button>
         ${b.appeal ? `<button class="btn-sm btn-dismiss-appeal" data-uid="${b.user_id}" title="${t('settings.admin.dismiss_appeal_title')}">${t('settings.admin.dismiss_appeal_btn')}</button>` : ''}
-        <button class="btn-sm btn-delete-user" data-uid="${b.user_id}" data-uname="${this._escapeHtml(b.username)}" title="${t('settings.admin.delete_user_title')}">🗑️</button>
+        <button class="btn-sm btn-delete-user" data-uid="${b.user_id}" data-uname="${this._escapeHtml(b.username)}" title="${t('settings.admin.delete_user_title')}" aria-label="${t('settings.admin.delete_user_title')}"><span data-habitat-mark="trash" aria-hidden="true">🗑️</span></button>
       </div>
     </div>
   `).join('');
@@ -107,7 +108,7 @@ _renderDeletedUsersList(entries) {
   list.innerHTML = entries.map(e => `
     <div class="ban-item">
       <div class="ban-info">
-        <strong>${this._escapeHtml(e.display_name || e.username)}</strong>
+        <strong title="${this._escapeHtml(e.display_name || e.username)}">${this._escapeHtml(e.display_name || e.username)}</strong>
         ${e.display_name ? `<span class="ban-reason">@${this._escapeHtml(e.username)}</span>` : ''}
         <span class="ban-reason">${e.reason ? this._escapeHtml(e.reason) : t('settings.admin.no_reason')}</span>
         <span class="ban-date">${this._fmtDate(e.deleted_at)}${e.deleted_by_name ? ` ${t('settings.admin.deleted_by', { name: this._escapeHtml(e.deleted_by_name) })}` : ''}</span>
@@ -204,44 +205,45 @@ _filterAllMembers() {
 _openBulkCleanup() {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay bulk-cleanup-overlay';
+  overlay.setAttribute('data-habitat-window', '');
   overlay.style.display = 'flex';
   overlay.style.zIndex = '100002';
   overlay.innerHTML = `
-    <div class="modal" style="max-width:520px">
+    <div class="modal" style="max-width:32.5rem">
       <div class="modal-header">
-        <h4>🧹 ${t('modals.bulk_cleanup.title')}</h4>
-        <button class="modal-close-btn bc-close">&times;</button>
+        <h4><span data-habitat-mark="broom" aria-hidden="true">🧹</span> ${t('modals.bulk_cleanup.title')}</h4>
+        <button type="button" class="modal-close-btn bc-close" title="${t('modals.common.close')}" aria-label="${t('modals.common.close')}"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
       </div>
       <div class="modal-body">
-        <p style="font-size:0.85rem;color:var(--text-muted);margin:0 0 12px 0;">${t('modals.bulk_cleanup.intro')}</p>
-        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;">
+        <p style="font-size:var(--hb-text-sm, .875rem);color:var(--text-muted);margin:0 0 0.75rem 0;">${t('modals.bulk_cleanup.intro')}</p>
+        <label style="display:flex;align-items:center;gap:0.5rem;margin:0.5rem 0;">
           <input type="checkbox" id="bc-join-enabled">
           <span>${t('modals.bulk_cleanup.joined_within')}</span>
-          <input type="number" id="bc-join-hours" value="24" min="1" max="87600" class="settings-number-input" style="width:70px" disabled>
+          <input type="number" id="bc-join-hours" value="24" min="1" max="87600" class="settings-number-input" style="flex:0 1 5rem;min-width:0" disabled>
           <span>${t('modals.bulk_cleanup.hours')}</span>
         </label>
-        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;">
+        <label style="display:flex;align-items:center;gap:0.5rem;margin:0.5rem 0;">
           <input type="checkbox" id="bc-zero-msgs" checked>
           <span>${t('modals.bulk_cleanup.zero_messages')}</span>
         </label>
-        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;">
+        <label style="display:flex;align-items:center;gap:0.5rem;margin:0.5rem 0;">
           <input type="checkbox" id="bc-new-only">
           <span>${t('modals.bulk_cleanup.new_only')}</span>
         </label>
-        <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;">
-        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;">
+
+        <label style="display:flex;align-items:center;gap:0.5rem;margin:0.5rem 0;">
           <input type="checkbox" id="bc-scrub-msgs">
           <span>${t('modals.bulk_cleanup.scrub_messages')}</span>
         </label>
-        <label style="display:flex;align-items:flex-start;gap:8px;margin:8px 0;">
-          <input type="checkbox" id="bc-ban-ip" style="margin-top:3px">
+        <label style="display:flex;align-items:flex-start;gap:0.5rem;margin:0.5rem 0;">
+          <input type="checkbox" id="bc-ban-ip" style="margin-top:0.1875rem">
           <span>${t('modals.bulk_cleanup.ban_ip')}<br><small style="color:var(--text-muted)">${t('modals.bulk_cleanup.ban_ip_hint')}</small></span>
         </label>
-        <div id="bc-preview" style="display:none;margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--bg-tertiary);font-size:0.85rem;"></div>
+        <div id="bc-preview" style="display:none;margin-top:0.75rem;padding:.5rem .75rem;border-radius:0.5rem;background:var(--bg-tertiary);font-size:var(--hb-text-sm, .875rem);"></div>
       </div>
       <div class="modal-actions" style="justify-content:space-between;">
         <button class="btn-sm bc-cancel">${t('modals.common.cancel')}</button>
-        <div style="display:flex;gap:8px;">
+        <div style="display:flex;gap:0.5rem;">
           <button class="btn-sm btn-accent bc-preview-btn">${t('modals.bulk_cleanup.preview_btn')}</button>
           <button class="btn-sm btn-danger-fill bc-confirm-btn" disabled>${t('modals.bulk_cleanup.remove_btn')}</button>
         </div>
@@ -249,7 +251,14 @@ _openBulkCleanup() {
     </div>`;
   document.body.appendChild(overlay);
   const $ = (sel) => overlay.querySelector(sel);
-  const close = () => overlay.remove();
+  const opener = document.activeElement;
+  const close = () => {
+    overlay.remove();
+    if (opener?.isConnected) opener.focus();
+  };
+  // Habitat fork: let the shared Escape handler dispose of this temporary form.
+  overlay.addEventListener('modal-dismiss', close);
+  $('.bc-close').focus();
   $('.bc-close').addEventListener('click', close);
   $('.bc-cancel').addEventListener('click', close);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
@@ -317,20 +326,20 @@ _openBulkCleanup() {
         const date = this._escapeHtml((u.createdAt || '').slice(0, 10));
         const msgs = t('modals.bulk_cleanup.msgs').replace('{n}', u.msgCount || 0);
         const flag = (u.msgCount > 0)
-          ? ` <span style="color:var(--warning,#e0a800)" title="${this._escapeHtml(t('modals.bulk_cleanup.has_activity'))}">&#9873;</span>` : '';
-        return `<label style="display:flex;align-items:center;gap:8px;padding:2px 0;">
+          ? ` <span style="color:var(--warning)" title="${this._escapeHtml(t('modals.bulk_cleanup.has_activity'))}"><span data-habitat-mark="warning" aria-hidden="true">&#9873;</span></span>` : '';
+        return `<label style="display:flex;align-items:center;gap:.5rem;padding:.125rem 0;">
             <input type="checkbox" class="bc-user-check" data-id="${u.id}" checked>
-            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${this._escapeHtml(u.username)}${flag}</span>
-            <span style="color:var(--text-muted);font-size:0.8em;white-space:nowrap;">${date} &middot; ${msgs}</span>
+            <span title="${this._escapeHtml(u.username)}" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${this._escapeHtml(u.username)}${flag}</span>
+            <span style="color:var(--text-muted);font-size:var(--hb-text-xs, .75rem);white-space:nowrap;">${date} &middot; ${msgs}</span>
           </label>`;
       }).join('');
       previewBox.innerHTML =
-        `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">` +
+        `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem;">` +
           `<strong>${t('modals.bulk_cleanup.match_count').replace('{n}', res.total)}${res.capped ? ` <span style="color:var(--text-muted);font-weight:normal">(${t('modals.bulk_cleanup.capped')})</span>` : ''}</strong>` +
           `<span><button type="button" class="btn-sm bc-check-all">${t('modals.bulk_cleanup.select_all')}</button> <button type="button" class="btn-sm bc-check-none">${t('modals.bulk_cleanup.select_none')}</button></span>` +
         `</div>` +
-        `<div style="color:var(--text-muted);font-size:0.8em;margin-bottom:4px;">${t('modals.bulk_cleanup.vet_hint')}</div>` +
-        `<div style="max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:6px;padding:6px 8px;">${rows}</div>`;
+        `<div style="color:var(--text-muted);font-size:var(--hb-text-xs, .75rem);margin-bottom:.25rem;">${t('modals.bulk_cleanup.vet_hint')}</div>` +
+        `<div style="max-height:14rem;overflow:auto;border:.0625rem solid var(--border);border-radius:.5rem;padding:.5rem;">${rows}</div>`;
       previewBox.querySelector('.bc-check-all').addEventListener('click', () => { previewBox.querySelectorAll('.bc-user-check').forEach(c => { c.checked = true; }); refreshConfirm(); });
       previewBox.querySelector('.bc-check-none').addEventListener('click', () => { previewBox.querySelectorAll('.bc-user-check').forEach(c => { c.checked = false; }); refreshConfirm(); });
       previewBox.querySelectorAll('.bc-user-check').forEach(c => c.addEventListener('change', refreshConfirm));
@@ -404,7 +413,7 @@ _renderAllMembers(members) {
       if (m.storage.dm) parts.push(t('settings.admin.storage_private', { size: this._formatFileSize(m.storage.dm) }));
       if (m.storage.profile) parts.push(t('settings.admin.storage_profile', { size: this._formatFileSize(m.storage.profile) }));
       const title = t('settings.admin.storage_tooltip', { files: m.storage.files, breakdown: parts.join(', ') });
-      storageHtml = `<span class="aml-member-storage" title="${this._escapeHtml(title)}">💾 ${this._escapeHtml(this._formatFileSize(m.storage.total))}</span>`;
+      storageHtml = `<span class="aml-member-storage" title="${this._escapeHtml(title)}"><span data-habitat-mark="box" aria-hidden="true">💾</span> ${this._escapeHtml(this._formatFileSize(m.storage.total))}</span>`;
     }
 
     const avatarUrl = m.avatar ? m.avatar : '';
@@ -418,28 +427,28 @@ _renderAllMembers(members) {
     if (!isSelf(m.id)) {
       let btns = '';
       // Always-available: DM and Nickname
-      btns += `<button class="aml-action-btn aml-btn-dm" data-uid="${m.id}" data-uname="${this._escapeHtml(m.displayName)}" title="${t('users.direct_message')}">💬</button>`;
-      btns += `<button class="aml-action-btn aml-btn-nick" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" data-dname="${this._escapeHtml(m.displayName)}" title="${t('users.set_nickname')}">🏷️</button>`;
+      btns += `<button class="aml-action-btn aml-btn-dm" data-uid="${m.id}" data-uname="${this._escapeHtml(m.displayName)}" title="${t('users.direct_message')}" aria-label="${t('users.direct_message')}"><span data-habitat-mark="forum" aria-hidden="true">💬</span></button>`;
+      btns += `<button class="aml-action-btn aml-btn-nick" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" data-dname="${this._escapeHtml(m.displayName)}" title="${t('users.set_nickname')}" aria-label="${t('users.set_nickname')}"><span data-habitat-mark="tag" aria-hidden="true">🏷️</span></button>`;
       if (perms.canPromote && !m.banned) {
-        btns += `<button class="aml-action-btn aml-btn-role" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" title="${t('users.gear_menu.assign_role')}">👑</button>`;
+        btns += `<button class="aml-action-btn aml-btn-role" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" title="${t('users.gear_menu.assign_role')}" aria-label="${t('users.gear_menu.assign_role')}"><span data-habitat-mark="crown" aria-hidden="true">👑</span></button>`;
       }
       if (perms.canKick && !m.banned) {
-        btns += `<button class="aml-action-btn aml-btn-addch" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" title="${t('settings.admin.add_to_channel_title')}">➕</button>`;
-        btns += `<button class="aml-action-btn aml-btn-remch" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" title="${t('settings.admin.remove_from_channel_title')}">➖</button>`;
+        btns += `<button class="aml-action-btn aml-btn-addch" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" title="${t('settings.admin.add_to_channel_title')}" aria-label="${t('settings.admin.add_to_channel_title')}"><span data-habitat-mark="plus" aria-hidden="true">➕</span></button>`;
+        btns += `<button class="aml-action-btn aml-btn-remch" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" title="${t('settings.admin.remove_from_channel_title')}" aria-label="${t('settings.admin.remove_from_channel_title')}"><span data-habitat-mark="minus" aria-hidden="true">➖</span></button>`;
       }
       if (perms.canBan && !m.banned) {
-        btns += `<button class="aml-action-btn aml-btn-ban" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" title="${t('settings.admin.ban_from_server_title')}">⛔</button>`;
+        btns += `<button class="aml-action-btn aml-btn-ban" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" title="${t('settings.admin.ban_from_server_title')}" aria-label="${t('settings.admin.ban_from_server_title')}"><span data-habitat-mark="ban" aria-hidden="true">⛔</span></button>`;
       }
       if (perms.isAdmin && m.banned) {
-        btns += `<button class="aml-action-btn aml-btn-unban" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" title="${t('settings.admin.unban_btn')}">✅</button>`;
+        btns += `<button class="aml-action-btn aml-btn-unban" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" title="${t('settings.admin.unban_btn')}" aria-label="${t('settings.admin.unban_btn')}"><span data-habitat-mark="check" aria-hidden="true">✅</span></button>`;
       }
       if (perms.isAdmin && !m.isAdmin) {
-        btns += `<button class="aml-action-btn aml-btn-delete" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" title="${t('settings.admin.delete_from_server_title')}">🗑️</button>`;
+        btns += `<button class="aml-action-btn aml-btn-delete" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" title="${t('settings.admin.delete_from_server_title')}" aria-label="${t('settings.admin.delete_from_server_title')}"><span data-habitat-mark="trash" aria-hidden="true">🗑️</span></button>`;
       }
       actionsHtml = `<div class="aml-actions">${btns}</div>`;
     } else if (perms.isAdmin) {
       // Only the admin may manage their own roles.
-      actionsHtml = `<div class="aml-actions"><button class="aml-action-btn aml-btn-role" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" title="${t('users.gear_menu.assign_role')}">👑</button></div>`;
+      actionsHtml = `<div class="aml-actions"><button class="aml-action-btn aml-btn-role" data-uid="${m.id}" data-uname="${this._escapeHtml(m.username)}" title="${t('users.gear_menu.assign_role')}" aria-label="${t('users.gear_menu.assign_role')}"><span data-habitat-mark="crown" aria-hidden="true">👑</span></button></div>`;
     }
 
     return `<div class="aml-member-row">
@@ -449,9 +458,9 @@ _renderAllMembers(members) {
           <span class="aml-status-dot ${onlineDot}"${presenceLabel ? ` title="${this._escapeHtml(presenceLabel)}"` : ''}></span>
         </div>
         <div class="aml-member-info">
-          <div class="aml-member-name">
+          <div class="aml-member-name"><span class="aml-name-text" title="${this._escapeHtml(this._getNickname(m.id, m.displayName))}">
             ${this._escapeHtml(this._getNickname(m.id, m.displayName))}${m.username !== m.displayName ? ` <span class="aml-login-name">@${this._escapeHtml(m.username)}</span>` : ''}${this._nicknames[m.id] ? ` <span class="aml-login-name">(${this._escapeHtml(m.displayName)})</span>` : ''}
-            ${adminBadge}${bannedBadge}${newBadge}
+            </span>${adminBadge}${bannedBadge}${newBadge}
           </div>
           <div class="aml-member-meta">
             ${rolesHtml}

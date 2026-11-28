@@ -802,12 +802,12 @@ _bindAdminControls() {
   // ("grant all public"); otherwise only the ids in the set are checked.
   const _inviteChannelChecks = (cls, selectedSet) => {
     const all = _invitePublicChannels();
-    if (!all.length) return `<p class="muted-text" style="margin:4px 0;font-size:0.85rem">${t('settings.admin.invite_links.no_public_channels')}</p>`;
+    if (!all.length) return `<p class="muted-text" style="margin:.25rem 0">${t('settings.admin.invite_links.no_public_channels')}</p>`;
     return all.map(ch => {
       const checked = (selectedSet === null) || selectedSet.has(ch.id);
-      return `<label style="display:flex;align-items:center;gap:6px;padding:3px 4px;font-size:0.85rem">
+      return `<label style="display:flex;align-items:center;gap:.5rem;padding:.25rem">
         <input type="checkbox" class="${cls}" data-cid="${ch.id}" ${checked ? 'checked' : ''}>
-        <span>#${this._escapeHtml(ch.name || '')}</span></label>`;
+        <span class="invite-channel-name" title="${this._escapeHtml(ch.name || '')}">#${this._escapeHtml(ch.name || '')}</span></label>`;
     }).join('');
   };
 
@@ -853,13 +853,14 @@ _bindAdminControls() {
     host.innerHTML = (localOnly
       ? `<p class="settings-hint invite-local-hint" style="margin:0 0 8px">${t('settings.admin.invite_links.local_address_hint')}</p>`
       : '') + this._inviteCodes.map(ic => {
+      // Habitat fork: the card keeps its label, actions and channel editor on wrapping rows.
       const status = !ic.enabled
-        ? `<span style="color:var(--text-muted)">● ${t('settings.admin.invite_links.disabled')}</span>`
+        ? `<span style="color:var(--text-muted)">${t('settings.admin.invite_links.disabled')}</span>`
         : ic.max_uses > 0 && ic.use_count >= ic.max_uses
-          ? `<span style="color:var(--text-secondary,#9498b3)">● ${t('settings.admin.invite_links.used')}</span>`
+          ? `<span style="color:var(--text-secondary)">${t('settings.admin.invite_links.used')}</span>`
           : ic.is_expired
-            ? `<span style="color:var(--danger,#e84a4a)">● ${t('settings.admin.invite_links.expired')}</span>`
-            : `<span style="color:var(--green,#43b581)">● ${t('settings.admin.invite_links.active')}</span>`;
+            ? `<span style="color:var(--danger)">${t('settings.admin.invite_links.expired')}</span>`
+            : `<span style="color:var(--success)">${t('settings.admin.invite_links.active')}</span>`;
       const link = `${origin}/?invite=${encodeURIComponent(ic.code)}`;
       const chCount = t(ic.channels.length === 1
           ? 'settings.admin.invite_links.channel_one'
@@ -867,36 +868,36 @@ _bindAdminControls() {
       );
       const uses = ic.max_uses > 0 ? `${ic.use_count} / ${ic.max_uses}` : `${ic.use_count}`;
       const expiry = ic.expires_at ? this._fmtDateTime(ic.expires_at) : t('settings.admin.invite_links.never');
-      const label = ic.label ? this._escapeHtml(ic.label) : `<em style="opacity:.6">${t('settings.admin.invite_links.no_label')}</em>`;
+      const label = ic.label ? this._escapeHtml(ic.label) : `<span class="muted-text">${t('settings.admin.invite_links.no_label')}</span>`;
       const editorChannels = _inviteChannelChecks('invite-edit-channel-cb', new Set(ic.channels || []));
-      return `<div class="invite-code-card" data-id="${ic.id}" style="border:1px solid var(--border);border-radius:8px;padding:10px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <div style="font-weight:600">${label} &nbsp;<code style="font-size:.85rem">${this._escapeHtml(ic.code)}</code></div>
-          <div style="font-size:.8rem">${status}</div>
+      return `<div class="invite-code-card" data-id="${ic.id}" style="border:0.0625rem solid var(--border);border-radius:0.5rem;padding:.75rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap">
+          <div class="invite-code-name" title="${this._escapeHtml(ic.label || ic.code)}">${label} &nbsp;<code style="font-size:var(--hb-text-sm, .875rem)">${this._escapeHtml(ic.code)}</code></div>
+          <div style="font-size:var(--hb-text-sm, .875rem)">${status}</div>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;margin-top:6px">
-          <input type="text" readonly value="${this._escapeHtml(link)}" class="settings-text-input" style="flex:1;min-width:0;font-size:.8rem" data-role="invite-link">
-          <button class="btn-sm" data-act="copy" title="${t('settings.admin.invite_links.copy_link')}">📋</button>
+        <div style="display:flex;align-items:center;gap:.5rem;margin-top:.5rem">
+          <input type="text" readonly value="${this._escapeHtml(link)}" class="settings-text-input" style="flex:1;min-width:0;font-size:var(--hb-text-sm, .875rem)" data-role="invite-link">
+          <button class="btn-sm" data-act="copy" title="${t('settings.admin.invite_links.copy_link')}" aria-label="${t('settings.admin.invite_links.copy_link')}"><span data-habitat-mark="clipboard" aria-hidden="true">📋</span></button>
         </div>
-        <div style="font-size:.8rem;opacity:.8;margin-top:6px;display:flex;gap:12px;flex-wrap:wrap">
+        <div style="font-size:var(--hb-text-sm, .875rem);color:var(--text-secondary);margin-top:.5rem;display:flex;gap:0.75rem;flex-wrap:wrap">
           <span>${t('settings.admin.invite_links.grants')} ${chCount}</span><span>${t('settings.admin.invite_links.uses')} ${uses}</span><span>${t('settings.admin.invite_links.expires')} ${this._escapeHtml(expiry)}</span>
         </div>
-        <div style="display:flex;gap:4px;margin-top:8px;flex-wrap:wrap">
+        <div style="display:flex;gap:0.25rem;margin-top:0.5rem;flex-wrap:wrap">
           <button class="btn-sm" data-act="toggle">${t(ic.enabled ? 'settings.admin.invite_links.disable' : 'settings.admin.invite_links.enable')}</button>
           <button class="btn-sm" data-act="edit">${t('msg_toolbar.edit')}</button>
           <button class="btn-sm" data-act="delete">${t('msg_toolbar.delete')}</button>
-          <button class="btn-sm" data-act="copy_card" title="${t('settings.admin.invite_links.copy_email_card')}" style="margin-left:auto">✉️</button>
+          <button class="btn-sm" data-act="copy_card" title="${t('settings.admin.invite_links.copy_email_card')}" style="margin-left:auto" aria-label="${t('settings.admin.invite_links.copy_email_card')}"><span data-habitat-mark="envelope" aria-hidden="true">✉️</span></button>
         </div>
-        <div class="invite-code-editor" style="display:none;margin-top:10px;padding-top:8px;border-top:1px dashed var(--border)">
-          <h6 style="margin:0 0 4px;font-size:.8rem;font-weight:600">${t('settings.admin.invite_links.channels_granted')}</h6>
-          <div class="invite-edit-channels" style="max-height:160px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:6px">${editorChannels}</div>
-          <div style="display:flex;gap:4px;margin-top:4px">
+        <div class="invite-code-editor" style="display:none;margin-top:.75rem;padding-top:0.5rem;">
+          <h6 style="margin:0 0 0.25rem;font-size:var(--hb-text-sm, .875rem);font-weight:600">${t('settings.admin.invite_links.channels_granted')}</h6>
+          <div class="invite-edit-channels" style="max-height:10rem;overflow-y:auto;border:0.0625rem solid var(--border);border-radius:.5rem;padding:.5rem">${editorChannels}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.25rem">
             <button class="btn-sm" data-act="edit-all">${t('settings.admin.invite_links.select_all')}</button>
             <button class="btn-sm" data-act="edit-none">${t('settings.admin.invite_links.select_none')}</button>
           </div>
-          <label class="select-row" style="margin-top:8px"><span>${t('settings.admin.invite_links.max_uses')}</span><input type="number" min="${minUsesInput}" max="${maxUsesInput}" value="${ic.max_uses || 0}" class="settings-number-input" data-role="edit-maxuses"></label>
-          <label class="select-row" style="margin-top:4px"><span>${t('settings.admin.invite_links.reset_expiry')}</span>
-            <select class="settings-number-input" data-role="edit-expiry" style="width: 6.5rem;">
+          <label class="select-row" style="margin-top:0.5rem"><span>${t('settings.admin.invite_links.max_uses')}</span><input type="number" min="${minUsesInput}" max="${maxUsesInput}" value="${ic.max_uses || 0}" class="settings-number-input" data-role="edit-maxuses"></label>
+          <label class="select-row" style="margin-top:0.25rem"><span>${t('settings.admin.invite_links.reset_expiry')}</span>
+            <select class="settings-number-input" data-role="edit-expiry" >
               <option value="-1" selected>${t('settings.admin.invite_links.keep_current')}</option>
               <option value="0">${t('settings.admin.invite_links.never')}</option>
               <option value="1">${t('settings.admin.invite_links.after_hour')}</option>
@@ -905,8 +906,8 @@ _bindAdminControls() {
               <option value="720">${t('settings.admin.invite_links.after_30_days')}</option>
             </select>
           </label>
-          <div style="display:flex;gap:4px;margin-top:8px">
-            <button class="btn-sm btn-accent" data-act="save">${t('settings.admin.invite_links.save_changes')}</button>
+          <div style="display:flex;gap:0.25rem;margin-top:0.5rem">
+            <button class="btn-sm" data-act="save">${t('settings.admin.invite_links.save_changes')}</button>
             <button class="btn-sm" data-act="cancel">${t('modals.common.cancel')}</button>
           </div>
         </div>

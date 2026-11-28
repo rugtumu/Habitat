@@ -703,11 +703,13 @@ _renderBorderHistory() {
     list.innerHTML = `<div class="bce-hist-empty">${tr('modals.border_crop.no_edits')}</div>`;
     return;
   }
+  // Habitat fork: history labels keep their own size beside the editing tool.
+  const marks = { crop: 'crop', move: 'move', resize: 'expand', rotate: 'refresh', opacity: 'opacity', distort: 'distort' };
   const glyph = { crop: '▣', move: '✥', resize: '⤢', rotate: '⟳', opacity: '◐', distort: '◇' };
   const undoTitle = tr('modals.border_crop.undo');
   list.innerHTML = this._ops().map((op, i) =>
-    `<div class="bce-hist-row"><span class="bce-hist-label">${glyph[op.type] || ''} ${tr('modals.border_crop.mode_' + op.type, op.type)}</span>` +
-    `<button type="button" class="bce-hist-undo" data-index="${i}" title="${undoTitle}">↶</button></div>`
+    `<div class="bce-hist-row"><span class="bce-hist-label"><span data-habitat-mark="${marks[op.type]}" aria-hidden="true">${glyph[op.type] || ''}</span> ${tr('modals.border_crop.mode_' + op.type, op.type)}</span>` +
+    `<button type="button" class="bce-hist-undo" data-index="${i}" title="${undoTitle}" aria-label="${undoTitle}"><span data-habitat-mark="reply" aria-hidden="true">↶</span></button></div>`
   ).join('');
 },
 
@@ -1432,7 +1434,7 @@ async _commitAvatarSettings(reportRefusal) {
 
   } catch (err) {
     console.error('[Avatar] Save failed:', err);
-    if (status) { status.textContent = '❌ ' + err.message; status.style.color = 'var(--danger, red)'; }
+    if (status) { status.textContent = err.message; status.style.color = 'var(--danger, red)'; }
     const message = t('media_runtime.avatar.save_failed', { error: err.message });
     if (reportRefusal) reportRefusal(message);
     else this._showToast(message, 'error');

@@ -754,7 +754,8 @@ _listenMessageChanges() {
         pinnedItem.remove();
         const count = document.getElementById('pinned-count');
         const remaining = document.querySelectorAll('#pinned-list .pinned-item').length;
-        count.textContent = `📌 ${t(remaining !== 1 ? 'pinned_panel.count_other' : 'pinned_panel.count_one', { count: remaining })}`;
+        // Habitat fork: unpinning updates the count beside the existing drawn pin.
+        count.textContent = t(remaining !== 1 ? 'pinned_panel.count_other' : 'pinned_panel.count_one', { count: remaining });
         if (remaining === 0) {
           document.getElementById('pinned-list').innerHTML = `<p class="surface-state muted-text" role="status">${t('pinned_panel.no_messages')}</p>`;
         }

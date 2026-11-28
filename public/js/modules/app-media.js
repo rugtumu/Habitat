@@ -383,13 +383,19 @@ _setupModalExpand() {
       const expandBtn = document.createElement('button');
       expandBtn.type = 'button';
       expandBtn.className = 'modal-expand-btn';
-      expandBtn.title = t('media_runtime.modal.expand_restore');
-      expandBtn.textContent = '⛶';
+      // Habitat fork: write the action name and fallback together when the window changes size.
+      const setExpandMark = (maximized) => {
+        expandBtn.title = t(maximized ? 'media_runtime.modal.restore_size' : 'media_runtime.modal.expand');
+        expandBtn.setAttribute('aria-label', expandBtn.title);
+        expandBtn.innerHTML = maximized
+          ? '<span data-habitat-mark="compress" aria-hidden="true">⊖</span>'
+          : '<span data-habitat-mark="expand" aria-hidden="true">⛶</span>';
+      };
+      setExpandMark(false);
       expandBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const isMax = modal.classList.toggle('modal-maximized');
-        expandBtn.textContent = isMax ? '⊖' : '⛶';
-        expandBtn.title = t(isMax ? 'media_runtime.modal.restore_size' : 'media_runtime.modal.expand');
+        setExpandMark(isMax);
       });
 
       // When a settings-style header is present, slot the expand button
@@ -408,7 +414,8 @@ _setupModalExpand() {
         closeBtn.type = 'button';
         closeBtn.className = 'modal-expand-btn';
         closeBtn.title = t('modals.common.close');
-        closeBtn.textContent = '✕';
+        closeBtn.setAttribute('aria-label', closeBtn.title);
+        closeBtn.innerHTML = '<span data-habitat-mark="close" aria-hidden="true">✕</span>';
         closeBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           const overlay = modal.closest('.modal-overlay');
@@ -419,12 +426,12 @@ _setupModalExpand() {
           }
           if (modal.classList.contains('modal-maximized')) {
             modal.classList.remove('modal-maximized');
-            expandBtn.textContent = '⛶';
-            expandBtn.title = t('media_runtime.modal.expand_restore');
+            setExpandMark(false);
           }
         });
         group.appendChild(closeBtn);
-        modal.appendChild(group);
+        if (modal.closest('[data-habitat-window]')) modal.insertBefore(group, modal.firstChild);
+        else modal.appendChild(group);
       }
     });
   };

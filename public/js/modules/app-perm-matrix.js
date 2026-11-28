@@ -77,6 +77,9 @@ _setPermView(view) {
   const usersBtn = document.getElementById('perm-view-users');
   rolesBtn?.classList.toggle('is-active', view === 'roles');
   usersBtn?.classList.toggle('is-active', view === 'users');
+  // Habitat fork: expose the active view without adding a second tab-key handler.
+  rolesBtn?.setAttribute('aria-pressed', String(view === 'roles'));
+  usersBtn?.setAttribute('aria-pressed', String(view === 'users'));
   const rolesPane = document.getElementById('perm-roles-pane');
   const usersPane = document.getElementById('perm-users-pane');
   if (rolesPane) rolesPane.hidden = view !== 'roles';
@@ -185,17 +188,18 @@ _renderPermMatrix() {
   const adminName = t('settings.admin.perm_matrix.admin');
   const esc = (s) => this._escapeHtml(String(s ?? ''));
 
+  // Habitat fork: keep the editable role name outside its pencil and label each column control.
   let head = `<th class="perm-matrix-perm">${esc(t('settings.admin.perm_matrix.permission'))}</th>`;
   for (const role of roles) {
     head += `<th class="perm-matrix-role">
       <div class="perm-matrix-role-top">
-        <button type="button" class="perm-matrix-edit" data-edit-role="${role.id}" title="${esc(t('settings.admin.perm_matrix.edit_role'))}">
+        <button type="button" class="perm-matrix-edit" data-edit-role="${role.id}" title="${esc(t('settings.admin.perm_matrix.edit_role'))}" aria-label="${esc(role.name)} · ${esc(t('settings.admin.perm_matrix.edit_role'))}">
           <span class="perm-matrix-swatch" style="background:${esc(role.color || '#888')}"></span>
-          <span class="perm-matrix-role-name">${esc(role.name)}</span>
+          <span class="perm-matrix-role-name" title="${esc(role.name)}">${esc(role.name)}</span>
           <span class="perm-matrix-level">${esc(t('settings.admin.perm_matrix.level', { level: role.level }))}</span>
-          <span class="perm-matrix-edit-icon" aria-hidden="true">✎</span>
+          <span class="perm-matrix-edit-icon" aria-hidden="true"><span data-habitat-mark="edit" aria-hidden="true">✎</span></span>
         </button>
-        <button type="button" class="perm-matrix-remove" data-remove-role="${role.id}" title="${esc(t('settings.admin.perm_matrix.remove_role'))}">−</button>
+        <button type="button" class="perm-matrix-remove" data-remove-role="${role.id}" title="${esc(t('settings.admin.perm_matrix.remove_role'))}" aria-label="${esc(t('settings.admin.perm_matrix.remove_role'))}"><span data-habitat-mark="minus" aria-hidden="true">−</span></button>
       </div>
       ${role.scope === 'channel'
         ? `<span class="perm-matrix-auto muted-text" title="${esc(t('settings.admin.perm_matrix.channel_role_hint'))}">${esc(t('settings.admin.perm_matrix.channel_role'))}</span>`
@@ -208,7 +212,7 @@ _renderPermMatrix() {
   head += `<th class="perm-matrix-role perm-matrix-admin">
     <div class="perm-matrix-role-top">
       <span class="perm-matrix-swatch" style="background:#e74c3c"></span>
-      <span class="perm-matrix-role-name">${esc(adminName)}</span>
+      <span class="perm-matrix-role-name" title="${esc(adminName)}">${esc(adminName)}</span>
     </div>
     <span class="perm-matrix-auto muted-text">${esc(t('settings.admin.perm_matrix.host'))}</span>
   </th>`;
@@ -221,7 +225,7 @@ _renderPermMatrix() {
       for (const role of roles) {
         const on = this._draftRolePerms(role).has(perm);
         const pending = on !== (role.permissions || []).includes(perm);
-        body += `<td${pending ? ' class="perm-pending"' : ''}><input type="checkbox" data-role="${role.id}" data-perm="${perm}" ${on ? 'checked' : ''}></td>`;
+        body += `<td${pending ? ' class="perm-pending"' : ''}><input type="checkbox" aria-label="${esc(role.name)} · ${esc(t(`permissions.${perm}`))}" data-role="${role.id}" data-perm="${perm}" ${on ? 'checked' : ''}></td>`;
       }
       body += `<td><input type="checkbox" checked disabled></td></tr>`;
     }
@@ -318,8 +322,8 @@ _renderPermUsersList() {
       ? t('settings.admin.perm_matrix.admin')
       : (this._serverMatrixRoles().filter(r => (u.roleIds || []).includes(r.id)).map(r => r.name).join(', ') || t('settings.admin.perm_matrix.no_role'));
     return `<button type="button" class="perm-user-row${active}" data-user="${u.id}">
-      <span class="perm-user-name">${esc(u.displayName)}</span>
-      <span class="perm-user-badge">${esc(badge)}</span>
+      <span class="perm-user-name" title="${esc(u.displayName)}">${esc(u.displayName)}</span>
+      <span class="perm-user-badge" title="${esc(badge)}">${esc(badge)}</span>
     </button>`;
   }).join('');
   list.querySelectorAll('[data-user]').forEach(btn => {

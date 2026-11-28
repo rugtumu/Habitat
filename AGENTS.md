@@ -47,6 +47,7 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - Member rows open profiles. Birthday marks appear beside member names and on profiles. Scores stay on profiles. On touch the profile carries the DM and moderation actions. Another member’s default card can show a personal note saved in this browser.
 - The default message toolbar shows React, Reply, Edit on your own messages, and More. Quote is under More. Personal orders fill available slots.
 - List placeholders use `.surface-state` on the status line. Keep interactive lists outside live regions. A read that waits for a server reply needs a deadline and a Retry action in its own panel.
+- Server and account dialogs reserve one filled action per footer. Put a Grafit mask on its own decorative span so a translated label can wrap and Haven’s mono and Glyphs styles each paint one mark.
 - Sizes in `rem`. Colours through the tokens at the top of the theme.
 - Motion animates `opacity`, `translate`, `scale` or `rotate` only, never
   `transform`, never longer than 0.25s, nothing looping. Reduced motion is left

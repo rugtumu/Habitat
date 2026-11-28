@@ -497,7 +497,12 @@ class HabitatLayout {
         if (row.hasAttribute('data-habitat-leave')) continue;
         const home = row.parentElement;
         const key = `${home.previousElementSibling?.getAttribute('data-code')}:${row.getAttribute('data-user-id')}`;
-        if (known && !known.has(key) && !row.querySelector('[data-habitat-face]')) row.setAttribute('data-habitat-enter', '');
+        if (known && !known.has(key) && !row.querySelector('[data-habitat-face]')) {
+          row.setAttribute('data-habitat-enter', '');
+          // Rows are kept between redraws now, so the mark comes off once it
+          // has played; left on, re-opening a collapsed room played it again.
+          row.addEventListener('animationend', () => row.removeAttribute('data-habitat-enter'), { once: true });
+        }
         now.set(key, { row, home });
       }
       for (const [key, was] of known || []) {
@@ -1995,6 +2000,7 @@ class HabitatLayout {
       this._setAttr(rename, 'title', this._text('editProfile'));
       this._setAttr(rename, 'aria-label', this._text('editProfile'));
       this._setAttr(rename, 'data-i18n-title', 'users.edit_profile');
+      this._setAttr(rename, 'data-i18n-aria-label', 'users.edit_profile');
     }
     const names = account.querySelector('.user-names');
     this._bindMenu(avatar, menu, null, names);
@@ -2909,7 +2915,6 @@ html[data-habitat-layout] [data-habitat-menu] button {
   justify-content: flex-start;
   gap: 0.75rem;
   width: 100%;
-  height: 2.25rem;
   min-height: 2.25rem;
   margin: 0;
   padding: 0 0.75rem;
@@ -2923,9 +2928,7 @@ html[data-habitat-layout] [data-habitat-menu] button {
 }
 html[data-habitat-layout] [data-habitat-menu] button::after {
   content: attr(data-habitat-label);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0; overflow-wrap: anywhere; white-space: normal;
 }
 /* Haven still sets invite permission on the original panel. The button already has a text label. */
 html[data-habitat-layout]:has(#sidebar-invite-panel[style*="none"]) [data-habitat-menu] > #right-btn-invite-popout,
@@ -3147,7 +3150,7 @@ html[data-habitat-layout-desktop="1"] :where([data-haven-region="sidebar-footer"
   order: 1; margin-inline-start: auto; accent-color: var(--accent);
 }
 [data-habitat-advanced] {
-  width: 100%; padding: .5rem 0; border: 0; border-top: .0625rem solid var(--border);
+  width: 100%; padding: .5rem 0; border: 0;
   background: transparent; color: var(--text-secondary); font-weight: 600;
 }
 [data-habitat-advanced] > svg { transition: rotate var(--hb-fast) var(--hb-ease); }
@@ -3155,8 +3158,8 @@ html[data-habitat-layout-desktop="1"] :where([data-haven-region="sidebar-footer"
 #habitat-channel-options:not([hidden]) { display: grid; gap: .5rem; }
 #habitat-channel-options > label[for]:not(:first-child) { margin-top: .5rem; }
 [data-habitat-dialog] footer {
-  justify-content: flex-end; border-top: .0625rem solid var(--border);
-  margin-top: .75rem; padding-top: 1rem;
+  justify-content: flex-end; flex-wrap: wrap;
+  margin-top: .75rem; padding-top: .5rem;
 }
 [data-habitat-dialog] footer button {
   min-height: 2.5rem; padding: .5rem 1rem; border: 0; border-radius: var(--radius-sm);
@@ -3337,6 +3340,9 @@ html[data-habitat-layout] #channel-list .channel-voice-user { cursor: pointer; }
 [data-habitat-voice-tools] button {
   min-height: 2.25rem; border: 1px solid var(--border-light); border-radius: var(--radius-sm);
   color: var(--text-primary); background: var(--bg-input); font: inherit; font-weight: 600; cursor: pointer;
+}
+@media (pointer: coarse) {
+  [data-habitat-voice-tools] button { min-height: 2.75rem; }
 }
 [data-habitat-voice-tools] button[aria-pressed="true"] { border-color: transparent; color: var(--danger-text); background: var(--danger); }
 [data-habitat-call-avatar] {

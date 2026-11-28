@@ -191,7 +191,10 @@ const I18n = (() => {
     // Text content
     root.querySelectorAll('[data-i18n]').forEach(el => {
       const val = t(el.dataset.i18n);
-      if (val !== el.dataset.i18n) el.textContent = val;
+      if (val === el.dataset.i18n) return;
+      // Habitat fork: an adjacent drawing already supplies the leading symbol in older translations.
+      const prefix = el.dataset.habitatPrefix;
+      el.textContent = prefix && val.startsWith(prefix) ? val.slice(prefix.length).trimStart() : val;
     });
     // innerHTML (use sparingly, only for trusted keys with HTML entities/tags)
     root.querySelectorAll('[data-i18n-html]').forEach(el => {

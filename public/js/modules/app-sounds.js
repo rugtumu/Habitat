@@ -762,6 +762,7 @@ _updateSoundSelects(sounds) {
 },
 
 _renderSoundList(sounds) {
+  // Habitat fork: keep row marks separate from names, translations and the volume slider.
   const list = document.getElementById('custom-sounds-list');
   if (!list) return;
 
@@ -778,10 +779,10 @@ _renderSoundList(sounds) {
       <summary class="sound-section-label">${t('modals.sound_manager.group_builtin')}</summary>
       ${builtins.map(s => `
         <div class="custom-sound-item" data-name="${this._escapeHtml(s.name)}">
-          <span class="custom-sound-name">${this._escapeHtml(s.name)}</span>
-          <label class="sound-volume" title="${t('modals.sound_manager.volume_hint')}">🔉<input type="range" class="sound-volume-input" min="0" max="100" step="5" value="${Number.isFinite(s.volume) ? s.volume : 100}" data-name="${this._escapeHtml(s.name)}" aria-label="${t('modals.sound_manager.volume_label', { name: s.name })}"><output>${Number.isFinite(s.volume) ? s.volume : 100}%</output></label>
-          <button class="btn-xs sound-preview-btn" data-url="${this._escapeHtml(s.url)}" title="${t('modals.sound_manager.preview_btn')}">&#x25B6;</button>
-          <button class="btn-xs sound-delete-btn" data-name="${this._escapeHtml(s.name)}" title="${t('modals.sound_manager.delete_btn')}">&#x1F5D1;</button>
+          <span class="custom-sound-name" title="${this._escapeHtml(s.name)}">${this._escapeHtml(s.name)}</span>
+          <label class="sound-volume" title="${t('modals.sound_manager.volume_hint')}"><span data-habitat-mark="voice-low" aria-hidden="true">🔉</span><input type="range" class="sound-volume-input" min="0" max="100" step="5" value="${Number.isFinite(s.volume) ? s.volume : 100}" data-name="${this._escapeHtml(s.name)}" aria-label="${t('modals.sound_manager.volume_label', { name: this._escapeHtml(s.name) })}"><output>${Number.isFinite(s.volume) ? s.volume : 100}%</output></label>
+          <button class="btn-xs sound-preview-btn" data-url="${this._escapeHtml(s.url)}" title="${t('modals.sound_manager.preview_btn')}" aria-label="${t('modals.sound_manager.preview_btn')}"><span data-habitat-mark="play" aria-hidden="true">&#x25B6;</span></button>
+          <button class="btn-xs sound-delete-btn" data-name="${this._escapeHtml(s.name)}" title="${t('modals.sound_manager.delete_btn')}" aria-label="${t('modals.sound_manager.delete_btn')}"><span data-habitat-mark="trash" aria-hidden="true">&#x1F5D1;</span></button>
         </div>
       `).join('')}
     </details>
@@ -792,11 +793,11 @@ _renderSoundList(sounds) {
       <summary class="sound-section-label">${t('modals.sound_manager.group_custom')}</summary>
       ${custom.map(s => `
         <div class="custom-sound-item" data-name="${this._escapeHtml(s.name)}">
-          <span class="custom-sound-name">${this._escapeHtml(s.name)}</span>
-          <label class="sound-volume" title="${t('modals.sound_manager.volume_hint')}">🔉<input type="range" class="sound-volume-input" min="0" max="100" step="5" value="${Number.isFinite(s.volume) ? s.volume : 100}" data-name="${this._escapeHtml(s.name)}" aria-label="${t('modals.sound_manager.volume_label', { name: s.name })}"><output>${Number.isFinite(s.volume) ? s.volume : 100}%</output></label>
-          <button class="btn-xs sound-preview-btn" data-url="${this._escapeHtml(s.url)}" title="${t('modals.sound_manager.preview_btn')}">&#x25B6;</button>
-          <button class="btn-xs sound-rename-btn" data-name="${this._escapeHtml(s.name)}" title="${t('modals.sound_manager.rename_btn')}">&#x270F;</button>
-          <button class="btn-xs sound-delete-btn" data-name="${this._escapeHtml(s.name)}" title="${t('modals.sound_manager.delete_btn')}">&#x1F5D1;</button>
+          <span class="custom-sound-name" title="${this._escapeHtml(s.name)}">${this._escapeHtml(s.name)}</span>
+          <label class="sound-volume" title="${t('modals.sound_manager.volume_hint')}"><span data-habitat-mark="voice-low" aria-hidden="true">🔉</span><input type="range" class="sound-volume-input" min="0" max="100" step="5" value="${Number.isFinite(s.volume) ? s.volume : 100}" data-name="${this._escapeHtml(s.name)}" aria-label="${t('modals.sound_manager.volume_label', { name: this._escapeHtml(s.name) })}"><output>${Number.isFinite(s.volume) ? s.volume : 100}%</output></label>
+          <button class="btn-xs sound-preview-btn" data-url="${this._escapeHtml(s.url)}" title="${t('modals.sound_manager.preview_btn')}" aria-label="${t('modals.sound_manager.preview_btn')}"><span data-habitat-mark="play" aria-hidden="true">&#x25B6;</span></button>
+          <button class="btn-xs sound-rename-btn" data-name="${this._escapeHtml(s.name)}" title="${t('modals.sound_manager.rename_btn')}" aria-label="${t('modals.sound_manager.rename_btn')}"><span data-habitat-mark="edit" aria-hidden="true">&#x270F;</span></button>
+          <button class="btn-xs sound-delete-btn" data-name="${this._escapeHtml(s.name)}" title="${t('modals.sound_manager.delete_btn')}" aria-label="${t('modals.sound_manager.delete_btn')}"><span data-habitat-mark="trash" aria-hidden="true">&#x1F5D1;</span></button>
         </div>
       `).join('')}
     </details>
@@ -842,6 +843,7 @@ _renderSoundList(sounds) {
           const span = document.createElement('span');
           span.className = 'custom-sound-name';
           span.textContent = oldName;
+          span.title = oldName;
           input.replaceWith(span);
           return;
         }
@@ -866,6 +868,7 @@ _renderSoundList(sounds) {
             const span = document.createElement('span');
             span.className = 'custom-sound-name';
             span.textContent = oldName;
+            span.title = oldName;
             input.replaceWith(span);
           }
         } catch {
@@ -1008,7 +1011,8 @@ _renderAssignTab() {
     // Build options
     sel.innerHTML = '';
     const builtinGroup = document.createElement('optgroup');
-    builtinGroup.label = '🔊 Built-in';
+    // Habitat fork: native option groups use localized text because they cannot render an icon span.
+    builtinGroup.label = t('modals.sound_manager.group_builtin');
     builtinSounds.forEach(s => {
       const opt = document.createElement('option');
       opt.value = s.value;
@@ -1019,7 +1023,7 @@ _renderAssignTab() {
 
     if (fileBuiltins.length > 0) {
       const fbGroup = document.createElement('optgroup');
-      fbGroup.label = '🎙️ Sounds';
+      fbGroup.label = t('settings.sounds_section.title');
       fileBuiltins.forEach(s => {
         const opt = document.createElement('option');
         opt.value = s.value;
@@ -1032,7 +1036,7 @@ _renderAssignTab() {
 
     if (userCustoms.length > 0) {
       const customGroup = document.createElement('optgroup');
-      customGroup.label = '🎵 Custom';
+      customGroup.label = t('modals.sound_manager.group_custom');
       userCustoms.forEach(s => {
         const opt = document.createElement('option');
         opt.value = s.value;

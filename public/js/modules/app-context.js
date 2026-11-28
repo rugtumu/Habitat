@@ -312,7 +312,8 @@ _renderOnlineOverlay() {
   const list = document.getElementById('online-overlay-list');
   if (!list) return;
 
-  const users = this._lastOnlineUsers || [];
+  // Habitat fork: display the same presence as the roster without editing the cached snapshot.
+  const users = (this._lastOnlineUsers || []).map(u => u.status === 'invisible' ? { ...u, online: false } : u);
   if (users.length === 0) {
     list.innerHTML = `<p class="muted-text" style="padding:8px">${t('context.no_users')}</p>`;
     return;

@@ -163,10 +163,10 @@ function load() {
         this._innerHTML = html;
         // Minimal parse for the options and input we care about.
         this.children = [];
-        const optionRe = /<div class="status-option([^"]*)"([^>]*)>([\s\S]*?)<\/div>/g;
+        const optionRe = /<button type="button" class="status-option([^"]*)"([^>]*)>([\s\S]*?)<\/button>/g;
         let m;
         while ((m = optionRe.exec(html))) {
-          const opt = document.createElement('div');
+          const opt = document.createElement('button');
           opt.className = ('status-option' + m[1]).trim();
           const focus = /data-focus-custom="1"/.test(m[2]);
           const status = /data-status="([^"]+)"/.exec(m[2]);

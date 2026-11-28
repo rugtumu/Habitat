@@ -25,6 +25,8 @@ export default {
       </div>
     </div>`;
     const close = () => ov.remove();
+    // Habitat fork: the shared Escape path should dispose of a temporary tool window.
+    ov.addEventListener('modal-dismiss', close);
     ov.querySelector('.tool-cancel').addEventListener('click', close);
     ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
     const ok = ov.querySelector('.tool-confirm');
@@ -59,10 +61,13 @@ export default {
 
   _openRoleTemplatePicker() {
     const tpls = this._roleTemplates();
+    // Habitat fork: a template's drawing occupies only the mark above its translated label.
+    const marks = { member: 'user', blank: 'clipboard', moderator: 'shield', helper: 'members',
+      trusted: 'star', event_host: 'megaphone', media_poster: 'camera', group: 'tag' };
     const body = `<p class="settings-hint">${t('settings.admin.role_templates.hint')}</p>
       <div class="role-tpl-grid">${tpls.map(tp => `
         <button class="role-tpl-card" type="button" data-key="${tp.key}">
-          <span class="role-tpl-emoji">${tp.emoji}</span>
+          <span class="role-tpl-emoji" data-habitat-mark="${marks[tp.key]}" aria-hidden="true">${tp.emoji}</span>
           <b>${t(`settings.admin.role_templates.${tp.key}`)}</b>
           <small>${t(`settings.admin.role_templates.${tp.key}_desc`)}</small>
           <small class="muted-text">Lv.${tp.level} · ${tp.level === 0 ? t('settings.admin.role_templates.no_perms') : t('settings.admin.role_templates.perm_count', { count: tp.perms.length })}${tp.maxUploadMb ? ` · ${tp.maxUploadMb} MB` : ''}</small>

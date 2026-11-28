@@ -1,0 +1,199 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const { parseHtml } = require('./fakeDom');
+
+const read = file => readFileSync(path.join(__dirname, '..', file), 'utf8');
+const html = read('public/app.html');
+const css = read('themes/habitat-grafit.theme.css');
+const layout = read('plugins/HabitatLayout.plugin.js');
+const moduleText = name => read('public/js/modules/app-' + name + '.js');
+
+function windowMarkup(id) {
+  const index = html.indexOf('id="' + id + '"');
+  assert.ok(index >= 0, id);
+  const start = html.lastIndexOf('<div', index);
+  let depth = 0;
+  for (const match of html.slice(start).matchAll(/<!--[^]*?-->|<div\b[^>]*>|<\/div>/g)) {
+    if (match[0].startsWith('<!--')) continue;
+    depth += match[0] === '</div>' ? -1 : 1;
+    if (!depth) return html.slice(start, start + match.index + match[0].length);
+  }
+  assert.fail('Unclosed ' + id);
+}
+
+function* elements(nodes) {
+  for (const node of nodes) {
+    if (!node.tag) continue;
+    yield node;
+    yield* elements(node.children);
+  }
+}
+
+function drawing(name) {
+  assert.ok(css.includes('[data-habitat-mark="' + name + '"] { --hb-mark-image: var(--hb-icon-' + name + '); }'), name);
+  assert.ok(css.includes('--hb-icon-' + name + ': url('), name + ' has a generated drawing');
+}
+
+const windows = [
+  ['theme-popup', null, 'close send'],
+  ['all-members-modal', 'aml-view-invite-btn', 'members plus clipboard trash broom'],
+  ['bans-modal', null, ''],
+  ['deleted-users-modal', null, ''],
+  ['invite-links-modal', 'invite-create-btn', 'link'],
+  ['perm-matrix-overlay', 'perm-save-btn', 'crown plus'],
+  ['role-modal', 'save-role-btn', 'crown plus'],
+  ['role-members-modal', null, 'members'],
+  ['search-panel', null, 'close chevron-left chevron-right'],
+  ['rename-modal', 'save-rename-btn', 'chevron-down members plus'],
+  ['banner-crop-modal', 'banner-crop-done', ''],
+  ['border-crop-modal', 'border-crop-done-btn', 'expand refresh'],
+  ['sound-modal', 'sound-upload-btn', 'voice music bell gear external envelope send megaphone user logout'],
+  ['music-modal', 'share-music-btn', 'music'],
+  ['music-queue-modal', 'shuffle-music-queue-btn', 'clipboard'],
+  ['pinned-panel', null, 'expand external close'],
+  ['pins-pip-panel', null, 'pin expand compress close'],
+  ['dm-pip-panel', 'dm-pip-send', 'expand close paperclip emoji'],
+];
+
+for (const [id, primary, required] of windows) {
+  test(id + ' has the expected single primary or quiet actions, and named drawings', () => {
+    const nodes = [...elements(parseHtml(windowMarkup(id)))];
+    const buttons = nodes.filter(n => n.tag === 'button');
+    const primaries = buttons.filter(n => /\b(btn-accent|btn-primary|dm-pip-send)\b/.test(n.attrs.class));
+    assert.deepEqual(primaries.map(n => n.attrs.id), primary ? [primary] : []);
+    const marks = nodes.filter(n => n.attrs['data-habitat-mark']);
+    for (const mark of required.split(' ').filter(Boolean)) assert.ok(marks.some(n => n.attrs['data-habitat-mark'] === mark), mark);
+    for (const node of marks) {
+      assert.equal(node.tag, 'span');
+      assert.equal(node.attrs['aria-hidden'], 'true');
+      assert.ok(node.children.length, 'original fallback content');
+      drawing(node.attrs['data-habitat-mark']);
+    }
+    for (const button of buttons) {
+      if (!button.children.length || !button.children.every(n => n.attrs?.['data-habitat-mark'])) continue;
+      assert.ok(button.attrs.title, button.attrs.id || button.attrs.class);
+      // Built-in presets acquire their translated accessible name when dressed as cards.
+      assert.ok(button.attrs['aria-label'] || button.attrs['data-theme'], button.attrs.id || button.attrs.class);
+    }
+  });
+}
+
+test('both icon settings draw exactly once and keep adjacent translated labels at their own size', () => {
+  const common = css.match(/\[data-haven-page="app"\] span\[data-habitat-mark\] \{([^}]+)\}/)[1];
+  assert.match(common, /font-size: 0;/);
+  assert.match(common, /mask: var\(--hb-mark-image\) center \/ contain no-repeat/);
+  assert.match(css, /span\[data-habitat-mark\] > \* \{ display: none; \}/);
+  assert.match(css, /#dm-pip-panel span\[data-habitat-mark\] > \.tb-icon \{ display: none/);
+  assert.match(read('themes/habitat-grafit-light.theme.css'), /@import.*habitat-grafit.theme.css/);
+  for (const [module, required] of [
+    ['admin-controls', 'clipboard envelope'], ['members-admin', 'edit broom trash warning box forum tag crown plus minus ban check close'],
+    ['sounds', 'voice-low play edit trash'], ['music', 'grip close music'], ['media', 'expand compress close'],
+    ['search', 'thread'], ['perm-matrix', 'edit minus'], ['people', 'info thread lock close edit trash'],
+    ['roles', 'bolt members clipboard'], ['utilities', 'close'], ['avatar-editor', 'reply'],
+  ]) {
+    const source = moduleText(module);
+    for (const mark of required.split(' ')) {
+      assert.ok(source.includes('data-habitat-mark="' + mark + '"'), module + ' ' + mark);
+      drawing(mark);
+    }
+  }
+  for (const [module, marks] of [['role-tools', 'user clipboard shield members star megaphone camera tag'],
+    ['avatar-editor', 'crop move expand refresh opacity distort'], ['theme-picker', 'check palette chevron-down']]) {
+    for (const mark of marks.split(' ')) {
+      assert.ok(moduleText(module).includes("'" + mark + "'"), module + ' ' + mark);
+      drawing(mark);
+    }
+  }
+  assert.match(css, /#theme-popup \.tp-card \.tp-check \{ display: none/);
+  assert.match(css, /#theme-popup \.tp-card\.tp-on \.tp-check \{ display: block/);
+  assert.match(css, /#invite-code-create\[open\][^}]+rotate: 90deg/);
+  assert.match(css, /#sound-modal details\[open\][^}]+rotate: 90deg/);
+  assert.match(css, /#pinned-count::before[^}]+--hb-icon-pin/);
+  for (const [kind, mark] of [['group', 'members'], ['self', 'edit']]) {
+    assert.ok(css.includes('#dm-pip-title[data-kind="' + kind + '"]::before { mask-image: var(--hb-icon-' + mark + ')'));
+  }
+});
+
+test('temporary and plugin windows retain their primary, wrapping labels and natural focus order', () => {
+  const cleanup = moduleText('members-admin').split('_openBulkCleanup() {')[1].split('document.body.appendChild')[0];
+  assert.deepEqual([...cleanup.matchAll(/class="([^"]*\bbtn-accent\b[^"]*)"/g)].map(m => m[1]), ['btn-sm btn-accent bc-preview-btn']);
+  assert.doesNotMatch(cleanup, /style="width:(?:70px|4.375rem)"/);
+  assert.match(css, /\.bulk-cleanup-overlay \.modal \.bc-confirm-btn:not\(:hover\) \{ background: transparent/);
+  const status = moduleText('status').split('picker.innerHTML =')[1].split('userBar.appendChild')[0];
+  assert.equal((status.match(/<button type="button" class="status-option/g) || []).length, 5);
+  assert.doesNotMatch(status, /btn-accent|btn-primary/);
+  assert.doesNotMatch(moduleText('status'), /picker.style.width = '220px'/);
+  assert.match(layout, /\[data-habitat-dialog\] footer button\[type="submit"\] \{[^}]*background: var\(--accent\)/);
+  assert.match(layout, /\[data-habitat-dialog\] footer \{[^}]*flex-wrap: wrap/);
+  assert.match(layout, /\[data-habitat-menu\] button \{[^}]*background: transparent/);
+  assert.doesNotMatch(layout.match(/html\[data-habitat-layout\] \[data-habitat-menu\] button \{([^}]+)/)[1], /(?:^|;)\s*height:/);
+  assert.match(html, /id="rename-btn"[^>]*><span data-habitat-mark="edit"/);
+  assert.match(css, /#admin-mod-panel \.btn-accent:not\(\.btn-admin-save[^}]*background: var\(--bg-tertiary\)/);
+  assert.match(html, /class="btn-accent btn-admin-save" id="admin-save-btn"/);
+});
+
+test('large type can reflow the reviewed rows without a fixed-width text column', () => {
+  for (const id of ['all-members-modal', 'invite-links-modal', 'role-members-modal', 'music-modal', 'music-queue-modal']) {
+    assert.doesNotMatch(windowMarkup(id), /style="[^"]*(?:^|[;" ])(?:width|height):\s*\d+px/);
+  }
+  assert.doesNotMatch(css, /repeat\(3, 2rem\)/);
+  assert.match(css, /#sound-modal \.custom-sound-item \{\s*display: flex; flex-wrap: wrap/);
+  assert.match(css, /#role-modal \.role-sidebar-item\.active,[^{]+\{\s*background: var\(--bg-active\)/);
+  assert.match(css, /#perm-matrix-overlay \.perm-matrix-table th \{ white-space: normal/);
+  assert.match(css, /#theme-popup \.tp-card.theme-btn \{ height: auto/);
+  assert.match(css, /#rename-modal :is\(\.avatar-upload-row[^}]+flex-wrap: wrap/);
+  assert.match(css, /#search-panel :is\(\.search-panel-header[^}]+flex-wrap: wrap/);
+  assert.match(css, /#dm-pip-title, #pins-pip-title \{[^}]*text-overflow: ellipsis/);
+  assert.match(css, /#music-queue-modal \.music-queue-col-requested-by \{ width: 30%/);
+});
+
+test('named controls retain the same drawing after changes to the surrounding markup', () => {
+  const controls = {
+    'theme-popup': { 'theme-popup-close': 'close', 'theme-publish-mode': 'send' },
+    'all-members-modal': { 'aml-view-invite-btn': 'plus', 'aml-view-bans-btn': 'clipboard', 'aml-view-deleted-btn': 'trash', 'aml-bulk-cleanup-btn': 'broom' },
+    'perm-matrix-overlay': { 'perm-add-role-btn': 'plus' },
+    'role-modal': { 'create-role-btn': 'plus' },
+    'search-panel': { 'search-page-prev': 'chevron-left', 'search-page-next': 'chevron-right', 'search-panel-close': 'close' },
+    'rename-modal': { 'animate-learn-more-arrow': 'chevron-down', 'add-persona-btn': 'plus' },
+    'pins-pip-panel': { 'pins-pip-fullscreen': 'expand', 'pins-pip-popin': 'compress', 'pins-pip-close': 'close' },
+    'dm-pip-panel': { 'dm-pip-fullscreen': 'expand', 'dm-pip-close': 'close', 'dm-pip-reply-close-btn': 'close', 'dm-pip-upload-btn': 'paperclip', 'dm-pip-emoji-btn': 'emoji' },
+  };
+  for (const [windowId, marks] of Object.entries(controls)) {
+    const nodes = [...elements(parseHtml(windowMarkup(windowId)))];
+    for (const [id, name] of Object.entries(marks)) {
+      const control = nodes.find(n => n.attrs.id === id);
+      assert.ok(control, id);
+      const drawings = [...elements(control.children)].filter(n => n.attrs['data-habitat-mark']);
+      assert.deepEqual(drawings.map(n => n.attrs['data-habitat-mark']), [name], id);
+    }
+  }
+  const popup = [...elements(parseHtml(windowMarkup('theme-popup')))];
+  const presets = popup.filter(n => n.tag === 'button' && n.attrs['data-theme']);
+  const effects = popup.filter(n => n.tag === 'button' && n.attrs['data-effect']);
+  const pairs = 'haven=box discord=gamepad matrix=rain tron=signal halo=ring lotr=candle cyberpunk=bolt nord=snow dracula=drop bloodborne=drop darksouls=flame eldenring=ring ice=ice abyss=water minecraft=box ffx=water zelda=shield fallout=radiation scripture=cross chapel=window gospel=sun midnightpurple=star crt=screen win95=window custom=palette rgb=palette daylight=sun cloudy=cloud auto=refresh none=ban matrixbars=bars';
+  const catalog = Object.fromEntries(pairs.split(' ').map(pair => pair.split('=')));
+  for (const button of [...presets, ...effects]) {
+    const key = button.attrs['data-theme'] || button.attrs['data-effect'];
+    assert.deepEqual(button.children.map(n => n.attrs['data-habitat-mark']), [catalog[key]], key);
+  }
+  assert.equal(presets.length, 28);
+  assert.equal(effects.length, 18);
+});
+
+test('server settings keeps its saved changes action prominent and native sound groups keep localized labels', () => {
+  const admin = windowMarkup('admin-mod-panel');
+  assert.doesNotMatch(admin, /class="[^"]*\bbtn-accent\b/);
+  for (const [, name] of admin.matchAll(/data-habitat-mark="([^"]+)"/g)) drawing(name);
+  for (const [key, name] of Object.entries({ whitelist_enabled: 'clipboard', registration_token_required: 'key', captcha_required: 'shield', registration_rate_limit: 'stopwatch', modmode_reset_btn: 'refresh' })) {
+    assert.match(admin, new RegExp('data-habitat-mark="' + name + '"[^>]*>[^<]+</span> <span data-i18n="settings.admin.' + key + '"'));
+  }
+  const assign = moduleText('sounds').split('_renderAssignTab() {')[1].split('const saved')[0];
+  assert.match(assign, /builtinGroup.label = t\('modals.sound_manager.group_builtin'\)/);
+  assert.match(assign, /fbGroup.label = t\('settings.sounds_section.title'\)/);
+  assert.match(assign, /customGroup.label = t\('modals.sound_manager.group_custom'\)/);
+  assert.doesNotMatch(assign, /Group.label = ['`][🔊🎙🎵]/u);
+});

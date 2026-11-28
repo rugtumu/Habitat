@@ -525,7 +525,12 @@ _openDMPiP(code) {
   // Title: partner name, or the group's name for a group DM
   const partnerName = ch.is_group ? this._groupName(ch) : ch.dm_target ? this._getNickname(ch.dm_target.id, ch.dm_target.username) : 'DM';
   const titleEl = document.getElementById('dm-pip-title');
-  if (titleEl) titleEl.textContent = ch.is_group ? `👥 ${partnerName}` : ch.is_self_dm ? `📝 ${t('dm_runtime.self_title', { name: partnerName })}` : `@ ${partnerName}`;
+  // Habitat fork: keep the complete conversation name on the clipped header.
+  if (titleEl) {
+    titleEl.textContent = ch.is_self_dm ? t('dm_runtime.self_title', { name: partnerName }) : partnerName;
+    titleEl.title = titleEl.textContent;
+    titleEl.dataset.kind = ch.is_group ? 'group' : ch.is_self_dm ? 'self' : 'direct';
+  }
 
   this._refreshDMPipHeader(ch, partnerName);
   // Ask for the DM's own online list so the header is right straight away,

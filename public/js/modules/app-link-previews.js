@@ -344,12 +344,12 @@ _fetchLinkPreviews(containerEl) {
       const fail = () => {
         if (current !== request) return;
         status('surface.preview_failed', () => {
-          if (this._linkPreviewInflight?.get(url) === request) this._linkPreviewInflight.delete(url);
+          if (this._linkPreviewInflight?.has(url)) return;
           status('surface.preview_loading');
           load();
         });
       };
-      const timer = setTimeout(fail, 45000);
+      request.slow?.then(fail);
       request.then(data => {
         if (current !== request) return;
         if (!data || (!data.title && !data.description && !data.text)) {
@@ -465,7 +465,7 @@ _fetchLinkPreviews(containerEl) {
         // Scroll if coupled to bottom. Uses the tracked flag rather than
         // a point-in-time scrollHeight check that content-visibility can skew.
         if (wasAtBottom && msgContent.isConnected) this._scrollToBottom(true);
-      }, fail).finally(() => clearTimeout(timer));
+      }, fail);
     };
     load();
   });
@@ -488,7 +488,10 @@ _linkPreviewData(url) {
   // 429 the rest, which returned null and rendered no card, so embeds
   // "sometimes showed, sometimes didn't". The scheduler caps concurrency
   // and retries 429s with backoff so every preview eventually resolves.
-  const p = this._scheduleLinkPreview(url)
+  // Habitat fork: all cards for a URL share its slow notification, including late subscribers.
+  let notifySlow;
+  const slow = new Promise(resolve => { notifySlow = resolve; });
+  const p = this._scheduleLinkPreview(url, notifySlow)
     .then(data => {
       if (data && this._linkPreviewInflight.get(url) === p) this._linkPreviewCache.set(url, { data, ts: Date.now() });
       // Light cap so the cache can't grow unbounded over a long session.
@@ -501,6 +504,7 @@ _linkPreviewData(url) {
     .finally(() => {
       if (this._linkPreviewInflight.get(url) === p) this._linkPreviewInflight.delete(url);
     });
+  p.slow = slow;
   this._linkPreviewInflight.set(url, p);
   return p;
 },
@@ -510,11 +514,11 @@ _linkPreviewData(url) {
 // 429s with backoff, so a screen full of links resolves reliably instead of
 // stampeding the server's per-IP limit and dropping the overflow. Returns a
 // Promise that resolves to the preview data (or null on hard failure).
-_scheduleLinkPreview(url) {
+_scheduleLinkPreview(url, notifySlow) {
   if (!this._lpQueue) this._lpQueue = [];
   if (this._lpActive == null) this._lpActive = 0;
   return new Promise((resolve, reject) => {
-    this._lpQueue.push({ url, resolve, reject, attempt: 0 });
+    this._lpQueue.push({ url, resolve, reject, notifySlow, attempt: 0 });
     this._pumpLinkPreviewQueue();
   });
 },
@@ -529,6 +533,8 @@ _pumpLinkPreviewQueue() {
 async _runLinkPreviewTask(task) {
   const MAX_RETRIES = 4;
   this._lpActive++;
+  // Habitat fork: time a network attempt, excluding queue and rate-limit waits.
+  const slowTimer = setTimeout(task.notifySlow, 45000);
   let deadline;
   try {
     // Habitat fork: the card can accept a late result while a hung transport still has a finite lifetime.
@@ -552,6 +558,7 @@ async _runLinkPreviewTask(task) {
     if (error.name === 'SyntaxError') task.resolve(null);
     else task.reject(error);
   } finally {
+    clearTimeout(slowTimer);
     deadline?.clear();
     this._lpActive--;
     this._pumpLinkPreviewQueue();

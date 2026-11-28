@@ -120,6 +120,27 @@ const ICONS = {
   access: 'M12 6.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6zM4 8.5l8 2 8-2M12 10.5v4M12 14l-4.5 6.5M12 14l4.5 6.5',
   puzzle: 'M4 5h5a2.5 2.5 0 1 1 5 0h4.5v5a2.5 2.5 0 1 1 0 5v4H13a2.5 2.5 0 1 0-5 0H4z',
   bot: 'M5 8h14v11H5zM12 8V4M10.5 3.5h3M8 12v1M16 12v1M10 16h4M3 11v5M21 11v5',
+  play: 'M7 4.5 20 12 7 19.5z',
+  grip: 'M9 6h.1M15 6h.1M9 12h.1M15 12h.1M9 18h.1M15 18h.1',
+  broom: 'M19 3.5 12 11M9 9l6 5-4 6-8-6zM7 16l3-4M10 18l3-4',
+  bolt: 'M13 3 5 14h6l-1 7 9-12h-7z',
+  candle: 'M9 12h6v8H9zM12 3c-4 4-3 7 0 7s3-3 0-7z',
+  cloud: 'M7 18a4 4 0 0 1-.8-7.9A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z',
+  crop: 'M7 3v14h14M3 7h14v14',
+  cross: 'M12 3v18M6 9h12',
+  distort: 'M4 8l11-4 5 13-13 3z',
+  drop: 'M12 3s-6 7.5-6 12a6 6 0 0 0 12 0c0-4.5-6-12-6-12z',
+  flame: 'M12 3c1 5-5 7-5 12a5.5 5.5 0 0 0 11 0c0-3-2-5-3-6 0 3-2 4-2 4 1-4 1-6-1-10z',
+  ice: 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9',
+  move: 'M3 12h18M12 3v18M6 9l-3 3 3 3M18 9l3 3-3 3M9 6l3-3 3 3M9 18l3 3 3-3',
+  opacity: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 4v16M15 7v10',
+  radiation: 'M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5 5l4 4-2 3H3M19 5l-4 4 2 3h4M8 20l2-5h4l2 5',
+  rain: 'M6 4v7m0 4v2M12 6v9m0 3v2M18 3v6m0 3v5',
+  ring: 'M6 14a6 6 0 1 0 12 0 6 6 0 0 0-12 0zM9 5l3-2 3 2-3 3z',
+  snow: 'M12 3v18M4 7l16 10M4 17 20 7M9 5l3 3 3-3M9 19l3-3 3 3',
+  sun: 'M8 12a4 4 0 1 0 8 0 4 4 0 0 0-8 0zM12 3v2M12 19v2M3 12h2M19 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19',
+  water: 'M3 9c2-3 4-3 6 0s4 3 6 0 4-3 6 0M3 15c2-3 4-3 6 0s4 3 6 0 4-3 6 0',
+  window: 'M5 20v-9c0-4 4-7 7-8 3 1 7 4 7 8v9zM12 4v16M5 13h14',
   signal: 'M5 19v-3M10 19v-7M15 19V8M20 19V4'
 };
 
@@ -209,7 +230,8 @@ function encode(markup) {
 }
 
 // Voice status and settings categories also use these masks without the Glyphs plugin.
-const EXTRA = ['signal', 'access', 'puzzle', 'bot', 'call'];
+const EXTRA = ['signal', 'access', 'puzzle', 'bot', 'call',
+  'play', 'grip', 'broom', 'bolt', 'candle', 'cloud', 'crop', 'cross', 'distort', 'drop', 'flame', 'ice', 'move', 'opacity', 'radiation', 'rain', 'ring', 'snow', 'sun', 'water', 'window'];
 
 function svg(name) {
   const spec = ICONS[name];
@@ -230,6 +252,8 @@ function block() {
   const lines = [START, ':root {'];
   for (const name of used) lines.push(`  --hb-icon-${name}: ${dataUri(name)};`);
   lines.push('}');
+  // A decorated span owns the mark even if Haven replaces its fallback text with an SVG.
+  for (const name of used) lines.push(`[data-habitat-mark="${name}"] { --hb-mark-image: var(--hb-icon-${name}); }`);
   const classes = Object.keys(GLYPHS).map((cls) => `.haven-glyph.${cls}::before`);
   lines.push(classes.join(',\n') + ' {');
   lines.push('  content: "";');

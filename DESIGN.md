@@ -33,3 +33,5 @@ Tab enters each main list once. Up and Down move between rows, Home and End reac
 Channel, DM, member and message menus put everyday actions first. Hairlines separate organisation and management, and destructive actions come last. Arrow keys, Home, End and initial letters move through available items. Escape returns focus to the opener.
 
 Grafit’s default profile has a 96px cover, an 80px avatar and a 24px display name. The action row includes the member’s DM, permitted call controls and a personal note saved on this browser for the signed-in account. Hover previews omit the controls. A member’s custom profile theme keeps its own presentation.
+
+Server and account windows use the Settings type scale and wrapping action rows. Mark the primary action once per footer and outline destructive controls until hover or confirmation. Scaled text and selected role names keep their own space beside decorative icons.

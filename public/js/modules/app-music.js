@@ -70,9 +70,9 @@ _previewMusicLink(url) {
   const playlistInfo = this._getYouTubePlaylistInfo(url);
   if (playlistInfo) { //Conditional display of playlist parsing
     preview.classList.add('active');
-    preview.innerHTML = playlistInfo.isPlaylistOnly
-      ? t('voice_runtime.youtube_playlist_ready')
-      : t('voice_runtime.youtube_playlist_video');
+    // Habitat fork: localizations include a coloured service dot before the ready message.
+    const message = t(playlistInfo.isPlaylistOnly ? 'voice_runtime.youtube_playlist_ready' : 'voice_runtime.youtube_playlist_video');
+    preview.innerHTML = message.replace(/^🔴/u, '<span data-habitat-mark="music" aria-hidden="true">🎵</span>');
     this._updateMusicModalButtons(url);
     return;
   }
@@ -80,7 +80,8 @@ _previewMusicLink(url) {
   const embedUrl = this._getMusicEmbed(url);
   if (platform && embedUrl) {
     preview.classList.add('active');
-    preview.innerHTML = `${platform.icon} <strong>${platform.name}</strong>: ${t('voice.music_ready')}`;
+    // Habitat fork: one music mark identifies the preview beside the service name.
+    preview.innerHTML = `<span data-habitat-mark="music" aria-hidden="true">🎵</span> <strong>${platform.name}</strong>: ${t('voice.music_ready')}`;
   } else {
     preview.classList.remove('active');
     preview.innerHTML = '';
@@ -448,7 +449,7 @@ _renderMusicQueueModal() {
   }
   body.innerHTML = queue.map((item, idx) => `
     <tr class="music-queue-row" data-entry-id="${this._escapeHtml(item.id)}" draggable="${canManage ? 'true' : 'false'}">
-      <td class="music-queue-col-handle">${canManage ? `<span class="music-queue-drag-handle" title="${t('voice_runtime.drag_reorder')}">⋮⋮</span>` : ''}</td>
+      <td class="music-queue-col-handle">${canManage ? `<span class="music-queue-drag-handle" title="${t('voice_runtime.drag_reorder')}"><span data-habitat-mark="grip" aria-hidden="true">⋮⋮</span></span>` : ''}</td>
       <td class="music-queue-col-pos"><span class="music-queue-pos">${idx + 1}</span></td>
       <td class="music-queue-col-requested-by">
         <span class="music-queue-requestor" title="${this._escapeHtml(item.username || t('app.messages.unknown_user'))}">${this._escapeHtml(this._truncateMusicQueueTitle(item.username || t('app.messages.unknown_user'), 24))}</span>
@@ -456,7 +457,7 @@ _renderMusicQueueModal() {
       <td class="music-queue-title-cell">
         <div class="music-queue-title" title="${this._escapeHtml(item.title || t('voice_runtime.untitled_track'))}">${this._escapeHtml(this._truncateMusicQueueTitle(item.title || t('voice_runtime.untitled_track'), 80))}</div>
       </td>
-      <td class="music-queue-col-actions">${canManage ? `<button class="music-queue-remove-btn" title="${t('voice_runtime.remove_queue')}">✕</button>` : ''}</td>
+      <td class="music-queue-col-actions">${canManage ? `<button class="music-queue-remove-btn" title="${t('voice_runtime.remove_queue')}" aria-label="${t('voice_runtime.remove_queue')}"><span data-habitat-mark="close" aria-hidden="true">✕</span></button>` : ''}</td>
     </tr>
   `).join('');
 

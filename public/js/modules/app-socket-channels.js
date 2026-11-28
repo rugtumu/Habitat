@@ -678,10 +678,8 @@ _listenPresenceAndVoice() {
     this._onlineByChannel.set(data.channelCode, data.users || []);
     if (this._activeDMPip && data.channelCode === this._activeDMPip) this._refreshDMPipHeader?.();
     if (data.channelCode === this.currentChannel) {
-      // In 'all' mode the list includes offline members too; only count truly online users
-      const trueOnlineCount = data.visibilityMode === 'all'
-        ? data.users.filter(u => u.online).length
-        : data.users.length;
+      // Habitat fork: both roster modes group an invisible self under Offline.
+      const trueOnlineCount = data.users.filter(u => u.online !== false && u.status !== 'invisible').length;
       this.onlineCount = trueOnlineCount;
       this._renderOnlineUsers(data.users);
       document.getElementById('status-online-count').textContent = trueOnlineCount;

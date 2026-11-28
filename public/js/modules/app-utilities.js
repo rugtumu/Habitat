@@ -1491,7 +1491,8 @@ _questionDialog(title, message, resolve, cancelValue) {
     <div class="modal modal-confirm" data-modal-controls-injected="1" role="dialog" aria-modal="true" aria-label="${heading}">
       ${title ? `<h3>${heading}</h3>` : ''}
       <div class="modal-controls">
-        <button type="button" class="modal-expand-btn" aria-label="${this._escapeHtml(t('modals.common.close'))}">×</button>
+        <!-- Habitat fork: the prompt close mark carries its localized name in either icon style. -->
+        <button type="button" class="modal-expand-btn" aria-label="${this._escapeHtml(t('modals.common.close'))}" title="${this._escapeHtml(t('modals.common.close'))}"><span data-habitat-mark="close" aria-hidden="true">×</span></button>
       </div>
       ${message ? `<p class="muted-text" style="white-space:pre-line">${this._escapeHtml(message)}</p>` : ''}
       <div class="modal-actions"></div>

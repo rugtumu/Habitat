@@ -142,7 +142,8 @@ _renderUserItem(u) {
     : u.status === 'invisible' ? 'invisible' : (u.online === false ? 'away' : '');
 
   // Habitat fork: announce presence along with the member's name when the row takes focus.
-  const statusKey = 'app.profile.' + (u.online === false ? 'offline' : statusClass || 'online');
+  const invisibleSelf = u.id === this.user?.id && u.status === 'invisible';
+  const statusKey = 'app.profile.' + (invisibleSelf ? 'invisible' : u.online === false ? 'offline' : statusClass || 'online');
   const statusTextHtml = u.statusText
     ? `<span class="user-status-text" title="${this._escapeHtml(u.statusText)}">${this._escapeHtml(u.statusText)}</span>`
     : '';

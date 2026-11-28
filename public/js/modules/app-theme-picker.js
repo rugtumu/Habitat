@@ -158,13 +158,15 @@ _themeRecords() {
 _dressThemeCard(btn, name, author) {
   btn.type = 'button';
   btn.classList.add('tp-card');
-  btn.removeAttribute('title');
+  // Habitat fork: keep the full card and author names available after truncation.
+  btn.title = author ? name + ' · ' + author : name;
   const icon = btn.querySelector('.theme-icon');
   btn.replaceChildren(previewNode(icon));
   const label = el('span', 'tp-label');
   label.append(el('span', 'tp-name', name));
   if (author) label.append(el('span', 'tp-author', author));
   btn.append(label, el('span', 'tp-check', '✓'));
+  btn.querySelector('.tp-check').dataset.habitatMark = 'check';
   btn.querySelector('.tp-check').setAttribute('aria-hidden', 'true');
   btn.setAttribute('aria-label', author ? t('app.theme.picker.card_by', { name, author }) : name);
 },
@@ -182,9 +184,10 @@ _themeFileCard(entry) {
   }
   const btn = wrap.querySelector('.tp-card, .theme-btn');
   const icon = el('span', 'theme-icon', entry.icon || '🎨');
+  icon.dataset.habitatMark = 'palette';
   btn.replaceChildren(icon);
   this._dressThemeCard(btn, entry.name, entry.author);
-  if (entry.description) btn.title = entry.description;
+  if (entry.description) btn.title += ' · ' + entry.description;
   btn.classList.toggle('tp-overlay', entry.overlay);
   const colors = window.HavenThemeGallery.cardColors(entry.swatch, window.HavenThemeCompat?.colorSchemeFor);
   for (const [key, prop] of [['bg', '--tp-sw-bg'], ['panel', '--tp-sw-panel'], ['accent', '--tp-sw-accent'], ['text', '--tp-sw-text']]) {
@@ -266,6 +269,7 @@ _renderThemePicker() {
     toggle.append(el('span', 'tp-section-name', this._themeSectionTitle(section)),
       el('span', 'tp-count', searching ? `${section.entries.length}/${section.total}` : String(section.total)));
     const chevron = el('span', 'tp-chevron', '▾');
+    chevron.dataset.habitatMark = 'chevron-down';
     chevron.setAttribute('aria-hidden', 'true');
     toggle.append(chevron);
     toggle.addEventListener('click', () => this._toggleThemeSection(section.key));

@@ -27,7 +27,8 @@ _renderPinnedPanel(pins) {
   const list = document.getElementById('pinned-list');
   const count = document.getElementById('pinned-count');
 
-  count.textContent = `📌 ${t(pins.length !== 1 ? 'pinned_panel.count_other' : 'pinned_panel.count_one', { count: pins.length })}`;
+  // Habitat fork: the header draws its pin independently of the changing count.
+  count.textContent = t(pins.length !== 1 ? 'pinned_panel.count_other' : 'pinned_panel.count_one', { count: pins.length });
 
   // Habitat fork: both pin lists expose the message jump separately from its permission-gated action.
   const canUnpin = this.user?.isAdmin || this._hasPerm('pin_message');
@@ -38,7 +39,7 @@ _renderPinnedPanel(pins) {
     list.innerHTML = pins.map(p => `
       <div class="pinned-item" role="link" tabindex="0" data-msg-id="${p.id}">
         <div class="pinned-item-header">
-          <span class="pinned-item-author" style="color:${this._getUserColor(p.username)}">${this._escapeHtml(this._getNickname(p.user_id, p.username))}</span>
+          <span class="pinned-item-author" title="${this._escapeHtml(this._getNickname(p.user_id, p.username))}" style="color:${this._getUserColor(p.username)}">${this._escapeHtml(this._getNickname(p.user_id, p.username))}</span>
           <span class="pinned-item-time">${this._formatTime(p.created_at)}</span>
         </div>
         <div class="pinned-item-content">${this._formatContent(p.content)}</div>
@@ -100,6 +101,7 @@ _openPinsPiP(pins) {
   if (titleEl) {
     const ch = (this.channels || []).find(c => c.code === this.currentChannel);
     titleEl.textContent = ch ? `# ${ch.name}` : (this.currentChannel || t('status_bar.channel'));
+    titleEl.title = titleEl.textContent;
   }
 
   // Habitat fork: the request already placed its loading or retry line in both lists.
@@ -140,7 +142,7 @@ _renderPinsPiPList(pins) {
   list.innerHTML = pins.map(p => `
     <div class="pinned-item" role="link" tabindex="0" data-msg-id="${p.id}">
       <div class="pinned-item-header">
-        <span class="pinned-item-author" style="color:${this._getUserColor(p.username)}">${this._escapeHtml(this._getNickname(p.user_id, p.username))}</span>
+        <span class="pinned-item-author" title="${this._escapeHtml(this._getNickname(p.user_id, p.username))}" style="color:${this._getUserColor(p.username)}">${this._escapeHtml(this._getNickname(p.user_id, p.username))}</span>
         <span class="pinned-item-time">${this._formatTime(p.created_at)}</span>
       </div>
       <div class="pinned-item-content">${this._formatContent(p.content)}</div>

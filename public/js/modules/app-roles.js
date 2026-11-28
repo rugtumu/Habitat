@@ -130,7 +130,7 @@ _renderRolesPreview() {
   container.innerHTML = this._allRoles.map(r =>
     `<div class="role-preview-item">
       <span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span>
-      <span>${this._escapeHtml(r.name)}${r.auto_assign ? ` <span title="${t('settings.admin.role_form.auto_assign')}" style="font-size:0.625rem;opacity:0.6">⚡</span>` : ''}</span>
+      <span>${this._escapeHtml(r.name)}${r.auto_assign ? ` <span title="${t('settings.admin.role_form.auto_assign')}" style="font-size:0.625rem;opacity:0.6"><span data-habitat-mark="bolt" aria-hidden="true">⚡</span></span>` : ''}</span>
       <span class="muted-text" style="font-size:0.6875rem;margin-left:auto">Lv.${r.level}</span>
     </div>`
   ).join('');
@@ -177,6 +177,7 @@ _openRoleModal() {
   this._loadRoles();
 },
 
+// Habitat fork: native buttons keep role selection in reading order when the editor stacks.
 _renderRoleSidebar() {
   const list = document.getElementById('role-list-sidebar');
   if (!list) return;
@@ -185,11 +186,11 @@ _renderRoleSidebar() {
   // leveled roles
   const leveledRoles = this._allRoles.filter(r => r.level > 0);
   html += leveledRoles.map(r =>
-    `<div class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}">
+    `<button type="button" class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}" title="${this._escapeHtml(r.name)}">
       <span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span>
-      ${this._escapeHtml(r.name)}
+      <span class="role-name">${this._escapeHtml(r.name)}</span>
       <span class="role-sidebar-level">Lv.${r.level}</span>
-    </div>`
+    </button>`
   ).join('');
 
   // Groups (level 0) sit below real roles, separated by a divider.
@@ -199,10 +200,10 @@ _renderRoleSidebar() {
     html += '<div class="role-sidebar-section-label">' + t('modals.role_management.groups_label') + '</div>';
   }
   html += groups.map(r =>
-    `<div class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}">
+    `<button type="button" class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}" title="${this._escapeHtml(r.name)}">
       <span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span>
-      ${this._escapeHtml(r.name)}
-    </div>`
+      <span class="role-name">${this._escapeHtml(r.name)}</span>
+    </button>`
   ).join('');
 
   list.innerHTML = html;
@@ -264,47 +265,47 @@ _renderRoleDetail() {
     <div class="role-detail-form">
       <label class="settings-label">${t('settings.admin.role_form.name')}</label>
       <input type="text" class="settings-text-input" id="role-edit-name" value="${this._escapeHtml(role.name)}" maxlength="30">
-      <label class="settings-label" style="margin-top:8px;">${t('settings.admin.role_form.level')}</label>
+      <label class="settings-label" style="margin-top:.5rem;">${t('settings.admin.role_form.level')}</label>
       <input type="number" class="settings-number-input" id="role-edit-level" value="${role.level}" min="0" max="99">
-      <label class="settings-label" style="margin-top:8px;">${t('settings.admin.role_form.color')}</label>
-      <input type="color" id="role-edit-color" value="${role.color || '#aaaaaa'}" style="width:50px;height:30px;border:none;cursor:pointer">
+      <label class="settings-label" style="margin-top:.5rem;">${t('settings.admin.role_form.color')}</label>
+      <input type="color" id="role-edit-color" value="${role.color || '#aaaaaa'}" style="width:3rem;min-height:2rem;border:none;cursor:pointer">
       ${this._roleGradientFieldsHtml('role-edit', role)}
-      <label class="toggle-row" style="margin-top:8px;">
+      <label class="toggle-row" style="margin-top:.5rem;">
         <span>${t('settings.admin.role_form.transparent')}</span>
         <input type="checkbox" id="role-edit-transparent" ${role.transparent ? 'checked' : ''}>
       </label>
-      <small class="muted-text" style="font-size:0.6875rem;">${t('settings.admin.role_form.transparent_hint')}</small>
-      <label class="toggle-row" style="margin-top:8px;">
+      <small class="muted-text">${t('settings.admin.role_form.transparent_hint')}</small>
+      <label class="toggle-row" style="margin-top:.5rem;">
         <span>${t('settings.admin.role_form.mentionable')}</span>
         <input type="checkbox" id="role-edit-mentionable" ${role.mentionable === 0 ? '' : 'checked'}>
       </label>
-      <small class="muted-text" style="font-size:0.6875rem;">${t('settings.admin.role_form.mentionable_hint')}</small>
-      <label class="toggle-row" style="margin-top:8px;">
+      <small class="muted-text">${t('settings.admin.role_form.mentionable_hint')}</small>
+      <label class="toggle-row" style="margin-top:.5rem;">
         <span>${t('settings.admin.role_form.show_on_profile')}</span>
         <input type="checkbox" id="role-edit-show-on-profile" ${role.show_on_profile === 0 ? '' : 'checked'}>
       </label>
-      <small class="muted-text" style="font-size:0.6875rem;">${t('settings.admin.role_form.show_on_profile_hint')}</small>
-      <label class="settings-label" style="margin-top:8px;">${t('settings.admin.role_form.upload_cap')}</label>
+      <small class="muted-text">${t('settings.admin.role_form.show_on_profile_hint')}</small>
+      <label class="settings-label" style="margin-top:.5rem;">${t('settings.admin.role_form.upload_cap')}</label>
       <input type="number" class="settings-number-input" id="role-edit-upload-mb" value="${role.max_upload_mb || ''}" min="1" max="102400" placeholder="${this._escapeHtml(t('settings.admin.role_form.upload_cap_placeholder', { mb: parseInt(this.serverSettings?.max_upload_mb, 10) || 25 }))}">
-      <small class="muted-text" style="font-size:0.6875rem;">${t('settings.admin.role_form.upload_cap_hint')}</small>
-      <label class="settings-label" style="margin-top:8px;">${t('settings.admin.role_form.icon')}</label>
+      <small class="muted-text">${t('settings.admin.role_form.upload_cap_hint')}</small>
+      <label class="settings-label" style="margin-top:.5rem;">${t('settings.admin.role_form.icon')}</label>
       <div class="role-icon-upload-row">
         ${role.icon ? `<img class="role-icon-preview" src="${this._escapeHtml(role.icon)}" alt="${t('settings.admin.role_form.icon')}">` : `<div class="role-icon-preview" style="display:flex;align-items:center;justify-content:center;font-size:0.6875rem;color:var(--text-muted)">${t('settings.admin.role_form.icon_none')}</div>`}
         <input type="file" id="role-icon-file" accept="image/png,image/jpeg,image/gif,image/webp" style="display:none">
         <button class="btn-sm" id="role-icon-upload-btn" type="button">${t('settings.admin.upload_btn')}</button>
         ${role.icon ? `<button class="btn-sm danger" id="role-icon-remove-btn" type="button">${t('settings.admin.remove_btn')}</button>` : ''}
       </div>
-      <small class="muted-text" style="font-size:0.6875rem;">${t('settings.admin.role_form.icon_hint')}</small>
-      <label class="toggle-row" style="margin-top:12px;">
+      <small class="muted-text">${t('settings.admin.role_form.icon_hint')}</small>
+      <label class="toggle-row" style="margin-top:.75rem;">
         <span>${t('settings.admin.role_form.auto_assign')}</span>
         <input type="checkbox" id="role-edit-auto-assign" ${role.auto_assign ? 'checked' : ''}>
       </label>
-      <small class="muted-text" style="font-size:0.6875rem;">${t('settings.admin.role_form.auto_assign_hint')}</small>
+      <small class="muted-text">${t('settings.admin.role_form.auto_assign_hint')}</small>
       <div class="role-channel-access-section">
-        <h5 class="settings-section-subtitle" style="margin-top:12px;">${t('settings.admin.role_form.channel_access')}</h5>
-        <small class="muted-text" style="font-size:0.6875rem;">${t('settings.admin.role_form.channel_access_hint')}</small>
+        <h5 class="settings-section-subtitle" style="margin-top:.75rem;">${t('settings.admin.role_form.channel_access')}</h5>
+        <small class="muted-text">${t('settings.admin.role_form.channel_access_hint')}</small>
       </div>
-      <h5 class="settings-section-subtitle" style="margin-top:12px;">${t('settings.admin.role_form.permissions')}</h5>
+      <h5 class="settings-section-subtitle" style="margin-top:.75rem;">${t('settings.admin.role_form.permissions')}</h5>
       <p class="perm-admin-note" id="perm-admin-note">${role.level === 0 ? t('settings.admin.role_form.level_0_role_note') : t('settings.admin.role_form.admin_only_note')}</p>
       <div id="role-permissions-list" style="${role.level === 0 ? 'display:none;' : ''}">
         ${allPerms.map(p => {
@@ -320,8 +321,8 @@ _renderRoleDetail() {
     </div>
     </div>
     <div class="role-detail-actions">
-      <button class="btn-sm btn-accent" id="role-members-btn">👥 ${t('settings.admin.role_form.members')}</button>
-      <button class="btn-sm" id="duplicate-role-btn">📋 ${t('settings.admin.role_form.duplicate')}</button>
+      <button class="btn-sm" id="role-members-btn"><span data-habitat-mark="members" aria-hidden="true">👥</span> ${t('settings.admin.role_form.members')}</button>
+      <button class="btn-sm" id="duplicate-role-btn"><span data-habitat-mark="clipboard" aria-hidden="true">📋</span> ${t('settings.admin.role_form.duplicate')}</button>
       <button class="btn-sm danger" id="delete-role-btn">${t('settings.admin.role_form.delete')}</button>
     </div>
   `;
@@ -599,9 +600,9 @@ _openRoleMembersModal(role) {
         : '';
       return `<div class="rac-user-item" style="cursor:default;gap:10px" data-uid="${u.id}">
         ${avatarHtml}
-        <span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:0.8125rem">${this._escapeHtml(this._getNickname(u.id, u.displayName))}</span>
+        <span title="${this._escapeHtml(this._getNickname(u.id, u.displayName))}" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${this._escapeHtml(this._getNickname(u.id, u.displayName))}</span>
         ${badgeHtml}
-        <button class="btn-sm${hasRole ? ' danger' : ' btn-accent'} role-member-toggle-btn" data-uid="${u.id}" data-has="${hasRole}" style="flex-shrink:0;min-width:64px">
+        <button class="btn-sm${hasRole ? ' danger' : ''} role-member-toggle-btn" data-uid="${u.id}" data-has="${hasRole}" style="flex-shrink:0;min-width:4rem">
           ${t(hasRole ? 'settings.admin.roles_remove' : 'settings.admin.roles_assign')}
         </button>
       </div>`;

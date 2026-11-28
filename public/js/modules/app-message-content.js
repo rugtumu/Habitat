@@ -1338,8 +1338,11 @@ _setupHeldUploadNotes() {
     const el = e.target.tagName === 'SOURCE' ? e.target.parentElement : e.target;
     if (!(el instanceof HTMLImageElement || el instanceof HTMLVideoElement)) return;
     // Habitat fork: a missing third-party picture leaves the preview text readable.
-    if (el.matches('.lp-image, .lp-video, .link-preview-gallery-img, .lp-avatar')) {
-      const frame = el.closest('.lp-media') || el;
+    if (el.matches('.lp-video')) {
+      // Habitat fork: keep the playable card and offer the same compact retry as a posted video.
+      this._showMediaFailure(el);
+    } else if (el.matches('.lp-image, .link-preview-gallery-img, .lp-avatar, .forum-thumb-img')) {
+      const frame = el.closest('.lp-media, .forum-topic-thumb') || el;
       frame.style.display = 'none';
       el.addEventListener(el instanceof HTMLVideoElement ? 'loadedmetadata' : 'load', () => {
         frame.style.removeProperty('display');

@@ -635,6 +635,8 @@ _searchRenderPanel() {
     const line = HabitatSurface.line(st.failure, () => this._requestSearch(st, st.requestPage));
     line.classList.add('search-request-error');
     list.appendChild(line);
+    // Habitat fork: expose the next page’s retry without moving keyboard focus.
+    if (st.results.length) line.scrollIntoView?.({ block: 'nearest' });
   };
   if (st.pending || st.failure) {
     if (!st.results.length) {
@@ -710,7 +712,7 @@ _searchRenderPanel() {
         // server attaches thread_count (a grouped COUNT); users open it by
         // jumping to the message. (search-overhaul phase 3)
         const thread = (r.thread_count > 0)
-          ? `<span class="search-result-thread" title="${t('header.search_thread_replies', { count: r.thread_count })}">🧵 ${r.thread_count}</span>`
+          ? `<span class="search-result-thread" title="${t('header.search_thread_replies', { count: r.thread_count })}"><span data-habitat-mark="thread" aria-hidden="true">🧵</span> ${r.thread_count}</span>`
           : '';
         // Render the body through the real message formatter so images, video,
         // audio, spoilers, mentions and links look exactly like chat. The
@@ -720,7 +722,7 @@ _searchRenderPanel() {
         return `
         <div class="search-result-item" role="link" tabindex="0" data-msg-id="${r.id}" data-user-id="${this._escapeHtml(String(r.user_id ?? ''))}" data-channel-code="${this._escapeHtml(r.channel_code || '')}">
           ${chan}
-          <span class="search-result-author" style="color:${this._getUserColor(r.username)}">${this._escapeHtml(this._getNickname(r.user_id, r.username))}</span>
+          <span class="search-result-author" title="${this._escapeHtml(this._getNickname(r.user_id, r.username))}" style="color:${this._getUserColor(r.username)}">${this._escapeHtml(this._getNickname(r.user_id, r.username))}</span>
           <span class="search-result-time"${this._timeAttr(r.created_at)}>${this._formatTime(r.created_at)}</span>
           ${thread}
           <div class="message-content search-result-content">${this._formatContent(r.content)}</div>
@@ -753,7 +755,6 @@ _searchRenderPanel() {
   });
   this._setupVideos(list);
   list._shownResults = results;
-  showFailure();
 
   // Pager: only when more than one page.
   if (pager) {
@@ -772,6 +773,7 @@ _searchRenderPanel() {
 
   // Restore scroll spot.
   list.scrollTop = st.scrollTop || 0;
+  showFailure();
 },
 
 // Wrap query matches in <mark> across the text nodes of a rendered result,

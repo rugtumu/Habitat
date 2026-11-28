@@ -633,7 +633,7 @@ _showGroupManager() {
     return `
       <label class="toggle-row user-group-toggle-row">
         <span class="user-group-name">
-          <button class="user-group-channel-info" data-role="${r.id}" style="visibility:hidden" title="">#i</button>
+          <button class="user-group-channel-info" data-role="${r.id}" style="visibility:hidden" title="${esc(t('modals.edit_profile.group_channels_granted'))}" aria-label="${esc(t('modals.edit_profile.group_channels_granted'))}"><span data-habitat-mark="info" aria-hidden="true">#i</span></button>
           <span class="profile-popup-role" style="border-color:${this._safeColor(r.color, 'var(--border-light)')}; color:${this._safeColor(r.color, 'var(--text-secondary)')}">${rIcon}${this._roleNameHtml(r, r.name)}</span>
         </span>
         <input type="checkbox" class="user-group-checkbox" data-role="${r.id}"${isMember ? ' checked' : ''}>
@@ -753,8 +753,8 @@ _showGroupChannelInfo(info, persistent = false) {
   );
 
   const renderChannel = (ch, isChild = false) => {
-    const prefix = isChild ? '↳ ' : '# ';
-    const lock = ch.is_private ? ' 🔒' : '';
+    const prefix = isChild ? '<span data-habitat-mark="thread" aria-hidden="true">↳</span> ' : '# ';
+    const lock = ch.is_private ? ' <span data-habitat-mark="lock" aria-hidden="true">🔒</span>' : '';
 
     return `
       <div class="group-channel-info-row${isChild ? ' sub' : ''}">
@@ -774,7 +774,7 @@ _showGroupChannelInfo(info, persistent = false) {
     <div class="group-channel-info-title">
       <span>${this._escapeHtml(t('modals.edit_profile.group_channels_granted'))}</span>
       ${persistent
-        ? `<button type="button" class="group-channel-info-close" title="Close">&times;</button>`
+        ? `<button type="button" class="group-channel-info-close" title="${t('modals.common.close')}" aria-label="${t('modals.common.close')}"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>`
         : ''}
     </div>
     <div class="group-channel-info-list">
@@ -990,18 +990,19 @@ _renderPersonasList() {
     list.innerHTML = `<p class="muted-text" style="font-size:.78rem;margin:6px 0">${t('personas.none')}</p>`;
     return;
   }
+  // Habitat fork: persona names and labels remain readable alongside their independent row actions.
   list.innerHTML = personas.map(p => `
     <div class="persona-item" data-persona-id="${p.id}">
       <div class="persona-item-avatar">${p.avatar
           ? `<img src="${esc(p.avatar)}" alt="">`
           : esc((p.name || '?').charAt(0).toUpperCase())}</div>
       <div class="persona-item-info">
-        <div class="persona-item-name">${esc(p.name)}</div>
+        <div class="persona-item-name" title="${esc(p.name)}">${esc(p.name)}</div>
         <div class="persona-item-trigger">${t('personas.trigger_preview', { name: esc(p.name) })}</div>
       </div>
       <div class="persona-item-actions">
-        <button class="persona-edit-btn" data-id="${p.id}" title="${t('msg_toolbar.edit')}">✎</button>
-        <button class="persona-delete-btn" data-id="${p.id}" title="${t('msg_toolbar.delete')}">🗑</button>
+        <button class="persona-edit-btn" data-id="${p.id}" title="${t('msg_toolbar.edit')}" aria-label="${t('msg_toolbar.edit')}"><span data-habitat-mark="edit" aria-hidden="true">✎</span></button>
+        <button class="persona-delete-btn" data-id="${p.id}" title="${t('msg_toolbar.delete')}" aria-label="${t('msg_toolbar.delete')}"><span data-habitat-mark="trash" aria-hidden="true">🗑</span></button>
       </div>
     </div>
   `).join('');
@@ -1052,7 +1053,7 @@ _showPersonaEditor(id) {
     </div>
     <div class="persona-edit-controls" style="justify-content:flex-end">
       <button type="button" class="btn-sm" id="persona-edit-cancel">${t('modals.common.cancel')}</button>
-      <button type="button" class="btn-sm btn-accent" id="persona-edit-save">${t(existing ? 'modals.common.save' : 'personas.create')}</button>
+      <button type="button" class="btn-sm" id="persona-edit-save">${t(existing ? 'modals.common.save' : 'personas.create')}</button>
     </div>
   `;
   if (existing) {

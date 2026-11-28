@@ -193,6 +193,7 @@ test('a preview arriving after the visible deadline replaces Retry without anoth
   context.fetch = () => new Promise(r => { resolve = r; });
   open();
   expire(45000);
+  await tick();
   expectFailure(host, 'preview_failed');
   resolve({ ok: true, json: async () => ({ title: 'Late article' }) });
   await tick();
@@ -202,15 +203,30 @@ test('a preview arriving after the visible deadline replaces Retry without anoth
   assert.equal(timers.size, 0);
 });
 
-test('a preview retry starts a fresh lookup and a stalled transport releases its slot', async () => {
+test('a queued preview has no visible deadline and Retry waits for the shared transport', async () => {
   const { app, open, host, expire, requests, timers } = preview();
+  // Occupy all three scheduler slots before drawing the fourth card.
+  const earlier = ['a', 'b', 'c'].map(url => app._linkPreviewData(url).catch(() => {}));
   open();
   expire(45000);
-  expectFailure(host, 'preview_failed').dispatch('click');
-  assert.equal(requests.length, 2);
+  await tick();
+  assert.equal(host.querySelector('[role="alert"]'), null);
+  assert.equal(requests.length, 3);
+  expire(120000);
+  await Promise.all(earlier);
+  assert.equal(requests.length, 4);
+  expire(45000);
+  await tick();
+  const retry = expectFailure(host, 'preview_failed');
+  retry.dispatch('click');
+  assert.equal(requests.length, 4);
+  assert.equal(app._lpQueue.length, 0);
   expire(120000);
   await tick();
-  expectFailure(host, 'preview_failed');
+  expectFailure(host, 'preview_failed').dispatch('click');
+  assert.equal(requests.length, 5);
+  expire(120000);
+  await tick();
   assert.equal(app._lpActive, 0);
   assert.equal(app._linkPreviewInflight.size, 0);
   assert.equal(timers.size, 0);
@@ -501,7 +517,7 @@ test('a populated DM snapshot retires the hidden empty pane deadline even after 
   assert.equal(pane.querySelector('button'), null);
 });
 
-test('preview images and video sources hide quietly while posted media gets the failure control', () => {
+test('preview and forum thumbnails hide quietly while playable and posted media route to Retry', () => {
   const { app, context, document } = surface('message-content', 'messages');
   class Image {}
   class Video {}
@@ -511,7 +527,7 @@ test('preview images and video sources hide quietly while posted media gets the 
   app._showHeldUploadNote = () => {};
   app._setupHeldUploadNotes();
   const error = document.listeners.error[0];
-  for (const cls of ['lp-image', 'lp-video', 'link-preview-gallery-img', 'lp-avatar', 'chat-image', 'file-video']) {
+  for (const cls of ['lp-image', 'forum-thumb-img', 'link-preview-gallery-img', 'lp-avatar', 'lp-video', 'chat-image', 'file-video']) {
     const video = cls.endsWith('video');
     const el = Object.assign(video ? new Video() : new Image(), {
       style: { removeProperty(k) { delete this[k]; } },
@@ -519,7 +535,7 @@ test('preview images and video sources hide quietly while posted media gets the 
       closest: () => null, addEventListener(type, cb) { this[type] = cb; },
     });
     error({ target: video ? { tagName: 'SOURCE', parentElement: el } : el });
-    if (['chat-image', 'file-video'].includes(cls)) assert.equal(failures.at(-1), el);
+    if (['lp-video', 'chat-image', 'file-video'].includes(cls)) assert.equal(failures.at(-1), el);
     else {
       assert.equal(failures.length, 0);
       assert.equal(el.style.display, 'none');
@@ -545,4 +561,113 @@ test('the portable deadline covers a pending response body and clears after an o
   expire();
   await assert.rejects(result, /aborted body/);
   assert.equal(timers.size, 0);
+});
+
+test('a failed following search page scrolls Retry into view and keeps the old results', () => {
+  const { app, nodes, document, expire } = surface('search', 'search-panel search-panel-list search-panel-count');
+  const list = nodes['search-panel-list'];
+  const row = document.createElement('div');
+  const results = [{ id: 14 }];
+  list.appendChild(row);
+  list._shownResults = results;
+  app._searchState = {};
+  const st = app._searchSetState('__public__', { query: 'mentions:me', results, open: true });
+  const create = document.createElement.bind(document);
+  let scrolled;
+  document.createElement = tag => {
+    const el = create(tag);
+    el.scrollIntoView = opts => { scrolled = el; assert.equal(opts.block, 'nearest'); };
+    return el;
+  };
+  app._requestSearch(st, 2);
+  expire();
+  assert.equal(list.firstChild, row);
+  assert.equal(scrolled, expectFailure(list, 'search_failed').parentElement);
+});
+
+test('a preview video source error preserves the card and the player recovers on retry', () => {
+  const { app, document, context } = surface('message-content', 'messages');
+  const card = document.createElement('article');
+  const video = document.createElement('video');
+  const source = document.createElement('source');
+  source.src = 'https://example.test/movie.mp4';
+  source.tagName = 'SOURCE';
+  video.querySelector = selector => selector === 'source' ? source : null;
+  video.tagName = 'VIDEO';
+  video.appendChild(source);
+  card.appendChild(video);
+  document.body.appendChild(card);
+  video.matches = selector => selector === '.lp-video';
+  video.closest = () => null;
+  video.style.removeProperty = key => delete video.style[key];
+  video.after = line => card.appendChild(line);
+  let loads = 0;
+  video.load = () => loads++;
+  Object.assign(context, { HTMLVideoElement: video.constructor, HTMLImageElement: class {},
+    location: { href: source.src } });
+  app._setupHeldUploadNotes();
+  document.listeners.error[0]({ target: source });
+  document.listeners.error[0]({ target: video });
+  const retry = expectFailure(card, 'file_failed');
+  assert.equal(card.querySelectorAll('[role="alert"]').length, 1);
+  assert.equal(retry.parentElement.classList.contains('media-failure'), true);
+  assert.equal(video.style.display, 'none');
+  retry.dispatch('click');
+  assert.equal(loads, 1);
+  video.dispatch('loadedmetadata');
+  assert.equal(card.parentElement, document.body);
+  assert.equal(card.firstChild, video);
+  assert.equal(card.querySelector('[role="alert"]'), null);
+});
+
+test('full and delta presence agree across the status count, Users overlay and own row label', () => {
+  const { app, nodes, context } = surface('socket-channels users context',
+    'status-online-count online-overlay online-overlay-list');
+  const handlers = new Map();
+  app.socket.on = (event, fn) => handlers.set(event, fn);
+  Object.assign(app, {
+    user: { id: 1 }, serverSettings: {}, _nicknames: {},
+    _renderOnlineUsers(users) { this._lastOnlineUsers = users; },
+    _sidebarActivityHtml: () => '', _getUserColor: () => '', _escapeHtml: String, _safeColor: () => '',
+    _pfpBorderMarker: () => '', _getNickname: (_, name) => name, _roleNameHtml: (_, name) => name,
+    _birthdayMarkHtml: () => '', _canModerate: () => false, _hasPerm: () => false,
+  });
+  context.localStorage = { getItem: () => null };
+  context.t = (key, options) => options ? key + ' ' + options.count : key;
+  const self = { id: 1, username: 'Self', status: 'invisible', online: true };
+  const other = { id: 2, username: 'Other', online: true };
+  app._listenPresenceAndVoice();
+  for (const visibilityMode of ['all', 'online']) {
+    handlers.get('online-users')({ channelCode: 'room', visibilityMode, users: [self, other] });
+    assert.equal(nodes['status-online-count'].textContent, '1');
+    assert.match(nodes['online-overlay-list'].innerHTML, /online_count 1[\s\S]+Other[\s\S]+offline_count 1[\s\S]+Self/);
+  }
+  assert.match(app._renderUserItem({ ...self, online: false }), /aria-label="Self, app.profile.invisible"/);
+  handlers.get('online-users-delta')({ channelCode: 'room', upsert: [{ ...self, status: 'online' }] });
+  assert.equal(nodes['status-online-count'].textContent, '2');
+  assert.match(nodes['online-overlay-list'].innerHTML, /online_count 2/);
+});
+
+test('the touch profile Mute control reaches the touch minimum', () => {
+  const css = read('themes/habitat-grafit.theme.css');
+  assert.match(css, /@media \(pointer: coarse\) \{\s*[^{}]*\[data-habitat-voice-tools\] button \{ min-height: 2\.75rem;/);
+});
+
+test('an actual forum chat-image hides its thumbnail frame and restores it on load', () => {
+  assert.match(read('public/js/modules/app-forum.js'), /class="chat-image forum-thumb-img"/);
+  const { app, context, document } = surface('message-content', 'messages');
+  class Image {}
+  Object.assign(context, { HTMLImageElement: Image, HTMLVideoElement: class {} });
+  const frame = { style: { removeProperty(key) { delete this[key]; } } };
+  const image = Object.assign(new Image(), {
+    style: { removeProperty() {} },
+    matches: selector => selector.split(', ').some(x => ['.forum-thumb-img', '.chat-image'].includes(x)),
+    closest: selector => selector.includes('.forum-topic-thumb') ? frame : null,
+    addEventListener(type, cb) { this[type] = cb; },
+  });
+  app._setupHeldUploadNotes();
+  document.listeners.error[0]({ target: image });
+  assert.equal(frame.style.display, 'none');
+  image.load();
+  assert.equal(frame.style.display, undefined);
 });

@@ -60,8 +60,9 @@
               <span class="login-name" id="login-name" data-i18n-title="app.profile.login_username" title="Your login username"></span>
             </div>
             <button type="button" id="mentions-btn" class="icon-btn small mentions-btn" data-i18n-title="app.actions.mentions" data-i18n-aria-label="app.actions.mentions" title="Mentions and replies" aria-label="Mentions and replies">@<span class="mentions-btn-count" id="mentions-btn-count" style="display:none">0</span></button>
-            <button id="rename-btn" class="icon-btn small" data-i18n-title="app.actions.change_display_name" title="Change display name">✏️</button>
-            <button id="logout-btn" class="icon-btn" data-i18n-title="app.actions.logout" title="Logout">
+            <!-- Habitat fork: the account menu reuses the same named profile button. -->
+            <button id="rename-btn" class="icon-btn small" data-i18n-title="app.actions.change_display_name" title="Change display name" data-i18n-aria-label="app.actions.change_display_name" aria-label="Change display name"><span data-habitat-mark="edit" aria-hidden="true">✏️</span></button>
+            <button id="logout-btn" class="icon-btn" data-i18n-title="app.actions.logout" title="Logout" data-i18n-aria-label="app.actions.logout" aria-label="Logout">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
                 <polyline points="16 17 21 12 16 7"/>
@@ -190,10 +191,11 @@
         <!-- Pinned bottom area (never pushed off screen) -->
         <div class="sidebar-bottom" data-haven-region="sidebar-footer">
           <!-- Theme popup (floats above bottom bar) -->
+  <!-- Habitat fork: Theme controls keep their labels when artwork changes. -->
           <div id="theme-popup" class="theme-popup" style="display:none">
             <div class="theme-popup-header">
               <span class="theme-popup-title" data-i18n="app.theme.title">Theme</span>
-              <button id="theme-popup-close" class="icon-btn small" data-i18n-title="app.theme.close" title="Close">&times;</button>
+              <button id="theme-popup-close" class="icon-btn small" data-i18n-title="app.theme.close" title="Close" data-i18n-aria-label="app.theme.close" aria-label="Close"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
             </div>
             <!-- Theme gallery (app-theme-picker.js): search, then sections of
                  preview cards. Haven's own themes start as the buttons below,
@@ -201,40 +203,40 @@
             <div class="theme-selector theme-gallery" id="theme-selector" data-haven-region="theme-picker">
               <div class="tp-search-row">
                 <input type="search" id="theme-search" class="tp-search" autocomplete="off" spellcheck="false" aria-controls="theme-gallery-sections" data-i18n-placeholder="app.theme.picker.search" placeholder="Search themes" data-i18n-aria-label="app.theme.picker.search" aria-label="Search themes">
-                <button type="button" id="theme-publish-mode" class="tp-publish-mode" hidden aria-pressed="false" data-i18n-title="app.theme.picker.publish_mode_hint" title="Show the themes you can publish, with their switches"><span aria-hidden="true">📤</span> <span data-i18n="app.theme.picker.publish_mode">Publish</span></button>
+                <button type="button" id="theme-publish-mode" class="tp-publish-mode" hidden aria-pressed="false" data-i18n-title="app.theme.picker.publish_mode_hint" title="Show the themes you can publish, with their switches"><span data-habitat-mark="send" aria-hidden="true">📤</span> <span data-i18n="app.theme.picker.publish_mode">Publish</span></button>
               </div>
               <div class="tp-sections" id="theme-gallery-sections"></div>
               <p class="tp-empty" id="theme-gallery-empty" hidden data-i18n="app.theme.picker.no_match">No themes match your search.</p>
               <div class="tp-sr-only" id="theme-gallery-status" role="status" aria-live="polite"></div>
               <div class="tp-builtin-source" hidden>
-              <button class="theme-btn active" data-theme="haven" title="Haven"><span class="theme-icon">⬡</span></button>
-              <button class="theme-btn" data-theme="discord" title="Discord"><span class="theme-icon">🎮</span></button>
-              <button class="theme-btn" data-theme="matrix" title="Matrix"><span class="theme-icon">Ⅿ</span></button>
-              <button class="theme-btn" data-theme="tron" title="Tron"><span class="theme-icon">◈</span></button>
-              <button class="theme-btn" data-theme="halo" title="HALO"><span class="theme-icon">⌁</span></button>
-              <button class="theme-btn" data-theme="lotr" title="LoTR"><span class="theme-icon">⚜</span></button>
-              <button class="theme-btn" data-theme="cyberpunk" title="Cyberpunk"><span class="theme-icon">⚡</span></button>
-              <button class="theme-btn" data-theme="nord" title="Nord"><span class="theme-icon">❄</span></button>
-              <button class="theme-btn" data-theme="dracula" title="Dracula"><span class="theme-icon">🧛</span></button>
-              <button class="theme-btn" data-theme="bloodborne" title="Bloodborne"><span class="theme-icon">🩸</span></button>
-              <button class="theme-btn" data-theme="darksouls" title="Dark Souls"><span class="theme-icon">🔥</span></button>
-              <button class="theme-btn" data-theme="eldenring" title="Elden Ring"><span class="theme-icon">💍</span></button>
-              <button class="theme-btn" data-theme="ice" title="Ice"><span class="theme-icon">🧊</span></button>
-              <button class="theme-btn" data-theme="abyss" title="Abyss"><span class="theme-icon">🌊</span></button>
-              <button class="theme-btn" data-theme="minecraft" title="Minecraft"><span class="theme-icon">⛏️</span></button>
-              <button class="theme-btn" data-theme="ffx" title="Final Fantasy X"><span class="theme-icon">⚔️</span></button>
-              <button class="theme-btn" data-theme="zelda" title="Zelda"><span class="theme-icon">🗡️</span></button>
-              <button class="theme-btn" data-theme="fallout" title="Fallout (PIP Boy)"><span class="theme-icon">☢️</span></button>
-              <button class="theme-btn" data-theme="scripture" title="Scripture"><span class="theme-icon">✝️</span></button>
-              <button class="theme-btn" data-theme="chapel" title="Chapel"><span class="theme-icon">⛪</span></button>
-              <button class="theme-btn" data-theme="gospel" title="Gospel"><span class="theme-icon">🕊️</span></button>
-              <button class="theme-btn" data-theme="midnightpurple" title="Midnight Purple"><span class="theme-icon">🔮</span></button>
-              <button class="theme-btn" data-theme="crt" title="CRT"><span class="theme-icon">📺</span></button>
-              <button class="theme-btn" data-theme="win95" title="Windows 95"><span class="theme-icon">🪟</span></button>
-              <button class="theme-btn" data-theme="custom" title="Custom"><span class="theme-icon" id="custom-theme-swatch">🎨</span></button>
-              <button class="theme-btn" data-theme="rgb" title="RGB"><span class="theme-icon">🌈</span></button>
-              <button class="theme-btn" data-theme="daylight" title="Daylight (Light)"><span class="theme-icon">☀️</span></button>
-              <button class="theme-btn" data-theme="cloudy" title="Cloudy (Light)"><span class="theme-icon">☁️</span></button>
+              <button class="theme-btn active" data-theme="haven" title="Haven"><span class="theme-icon" data-habitat-mark="box" aria-hidden="true">⬡</span></button>
+              <button class="theme-btn" data-theme="discord" title="Discord"><span class="theme-icon" data-habitat-mark="gamepad" aria-hidden="true">🎮</span></button>
+              <button class="theme-btn" data-theme="matrix" title="Matrix"><span class="theme-icon" data-habitat-mark="rain" aria-hidden="true">Ⅿ</span></button>
+              <button class="theme-btn" data-theme="tron" title="Tron"><span class="theme-icon" data-habitat-mark="signal" aria-hidden="true">◈</span></button>
+              <button class="theme-btn" data-theme="halo" title="HALO"><span class="theme-icon" data-habitat-mark="ring" aria-hidden="true">⌁</span></button>
+              <button class="theme-btn" data-theme="lotr" title="LoTR"><span class="theme-icon" data-habitat-mark="candle" aria-hidden="true">⚜</span></button>
+              <button class="theme-btn" data-theme="cyberpunk" title="Cyberpunk"><span class="theme-icon" data-habitat-mark="bolt" aria-hidden="true">⚡</span></button>
+              <button class="theme-btn" data-theme="nord" title="Nord"><span class="theme-icon" data-habitat-mark="snow" aria-hidden="true">❄</span></button>
+              <button class="theme-btn" data-theme="dracula" title="Dracula"><span class="theme-icon" data-habitat-mark="drop" aria-hidden="true">🧛</span></button>
+              <button class="theme-btn" data-theme="bloodborne" title="Bloodborne"><span class="theme-icon" data-habitat-mark="drop" aria-hidden="true">🩸</span></button>
+              <button class="theme-btn" data-theme="darksouls" title="Dark Souls"><span class="theme-icon" data-habitat-mark="flame" aria-hidden="true">🔥</span></button>
+              <button class="theme-btn" data-theme="eldenring" title="Elden Ring"><span class="theme-icon" data-habitat-mark="ring" aria-hidden="true">💍</span></button>
+              <button class="theme-btn" data-theme="ice" title="Ice"><span class="theme-icon" data-habitat-mark="ice" aria-hidden="true">🧊</span></button>
+              <button class="theme-btn" data-theme="abyss" title="Abyss"><span class="theme-icon" data-habitat-mark="water" aria-hidden="true">🌊</span></button>
+              <button class="theme-btn" data-theme="minecraft" title="Minecraft"><span class="theme-icon" data-habitat-mark="box" aria-hidden="true">⛏️</span></button>
+              <button class="theme-btn" data-theme="ffx" title="Final Fantasy X"><span class="theme-icon" data-habitat-mark="water" aria-hidden="true">⚔️</span></button>
+              <button class="theme-btn" data-theme="zelda" title="Zelda"><span class="theme-icon" data-habitat-mark="shield" aria-hidden="true">🗡️</span></button>
+              <button class="theme-btn" data-theme="fallout" title="Fallout (PIP Boy)"><span class="theme-icon" data-habitat-mark="radiation" aria-hidden="true">☢️</span></button>
+              <button class="theme-btn" data-theme="scripture" title="Scripture"><span class="theme-icon" data-habitat-mark="cross" aria-hidden="true">✝️</span></button>
+              <button class="theme-btn" data-theme="chapel" title="Chapel"><span class="theme-icon" data-habitat-mark="window" aria-hidden="true">⛪</span></button>
+              <button class="theme-btn" data-theme="gospel" title="Gospel"><span class="theme-icon" data-habitat-mark="sun" aria-hidden="true">🕊️</span></button>
+              <button class="theme-btn" data-theme="midnightpurple" title="Midnight Purple"><span class="theme-icon" data-habitat-mark="star" aria-hidden="true">🔮</span></button>
+              <button class="theme-btn" data-theme="crt" title="CRT"><span class="theme-icon" data-habitat-mark="screen" aria-hidden="true">📺</span></button>
+              <button class="theme-btn" data-theme="win95" title="Windows 95"><span class="theme-icon" data-habitat-mark="window" aria-hidden="true">🪟</span></button>
+              <button class="theme-btn" data-theme="custom" title="Custom"><span class="theme-icon" data-habitat-mark="palette" id="custom-theme-swatch" aria-hidden="true">🎨</span></button>
+              <button class="theme-btn" data-theme="rgb" title="RGB"><span class="theme-icon" data-habitat-mark="palette" aria-hidden="true">🌈</span></button>
+              <button class="theme-btn" data-theme="daylight" title="Daylight (Light)"><span class="theme-icon" data-habitat-mark="sun" aria-hidden="true">☀️</span></button>
+              <button class="theme-btn" data-theme="cloudy" title="Cloudy (Light)"><span class="theme-icon" data-habitat-mark="cloud" aria-hidden="true">☁️</span></button>
               </div>
             </div>
             <!-- Pinned under the themes, so effects never need a scroll to the end -->
@@ -243,24 +245,24 @@
             <div class="effect-overlay-section">
               <div class="theme-popup-title" style="margin-top: 2px;" data-i18n="app.theme.effect_overlay">Effect Overlay</div>
               <div class="effect-selector" id="effect-selector">
-                <button class="effect-btn active" data-effect="auto" data-i18n-title="app.theme.match_theme" title="Match theme">⟳</button>
-                <button class="effect-btn" data-effect="none" data-i18n-title="app.theme.no_effects" title="No effects">🚫</button>
-                <button class="effect-btn" data-effect="crt" data-i18n-title="app.theme.crt_scanlines" title="CRT Scanlines">📺</button>
-                <button class="effect-btn" data-effect="matrix" data-i18n-title="app.theme.matrix_rain" title="Matrix Rain">Ⅿ</button>
-                <button class="effect-btn" data-effect="matrixbars" data-i18n-title="app.theme.matrix_scan_lines" title="Matrix Scan Lines">▤</button>
-                <button class="effect-btn" data-effect="nord" data-i18n-title="app.theme.snowfall" title="Snowfall">❄</button>
-                <button class="effect-btn" data-effect="darksouls" data-i18n-title="app.theme.campfire" title="Campfire">🔥</button>
-                <button class="effect-btn" data-effect="eldenring" data-i18n-title="app.theme.golden_grace" title="Golden Grace">💍</button>
-                <button class="effect-btn" data-effect="bloodborne" data-i18n-title="app.theme.blood_vignette" title="Blood Vignette">🩸</button>
-                <button class="effect-btn" data-effect="fallout" data-i18n-title="app.theme.phosphor_glow" title="Phosphor Glow">☢️</button>
-                <button class="effect-btn" data-effect="ffx" data-i18n-title="app.theme.water_flow" title="Water Flow">⚔️</button>
-                <button class="effect-btn" data-effect="ice" data-i18n-title="app.theme.frost_shimmer" title="Frost Shimmer">🧊</button>
-                <button class="effect-btn" data-effect="cyberpunk" data-i18n-title="app.theme.glitch" title="Glitch">⚡</button>
-                <button class="effect-btn" data-effect="lotr" data-i18n-title="app.theme.candlelight" title="Candlelight">⚜</button>
-                <button class="effect-btn" data-effect="abyss" data-i18n-title="app.theme.ocean_depth" title="Ocean Depth">🌊</button>
-                <button class="effect-btn" data-effect="scripture" data-i18n-title="app.theme.cross_light" title="Cross Light">✝️</button>
-                <button class="effect-btn" data-effect="chapel" data-i18n-title="app.theme.stained_glass" title="Stained Glass">⛪</button>
-                <button class="effect-btn" data-effect="gospel" data-i18n-title="app.theme.divine_radiance" title="Divine Radiance">🕊️</button>
+                <button class="effect-btn active" data-effect="auto" data-i18n-title="app.theme.match_theme" title="Match theme" data-i18n-aria-label="app.theme.match_theme" aria-label="Match theme"><span data-habitat-mark="refresh" aria-hidden="true">⟳</span></button>
+                <button class="effect-btn" data-effect="none" data-i18n-title="app.theme.no_effects" title="No effects" data-i18n-aria-label="app.theme.no_effects" aria-label="No effects"><span data-habitat-mark="ban" aria-hidden="true">🚫</span></button>
+                <button class="effect-btn" data-effect="crt" data-i18n-title="app.theme.crt_scanlines" title="CRT Scanlines" data-i18n-aria-label="app.theme.crt_scanlines" aria-label="CRT Scanlines"><span data-habitat-mark="screen" aria-hidden="true">📺</span></button>
+                <button class="effect-btn" data-effect="matrix" data-i18n-title="app.theme.matrix_rain" title="Matrix Rain" data-i18n-aria-label="app.theme.matrix_rain" aria-label="Matrix Rain"><span data-habitat-mark="rain" aria-hidden="true">Ⅿ</span></button>
+                <button class="effect-btn" data-effect="matrixbars" data-i18n-title="app.theme.matrix_scan_lines" title="Matrix Scan Lines" data-i18n-aria-label="app.theme.matrix_scan_lines" aria-label="Matrix Scan Lines"><span data-habitat-mark="bars" aria-hidden="true">▤</span></button>
+                <button class="effect-btn" data-effect="nord" data-i18n-title="app.theme.snowfall" title="Snowfall" data-i18n-aria-label="app.theme.snowfall" aria-label="Snowfall"><span data-habitat-mark="snow" aria-hidden="true">❄</span></button>
+                <button class="effect-btn" data-effect="darksouls" data-i18n-title="app.theme.campfire" title="Campfire" data-i18n-aria-label="app.theme.campfire" aria-label="Campfire"><span data-habitat-mark="flame" aria-hidden="true">🔥</span></button>
+                <button class="effect-btn" data-effect="eldenring" data-i18n-title="app.theme.golden_grace" title="Golden Grace" data-i18n-aria-label="app.theme.golden_grace" aria-label="Golden Grace"><span data-habitat-mark="ring" aria-hidden="true">💍</span></button>
+                <button class="effect-btn" data-effect="bloodborne" data-i18n-title="app.theme.blood_vignette" title="Blood Vignette" data-i18n-aria-label="app.theme.blood_vignette" aria-label="Blood Vignette"><span data-habitat-mark="drop" aria-hidden="true">🩸</span></button>
+                <button class="effect-btn" data-effect="fallout" data-i18n-title="app.theme.phosphor_glow" title="Phosphor Glow" data-i18n-aria-label="app.theme.phosphor_glow" aria-label="Phosphor Glow"><span data-habitat-mark="radiation" aria-hidden="true">☢️</span></button>
+                <button class="effect-btn" data-effect="ffx" data-i18n-title="app.theme.water_flow" title="Water Flow" data-i18n-aria-label="app.theme.water_flow" aria-label="Water Flow"><span data-habitat-mark="water" aria-hidden="true">⚔️</span></button>
+                <button class="effect-btn" data-effect="ice" data-i18n-title="app.theme.frost_shimmer" title="Frost Shimmer" data-i18n-aria-label="app.theme.frost_shimmer" aria-label="Frost Shimmer"><span data-habitat-mark="ice" aria-hidden="true">🧊</span></button>
+                <button class="effect-btn" data-effect="cyberpunk" data-i18n-title="app.theme.glitch" title="Glitch" data-i18n-aria-label="app.theme.glitch" aria-label="Glitch"><span data-habitat-mark="bolt" aria-hidden="true">⚡</span></button>
+                <button class="effect-btn" data-effect="lotr" data-i18n-title="app.theme.candlelight" title="Candlelight" data-i18n-aria-label="app.theme.candlelight" aria-label="Candlelight"><span data-habitat-mark="candle" aria-hidden="true">⚜</span></button>
+                <button class="effect-btn" data-effect="abyss" data-i18n-title="app.theme.ocean_depth" title="Ocean Depth" data-i18n-aria-label="app.theme.ocean_depth" aria-label="Ocean Depth"><span data-habitat-mark="water" aria-hidden="true">🌊</span></button>
+                <button class="effect-btn" data-effect="scripture" data-i18n-title="app.theme.cross_light" title="Cross Light" data-i18n-aria-label="app.theme.cross_light" aria-label="Cross Light"><span data-habitat-mark="cross" aria-hidden="true">✝️</span></button>
+                <button class="effect-btn" data-effect="chapel" data-i18n-title="app.theme.stained_glass" title="Stained Glass" data-i18n-aria-label="app.theme.stained_glass" aria-label="Stained Glass"><span data-habitat-mark="window" aria-hidden="true">⛪</span></button>
+                <button class="effect-btn" data-effect="gospel" data-i18n-title="app.theme.divine_radiance" title="Divine Radiance" data-i18n-aria-label="app.theme.divine_radiance" aria-label="Divine Radiance"><span data-habitat-mark="sun" aria-hidden="true">🕊️</span></button>
               </div>
             </div>
             <!-- Custom theme triangle picker -->
@@ -556,13 +558,14 @@
             </div>
             <div id="music-embed-container" class="music-embed-container"></div>
           </div>
+          <!-- Habitat fork: The count redraw and floating pane share these pin controls. -->
           <div id="pinned-panel" class="pinned-panel" data-haven-region="pinned-messages" style="display:none">
             <div class="pinned-panel-header">
-              <span id="pinned-count">📌 <span data-i18n="header.pinned_count">Pinned Messages</span></span>
+              <span id="pinned-count"><span data-i18n="header.pinned_count">Pinned Messages</span></span>
               <div class="pinned-panel-actions">
-                <button id="pinned-fullscreen-btn" class="icon-btn small" data-i18n-title="media.open_fullscreen" title="Open fullscreen">⤢</button>
-                <button id="pinned-popup-btn" class="icon-btn small" data-i18n-title="media.popout_panel" title="Pop out to floating panel">⧉</button>
-                <button id="pinned-close" class="icon-btn small" data-i18n-title="modals.common.close" title="Close">&times;</button>
+                <button id="pinned-fullscreen-btn" class="icon-btn small" data-i18n-title="media.open_fullscreen" title="Open fullscreen" data-i18n-aria-label="media.open_fullscreen" aria-label="Open fullscreen"><span data-habitat-mark="expand" aria-hidden="true">⤢</span></button>
+                <button id="pinned-popup-btn" class="icon-btn small" data-i18n-title="media.popout_panel" title="Pop out to floating panel" data-i18n-aria-label="media.popout_panel" aria-label="Pop out to floating panel"><span data-habitat-mark="external" aria-hidden="true">⧉</span></button>
+                <button id="pinned-close" class="icon-btn small" data-i18n-title="modals.common.close" title="Close" data-i18n-aria-label="modals.common.close" aria-label="Close"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
               </div>
             </div>
             <div id="pinned-list" class="pinned-list"></div>
@@ -757,11 +760,12 @@
         <div class="right-sidebar-resize-handle" id="right-sidebar-resize-handle"></div>
         <!-- Search results overlay: sits over voice + member list, persists across
              channel switches, only closes on the X. (search-overhaul phase 1) -->
+  <!-- Habitat fork: Pager arrows and close have localized names. -->
         <div id="search-panel" class="search-panel" data-haven-region="search-results" style="display:none">
           <div class="search-panel-header">
             <!-- Habitat fork: announce the result count separately from interactive excerpts. -->
             <span id="search-panel-count" role="heading" aria-level="2" aria-live="polite" data-i18n="header.results">Results</span>
-            <button id="search-panel-close" class="icon-btn small" data-i18n-title="modals.common.close" title="Close">&times;</button>
+            <button id="search-panel-close" class="icon-btn small" data-i18n-title="modals.common.close" title="Close" data-i18n-aria-label="modals.common.close" aria-label="Close"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
           </div>
           <div id="search-panel-banner" class="search-panel-banner" style="display:none">
             <span data-i18n="header.search_stale">A channel or role you have has changed, please refresh the search to continue.</span>
@@ -773,12 +777,12 @@
             <span data-i18n="header.searching">Searching...</span>
           </div>
           <div id="search-panel-pager" class="search-panel-pager" style="display:none">
-            <button id="search-page-prev" class="icon-btn small" data-i18n-title="header.search_previous" title="Previous page">‹</button>
+            <button id="search-page-prev" class="icon-btn small" data-i18n-title="header.search_previous" title="Previous page" data-i18n-aria-label="header.search_previous" aria-label="Previous page"><span data-habitat-mark="chevron-left" aria-hidden="true">‹</span></button>
             <span class="search-page-label">
               <input id="search-page-input" class="search-page-input" type="text" inputmode="numeric" value="1" data-i18n-aria-label="header.search_page_number" aria-label="Page number">
               <span id="search-page-total" class="search-page-total"></span>
             </span>
-            <button id="search-page-next" class="icon-btn small" data-i18n-title="header.search_next" title="Next page">›</button>
+            <button id="search-page-next" class="icon-btn small" data-i18n-title="header.search_next" title="Next page" data-i18n-aria-label="header.search_next" aria-label="Next page"><span data-habitat-mark="chevron-right" aria-hidden="true">›</span></button>
           </div>
         </div>
         <!-- Voice users section -->
@@ -936,14 +940,15 @@
 
   <!-- Thread Panel (slides in from right) -->
   <!-- Pinned Messages PiP floating panel (draggable overlay) -->
+  <!-- Habitat fork: Panel controls keep a spoken name in every icon style. -->
   <div id="pins-pip-panel" class="pins-pip-panel" style="display:none">
     <div class="pins-pip-header">
-      <span class="pins-pip-icon" aria-hidden="true">📌</span>
+      <span data-habitat-mark="pin" class="pins-pip-icon" aria-hidden="true">📌</span>
       <span id="pins-pip-title" class="pins-pip-title" data-i18n="header.pinned_count">Pinned Messages</span>
       <div class="pins-pip-spacer"></div>
-      <button id="pins-pip-fullscreen" class="icon-btn small" data-i18n-title="media.toggle_fullscreen" title="Toggle fullscreen">⤢</button>
-      <button id="pins-pip-popin" class="icon-btn small" data-i18n-title="media.pop_back_sidebar" title="Pop back in to sidebar">⧈</button>
-      <button id="pins-pip-close" class="icon-btn small" data-i18n-title="modals.common.close" title="Close">&times;</button>
+      <button id="pins-pip-fullscreen" class="icon-btn small" data-i18n-title="media.toggle_fullscreen" title="Toggle fullscreen" data-i18n-aria-label="media.toggle_fullscreen" aria-label="Toggle fullscreen"><span data-habitat-mark="expand" aria-hidden="true">⤢</span></button>
+      <button id="pins-pip-popin" class="icon-btn small" data-i18n-title="media.pop_back_sidebar" title="Pop back in to sidebar" data-i18n-aria-label="media.pop_back_sidebar" aria-label="Pop back in to sidebar"><span data-habitat-mark="compress" aria-hidden="true">⧈</span></button>
+      <button id="pins-pip-close" class="icon-btn small" data-i18n-title="modals.common.close" title="Close" data-i18n-aria-label="modals.common.close" aria-label="Close"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
     </div>
     <div id="pins-pip-list" class="pins-pip-list pinned-list"></div>
   </div>
@@ -954,25 +959,25 @@
       <div id="dm-pip-avatar-wrap" class="dm-pip-avatar-wrap" aria-hidden="true"></div>
       <span id="dm-pip-title" class="dm-pip-title" data-i18n="dm_runtime.title">DM</span>
       <div class="dm-pip-spacer"></div>
-      <button id="dm-pip-fullscreen" class="icon-btn small" data-i18n-title="media.open_full_pane" title="Open in full pane">▣</button>
-      <button id="dm-pip-close" class="icon-btn small" data-i18n-title="modals.common.close" title="Close">&times;</button>
+      <button id="dm-pip-fullscreen" class="icon-btn small" data-i18n-title="media.open_full_pane" title="Open in full pane" data-i18n-aria-label="media.open_full_pane" aria-label="Open in full pane"><span data-habitat-mark="expand" aria-hidden="true">▣</span></button>
+      <button id="dm-pip-close" class="icon-btn small" data-i18n-title="modals.common.close" title="Close" data-i18n-aria-label="modals.common.close" aria-label="Close"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
     </div>
     <div id="dm-pip-messages" class="dm-pip-messages"></div>
     <div id="dm-pip-reply-bar" class="dm-pip-reply-bar" style="display:none">
-      <button class="reply-bar-close reply-ping-btn" type="button" aria-pressed="true" data-i18n-title="header.reply_ping_on" title="A push notification will be sent to this user if applicable"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
+      <button class="reply-bar-close reply-ping-btn" type="button" aria-pressed="true" data-i18n-title="header.reply_ping_on" title="A push notification will be sent to this user if applicable" data-i18n-aria-label="header.reply_ping_on" aria-label="A push notification will be sent to this user if applicable"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
       <span id="dm-pip-reply-preview-text"></span>
-      <button id="dm-pip-reply-close-btn" class="icon-btn small" data-i18n-aria-label="header.cancel_reply" aria-label="Cancel reply">&times;</button>
+      <button id="dm-pip-reply-close-btn" data-i18n-title="header.cancel_reply" title="Cancel reply" class="icon-btn small" data-i18n-aria-label="header.cancel_reply" aria-label="Cancel reply"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
     </div>
     <div id="dm-pip-image-queue-bar" class="image-queue-bar" style="display:none"></div>
     <div class="typing-indicator dm-pip-typing" id="dm-pip-typing" aria-live="polite"></div>
     <div class="dm-pip-input-area">
       <div class="pip-input-resizer" aria-hidden="true"></div>
-      <button id="dm-pip-upload-btn" class="pip-input-emoji-btn" data-i18n-title="media.upload_file_title" title="Upload File"><span class="tb-icon tb-icon-emoji" aria-hidden="true">📎</span><span class="tb-icon tb-icon-mono" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span></button>
+      <button id="dm-pip-upload-btn" class="pip-input-emoji-btn" data-i18n-title="media.upload_file_title" title="Upload File" data-i18n-aria-label="media.upload_file_title" aria-label="Upload File"><span data-habitat-mark="paperclip" aria-hidden="true"><span class="tb-icon tb-icon-emoji" aria-hidden="true">📎</span><span class="tb-icon tb-icon-mono" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span></span></button>
       <input type="file" id="dm-pip-file-input" multiple style="display:none">
-      <button id="dm-pip-emoji-btn" class="pip-input-emoji-btn" data-i18n-title="dm_runtime.emoji" title="Emoji"><span class="tb-icon tb-icon-emoji" aria-hidden="true">😀</span><span class="tb-icon tb-icon-mono" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="10" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1.2" fill="currentColor" stroke="none"/></svg></span></button>
-      <button id="dm-pip-gif-btn" class="pip-input-emoji-btn pip-input-gif-btn" data-i18n-title="app.input_bar.gif_btn" title="Search GIFs"><span data-i18n="app.input_bar.gif_label">GIF</span></button>
+      <button id="dm-pip-emoji-btn" class="pip-input-emoji-btn" data-i18n-title="dm_runtime.emoji" title="Emoji" data-i18n-aria-label="dm_runtime.emoji" aria-label="Emoji"><span data-habitat-mark="emoji" aria-hidden="true"><span class="tb-icon tb-icon-emoji" aria-hidden="true">😀</span><span class="tb-icon tb-icon-mono" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="10" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1.2" fill="currentColor" stroke="none"/></svg></span></span></button>
+      <button id="dm-pip-gif-btn" class="pip-input-emoji-btn pip-input-gif-btn" data-i18n-title="app.input_bar.gif_btn" title="Search GIFs" data-i18n-aria-label="app.input_bar.gif_btn" aria-label="Search GIFs"><span data-i18n="app.input_bar.gif_label">GIF</span></button>
       <textarea dir="auto" id="dm-pip-input" class="dm-pip-input" data-i18n-placeholder="dm_runtime.reply_placeholder" placeholder="Reply…" rows="1"></textarea>
-      <button id="dm-pip-send" class="dm-pip-send" data-i18n-title="dm_runtime.send" title="Send">
+      <button id="dm-pip-send" class="dm-pip-send" data-i18n-title="dm_runtime.send" title="Send" data-i18n-aria-label="dm_runtime.send" aria-label="Send">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
           <path d="M22 2L11 13"/><path d="M22 2L15 22L11 13L2 9L22 2Z"/>
         </svg>
@@ -1232,41 +1237,42 @@
   </div>
 
   <!-- Rename / Profile Modal -->
-  <div class="modal-overlay" id="rename-modal" style="display:none">
+  <!-- Habitat fork: Profile controls wrap independently of the portrait and frame. -->
+  <div class="modal-overlay" id="rename-modal" style="display:none" data-habitat-window>
     <div class="modal">
       <h3 data-i18n="modals.edit_profile.title">Edit Profile</h3>
 
       <!-- Avatar: first and largest -->
       <div class="avatar-settings edit-profile-avatar">
         <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.avatar_title">Avatar</h5>
-        <div class="avatar-upload-row" style="margin-bottom: 10px;">
+        <div class="avatar-upload-row" style="margin-bottom: 0.75rem;">
           <div class="avatar-upload-preview" id="avatar-upload-preview"></div>
           <button type="button" class="btn-sm" id="avatar-upload-btn" data-i18n="modals.edit_profile.upload_btn">Upload</button>
           <button type="button" class="btn-sm" id="avatar-crop-btn" data-i18n="modals.edit_profile.edit_btn" disabled>Edit</button>
           <button type="button" class="btn-sm" id="avatar-remove-btn" data-i18n="modals.edit_profile.clear_btn">Clear</button>
           <input type="file" id="avatar-file-input" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none">
         </div>
-        <small class="muted-text" style="display:block;margin-top:-4px;margin-bottom:8px;opacity:0.6" data-i18n="modals.edit_profile.avatar_hint">JPG, PNG, GIF (animated!), WebP · Max 2 MB</small>
-        <small class="muted-text" id="avatar-edit-note" style="display:none;margin-top:-4px;margin-bottom:8px;opacity:0.6" data-i18n="modals.edit_profile.avatar_edit_animated">Animated images can't be edited.</small>
+        <small class="muted-text" style="display:block;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.avatar_hint">JPG, PNG, GIF (animated!), WebP · Max 2 MB</small>
+        <small class="muted-text" id="avatar-edit-note" style="display:none;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.avatar_edit_animated">Animated images can't be edited.</small>
         <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.shape_title">Shape</h5>
         <div class="avatar-shape-picker" id="avatar-shape-picker">
-          <button type="button" class="avatar-shape-btn active" data-shape="circle" data-i18n-title="modals.edit_profile.shape_circle" title="Circle"><div class="shape-preview shape-circle"></div></button>
-          <button type="button" class="avatar-shape-btn" data-shape="rounded" data-i18n-title="modals.edit_profile.shape_rounded" title="Rounded"><div class="shape-preview shape-rounded"></div></button>
-          <button type="button" class="avatar-shape-btn" data-shape="squircle" data-i18n-title="modals.edit_profile.shape_squircle" title="Squircle"><div class="shape-preview shape-squircle"></div></button>
-          <button type="button" class="avatar-shape-btn" data-shape="hex" data-i18n-title="modals.edit_profile.shape_hexagon" title="Hexagon"><div class="shape-preview shape-hex"></div></button>
-          <button type="button" class="avatar-shape-btn" data-shape="diamond" data-i18n-title="modals.edit_profile.shape_diamond" title="Diamond"><div class="shape-preview shape-diamond"></div></button>
+          <button type="button" class="avatar-shape-btn active" data-shape="circle" data-i18n-title="modals.edit_profile.shape_circle" title="Circle" data-i18n-aria-label="modals.edit_profile.shape_circle" aria-label="Circle"><div class="shape-preview shape-circle"></div></button>
+          <button type="button" class="avatar-shape-btn" data-shape="rounded" data-i18n-title="modals.edit_profile.shape_rounded" title="Rounded" data-i18n-aria-label="modals.edit_profile.shape_rounded" aria-label="Rounded"><div class="shape-preview shape-rounded"></div></button>
+          <button type="button" class="avatar-shape-btn" data-shape="squircle" data-i18n-title="modals.edit_profile.shape_squircle" title="Squircle" data-i18n-aria-label="modals.edit_profile.shape_squircle" aria-label="Squircle"><div class="shape-preview shape-squircle"></div></button>
+          <button type="button" class="avatar-shape-btn" data-shape="hex" data-i18n-title="modals.edit_profile.shape_hexagon" title="Hexagon" data-i18n-aria-label="modals.edit_profile.shape_hexagon" aria-label="Hexagon"><div class="shape-preview shape-hex"></div></button>
+          <button type="button" class="avatar-shape-btn" data-shape="diamond" data-i18n-title="modals.edit_profile.shape_diamond" title="Diamond" data-i18n-aria-label="modals.edit_profile.shape_diamond" aria-label="Diamond"><div class="shape-preview shape-diamond"></div></button>
         </div>
         <!-- Banner: a picture over a color that is picked, or left to follow the avatar -->
         <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.banner_title">Banner</h5>
         <div class="edit-profile-banner-preview" id="banner-color-preview"></div>
-        <div class="avatar-upload-row" style="margin-bottom: 10px;">
+        <div class="avatar-upload-row" style="margin-bottom: 0.75rem;">
           <button type="button" class="btn-sm" id="banner-upload-btn" data-i18n="modals.edit_profile.upload_btn">Upload</button>
           <button type="button" class="btn-sm" id="banner-edit-btn" data-i18n="modals.edit_profile.edit_btn" disabled>Edit</button>
           <button type="button" class="btn-sm" id="banner-remove-btn" data-i18n="modals.edit_profile.clear_btn" disabled>Clear</button>
           <input type="file" id="banner-file-input" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none">
         </div>
-        <small class="muted-text" id="banner-hint" style="display:block;margin-top:-4px;margin-bottom:8px;opacity:0.6"></small>
-        <small class="muted-text" id="banner-edit-note" style="display:none;margin-top:-4px;margin-bottom:8px;opacity:0.6" data-i18n="modals.edit_profile.avatar_edit_animated">Animated images can't be edited.</small>
+        <small class="muted-text" id="banner-hint" style="display:block;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1"></small>
+        <small class="muted-text" id="banner-edit-note" style="display:none;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.avatar_edit_animated">Animated images can't be edited.</small>
         <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.banner_color_title">Banner color</h5>
         <div class="banner-color-row">
           <input type="color" id="banner-color-input" data-i18n-title="modals.edit_profile.banner_color_pick" title="Pick a banner color">
@@ -1294,61 +1300,61 @@
       </div>
 
       <!-- Bio -->
-      <div class="form-group" style="margin-top:8px">
+      <div class="form-group" style="margin-top:0.5rem">
         <label data-i18n="modals.edit_profile.bio_label">Bio</label> <span class="muted-text" data-i18n="modals.edit_profile.bio_max">(max 190 chars)</span>
         <textarea id="edit-profile-bio" class="edit-profile-textarea" maxlength="190" data-i18n-placeholder="modals.edit_profile.bio_placeholder" placeholder="Tell people about yourself…" rows="2"></textarea>
       </div>
 
       <!-- Birthday: set once and never changed; hiding it keeps the date -->
-      <div class="form-group" style="margin-top:8px">
+      <div class="form-group" style="margin-top:0.5rem">
         <label for="edit-profile-birthday" data-i18n="modals.edit_profile.birthday_label">Birthday</label>
         <input type="date" id="edit-profile-birthday" min="1900-01-01">
         <small id="edit-profile-birthday-note"></small>
-        <label class="toggle-row" style="margin-top:4px">
+        <label class="toggle-row" style="margin-top:0.25rem">
           <span data-i18n="modals.edit_profile.birthday_hide">Hide my birthday</span>
           <input type="checkbox" id="edit-profile-birthday-hidden">
         </label>
-        <label class="toggle-row" style="margin-top:4px">
+        <label class="toggle-row" style="margin-top:0.25rem">
           <span data-i18n="modals.edit_profile.birthday_hide_year">Hide birth year</span>
           <input type="checkbox" id="edit-profile-birthday-hide-year" checked>
         </label>
       </div>
 
       <!-- Avatar Customizer -->
-      <div class="avatar-settings" style="margin-bottom: 16px;">
+      <div class="avatar-settings" style="margin-bottom: 1rem;">
         <h5 class="settings-section-subtitle" style="margin-top:0" data-i18n="modals.edit_profile.border_title">Border</h5>
-        <div class="avatar-upload-row" style="margin-bottom: 10px;">
+        <div class="avatar-upload-row" style="margin-bottom: 0.75rem;">
           <div class="avatar-upload-preview" id="border-upload-preview"></div>
           <button type="button" class="btn-sm" id="border-upload-btn" data-i18n="modals.edit_profile.upload_btn">Upload</button>
           <button type="button" class="btn-sm" id="border-crop-btn" data-i18n="modals.edit_profile.edit_btn">Edit</button>
           <button type="button" class="btn-sm" id="border-remove-btn" data-i18n="modals.edit_profile.clear_btn">Clear</button>
           <input type="file" id="border-file-input" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none">
         </div>
-        <small class="muted-text" style="display:block;margin-top:-4px;margin-bottom:8px;opacity:0.6" data-i18n="modals.edit_profile.border_hint">JPG, PNG, GIF (animated!), WebP · Max 2 MB</small>
+        <small class="muted-text" style="display:block;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.border_hint">JPG, PNG, GIF (animated!), WebP · Max 2 MB</small>
         <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.animate_title">Animated profile</h5>
-        <select id="animate-profile-select" class="form-select" style="width:100%;margin-bottom:8px" data-i18n-title="modals.edit_profile.animate_title" title="Animated profile">
+        <select id="animate-profile-select" class="form-select" style="width:100%;margin-bottom:0.5rem" data-i18n-title="modals.edit_profile.animate_title" title="Animated profile">
           <option value="trigger" data-i18n="modals.edit_profile.animate_trigger">Trigger</option>
           <option value="disabled" data-i18n="modals.edit_profile.animate_disabled">Disabled</option>
         </select>
         <button type="button" class="learn-more-toggle" id="animate-learn-more-toggle" aria-expanded="false" aria-controls="animate-learn-more-body">
-          <span class="collapse-toggle-arrow collapsed" id="animate-learn-more-arrow" aria-hidden="true">▾</span>
+          <span class="collapse-toggle-arrow collapsed" id="animate-learn-more-arrow" aria-hidden="true"><span data-habitat-mark="chevron-down" aria-hidden="true">▾</span></span>
           <span data-i18n="modals.edit_profile.animate_learn_more">Learn more</span>
         </button>
         <div class="collapsible-section-body collapsed" id="animate-learn-more-body">
-          <small class="muted-text" style="display:block;margin-bottom:6px;opacity:0.6" data-i18n="modals.edit_profile.animate_note_intro">Controls how animations on your profile will appear for every user on Haven. This applies to both your avatar and border, assuming you upload an animated image such as a GIF or APNG.</small>
-          <small class="muted-text" style="display:block;margin-bottom:4px;opacity:0.6" data-i18n="modals.edit_profile.animate_note_trigger">Trigger: Animations on your profile will loop when a user puts their cursor over your message, or opens your profile card.</small>
-          <small class="muted-text" style="display:block;margin-bottom:8px;opacity:0.6" data-i18n="modals.edit_profile.animate_note_disabled">Disabled: Animations will be completely disabled for your profile. Existing animated images uploaded to your profile will remain untouched, however, only the first frame of the image will be displayed on your profile.</small>
+          <small class="muted-text" style="display:block;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.animate_note_intro">Controls how animations on your profile will appear for every user on Haven. This applies to both your avatar and border, assuming you upload an animated image such as a GIF or APNG.</small>
+          <small class="muted-text" style="display:block;margin-bottom:0.25rem;opacity:1" data-i18n="modals.edit_profile.animate_note_trigger">Trigger: Animations on your profile will loop when a user puts their cursor over your message, or opens your profile card.</small>
+          <small class="muted-text" style="display:block;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.animate_note_disabled">Disabled: Animations will be completely disabled for your profile. Existing animated images uploaded to your profile will remain untouched, however, only the first frame of the image will be displayed on your profile.</small>
         </div>
       </div>
 
       <!-- Groups -->
-      <div class="groups-section" id="rename-modal-groups-section" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
+      <div class="groups-section" id="rename-modal-groups-section" style="margin-top:0.875rem;padding-top:0.75rem">
         <div class="groups-section-header">
           <h5 class="settings-section-subtitle" style="margin:0" data-i18n="modals.edit_profile.groups_title">Groups</h5>
           <button type="button" class="btn-sm" id="manage-groups-btn" data-i18n="modals.edit_profile.manage_groups_btn">Manage Groups</button>
-          <button type="button" class="btn-sm btn-accent" id="save-groups-btn" data-i18n="modals.edit_profile.save_groups_btn" style="display:none">Manage Groups</button>
+          <button type="button" class="btn-sm" id="save-groups-btn" data-i18n="modals.edit_profile.save_groups_btn" style="display:none">Manage Groups</button>
         </div>
-        <p class="muted-text" style="margin:6px 0 8px;font-size:.78rem;line-height:1.35" data-i18n="modals.edit_profile.groups_hint">
+        <p class="muted-text" style="margin:0.5rem 0 0.5rem;font-size:.78rem;line-height:1.35" data-i18n="modals.edit_profile.groups_hint">
           Groups are displayed as roles on your profile card. They don't grant permissions, but they can grant channel access!
         </p>
         <div id="user-profile-groups-list" class="user-profile-groups-list"></div>
@@ -1356,12 +1362,12 @@
       </div>
 
       <!-- Personas (#86, #5349) -->
-      <div class="personas-section" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
+      <div class="personas-section" style="margin-top:0.875rem;padding-top:0.75rem">
         <div class="personas-section-header">
-          <h5 class="settings-section-subtitle" style="margin:0" data-i18n="modals.edit_profile.personas_title">👥 Personas</h5>
-          <button type="button" class="btn-sm" id="add-persona-btn" data-i18n="modals.edit_profile.add_persona">+ Add Persona</button>
+          <h5 class="settings-section-subtitle" style="margin:0"><span data-habitat-mark="members" aria-hidden="true">👥</span> <span data-i18n="modals.edit_profile.personas_title" data-habitat-prefix="👥">Personas</span></h5>
+          <button type="button" class="btn-sm" id="add-persona-btn"><span data-habitat-mark="plus" aria-hidden="true">+</span> <span data-i18n="modals.edit_profile.add_persona" data-habitat-prefix="+">Add Persona</span></button>
         </div>
-        <p class="muted-text" style="margin:6px 0 8px;font-size:.78rem;line-height:1.35" data-i18n-html="modals.edit_profile.personas_hint">
+        <p class="muted-text" style="margin:0.5rem 0 0.5rem;font-size:.78rem;line-height:1.35" data-i18n-html="modals.edit_profile.personas_hint">
           Type <code>::Name your message</code> in chat to send as that persona (or pick from the autocomplete that appears when you start a message with <code>::</code>). Your real account stays linked for moderation.
         </p>
         <div id="personas-list" class="personas-list"></div>
@@ -1378,7 +1384,7 @@
   <!-- Banner crop: the picture fills a 5:2 frame; drag (or arrow keys) to
        move it, slider (or wheel, + and -) to zoom. Done cuts the framed part
        out at banner size. -->
-  <div class="modal-overlay" id="banner-crop-modal" style="display:none">
+  <div class="modal-overlay" id="banner-crop-modal" style="display:none" data-habitat-window>
     <div class="modal">
       <h3 data-i18n="modals.banner_crop.title">Edit Banner</h3>
       <p class="modal-desc" data-i18n="modals.banner_crop.hint">Drag the picture to move it, and use the slider to zoom.</p>
@@ -1402,7 +1408,7 @@
        with per-entry undo. Nothing is baked; the same fold drives real rendering.
        The avatar reuses this editor with only Crop; its result is drawn
        to a canvas and uploaded as the new avatar image. -->
-  <div class="modal-overlay" id="border-crop-modal" style="display:none">
+  <div class="modal-overlay" id="border-crop-modal" style="display:none" data-habitat-window>
     <div class="modal">
       <h3 data-i18n="modals.border_crop.title">Edit</h3>
       <div class="border-crop-body">
@@ -1416,7 +1422,7 @@
             <button type="button" class="border-crop-mode-btn" data-mode="opacity" data-i18n="modals.border_crop.mode_opacity">Opacity</button>
           </div>
           <button type="button" class="border-crop-autocrop-btn" id="border-crop-autocrop-btn" data-i18n="modals.border_crop.autocrop">Crop out invisible pixels</button>
-          <button type="button" class="border-crop-autocrop-btn border-crop-lock-btn" id="border-crop-lock-btn" aria-pressed="false" data-i18n="modals.border_crop.lock_sides" data-i18n-title="modals.border_crop.lock_sides_hint" title="Crop all sides evenly">Lock sides</button>
+          <button type="button" class="border-crop-autocrop-btn border-crop-lock-btn" id="border-crop-lock-btn" aria-pressed="false" data-i18n="modals.border_crop.lock_sides" data-i18n-title="modals.border_crop.lock_sides_hint" title="Crop all sides evenly" data-i18n-aria-label="modals.border_crop.lock_sides_hint" aria-label="Crop all sides evenly">Lock sides</button>
           <div class="border-crop-rotate-actions" id="border-crop-rotate-actions">
             <button type="button" class="btn-sm" id="border-rotate-ccw">-90°</button>
             <button type="button" class="btn-sm" id="border-rotate-cw">+90°</button>
@@ -1444,8 +1450,8 @@
                 <div class="border-crop-handle corner-handle corner-tr" data-corner="tr" data-i18n-title="modals.border_crop.distort_corner" title="Distort corner"></div>
                 <div class="border-crop-handle corner-handle corner-bl" data-corner="bl" data-i18n-title="modals.border_crop.distort_corner" title="Distort corner"></div>
                 <div class="border-crop-handle corner-handle corner-br" data-corner="br" data-i18n-title="modals.border_crop.distort_corner" title="Distort corner"></div>
-                <div class="border-crop-handle scale-handle" data-i18n-title="modals.border_crop.mode_resize" title="Resize">⤢</div>
-                <div class="border-crop-handle rotate-handle" data-i18n-title="modals.border_crop.mode_rotate" title="Rotate">⟳</div>
+                <div class="border-crop-handle scale-handle" data-i18n-title="modals.border_crop.mode_resize" title="Resize"><span data-habitat-mark="expand" aria-hidden="true">⤢</span></div>
+                <div class="border-crop-handle rotate-handle" data-i18n-title="modals.border_crop.mode_rotate" title="Rotate"><span data-habitat-mark="refresh" aria-hidden="true">⟳</span></div>
               </div>
             </div>
           </div>
@@ -1523,7 +1529,8 @@
           <button class="settings-tab active" data-tab="user"><span data-i18n="settings.tab.user">User</span></button>
           <button class="settings-tab settings-tab-admin" data-tab="admin" style="display:none"><span data-i18n="settings.tab.admin">Admin</span></button>
         </div>
-        <button class="settings-close-btn" id="close-settings-btn" data-i18n-title="modals.common.close" data-i18n-aria-label="modals.common.close" title="Close" aria-label="Close">&times;</button>
+        <!-- Habitat fork: admin settings uses the same close drawing as its child dialogs. -->
+        <button class="settings-close-btn" id="close-settings-btn" data-i18n-title="modals.common.close" data-i18n-aria-label="modals.common.close" title="Close" aria-label="Close"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
       </div>
 
       <div class="settings-layout">
@@ -2881,6 +2888,7 @@
         <div class="settings-body" id="settings-body-admin" style="display:none">
 
       <!-- Admin Section (hidden for non-admins) -->
+      <!-- Habitat fork: admin tools keep their icon separate from the translated action. -->
       <div class="settings-section admin-settings-section" id="admin-mod-panel" style="display:none">
 
         <!-- Server Updates -->
@@ -2888,7 +2896,7 @@
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.update_title">Server Updates</span></h5>
           <small class="settings-hint" data-i18n="settings.admin.update_hint">Check for new Haven releases and apply them in place. The server will create a pre-update backup automatically and restart itself.</small>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
-            <button class="btn-sm btn-accent" id="update-check-btn" data-i18n="settings.admin.update_check_btn">Check for Updates</button>
+            <button class="btn-sm" id="update-check-btn" data-i18n="settings.admin.update_check_btn">Check for Updates</button>
             <button class="btn-sm" id="update-run-btn" disabled data-i18n="settings.admin.update_run_btn">Update Now</button>
           </div>
           <div id="update-status" style="margin-top:10px;padding:8px;border:1px solid var(--border);border-radius:4px;display:none"></div>
@@ -2918,7 +2926,7 @@
           <h5 class="settings-section-subtitle"><span data-i18n="settings.extension_updates.title">Extension Updates</span></h5>
           <small class="settings-hint" data-i18n="settings.extension_updates.summary">Check supported plugins and themes for new releases from their declared GitHub repositories.</small>
           <div style="margin-top:8px">
-            <button id="extension-update-check" data-i18n="settings.extension_updates.check" class="btn-sm btn-accent">Check for updates</button>
+            <button id="extension-update-check" data-i18n="settings.extension_updates.check" class="btn-sm">Check for updates</button>
           </div>
           <p id="extension-update-status" role="status" class="settings-hint"></p>
           <div id="extension-update-results" class="plugin-list"></div>
@@ -2969,7 +2977,7 @@
               <div class="server-icon-upload-controls">
                 <input type="file" id="server-icon-file" accept="image/*" style="font-size:0.6875rem;max-width:160px">
                 <div style="display:flex;gap:4px;margin-top:4px">
-                  <button class="btn-sm btn-accent" id="server-icon-upload-btn" data-i18n="settings.admin.upload_btn">Upload</button>
+                  <button class="btn-sm" id="server-icon-upload-btn" data-i18n="settings.admin.upload_btn">Upload</button>
                   <button class="btn-sm" id="server-icon-remove-btn" data-i18n="settings.admin.remove_btn">Remove</button>
                 </div>
               </div>
@@ -2986,7 +2994,7 @@
               <div class="server-banner-upload-controls">
                 <input type="file" id="server-banner-file" accept="image/jpeg,image/png,image/gif,image/webp" style="font-size:0.6875rem;max-width:160px">
                 <div style="display:flex;gap:4px;margin-top:4px">
-                  <button class="btn-sm btn-accent" id="server-banner-upload-btn" data-i18n="settings.admin.upload_btn">Upload</button>
+                  <button class="btn-sm" id="server-banner-upload-btn" data-i18n="settings.admin.upload_btn">Upload</button>
                   <button class="btn-sm" id="server-banner-remove-btn" data-i18n="settings.admin.remove_btn">Remove</button>
                 </div>
               </div>
@@ -3073,7 +3081,7 @@
             <p class="settings-hint" style="margin:0 0 8px" data-i18n="settings.admin.member_defaults.hint">Share your own look and feel. New members start with it once, and anyone can change any of it afterwards. Tick what to share; the right column is your current value. These buttons take effect right away, no Save needed.</p>
             <div id="member-defaults-list" class="member-defaults-list"></div>
             <div class="member-defaults-actions">
-              <button type="button" class="btn-sm btn-accent" id="member-defaults-capture" data-i18n="settings.admin.member_defaults.capture">Use my current settings as the defaults</button>
+              <button type="button" class="btn-sm" id="member-defaults-capture" data-i18n="settings.admin.member_defaults.capture">Use my current settings as the defaults</button>
               <button type="button" class="btn-sm" id="member-defaults-clear" data-i18n="settings.admin.member_defaults.clear">Clear defaults</button>
             </div>
             <div class="member-defaults-summary" id="member-defaults-summary"></div>
@@ -3097,7 +3105,7 @@
         <div class="admin-settings" id="section-channel-types" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
           <h5 class="settings-section-subtitle"><span data-i18n="channel_types.title">Channel Types</span></h5>
           <small class="settings-hint" data-i18n="channel_types.hint">A channel type is a set of Channel Functions with its own icon. Right-click a channel and pick Channel Type: it gets those functions, and the sidebar shows the type's icon instead of separate ones. Editing a type updates every channel that has it.</small>
-          <button type="button" class="btn-sm btn-accent ct-new-btn" id="channel-type-new-btn">＋ <span data-i18n="channel_types.new_btn">New channel type</span></button>
+          <button type="button" class="btn-sm ct-new-btn" id="channel-type-new-btn">＋ <span data-i18n="channel_types.new_btn">New channel type</span></button>
           <div id="channel-type-list" class="ct-list"></div>
           <label class="toggle-row" style="margin-top:8px">
             <span data-i18n="settings.admin.category_layout_label">Show categories as tabs</span>
@@ -3166,7 +3174,7 @@
           </label>
           <small class="settings-hint" data-i18n="settings.admin.turn_hint">A TURN server relays traffic for users behind strict NATs that STUN alone can't connect. Only needed if some users still can't connect after setting STUN. Username/password apply to static-credential TURN servers.</small>
           <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border)">
-            <button class="btn-sm btn-accent" id="test-connectivity-btn">🩺 <span data-i18n="settings.admin.test_connectivity_btn">Test voice connectivity</span></button>
+            <button class="btn-sm" id="test-connectivity-btn"><span data-habitat-mark="signal" aria-hidden="true">🩺</span> <span data-i18n="settings.admin.test_connectivity_btn">Test voice connectivity</span></button>
             <small class="settings-hint" style="display:block;margin-top:6px" data-i18n="settings.admin.test_connectivity_hint">Checks the servers above the same way a call does, and says in plain English what works and what doesn't. Save your changes first.</small>
             <div id="connectivity-test-result" style="display:none;margin-top:10px"></div>
           </div>
@@ -3277,13 +3285,13 @@
             <div class="large-server-install" id="voice-relay-install" style="display:none">
               <small class="settings-hint" data-i18n="settings.admin.large_server.install_hint">The relay is not installed on this server yet. Installing it downloads about 10 MB, once; Haven updates keep it. It works on Windows, Linux (including Raspberry Pi and Docker) and Apple Silicon Macs.</small>
               <div style="margin-top:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap">
-                <button type="button" class="btn-sm btn-accent" id="voice-relay-install-btn" data-i18n="settings.admin.large_server.install_btn">Install the relay</button>
+                <button type="button" class="btn-sm" id="voice-relay-install-btn" data-i18n="settings.admin.large_server.install_btn">Install the relay</button>
                 <small class="muted-text" id="voice-relay-install-log"></small>
               </div>
             </div>
 
             <div style="margin-top:10px; display:flex; align-items:center; gap:8px">
-              <button type="button" class="btn-sm btn-accent" id="voice-relay-save" data-i18n="settings.admin.large_server.save">Save relay settings</button>
+              <button type="button" class="btn-sm" id="voice-relay-save" data-i18n="settings.admin.large_server.save">Save relay settings</button>
               <small class="muted-text" id="voice-relay-save-note" data-i18n="settings.admin.large_server.save_note">Takes effect straight away. Calls in progress reconnect by themselves.</small>
             </div>
           </div>
@@ -3341,7 +3349,7 @@
             </select>
           </label>
           <div style="margin-top:8px;display:flex;align-items:center;gap:8px;">
-            <button class="btn-sm btn-accent" id="tunnel-toggle-btn" data-i18n="settings.admin.tunnel_start_btn">Start Tunnel</button>
+            <button class="btn-sm" id="tunnel-toggle-btn" data-i18n="settings.admin.tunnel_start_btn">Start Tunnel</button>
             <span id="tunnel-status-display" class="muted-text" data-i18n="settings.admin.tunnel_inactive" style="font-size:0.6875rem;">Inactive</span>
           </div>
         </div>
@@ -3358,10 +3366,10 @@
             </select>
           </label>
           <div class="settings-btn-grid">
-            <button class="btn-sm btn-accent" id="view-bans-btn">📋 <span data-i18n="settings.admin.view_bans_btn">View Bans</span></button>
-            <button class="btn-sm btn-accent" id="view-ip-bans-btn">🚫 <span data-i18n="settings.admin.view_ip_bans_btn">View IP Bans</span></button>
-            <button class="btn-sm btn-accent" id="view-deleted-users-btn">🗑️ <span data-i18n="settings.admin.view_deleted_btn">View Deleted Users</span></button>
-            <button class="btn-sm btn-accent" id="view-all-members-btn">👥 <span data-i18n="settings.admin.view_all_members_btn">View All Members</span></button>
+            <button class="btn-sm" id="view-bans-btn"><span data-habitat-mark="clipboard" aria-hidden="true">📋</span> <span data-i18n="settings.admin.view_bans_btn">View Bans</span></button>
+            <button class="btn-sm" id="view-ip-bans-btn"><span data-habitat-mark="ban" aria-hidden="true">🚫</span> <span data-i18n="settings.admin.view_ip_bans_btn">View IP Bans</span></button>
+            <button class="btn-sm" id="view-deleted-users-btn"><span data-habitat-mark="trash" aria-hidden="true">🗑️</span> <span data-i18n="settings.admin.view_deleted_btn">View Deleted Users</span></button>
+            <button class="btn-sm" id="view-all-members-btn"><span data-habitat-mark="members" aria-hidden="true">👥</span> <span data-i18n="settings.admin.view_all_members_btn">View All Members</span></button>
           </div>
           <label class="toggle-row" style="margin-top:8px">
             <span data-i18n="settings.admin.allow_self_purge_label">Members can delete all their own messages</span>
@@ -3389,9 +3397,9 @@
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.roles_title">Role Management</span></h5>
           <small class="settings-hint" data-i18n="settings.admin.roles_hint">Roles decide who can do what. Open Permissions to set what each role can do, or to give someone a role.</small>
           <div style="margin-top:8px;display:flex;gap:6px">
-            <button class="btn-sm btn-accent" id="open-role-editor-btn">⚙️ <span data-i18n="settings.admin.manage_roles_btn">Permissions</span></button>
+            <button class="btn-sm" id="open-role-editor-btn"><span data-habitat-mark="gear" aria-hidden="true">⚙️</span> <span data-i18n="settings.admin.manage_roles_btn">Permissions</span></button>
             <button class="btn-sm" id="post-role-menu-btn" data-i18n-title="settings.admin.role_menu.hint" title="Post a message people react to, or click, to give themselves a role">🎭 <span data-i18n="settings.admin.role_menu.post">Post a role menu</span></button>
-            <button class="btn-sm" id="reset-roles-btn" data-i18n-title="settings.admin.reset_roles_title" title="Reset all roles to deployment defaults">🔄 <span data-i18n="settings.admin.reset_roles_btn">Reset to Default</span></button>
+            <button class="btn-sm" id="reset-roles-btn" data-i18n-title="settings.admin.reset_roles_title" title="Reset all roles to deployment defaults"><span data-habitat-mark="refresh" aria-hidden="true">🔄</span> <span data-i18n="settings.admin.reset_roles_btn">Reset to Default</span></button>
           </div>
           <div class="settings-group" style="margin-top:12px">
             <small class="settings-group-label" data-i18n="settings.admin.role_icon_visibility">Role Icon Visibility</small>
@@ -3429,7 +3437,7 @@
           <h5 class="settings-section-subtitle"><span data-i18n="badges.admin.title">Badges</span></h5>
           <small class="settings-hint" data-i18n="badges.admin.hint">Small icons on profile cards that show someone's history here. Earned ones appear on their own, role ones come with a role, and hand-given ones are given from a member's right-click menu. Members can hide their own.</small>
           <div style="margin-top:8px">
-            <button class="btn-sm btn-accent" id="badge-new-btn">➕ <span data-i18n="badges.admin.new">New badge</span></button>
+            <button class="btn-sm" id="badge-new-btn"><span data-habitat-mark="plus" aria-hidden="true">➕</span> <span data-i18n="badges.admin.new">New badge</span></button>
           </div>
           <div id="badge-admin-list" class="badge-admin-list">
             <p class="muted-text" data-i18n="badges.admin.loading">Loading...</p>
@@ -3448,7 +3456,7 @@
               <span data-i18n="settings.admin.idle_online_threshold">Flag after (hours)</span>
               <input type="number" class="settings-number-input" id="idle-online-hours" min="1" max="168" step="1" value="4">
             </label>
-            <button class="btn-sm btn-accent" id="idle-online-refresh">🔄 <span data-i18n="settings.admin.idle_online_check">Check now</span></button>
+            <button class="btn-sm" id="idle-online-refresh"><span data-habitat-mark="refresh" aria-hidden="true">🔄</span> <span data-i18n="settings.admin.idle_online_check">Check now</span></button>
           </div>
           <div id="idle-online-list" class="whitelist-list" style="margin-top:8px"></div>
         </div>
@@ -3529,7 +3537,7 @@
                 <option value="allow" data-i18n="settings.admin.automod_allow">Allow</option>
                 <option value="deny" data-i18n="settings.admin.automod_block">Block</option>
               </select>
-              <button class="btn-sm btn-accent" id="automod-domain-add" data-i18n="settings.admin.automod_add">Add</button>
+              <button class="btn-sm" id="automod-domain-add" data-i18n="settings.admin.automod_add">Add</button>
             </div>
             <label class="toggle-row" style="margin-top:6px">
               <span data-i18n="settings.admin.automod_include_subs">Include subdomains</span>
@@ -3541,8 +3549,8 @@
             <small class="settings-hint" style="display:block" data-i18n="settings.admin.automod_words_hint">Groups of words that block a message, each worth a number of strikes towards the escalation below. Whole words only, case does not matter, one word or phrase per line. Staff at or above the skip level are not checked.</small>
             <div id="automod-word-groups" style="margin-top:6px"></div>
             <div class="settings-btn-grid" style="margin-top:6px">
-              <button class="btn-sm" id="automod-word-add-group" data-i18n="settings.admin.automod_words_add">+ Add group</button>
-              <button class="btn-sm btn-accent" id="automod-word-save" data-i18n="settings.admin.automod_words_save">Save words</button>
+              <button class="btn-sm" id="automod-word-add-group"><span data-habitat-mark="plus" aria-hidden="true">+</span> <span data-i18n="settings.admin.automod_words_add" data-habitat-prefix="+">Add group</span></button>
+              <button class="btn-sm" id="automod-word-save" data-i18n="settings.admin.automod_words_save">Save words</button>
             </div>
 
             <small class="settings-group-label" style="margin-top:14px;display:block"><span data-i18n="settings.admin.automod_rules_group">Rules</span></small>
@@ -3584,7 +3592,7 @@
 
             <small class="settings-group-label" style="margin-top:14px;display:block"><span data-i18n="settings.admin.automod_activity_group">Recent activity</span></small>
             <div class="settings-btn-grid" style="margin-top:6px">
-              <button class="btn-sm btn-accent" id="automod-refresh-log">🔄 <span data-i18n="settings.admin.automod_refresh">Refresh</span></button>
+              <button class="btn-sm" id="automod-refresh-log"><span data-habitat-mark="refresh" aria-hidden="true">🔄</span> <span data-i18n="settings.admin.automod_refresh">Refresh</span></button>
             </div>
             <div id="automod-top-hosts" style="margin-top:8px"></div>
             <div id="automod-log-list" class="whitelist-list" style="margin-top:8px"></div>
@@ -3602,14 +3610,14 @@
         <div class="admin-settings" id="section-whitelist" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.whitelist_title">Who can sign up</span></h5>
           <label class="toggle-row">
-            <span data-i18n="settings.admin.whitelist_enabled">📋 Whitelist</span>
+            <span><span data-habitat-mark="clipboard" aria-hidden="true">📋</span> <span data-i18n="settings.admin.whitelist_enabled" data-habitat-prefix="📋">Whitelist</span></span>
             <input type="checkbox" id="whitelist-enabled">
           </label>
           <small class="settings-hint" data-i18n="settings.admin.whitelist_hint">When enabled, only pre-approved usernames can register</small>
           <div id="whitelist-panel" style="margin-top:8px;">
             <div class="whitelist-add-row">
               <input type="text" id="whitelist-username-input" data-i18n-placeholder="settings.admin.whitelist_username_placeholder" placeholder="Username..." maxlength="20" class="settings-text-input">
-              <button class="btn-sm btn-accent" id="whitelist-add-btn" data-i18n="settings.admin.whitelist_add_btn">Add</button>
+              <button class="btn-sm" id="whitelist-add-btn" data-i18n="settings.admin.whitelist_add_btn">Add</button>
             </div>
             <div id="whitelist-list" class="whitelist-list">
               <p class="muted-text" data-i18n="modals.common.loading">Loading...</p>
@@ -3618,7 +3626,7 @@
           <!-- (#5344) Registration token: independent of whitelist; can be used together or alone -->
           <div style="margin-top:14px; padding-top:10px; border-top:1px dashed var(--border);">
             <label class="toggle-row">
-              <span data-i18n="settings.admin.registration_token_required">🔑 Require invite token</span>
+              <span><span data-habitat-mark="key" aria-hidden="true">🔑</span> <span data-i18n="settings.admin.registration_token_required" data-habitat-prefix="🔑">Require invite token</span></span>
               <input type="checkbox" id="registration-token-enabled">
             </label>
             <small class="settings-hint" data-i18n="settings.admin.registration_token_hint">When enabled, anyone registering must enter the token below. Works alongside the whitelist (both checks must pass) or on its own.</small>
@@ -3628,17 +3636,17 @@
             </label>
             <div id="registration-token-display" style="display:flex;align-items:center;gap:6px;margin-top:6px;">
               <code id="registration-token-value" style="font-family:monospace;font-size:1rem;letter-spacing:0.05em;opacity:0.7">-</code>
-              <button class="btn-sm" id="copy-registration-token-btn" data-i18n-title="settings.admin.registration_token_copy" title="Copy token">📋</button>
+              <button class="btn-sm" id="copy-registration-token-btn" data-i18n-title="settings.admin.registration_token_copy" title="Copy token" data-i18n-aria-label="settings.admin.registration_token_copy" aria-label="Copy token"><span data-habitat-mark="clipboard" aria-hidden="true">📋</span></button>
             </div>
             <div style="display:flex;gap:4px;margin-top:4px;">
-              <button class="btn-sm btn-accent" id="generate-registration-token-btn" data-i18n="settings.admin.registration_token_generate">Generate / Reroll</button>
+              <button class="btn-sm" id="generate-registration-token-btn" data-i18n="settings.admin.registration_token_generate">Generate / Reroll</button>
               <button class="btn-sm" id="clear-registration-token-btn" data-i18n="settings.admin.invite_clear_btn">Clear</button>
             </div>
           </div>
           <!-- Opt-in Cloudflare Turnstile CAPTCHA on registration -->
           <div style="margin-top:14px; padding-top:10px; border-top:1px dashed var(--border);">
             <label class="toggle-row">
-              <span data-i18n="settings.admin.captcha_required">🛡️ Require CAPTCHA on registration</span>
+              <span><span data-habitat-mark="shield" aria-hidden="true">🛡️</span> <span data-i18n="settings.admin.captcha_required" data-habitat-prefix="🛡️">Require CAPTCHA on registration</span></span>
               <input type="checkbox" id="registration-captcha-enabled">
             </label>
             <small class="settings-hint" data-i18n="settings.admin.captcha_hint">Adds a Cloudflare Turnstile challenge to the sign-up form to block automated mass registration. It's free: create a widget at the Cloudflare Turnstile dashboard and paste both keys below. Leave off if you don't need it.</small>
@@ -3654,7 +3662,7 @@
           <!-- Opt-in global registration rate limit -->
           <div style="margin-top:14px; padding-top:10px; border-top:1px dashed var(--border);">
             <label class="toggle-row">
-              <span data-i18n="settings.admin.registration_rate_limit">⏱️ Limit new sign-ups per hour</span>
+              <span><span data-habitat-mark="stopwatch" aria-hidden="true">⏱️</span> <span data-i18n="settings.admin.registration_rate_limit" data-habitat-prefix="⏱️">Limit new sign-ups per hour</span></span>
               <input type="checkbox" id="registration-rate-limit-enabled">
             </label>
             <small class="settings-hint" data-i18n="settings.admin.registration_rate_limit_hint">Caps how many new accounts can be created across the whole server each hour, to slow a bot flood even when it comes from many different addresses. Sign-ups above the cap are asked to try again later, so set it comfortably above your normal rate.</small>
@@ -3669,7 +3677,7 @@
             <small class="settings-hint" style="display:block" data-i18n="settings.admin.blocked_names_hint">No username or display name may contain these words. One per line. Capitals, spaces, symbols and accents are ignored, and look-alike numbers count as letters, so a blocked word is caught even when someone writes it with a 0 for an o.</small>
             <textarea id="blocked-names-input" class="settings-text-input" rows="5" maxlength="20000" style="margin-top:6px;font-family:inherit;width:100%;max-width:none;box-sizing:border-box;resize:vertical" data-i18n-placeholder="settings.admin.blocked_names_placeholder" placeholder="one word per line"></textarea>
             <div style="display:flex;gap:4px;margin-top:4px">
-              <button class="btn-sm btn-accent" id="blocked-names-save" type="button" data-i18n="modals.common.save">Save</button>
+              <button class="btn-sm" id="blocked-names-save" type="button" data-i18n="modals.common.save">Save</button>
             </div>
             <div id="blocked-names-matches" class="settings-hint" style="margin-top:8px"></div>
           </div>
@@ -3682,10 +3690,10 @@
           <div class="invite-server-config" style="margin-top:8px;">
             <div id="server-code-display" style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
               <code id="server-code-value" style="font-family:monospace;font-size:1rem;letter-spacing:0.05em;opacity:0.7">-</code>
-              <button class="btn-sm" id="copy-server-code-btn" data-i18n-title="settings.admin.copy_code_title" title="Copy code">📋</button>
+              <button class="btn-sm" id="copy-server-code-btn" data-i18n-title="settings.admin.copy_code_title" title="Copy code" data-i18n-aria-label="settings.admin.copy_code_title" aria-label="Copy code"><span data-habitat-mark="clipboard" aria-hidden="true">📋</span></button>
             </div>
             <div style="display:flex;gap:4px;">
-              <button class="btn-sm btn-accent" id="generate-server-code-btn" data-i18n="settings.admin.invite_generate_btn">Generate</button>
+              <button class="btn-sm" id="generate-server-code-btn" data-i18n="settings.admin.invite_generate_btn">Generate</button>
               <button class="btn-sm" id="clear-server-code-btn" data-i18n="settings.admin.invite_clear_btn">Clear</button>
             </div>
           </div>
@@ -3696,7 +3704,7 @@
             </label>
             <small class="settings-hint" data-i18n-html="settings.admin.vanity_hint">Custom invite slug (3-32 chars, letters, numbers, hyphens, underscores). People can join via <code>/invite/your-slug</code></small>
             <div style="display:flex;gap:4px;margin-top:4px">
-              <button class="btn-sm btn-accent" id="vanity-code-save-btn" data-i18n="modals.common.save">Save</button>
+              <button class="btn-sm" id="vanity-code-save-btn" data-i18n="modals.common.save">Save</button>
               <button class="btn-sm" id="vanity-code-clear-btn" data-i18n="settings.admin.invite_clear_btn">Clear</button>
             </div>
           </div>
@@ -3704,7 +3712,7 @@
                Private channels are always excluded; this lets the admin
                narrow it further to a curated set of public channels. -->
           <div class="invite-server-config" style="margin-top:14px; padding-top:10px; border-top:1px dashed var(--border);">
-            <h6 style="margin:0 0 4px;font-size:0.85rem;font-weight:600" data-i18n="settings.admin.default_join_title">📋 Default channels for invite joiners</h6>
+            <h6 style="margin:0 0 4px;font-size:0.85rem;font-weight:600"><span data-habitat-mark="clipboard" aria-hidden="true">📋</span> <span data-i18n="settings.admin.default_join_title" data-habitat-prefix="📋">Default channels for invite joiners</span></h6>
             <small class="settings-hint" data-i18n-html="settings.admin.default_join_hint">Pick which public channels people land in when they use the invite code or vanity link. Private channels are <strong>never</strong> auto-joined regardless of selection. Leave everything checked to grant all public channels.</small>
             <div id="default-join-channels-list" style="margin-top:8px;max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:6px">
               <p class="muted-text" style="margin:4px 0;font-size:0.85rem" data-i18n="settings.admin.loading_channels">Loading channels...</p>
@@ -3712,16 +3720,16 @@
             <div style="display:flex;gap:4px;margin-top:6px">
               <button class="btn-sm" id="default-join-channels-all-btn" type="button" data-i18n="settings.admin.invite_links.select_all">Select all</button>
               <button class="btn-sm" id="default-join-channels-none-btn" type="button" data-i18n="settings.admin.invite_links.select_none">Select none</button>
-              <button class="btn-sm btn-accent" id="default-join-channels-save-btn" type="button" data-i18n="modals.common.save">Save</button>
+              <button class="btn-sm" id="default-join-channels-save-btn" type="button" data-i18n="modals.common.save">Save</button>
             </div>
           </div>
 
           <!-- Managed invite links live in their own popout (each card is large,
                so keep the settings panel uncluttered). -->
           <div id="invite-links-block">
-            <h6 style="margin:0 0 4px;font-size:0.85rem;font-weight:600" data-i18n="settings.admin.invite_links_title">🔗 Invite Links</h6>
+            <h6 style="margin:0 0 4px;font-size:0.85rem;font-weight:600"><span data-habitat-mark="link" aria-hidden="true">🔗</span> <span data-i18n="settings.admin.invite_links_title" data-habitat-prefix="🔗">Invite Links</span></h6>
             <small class="settings-hint" data-i18n="settings.admin.invite_links_hint">Shareable links that drop people straight into the channels you pick, no code to type. Each link can be turned off, limited to a number of people, or set to expire.</small>
-            <button class="btn-sm btn-accent" id="open-invite-links-btn" type="button" style="margin-top:8px">🔗 <span data-i18n="settings.admin.invite_links_manage">Manage Invite Links</span> <span id="invite-links-count" class="muted-text" style="font-weight:normal"></span></button>
+            <button class="btn-sm" id="open-invite-links-btn" type="button" style="margin-top:8px"><span data-habitat-mark="link" aria-hidden="true">🔗</span> <span data-i18n="settings.admin.invite_links_manage">Manage Invite Links</span> <span id="invite-links-count" class="muted-text" style="font-weight:normal"></span></button>
           </div>
           <div id="invite-links-settings-block" class="invite-server-config">
             <label class="select-row" style="margin-top:8px">
@@ -3734,7 +3742,7 @@
 
         <!-- (#5381) Guest mode: password-less drop-in access scoped to a whitelist of channels -->
         <div class="admin-settings" id="section-guests" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
-          <h5 class="settings-section-subtitle" data-i18n="settings.admin.guests_title">👤 Join as Guest</h5>
+          <h5 class="settings-section-subtitle"><span data-habitat-mark="user" aria-hidden="true">👤</span> <span data-i18n="settings.admin.guests_title" data-habitat-prefix="👤">Join as Guest</span></h5>
           <small class="settings-hint" data-i18n="settings.admin.guests_hint">Show a "Join as Guest" button on the login page. Guests pick a username, get a temporary account with no password, and can only see the channels you whitelist below. Guests cannot DM, and their account is deleted when they disconnect (username freed).</small>
           <label class="toggle-row" style="margin-top:8px">
             <span data-i18n="settings.admin.guests_allow">Allow guests</span>
@@ -3746,7 +3754,7 @@
           </label>
           <small class="settings-hint" data-i18n="settings.admin.guests_allow_voice_hint">Off, guests can read and type in the channels below but cannot join a call, share a screen or turn on a camera.</small>
           <div style="margin-top:10px;">
-            <h6 style="margin:0 0 4px;font-size:0.85rem;font-weight:600" data-i18n="settings.admin.guests_channels_title">📋 Channels guests can access</h6>
+            <h6 style="margin:0 0 4px;font-size:0.85rem;font-weight:600"><span data-habitat-mark="clipboard" aria-hidden="true">📋</span> <span data-i18n="settings.admin.guests_channels_title" data-habitat-prefix="📋">Channels guests can access</span></h6>
             <small class="settings-hint" data-i18n="settings.admin.guests_channels_hint">Pick which channels guests can see and post in. Pick none and the Guest button won't be very useful. DMs are never available to guests.</small>
             <div id="guest-channels-list" style="margin-top:8px;max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:6px">
               <p class="muted-text" style="margin:4px 0;font-size:0.85rem" data-i18n="settings.admin.loading_channels">Loading channels...</p>
@@ -3754,7 +3762,7 @@
             <div style="display:flex;gap:4px;margin-top:6px">
               <button class="btn-sm" id="guest-channels-all-btn" type="button" data-i18n="settings.admin.invite_links.select_all">Select all</button>
               <button class="btn-sm" id="guest-channels-none-btn" type="button" data-i18n="settings.admin.invite_links.select_none">Select none</button>
-              <button class="btn-sm btn-accent" id="guest-channels-save-btn" type="button" data-i18n="modals.common.save">Save</button>
+              <button class="btn-sm" id="guest-channels-save-btn" type="button" data-i18n="modals.common.save">Save</button>
             </div>
           </div>
         </div>
@@ -3764,7 +3772,7 @@
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.emojis_title">Custom Emojis</span></h5>
           <small class="settings-hint" data-i18n="settings.admin.emojis_hint">Upload images for custom server emojis</small>
           <div style="margin-top:8px;">
-            <button class="btn-sm btn-accent" id="open-emoji-manager-btn">⚙️ <span data-i18n="settings.admin.manage_emojis_btn">Manage Emojis</span></button>
+            <button class="btn-sm" id="open-emoji-manager-btn"><span data-habitat-mark="gear" aria-hidden="true">⚙️</span> <span data-i18n="settings.admin.manage_emojis_btn">Manage Emojis</span></button>
           </div>
           <small class="settings-group-label" style="margin-top:14px;display:block"><span data-i18n="settings.admin.emoji_auto_update_group">Built-in emoji updates</span></small>
           <small class="settings-hint" style="display:block" data-i18n="settings.admin.emoji_auto_update_desc">Allow Haven to check Unicode.org for new emoji standards. This check is only performed at server boot, and only when the current standard file on disk was created over a month ago. If a new standard is available, Haven will automatically download the emoji pack and regenerate all your built-in emojis based on the new standard. This does not affect your custom emojis in any way.</small>
@@ -3781,7 +3789,7 @@
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.stickers_title">Stickers</span></h5>
           <small class="settings-hint" data-i18n="settings.admin.stickers_hint">Upload sticker images grouped into packs</small>
           <div style="margin-top:8px;">
-            <button class="btn-sm btn-accent" id="open-sticker-manager-btn">⚙️ <span data-i18n="settings.admin.manage_stickers_btn">Manage Stickers</span></button>
+            <button class="btn-sm" id="open-sticker-manager-btn"><span data-habitat-mark="gear" aria-hidden="true">⚙️</span> <span data-i18n="settings.admin.manage_stickers_btn">Manage Stickers</span></button>
           </div>
         </div>
 
@@ -3792,7 +3800,7 @@
           <small class="muted-text" id="admin-gif-status" style="display:block;margin-top:6px;font-size:0.75rem;font-weight:600"></small>
           <div style="display:flex;gap:6px;margin-top:8px">
             <input type="password" id="admin-giphy-key-input" class="settings-text-input" style="flex:1;min-width:0" autocomplete="off" spellcheck="false" data-i18n-placeholder="gifs.setup.key_placeholder" placeholder="Paste your API key…">
-            <button class="btn-sm btn-accent" id="admin-giphy-key-save" data-i18n="gifs.setup.save_btn">Save</button>
+            <button class="btn-sm" id="admin-giphy-key-save" data-i18n="gifs.setup.save_btn">Save</button>
             <button class="btn-sm" id="admin-giphy-key-remove" data-i18n="settings.admin.remove_btn">Remove</button>
           </div>
         </div>
@@ -3802,7 +3810,7 @@
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.sounds_title">Custom Sounds</span></h5>
           <small class="settings-hint" data-i18n="settings.admin.sounds_hint">Upload audio files for custom notification sounds</small>
           <div style="margin-top:8px;">
-            <button class="btn-sm btn-accent" id="open-sound-manager-btn">⚙️ <span data-i18n="settings.admin.manage_sounds_btn">Manage Sounds</span></button>
+            <button class="btn-sm" id="open-sound-manager-btn"><span data-habitat-mark="gear" aria-hidden="true">⚙️</span> <span data-i18n="settings.admin.manage_sounds_btn">Manage Sounds</span></button>
           </div>
         </div>
 
@@ -3885,7 +3893,7 @@
           <small class="settings-hint" data-i18n="settings.admin.tags_hint">Manage the upload-tag vocabulary. Renaming or deleting a tag applies to every attachment that uses it and cannot be undone. A tag can be limited to a role: only members with that role are offered it and can put it on their uploads, while everyone still sees it on pictures that already have it.</small>
           <div class="tag-admin-add">
             <input type="text" id="tag-admin-new" class="settings-text-input" maxlength="50" data-i18n-placeholder="settings.admin.tags_add_placeholder" placeholder="New tag name" autocomplete="off">
-            <button class="btn-sm btn-accent" id="tag-admin-add-btn" data-i18n="settings.admin.tags_add_btn">Add tag</button>
+            <button class="btn-sm" id="tag-admin-add-btn" data-i18n="settings.admin.tags_add_btn">Add tag</button>
           </div>
           <div id="tag-admin-list" class="tag-admin-list">
             <p class="muted-text" data-i18n="settings.admin.tags_loading">Loading…</p>
@@ -3897,7 +3905,7 @@
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.bots_title">Webhooks / Bots</span></h5>
           <small class="settings-hint" data-i18n="settings.admin.bots_hint">Create and manage webhook bots that can post messages to channels.</small>
           <div style="margin-top:8px;">
-            <button class="btn-sm btn-full btn-accent" id="open-bot-editor-btn">⚙️ <span data-i18n="settings.admin.manage_bots_btn">Manage Bots</span></button>
+            <button class="btn-sm btn-full" id="open-bot-editor-btn"><span data-habitat-mark="gear" aria-hidden="true">⚙️</span> <span data-i18n="settings.admin.manage_bots_btn">Manage Bots</span></button>
           </div>
           <div id="webhooks-list" style="margin-top:8px;">
             <p class="muted-text" data-i18n="settings.admin.no_bots">No bots configured</p>
@@ -3909,7 +3917,7 @@
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.ferry_title">Ferry (Discord bridge)</span></h5>
           <small class="settings-hint" data-i18n="settings.admin.ferry_hint">Relay messages between Haven channels and Discord channels. Needs your own Discord bot, which takes about two minutes to create.</small>
           <div style="margin-top:8px;">
-            <button class="btn-sm btn-full btn-accent" id="open-ferry-btn">🛶 <span data-i18n="settings.admin.manage_ferry_btn">Set up Ferry</span></button>
+            <button class="btn-sm btn-full" id="open-ferry-btn"><span data-habitat-mark="send" aria-hidden="true">🛶</span> <span data-i18n="settings.admin.manage_ferry_btn">Set up Ferry</span></button>
           </div>
           <p class="muted-text" id="ferry-summary" style="margin-top:8px;font-size:.78rem;" data-i18n="settings.admin.ferry_not_configured">Not configured</p>
         </div>
@@ -3919,7 +3927,7 @@
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.import_title">Discord Import</span></h5>
           <small class="settings-hint" data-i18n="settings.admin.import_hint">Import channels and messages from a Discord export file</small>
           <div style="margin-top:8px;">
-            <button class="btn-sm btn-full btn-accent" id="open-import-btn">📦 <span data-i18n="modals.discord_import.title">Import from Discord</span></button>
+            <button class="btn-sm btn-full" id="open-import-btn"><span data-habitat-mark="box" aria-hidden="true">📦</span> <span data-i18n="modals.discord_import.title">Import from Discord</span></button>
           </div>
         </div>
 
@@ -3938,7 +3946,7 @@
               <label class="checkbox-row"><input type="checkbox" class="backup-include" value="files"> <span data-i18n="settings.admin.backup_inc_files">Uploaded files</span></label>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
-              <button class="btn-sm btn-accent" id="backup-download-btn">⬇️ <span data-i18n="settings.admin.backup_download_btn">Download Backup</span></button>
+              <button class="btn-sm" id="backup-download-btn"><span data-habitat-mark="download" aria-hidden="true">⬇️</span> <span data-i18n="settings.admin.backup_download_btn">Download Backup</span></button>
               <button class="btn-sm" id="backup-select-all-btn" type="button" data-i18n="settings.admin.backup_select_all">Select All</button>
               <button class="btn-sm" id="backup-select-none-btn" type="button" data-i18n="settings.admin.backup_select_none">Clear</button>
             </div>
@@ -3948,7 +3956,7 @@
             <small class="settings-group-label" data-i18n="settings.admin.backup_restore_label">Restore From Backup</small>
             <div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap">
               <input type="file" id="backup-restore-file" accept=".zip" style="flex:1 1 200px;min-width:0;max-width:100%">
-              <button class="btn-sm btn-accent" id="backup-restore-btn">⬆️ <span data-i18n="settings.admin.backup_restore_btn">Restore</span></button>
+              <button class="btn-sm btn-danger" id="backup-restore-btn"><span data-habitat-mark="arrow-up" aria-hidden="true">⬆️</span> <span data-i18n="settings.admin.backup_restore_btn">Restore</span></button>
             </div>
             <div id="restore-progress" class="restore-progress" style="display:none">
               <div class="restore-progress-track"><div class="restore-progress-fill" id="restore-progress-fill"></div></div>
@@ -3987,9 +3995,9 @@
               <label class="checkbox-row"><input type="checkbox" class="auto-backup-include" value="files"> <span data-i18n="settings.admin.backup_inc_files">Uploaded files</span></label>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
-              <button class="btn-sm btn-accent" id="auto-backup-save-btn" data-i18n="settings.admin.auto_backup_save">Save Schedule</button>
-              <button class="btn-sm btn-accent" id="auto-backup-run-now-btn" data-i18n="settings.admin.auto_backup_run_now">Run Now</button>
-              <button class="btn-sm btn-accent" id="auto-backup-refresh-btn" data-i18n="settings.admin.auto_backup_refresh">Refresh List</button>
+              <button class="btn-sm" id="auto-backup-save-btn" data-i18n="settings.admin.auto_backup_save">Save Schedule</button>
+              <button class="btn-sm" id="auto-backup-run-now-btn" data-i18n="settings.admin.auto_backup_run_now">Run Now</button>
+              <button class="btn-sm" id="auto-backup-refresh-btn" data-i18n="settings.admin.auto_backup_refresh">Refresh List</button>
             </div>
             <small class="settings-hint" style="margin-top:6px;display:block" data-i18n="settings.admin.auto_backup_hint">Auto-backups are saved to the server's data directory and pruned to your retention count. They use the same format as manual downloads, so you can restore any of them above.</small>
             <div id="auto-backup-list" style="margin-top:10px;display:flex;flex-direction:column;gap:4px"></div>
@@ -4005,7 +4013,7 @@
               <label class="toggle-row"><span data-i18n="settings.admin.template.export_posts">Pinned setup posts (welcome, rules, channel intros)</span><input type="checkbox" id="template-export-posts" checked></label>
               <label class="toggle-row"><span data-i18n="settings.admin.template.export_assets">Server icon, banner, role icons and themes</span><input type="checkbox" id="template-export-assets" checked></label>
             </div>
-            <button class="btn-sm btn-accent" id="template-export-btn" style="margin-top:8px">⬇️ <span data-i18n="settings.admin.template.export_btn">Download Template</span></button>
+            <button class="btn-sm" id="template-export-btn" style="margin-top:8px"><span data-habitat-mark="download" aria-hidden="true">⬇️</span> <span data-i18n="settings.admin.template.export_btn">Download Template</span></button>
             <small class="settings-hint" style="margin-top:6px;display:block" data-i18n="settings.admin.template.export_note">Includes the name and branding, categories, channels and their settings, roles and permissions, self-assign role menus, webhook slots and link rules. Never includes members, messages, DMs, encryption keys, invite codes, webhook tokens, passwords or API keys.</small>
           </div>
           <div class="settings-group" style="margin-top:14px">
@@ -4021,7 +4029,7 @@
               <label class="toggle-row"><span data-i18n="settings.admin.template.opt_join">Add current members to new public channels</span><input type="checkbox" id="template-opt-join" checked></label>
             </div>
             <div id="template-preview" class="template-preview" style="display:none;margin-top:8px"></div>
-            <button class="btn-sm btn-accent" id="template-apply-btn" style="margin-top:8px" disabled>🧩 <span data-i18n="settings.admin.template.apply_btn">Apply Template</span></button>
+            <button class="btn-sm" id="template-apply-btn" style="margin-top:8px" disabled><span data-habitat-mark="puzzle" aria-hidden="true">🧩</span> <span data-i18n="settings.admin.template.apply_btn">Apply Template</span></button>
             <small class="settings-hint" style="margin-top:6px;display:block" data-i18n="settings.admin.template.import_note">Nothing is deleted in either mode: channels and roles that are not in the template stay as they are.</small>
           </div>
         </div>
@@ -4058,29 +4066,29 @@
             <input type="checkbox" id="keep-self-destructed" checked>
           </label>
           <small class="settings-hint" data-i18n="settings.admin.keep_self_destructed_hint">On: when a self-destructing message expires, its files are held as long as other deleted files (set above), so a moderator can still recover something abusive. Off: they are deleted for good. Keep it on for community servers; small servers where everyone trusts each other may prefer off.</small>
-          <button class="btn-sm btn-full btn-accent" id="run-cleanup-now-btn" style="margin-top:4px;">🧹 <span data-i18n="settings.admin.cleanup_run_btn">Run Cleanup Now</span></button>
+          <button class="btn-sm btn-full btn-danger" id="run-cleanup-now-btn" style="margin-top:4px;"><span data-habitat-mark="broom" aria-hidden="true">🧹</span> <span data-i18n="settings.admin.cleanup_run_btn">Run Cleanup Now</span></button>
         </div>
 
         <!-- Mod Mode (Admin only) -->
         <div class="admin-settings" id="section-modmode" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.modmode_title">Mod Mode</span></h5>
           <small class="settings-hint" data-i18n="settings.admin.modmode_hint">Rearrange sidebar sections and snap server/sidebar/status panels</small>
-          <button class="btn-sm btn-full" id="mod-mode-settings-toggle" style="margin-top:6px;">🔧 <span data-i18n="settings.admin.modmode_toggle_btn">Toggle Mod Mode</span></button>
-          <button class="btn-sm btn-full" id="mod-mode-reset" data-i18n="settings.admin.modmode_reset_btn" style="margin-top:6px;">↺ Reset Layout</button>
+          <button class="btn-sm btn-full" id="mod-mode-settings-toggle" style="margin-top:6px;"><span data-habitat-mark="sliders" aria-hidden="true">🔧</span> <span data-i18n="settings.admin.modmode_toggle_btn">Toggle Mod Mode</span></button>
+          <button class="btn-sm btn-full" id="mod-mode-reset" style="margin-top:.5rem;"><span data-habitat-mark="refresh" aria-hidden="true">↺</span> <span data-i18n="settings.admin.modmode_reset_btn" data-habitat-prefix="↺">Reset Layout</span></button>
         </div>
 
         <!-- Audit Log (Admin only) -->
         <div class="admin-settings" id="section-audit-log" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.audit_log_title">Audit Log</span></h5>
           <small class="settings-hint" data-i18n="settings.admin.audit_log_hint">Track admin and moderator actions: channel changes, role updates, bans, kicks, server settings, and more.</small>
-          <button class="btn-sm btn-full btn-accent" id="open-audit-log-btn" style="margin-top:6px;">📜 <span data-i18n="settings.admin.audit_log_btn">View Audit Log</span></button>
+          <button class="btn-sm btn-full" id="open-audit-log-btn" style="margin-top:6px;"><span data-habitat-mark="clipboard" aria-hidden="true">📜</span> <span data-i18n="settings.admin.audit_log_btn">View Audit Log</span></button>
         </div>
       </div>
         </div><!-- /settings-body-admin -->
       </div><!-- /settings-layout -->
       <!-- Admin save bar: changes only apply when Save is clicked -->
       <div class="admin-save-bar" style="display:none">
-        <button class="btn-accent btn-admin-save" id="admin-save-btn">💾 <span data-i18n="settings.admin.save_btn">Save Settings</span></button>
+        <button class="btn-accent btn-admin-save" id="admin-save-btn"><span data-habitat-mark="box" aria-hidden="true">💾</span> <span data-i18n="settings.admin.save_btn">Save Settings</span></button>
         <small class="settings-hint" style="text-align:center;margin-top:4px" data-i18n="settings.admin.save_hint">Changes only apply when you click Save. Close (✕) to cancel.</small>
       </div>
     </div>
@@ -4240,19 +4248,20 @@
 
 
   <!-- Permissions matrix -->
-  <div class="modal-overlay" id="perm-matrix-overlay" style="display:none">
+  <!-- Habitat fork: Only the save action leads each editor. -->
+  <div class="modal-overlay" id="perm-matrix-overlay" style="display:none" data-habitat-window>
     <div class="modal modal-wide perm-matrix-modal">
       <div class="perm-matrix-header">
-        <h3>👑 <span data-i18n="settings.admin.perm_matrix.title">Permissions</span></h3>
-        <div class="perm-view-toggle" role="tablist">
-          <button type="button" class="perm-view-btn is-active" id="perm-view-roles" data-i18n="settings.admin.perm_matrix.view_roles">Roles</button>
-          <button type="button" class="perm-view-btn" id="perm-view-users" data-i18n="settings.admin.perm_matrix.view_users">Users</button>
+        <h3><span data-habitat-mark="crown" aria-hidden="true">👑</span> <span data-i18n="settings.admin.perm_matrix.title">Permissions</span></h3>
+        <div class="perm-view-toggle" role="group">
+          <button type="button" class="perm-view-btn is-active" id="perm-view-roles" aria-pressed="true" data-i18n="settings.admin.perm_matrix.view_roles">Roles</button>
+          <button type="button" class="perm-view-btn" id="perm-view-users" aria-pressed="false" data-i18n="settings.admin.perm_matrix.view_users">Users</button>
         </div>
       </div>
       <p class="muted-text perm-matrix-lead" id="perm-matrix-lead" data-i18n="settings.admin.perm_matrix.lead_roles">Set what each role can do. Everyone who holds a role gets what is ticked in its column.</p>
       <div id="perm-roles-pane">
         <div class="perm-matrix-toolbar">
-          <button type="button" class="btn-sm btn-accent" id="perm-add-role-btn">+ <span data-i18n="settings.admin.perm_matrix.add_role">Add role</span></button>
+          <button type="button" class="btn-sm" id="perm-add-role-btn"><span data-habitat-mark="plus" aria-hidden="true">+</span> <span data-i18n="settings.admin.perm_matrix.add_role">Add role</span></button>
         </div>
         <div class="perm-matrix-scroll">
           <table class="perm-matrix-table" id="perm-matrix-table"></table>
@@ -4278,13 +4287,13 @@
 
 
   <!-- Role Management Modal -->
-  <div class="modal-overlay" id="role-modal" style="display:none">
+  <div class="modal-overlay" id="role-modal" style="display:none" data-habitat-window>
     <div class="modal modal-wide role-management-modal">
-      <h3>👑 <span data-i18n="modals.role_management.title">Role Management</span></h3>
+      <h3><span data-habitat-mark="crown" aria-hidden="true">👑</span> <span data-i18n="modals.role_management.title">Role Management</span></h3>
       <div class="role-editor-layout">
         <div class="role-sidebar">
           <div id="role-list-sidebar" class="role-list-sidebar"></div>
-          <button class="btn-sm btn-accent btn-full" id="create-role-btn" data-i18n="modals.role_management.new_role_btn" style="margin-top:8px;">+ New Role</button>
+          <button class="btn-sm btn-full" id="create-role-btn"><span data-habitat-mark="plus" aria-hidden="true">+</span> <span data-i18n="settings.admin.perm_matrix.add_role">Add role</span></button>
         </div>
         <div class="role-detail" id="role-detail-panel">
           <p class="muted-text" style="padding:20px;text-align:center" data-i18n="modals.role_management.select_to_edit">Select a role to edit</p>
@@ -4298,9 +4307,9 @@
   </div>
 
   <!-- Role Members Modal (assign/remove role directly from role detail) -->
-  <div class="modal-overlay" id="role-members-modal" style="display:none">
-    <div class="modal" style="width:460px;max-height:80vh;display:flex;flex-direction:column;gap:0">
-      <h3 style="margin-bottom:4px">👥 <span id="role-members-modal-title"></span></h3>
+  <div class="modal-overlay" id="role-members-modal" style="display:none" data-habitat-window>
+    <div class="modal" style="width:min(28.75rem, 100%);max-height:80vh;display:flex;flex-direction:column;gap:0">
+      <h3 style="margin-bottom:4px"><span data-habitat-mark="members" aria-hidden="true">👥</span> <span id="role-members-modal-title"></span></h3>
       <p class="muted-text" style="font-size:0.75rem;margin-bottom:10px" data-i18n="modals.role_management.members_scope_hint">Server-wide assignment only. For channel-specific roles, use the Role Assignment menu in member management.</p>
       <input type="text" id="role-members-search" class="settings-text-input" data-i18n-placeholder="modals.role_management.search_members" placeholder="Search members…" style="margin-bottom:10px;flex-shrink:0">
       <div id="role-members-list" style="overflow-y:auto;flex:1;border:1px solid var(--border);border-radius:6px;min-height:100px"></div>
@@ -4400,15 +4409,16 @@
   </div>
 
   <!-- Sound Management Modal (Full Popout) -->
-  <div class="modal-overlay" id="sound-modal" style="display:none">
+  <!-- Habitat fork: Sound controls and moderation rows keep their reading order. -->
+  <div class="modal-overlay" id="sound-modal" style="display:none" data-habitat-window>
     <!-- Habitat fork: short sound lists fit their contents and long tabs scroll inside the resizable dialog. -->
     <div class="modal modal-flex" style="width:40rem">
-      <h3>🔊 <span data-i18n="modals.sound_manager.title">Sound Manager</span></h3>
+      <h3><span data-habitat-mark="voice" aria-hidden="true">🔊</span> <span data-i18n="modals.sound_manager.title">Sound Manager</span></h3>
       <!-- Tabs -->
       <div class="sound-modal-tabs">
-        <button class="sound-tab active" data-tab="soundboard">🎵 <span data-i18n="modals.sound_manager.soundboard_tab">Soundboard</span></button>
-        <button class="sound-tab" data-tab="assign">🔔 <span data-i18n="modals.sound_manager.assign_tab">Assign to Events</span></button>
-        <button class="sound-tab sound-tab-admin" data-tab="manage" style="display:none">⚙️ <span data-i18n="modals.sound_manager.manage_tab">Manage</span></button>
+        <button class="sound-tab active" data-tab="soundboard"><span data-habitat-mark="music" aria-hidden="true">🎵</span> <span data-i18n="modals.sound_manager.soundboard_tab">Soundboard</span></button>
+        <button class="sound-tab" data-tab="assign"><span data-habitat-mark="bell" aria-hidden="true">🔔</span> <span data-i18n="modals.sound_manager.assign_tab">Assign to Events</span></button>
+        <button class="sound-tab sound-tab-admin" data-tab="manage" style="display:none"><span data-habitat-mark="gear" aria-hidden="true">⚙️</span> <span data-i18n="modals.sound_manager.manage_tab">Manage</span></button>
       </div>
 
       <!-- TAB: Soundboard (all users) -->
@@ -4416,7 +4426,7 @@
         <small class="settings-hint" style="display:block;margin-bottom:8px" data-i18n="modals.sound_manager.modal_hint">Browse & play custom sounds. Set hotkeys to play them anytime.</small>
         <div class="sound-search-row">
           <input type="text" id="soundboard-search" data-i18n-placeholder="modals.sound_manager.search_placeholder" placeholder="Search sounds..." class="settings-text-input" style="flex:1">
-          <button id="soundboard-popout-btn" class="icon-btn small" data-i18n-title="media_runtime.sound.popout" title="Pop out soundboard">⧉</button>
+          <button id="soundboard-popout-btn" class="icon-btn small" data-i18n-title="media_runtime.sound.popout" title="Pop out soundboard" data-i18n-aria-label="media_runtime.sound.popout" aria-label="Pop out soundboard"><span data-habitat-mark="external" aria-hidden="true">⧉</span></button>
                 <div style="display:flex;gap:8px;margin-bottom:8px;font-size:0.75rem">
                   <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="soundboard-show-hidden" style="cursor:pointer"> <span data-i18n="modals.sound_manager.show_hidden">Show hidden</span></label>
                   <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="soundboard-list-mode" style="cursor:pointer"> <span data-i18n="modals.sound_manager.list_view">List view</span></label>
@@ -4430,26 +4440,26 @@
 
       <!-- TAB: Assign to Events (all users) -->
       <div class="sound-tab-content" id="sound-tab-assign">
-        <small class="settings-hint" style="display:block;margin-bottom:10px" data-i18n="modals.sound_manager.assign_hint">Choose which sound plays for each event. Custom sounds uploaded by the admin appear here too.</small>
+        <small class="settings-hint" style="display:block;margin-bottom:.75rem" data-i18n="modals.sound_manager.assign_hint">Choose which sound plays for each event. Custom sounds uploaded by the admin appear here too.</small>
         <div class="sound-assign-list">
           <label class="select-row">
-            <span>📨 <span data-i18n="modals.sound_manager.new_message">New Message</span></span>
+            <span><span data-habitat-mark="envelope" aria-hidden="true">📨</span> <span data-i18n="modals.sound_manager.new_message">New Message</span></span>
             <select id="assign-msg-sound" class="sound-assign-select"></select>
           </label>
           <label class="select-row">
-            <span>📤 <span data-i18n="modals.sound_manager.msg_sent">Message Sent</span></span>
+            <span><span data-habitat-mark="send" aria-hidden="true">📤</span> <span data-i18n="modals.sound_manager.msg_sent">Message Sent</span></span>
             <select id="assign-sent-sound" class="sound-assign-select"></select>
           </label>
           <label class="select-row">
-            <span>📢 <span data-i18n="modals.sound_manager.mention">@Mention</span></span>
+            <span><span data-habitat-mark="megaphone" aria-hidden="true">📢</span> <span data-i18n="modals.sound_manager.mention">@Mention</span></span>
             <select id="assign-mention-sound" class="sound-assign-select"></select>
           </label>
           <label class="select-row">
-            <span>👋 <span data-i18n="modals.sound_manager.user_joined">User Joined</span></span>
+            <span><span data-habitat-mark="user" aria-hidden="true">👋</span> <span data-i18n="modals.sound_manager.user_joined">User Joined</span></span>
             <select id="assign-join-sound" class="sound-assign-select"></select>
           </label>
           <label class="select-row">
-            <span>🚪 <span data-i18n="modals.sound_manager.user_left">User Left</span></span>
+            <span><span data-habitat-mark="logout" aria-hidden="true">🚪</span> <span data-i18n="modals.sound_manager.user_left">User Left</span></span>
             <select id="assign-leave-sound" class="sound-assign-select"></select>
           </label>
         </div>
@@ -4457,13 +4467,13 @@
 
       <!-- TAB: Manage (admin only) -->
       <div class="sound-tab-content" id="sound-tab-manage">
-        <small class="settings-hint" style="display:block;margin-bottom:12px" data-i18n="modals.sound_manager.upload_hint">Upload audio files for custom sounds (max 1 MB each, mp3/ogg/wav/webm)</small>
+        <small class="settings-hint" style="display:block;margin-bottom:.75rem" data-i18n="modals.sound_manager.upload_hint">Upload audio files for custom sounds (max 1 MB each, mp3/ogg/wav/webm)</small>
         <div class="whitelist-add-row">
           <input type="text" id="sound-name-input" data-i18n-placeholder="modals.sound_manager.name_placeholder" placeholder="Sound name..." maxlength="30" class="settings-text-input">
           <input type="file" id="sound-file-input" accept="audio/*">
           <button class="btn-sm btn-accent" id="sound-upload-btn" data-i18n="modals.sound_manager.upload_btn">Upload</button>
         </div>
-        <div id="custom-sounds-list" style="margin-top:12px;">
+        <div id="custom-sounds-list" style="margin-top:.75rem;">
           <p class="muted-text" data-i18n="modals.sound_manager.no_custom_sounds">No custom sounds uploaded</p>
         </div>
       </div>
@@ -4590,7 +4600,8 @@
     </div>
   </div>
 
-  <div class="modal-overlay" id="bans-modal" style="display:none">
+  <!-- Habitat fork: Moderation lists share the window action and text scale. -->
+  <div class="modal-overlay" id="bans-modal" style="display:none" data-habitat-window>
     <div class="modal modal-wide">
       <h3 data-i18n="modals.bans.title">Banned Users</h3>
       <div class="modal-flex-body">
@@ -4623,7 +4634,7 @@
     </div>
   </div>
 
-  <div class="modal-overlay" id="deleted-users-modal" style="display:none">
+  <div class="modal-overlay" id="deleted-users-modal" style="display:none" data-habitat-window>
     <div class="modal modal-wide">
       <h3>🗑️ <span data-i18n="modals.deleted_users.title">Deleted Users</span></h3>
       <div class="modal-flex-body">
@@ -4638,12 +4649,13 @@
   </div>
 
   <!-- All Members Modal -->
-  <div class="modal-overlay" id="all-members-modal" style="display:none">
-    <div class="modal modal-wide" style="max-width:720px;max-height:85vh;display:flex;flex-direction:column">
-      <h3>👥 <span data-i18n="modals.all_members.title">All Members</span> <span id="all-members-count" class="muted-text" style="font-size:0.8125rem;font-weight:normal"></span></h3>
-      <div style="margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input type="text" id="all-members-search" data-i18n-placeholder="modals.all_members.search_placeholder" placeholder="Search users..." maxlength="40" class="settings-text-input" style="flex:1;min-width:140px">
-        <select id="all-members-filter" style="font-size:0.75rem;padding:4px 8px;border-radius:var(--radius-sm);background:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border)">
+  <!-- Habitat fork: The list actions and form labels scale independently of the icons. -->
+  <div class="modal-overlay" id="all-members-modal" style="display:none" data-habitat-window>
+    <div class="modal modal-wide" style="max-width:45rem;max-height:85vh;display:flex;flex-direction:column">
+      <h3><span data-habitat-mark="members" aria-hidden="true">👥</span> <span data-i18n="modals.all_members.title">All Members</span> <span id="all-members-count" class="muted-text" style="font-size:0.8125rem;font-weight:normal"></span></h3>
+      <div style="margin-bottom:0.625rem;display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
+        <input type="text" id="all-members-search" data-i18n-placeholder="modals.all_members.search_placeholder" placeholder="Search users..." maxlength="40" class="settings-text-input" style="flex:1;min-width:0">
+        <select id="all-members-filter" style="font-size:0.75rem;padding:0.25rem 0.5rem;border-radius:var(--radius-sm);background:var(--bg-tertiary);color:var(--text-primary);border:0.0625rem solid var(--border)">
           <option value="all" data-i18n="modals.all_members.filter_all">All</option>
           <option value="online" data-i18n="modals.all_members.filter_online">Online</option>
           <option value="offline" data-i18n="modals.all_members.filter_offline">Offline</option>
@@ -4652,16 +4664,16 @@
           <option value="storage" data-i18n="modals.all_members.filter_storage">Most storage used</option>
         </select>
       </div>
-      <div id="all-members-storage-summary" class="settings-hint" style="display:none;margin:-4px 0 8px"></div>
-      <div id="all-members-list" style="overflow-y:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:4px">
-        <p class="muted-text" style="text-align:center;padding:20px" data-i18n="modals.common.loading">Loading...</p>
+      <div id="all-members-storage-summary" class="settings-hint" style="display:none;margin:-0.25rem 0 0.5rem"></div>
+      <div id="all-members-list" style="overflow-y:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:0.25rem">
+        <p class="muted-text" style="text-align:center;padding:1.25rem" data-i18n="modals.common.loading">Loading...</p>
       </div>
-      <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;gap:6px">
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn-sm btn-accent" id="aml-view-invite-btn" style="display:none">➕ <span data-i18n="settings.admin.view_invite_btn">Invite Users</span></button>
-          <button class="btn-sm btn-accent" id="aml-view-bans-btn" style="display:none">📋 <span data-i18n="settings.admin.view_bans_btn">View Bans</span></button>
-          <button class="btn-sm btn-accent" id="aml-view-deleted-btn" style="display:none">🗑️ <span data-i18n="settings.admin.view_deleted_btn">View Deleted Users</span></button>
-          <button class="btn-sm btn-danger-fill" id="aml-bulk-cleanup-btn" style="display:none">🧹 <span data-i18n="settings.admin.bulk_cleanup_btn">Cleanup</span></button>
+      <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;gap:0.375rem">
+        <div style="display:flex;gap:0.375rem;flex-wrap:wrap">
+          <button class="btn-sm btn-accent" id="aml-view-invite-btn" style="display:none"><span data-habitat-mark="plus" aria-hidden="true">➕</span> <span data-i18n="settings.admin.view_invite_btn">Invite Users</span></button>
+          <button class="btn-sm" id="aml-view-bans-btn" style="display:none"><span data-habitat-mark="clipboard" aria-hidden="true">📋</span> <span data-i18n="settings.admin.view_bans_btn">View Bans</span></button>
+          <button class="btn-sm" id="aml-view-deleted-btn" style="display:none"><span data-habitat-mark="trash" aria-hidden="true">🗑️</span> <span data-i18n="settings.admin.view_deleted_btn">View Deleted Users</span></button>
+          <button class="btn-sm btn-danger-fill" id="aml-bulk-cleanup-btn" style="display:none"><span data-habitat-mark="broom" aria-hidden="true">🧹</span> <span data-i18n="settings.admin.bulk_cleanup_btn">Cleanup</span></button>
         </div>
         <button class="btn-sm" id="close-all-members-btn" data-i18n="modals.common.close">Close</button>
       </div>
@@ -4669,27 +4681,28 @@
   </div>
 
   <!-- Invite Links Modal -->
-  <div class="modal-overlay" id="invite-links-modal" style="display:none">
-    <div class="modal modal-wide" style="max-width:640px;max-height:85vh;display:flex;flex-direction:column">
-      <h3 data-i18n="settings.admin.invite_links_title">🔗 Invite Links</h3>
-      <small class="settings-hint" style="display:block;margin-bottom:8px" data-i18n-html="settings.admin.invite_links_modal_hint">Shareable links that drop people straight into the channels you pick. Share <code>https://your-server/?invite=CODE</code> or <code>/invite/CODE</code>. Private channels are never granted by a link.</small>
-      <div id="invite-codes-list" style="overflow-y:auto;flex:1;min-height:60px;display:flex;flex-direction:column;gap:8px;padding-right:2px">
+  <!-- Habitat fork: The native disclosure opens a form with one primary action. -->
+  <div class="modal-overlay" id="invite-links-modal" style="display:none" data-habitat-window>
+    <div class="modal modal-wide" style="max-width:40rem;max-height:85vh;display:flex;flex-direction:column">
+      <h3><span data-habitat-mark="link" aria-hidden="true">🔗</span> <span data-i18n="settings.admin.invite_links_title" data-habitat-prefix="🔗">Invite Links</span></h3>
+      <small class="settings-hint" style="display:block;margin-bottom:0.5rem" data-i18n="settings.admin.invite_links_hint">Shareable links open the channels you choose. Each link can have a use limit or expiry.</small>
+      <div id="invite-codes-list" style="overflow-y:auto;flex:1;min-height:3.75rem;display:flex;flex-direction:column;gap:0.5rem;padding-right:0.125rem">
         <p class="surface-state" role="status" data-i18n="settings.admin.invite_links_loading">Loading invite links…</p>
       </div>
-      <details id="invite-code-create" style="margin-top:12px;border:1px solid var(--border);border-radius:8px;padding:10px;flex:none">
-        <summary style="cursor:pointer;font-weight:600;font-size:0.9rem" data-i18n="settings.admin.invite_links_create_title">➕ Create a new invite link</summary>
-        <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px">
+      <details id="invite-code-create" style="margin-top:0.75rem;border:0.0625rem solid var(--border);border-radius:0.5rem;padding:0.75rem;flex:none">
+        <summary><span data-i18n="settings.admin.invite_links_create">Create invite link</span></summary>
+        <div style="margin-top:0.75rem;display:flex;flex-direction:column;gap:0.75rem">
           <label class="select-row" style="align-items:center">
             <span><span data-i18n="settings.admin.invite_links_label">Label</span> <small class="settings-hint" style="display:block" data-i18n="settings.admin.invite_links_label_hint">For your reference, e.g. "Reddit promo"</small></span>
-            <input type="text" id="invite-new-label" maxlength="60" class="settings-text-input" style="max-width:200px" data-i18n-placeholder="settings.admin.invite_links_label_placeholder" placeholder="Optional name">
+            <input type="text" id="invite-new-label" maxlength="60" class="settings-text-input" style="max-width:12.5rem" data-i18n-placeholder="settings.admin.invite_links_label_placeholder" placeholder="Optional name">
           </label>
           <div>
-            <h6 style="margin:0 0 4px;font-size:0.82rem;font-weight:600" data-i18n="settings.admin.invite_links.channels_granted">Channels this link grants</h6>
+            <h6 id="invite-new-channels-label" style="margin:0 0 0.25rem;font-size:var(--hb-text-sm, .875rem);font-weight:600" data-i18n="settings.admin.invite_links.channels_granted">Channels this link grants</h6>
             <!-- Habitat fork: channel selection errors describe the checkbox group. -->
-            <div id="invite-new-channels" role="group" aria-labelledby="invite-new-channels-label" tabindex="-1" style="margin-top:6px;max-height:180px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:6px">
-              <p class="muted-text" style="margin:4px 0;font-size:0.85rem" data-i18n="settings.admin.loading_channels">Loading channels…</p>
+            <div id="invite-new-channels" role="group" aria-labelledby="invite-new-channels-label" tabindex="-1" style="margin-top:0.5rem;max-height:11.25rem;overflow-y:auto;border:0.0625rem solid var(--border);border-radius:0.5rem;padding:0.5rem">
+              <p class="muted-text" style="margin:0.25rem 0;font-size:var(--hb-text-sm, .875rem)" data-i18n="settings.admin.loading_channels">Loading channels…</p>
             </div>
-            <div style="display:flex;gap:4px;margin-top:4px">
+            <div style="display:flex;gap:0.25rem;margin-top:0.25rem">
               <button class="btn-sm" id="invite-new-channels-all" type="button" data-i18n="settings.admin.invite_links.select_all">Select all</button>
               <button class="btn-sm" id="invite-new-channels-none" type="button" data-i18n="settings.admin.invite_links.select_none">Select none</button>
             </div>
@@ -4710,7 +4723,7 @@
           </label>
           <label class="select-row" style="align-items:center">
             <span><span data-i18n="settings.admin.invite_links_custom_code">Custom code</span> <small class="settings-hint" style="display:block" data-i18n="settings.admin.invite_links_custom_code_hint">Optional. 3-32 chars. Blank = random.</small></span>
-            <input type="text" id="invite-new-slug" maxlength="32" class="settings-text-input" style="max-width:160px" placeholder="e.g. summer2026">
+            <input type="text" id="invite-new-slug" maxlength="32" class="settings-text-input" style="max-width:10rem" placeholder="e.g. summer2026">
           </label>
           <div>
             <button class="btn-sm btn-accent" id="invite-create-btn" type="button" data-i18n="settings.admin.invite_links_create">Create invite link</button>
@@ -4724,9 +4737,10 @@
   </div>
 
   <!-- Music Share Modal -->
-  <div class="modal-overlay" id="music-modal" style="display:none">
+  <!-- Habitat fork: Queue and share actions keep one primary beside quiet alternatives. -->
+  <div class="modal-overlay" id="music-modal" style="display:none" data-habitat-window>
     <div class="modal">
-      <h3>🎶 <span data-i18n="modals.listen_together.title">Listen Together</span></h3>
+      <h3><span data-habitat-mark="music" aria-hidden="true">🎶</span> <span data-i18n="modals.listen_together.title">Listen Together</span></h3>
       <p class="modal-desc" data-i18n="modals.listen_together.desc">Paste a link from Spotify, YouTube, or SoundCloud to share with everyone in voice</p>
       <div class="form-group">
         <label data-i18n="modals.listen_together.link_label">Music Link</label>
@@ -4740,17 +4754,17 @@
       </div>
       <div class="modal-actions">
         <button class="btn-sm" id="cancel-music-btn" data-i18n="modals.common.cancel">Cancel</button>
-        <div style="display:flex;flex-direction:column;gap:6px;align-items:stretch">
+        <div style="display:flex;flex-direction:column;gap:0.375rem;align-items:stretch">
           <button class="btn-sm btn-accent" id="share-music-btn" data-i18n="modals.listen_together.share_btn">Share with Channel</button>
-          <button class="btn-sm btn-accent" id="share-music-playlist-btn" style="display:none" data-i18n="media.share_playlist">Share Playlist with Channel</button>
+          <button class="btn-sm" id="share-music-playlist-btn" style="display:none" data-i18n="media.share_playlist">Share Playlist with Channel</button>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="modal-overlay" id="music-queue-modal" style="display:none">
+  <div class="modal-overlay" id="music-queue-modal" style="display:none" data-habitat-window>
     <div class="modal modal-wide music-queue-modal">
-      <h3>📋 <span data-i18n="media.music_queue_title">Playback Queue</span></h3>
+      <h3><span data-habitat-mark="clipboard" aria-hidden="true">📋</span> <span data-i18n="media.music_queue_title">Playback Queue</span></h3>
       <p class="modal-desc" id="music-queue-summary" data-i18n="media.music_queue_empty_summary">No queued tracks</p>
       <div class="music-queue-table-wrap">
         <table class="music-queue-table">
