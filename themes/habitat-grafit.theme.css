@@ -515,11 +515,12 @@ html[data-haven-theme-api="1"] ::selection {
    the avatar, which made one member's picture larger than the next and
    pushed it out of line; in rows the frame keeps to the avatar's own box.
    The profile card still shows it whole. */
-[data-haven-page="app"] :is([data-haven-region="member-list"], #messages, #channel-list, .dm-list, #thread-messages) .avatar-circle ~ .pfp-border { clip-path: circle(50%); }
-[data-haven-page="app"] :is([data-haven-region="member-list"], #messages, #channel-list, .dm-list, #thread-messages) .avatar-squircle ~ .pfp-border { clip-path: inset(0 round 28%); }
-[data-haven-page="app"] :is([data-haven-region="member-list"], #messages, #channel-list, .dm-list, #thread-messages) .avatar-rounded ~ .pfp-border { clip-path: inset(0 round .5rem); }
+[data-haven-page="app"] :is([data-haven-region="member-list"], #messages, #channel-list, #dm-list, #thread-messages) .avatar-circle ~ .pfp-border { clip-path: circle(50%); }
+[data-haven-page="app"] :is([data-haven-region="member-list"], #messages, #channel-list, #dm-list, #thread-messages) .avatar-squircle ~ .pfp-border { clip-path: inset(0 round 28%); }
+[data-haven-page="app"] :is([data-haven-region="member-list"], #messages, #channel-list, #dm-list, #thread-messages) .avatar-rounded ~ .pfp-border { clip-path: inset(0 round .5rem); }
 [data-haven-page="app"] .avatar-circle ~ .pfp-border,
 [data-haven-page="app"] :is([data-habitat-call-avatar], [data-habitat-face]) > .pfp-border { clip-path: circle(62.5%); }
+[data-haven-page="app"] :is(#channel-list, #dm-list, [data-haven-region="channel-header"]) [data-habitat-face] > .pfp-border { clip-path: circle(50%); }
 [data-haven-page="app"] .avatar-squircle ~ .pfp-border { clip-path: inset(-12.5% round 28%); }
 [data-haven-page="app"] .avatar-rounded ~ .pfp-border { clip-path: inset(-12.5% round .5rem); }
 
@@ -775,7 +776,7 @@ html[data-haven-theme-api="1"] ::selection {
 /* On your own card the main action is Edit Profile, with its words; Notes
    to self steps back to the quiet style. */
 [data-haven-page="app"] .profile-popup:not(.has-profile-theme) #profile-popup-edit-btn {
-  flex: 1 0 100%; padding: 0 .75rem; color: var(--accent-text); background: var(--accent); font-size: var(--hb-text-sm);
+  flex: 1 0 100%; padding: 0 .75rem; border: 0 !important; color: var(--accent-text); background: var(--accent); font-size: var(--hb-text-sm);
 }
 [data-haven-page="app"] .profile-popup:not(.has-profile-theme) #profile-popup-edit-btn:hover { background: var(--accent-hover); }
 [data-haven-page="app"] .profile-popup:not(.has-profile-theme) #profile-popup-edit-btn > .haven-glyph { font-size: inherit; }
@@ -792,7 +793,15 @@ html[data-haven-theme-api="1"] ::selection {
   content: ''; width: 1.125rem; height: 1.125rem; background: currentColor;
   mask: var(--hb-icon-call) center / contain no-repeat;
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-gear-btn > .haven-glyph::before { --hb-icon: var(--hb-icon-more); }
+/* Drawn here rather than through the glyph inside it, so the button is the
+   same three dots whichever icon style the member uses: with another style
+   it held the words "More Actions", which no longer fit. */
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-gear-btn { font-size: 0; }
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-gear-btn > .haven-glyph { display: none; }
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-gear-btn::before {
+  content: ''; width: 1.125rem; height: 1.125rem; background: currentColor;
+  mask: var(--hb-icon-more) center / contain no-repeat;
+}
 /* In a call: one inset block. The slider takes the row, Mute keeps its word
    at any text size. */
 [data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-voice-tools] {
@@ -2457,6 +2466,8 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
 }
 [data-haven-page="app"] #sound-modal .sound-search-row label:hover { color: var(--text-primary); background: var(--bg-hover); }
 [data-haven-page="app"] #sound-modal .sound-search-row label:has(input:checked) { color: var(--accent-text); background: var(--accent); }
+/* On the accent chip the box takes the chip's ink, or it would vanish into it. */
+[data-haven-page="app"] #sound-modal .sound-search-row label:has(input:checked) > input { accent-color: var(--accent-text); }
 
 [data-haven-page="app"] #sound-modal .modal {
   min-height: min(14rem, 85dvh); max-height: 85dvh;
@@ -2773,11 +2784,11 @@ html:not([data-compact-composer]) #message-input-area:has(> #emoji-btn) > .input
 /* Haven swaps both buttons to the same stop sign while they are on, so a
    member with camera and share running saw two identical squares. The fill
    already says "on"; the mark keeps saying which one. */
-:is(#voice-cam-btn, [data-habitat-for="voice-cam-btn"], #screen-share-btn, [data-habitat-for="screen-share-btn"]) .haven-glyph.fa-stop::before {
+html[data-habitat-layout] :is(#voice-cam-btn, [data-habitat-for="voice-cam-btn"], #screen-share-btn, [data-habitat-for="screen-share-btn"]) .haven-glyph.fa-stop::before {
   content: ''; display: block; width: 100%; height: 100%; background: currentColor;
   mask: var(--hb-icon-camera) center / contain no-repeat;
 }
-:is(#screen-share-btn, [data-habitat-for="screen-share-btn"]) .haven-glyph.fa-stop::before { mask-image: var(--hb-icon-screen); }
+html[data-habitat-layout] :is(#screen-share-btn, [data-habitat-for="screen-share-btn"]) .haven-glyph.fa-stop::before { mask-image: var(--hb-icon-screen); }
 
 /* Native checkboxes, radios and sliders take the accent instead of the
    browser's blue, so a table of permissions belongs to the same page. */

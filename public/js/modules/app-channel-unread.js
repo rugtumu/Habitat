@@ -746,7 +746,12 @@ _updateChannelVoiceIndicators() {
         if (moreBtn) el.insertBefore(indicator, moreBtn);
         else el.appendChild(indicator);
       }
-      indicator.innerHTML = `<span class="voice-icon">${el.classList.contains('dm-item') ? '📞' : '🔊'}</span>${count}`;
+      // Habitat fork: keep the drawn glyph when the count and room type are unchanged.
+      const badge = `<span class="voice-icon">${el.classList.contains('dm-item') ? '📞' : '🔊'}</span>${count}`;
+      if (indicator._voiceBadge !== badge) {
+        indicator.innerHTML = badge;
+        indicator._voiceBadge = badge;
+      }
 
       // Render voice user list below the channel item
       let userList = el.nextElementSibling;
@@ -758,15 +763,16 @@ _updateChannelVoiceIndicators() {
       // Habitat fork: a keyboard-collapsed roster stays closed through presence redraws.
       userList.hidden = !!this._collapsedVoicePeople?.has(code);
       if (el.hasAttribute('data-habitat-voice-room')) el.setAttribute('aria-expanded', String(!userList.hidden));
-      userList.innerHTML = users.map(u => {
+      // Habitat fork: listening and talking can change without replacing the live buttons.
+      const html = users.map(u => {
         const isSelf = u.id === this.user.id;
-        // Self-talking state is driven by the local analyser directly (not
-        // server echo), so talkingState.get('self') reflects real-time mic level.
-        const isTalking = this.voice && ((isSelf && this.voice.talkingState.get('self')) || this.voice.talkingState.get(u.id));
         const botBadge = u.isBot ? '<span class="bot-badge">BOT</span>' : '';
         const live = !isSelf && this.voice?.inVoice && this.voice.currentChannel === code && this.voice.screenSharers?.has(u.id) ? `<button type="button" class="cvu-live" title="${this._escapeHtml(t('users.stream_click_to_watch'))}" aria-label="${this._escapeHtml(t('users.stream_click_to_watch'))}">🔴</button>` : '';
-        return `<div class="channel-voice-user${isTalking ? ' talking' : ''}" data-user-id="${u.id}" data-is-bot="${u.isBot ? 'true' : 'false'}" data-username="${this._escapeHtml(u.username)}"><span class="cvu-mic${u.isMuted ? ' is-muted' : ''}" title="${u.isMuted ? 'Muted' : ''}">🎙️</span><span class="cvu-deafen${u.isDeafened ? ' is-deafened' : ''}" title="${u.isDeafened ? 'Deafened' : ''}">🔊</span>${this._escapeHtml(u.username)}${botBadge}${live}</div>`;
+        return `<div class="channel-voice-user" data-user-id="${u.id}" data-is-bot="${u.isBot ? 'true' : 'false'}" data-username="${this._escapeHtml(u.username)}"><span class="cvu-mic${u.isMuted ? ' is-muted' : ''}" title="${u.isMuted ? 'Muted' : ''}">🎙️</span><span class="cvu-deafen${u.isDeafened ? ' is-deafened' : ''}" title="${u.isDeafened ? 'Deafened' : ''}">🔊</span>${this._escapeHtml(u.username)}${botBadge}${live}</div>`;
       }).join('');
+      // Habitat fork: Habitat paints faces from the room's presence snapshot after a write.
+      const members = this._onlineByChannel?.get(code) || this._lastOnlineUsers || this.channelMembers;
+      if (!this._syncVoiceRows(userList, html, '.channel-voice-user', members)) return;
       // Right-click on a left-sidebar voice user → same voice options menu
       userList.querySelectorAll('.cvu-live').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); this._watchStream(parseInt(b.closest('.channel-voice-user').dataset.userId)); }));
       userList.querySelectorAll('.channel-voice-user').forEach(item => {

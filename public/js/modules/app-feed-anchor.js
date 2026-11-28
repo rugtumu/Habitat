@@ -107,6 +107,26 @@ _setupFeedAnchor() {
   }
 },
 
+// Habitat fork: ordinary chat rows are in vertical order. Start beside the last visible row.
+_firstFeedRow(sc, previous, edge) {
+  let start = sc.firstElementChild;
+  if (previous?.parentElement === sc && !sc.classList.contains('forum-view')) {
+    start = previous;
+    for (let el = previous.previousElementSibling; el; el = el.previousElementSibling) {
+      if (!el.hasAttribute('data-msg-id')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.bottom <= edge) break;
+      start = el;
+    }
+  }
+  for (let el = start; el; el = el.nextElementSibling) {
+    if (!el.hasAttribute('data-msg-id')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.height > 0 && r.bottom > edge) return { el, top: r.top };
+  }
+  return null;
+},
+
 _watchFeedBox(sc, main) {
   const A = { el: null, top: 0, st: sc.scrollTop, heights: new WeakMap(), ro: null, mo: null };
 
@@ -115,14 +135,9 @@ _watchFeedBox(sc, main) {
     A.st = sc.scrollTop;
     if (!main) return;
     const edge = sc.getBoundingClientRect().top + 1;
-    A.el = null;
-    for (const el of sc.querySelectorAll(':scope > [data-msg-id]')) {
-      const r = el.getBoundingClientRect();
-      if (r.height <= 0 || r.bottom <= edge) continue;
-      A.el = el;
-      A.top = r.top;
-      return;
-    }
+    const anchor = this._firstFeedRow(sc, A.el, edge);
+    A.el = anchor?.el || null;
+    if (anchor) A.top = anchor.top;
   };
 
   const stick = () => {

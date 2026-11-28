@@ -1132,6 +1132,8 @@ _startEditMessage(msgEl, msgId) {
     editClicks.abort();
     msgEl.classList.remove('editing');
     contentEl.innerHTML = originalHtml;
+    // Habitat fork: a late member list leaves the editor intact until it restores the message.
+    if (msgEl._mentionsPending) this._refreshMessageMentions(msgEl);
     if (this._activeEditTextarea === textarea) this._activeEditTextarea = null;
     // Close emoji picker if it was open for this edit
     const picker = document.getElementById('emoji-picker');

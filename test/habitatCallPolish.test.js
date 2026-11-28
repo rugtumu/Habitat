@@ -90,6 +90,6 @@ test('your own invisible row is grouped where everyone else sees it', () => {
 
 test('in lists a picture frame keeps to the avatar, so every face is the same size', () => {
   const theme = read('themes/habitat-grafit.theme.css');
-  assert.match(theme, /#messages, #channel-list, \.dm-list, #thread-messages\) \.avatar-circle ~ \.pfp-border \{ clip-path: circle\(50%\); \}/);
+  assert.match(theme, /#messages, #channel-list, #dm-list, #thread-messages\) \.avatar-circle ~ \.pfp-border \{ clip-path: circle\(50%\); \}/);
   assert.match(theme, /\.avatar-squircle ~ \.pfp-border \{ clip-path: inset\(0 round 28%\); \}/);
 });

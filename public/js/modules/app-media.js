@@ -1238,6 +1238,15 @@ _lazyRecordAnchor(sc) {
   const r = sc.getBoundingClientRect();
   if (r.height <= 0 || r.width <= 0) return;
   const edge = r.top + 1;
+  // Habitat fork: normal chat has one row per message. Other boxes can nest or pin candidates.
+  const previous = L.anchors.get(sc)?.el;
+  if (sc.id === 'messages' && previous?.parentElement === sc && !sc.classList.contains('forum-view')) {
+    const anchor = this._firstFeedRow(sc, previous, edge);
+    if (anchor && !['sticky', 'fixed'].includes(getComputedStyle(anchor.el).position)) {
+      L.anchors.set(sc, anchor);
+      return;
+    }
+  }
   let cands = sc.querySelectorAll('[data-msg-id]');
   if (!cands.length) cands = sc.children;
   for (const el of cands) {

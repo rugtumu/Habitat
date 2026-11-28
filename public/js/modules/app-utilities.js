@@ -332,6 +332,8 @@ _wireBurnMessages(root) {
     const btn = content.querySelector('.burn-reveal-btn');
     btn.addEventListener('click', () => {
       content.innerHTML = el.dataset.burnRealContent || '';
+      // Habitat fork: resolve late mentions only after the recipient opens the covered message.
+      if (el._mentionsPending) this._refreshMessageMentions(el);
       // In a PiP DM the main pane is on a different channel, so currentChannel
       // is wrong. Resolve the channel code from the element's container.
       const pipList = document.getElementById('dm-pip-messages');
@@ -675,16 +677,34 @@ _dtOpts(opts) {
  *  `locale` defaults to the browser default (what every call site used before);
  *  the <t:> token formatter passes _timeLocale() to keep its own behaviour. */
 _fmtTime(value, opts = { hour: '2-digit', minute: '2-digit' }, locale) {
-  const d = (value instanceof Date) ? value : new Date(value);
-  return d.toLocaleTimeString(locale, this._dtOpts(opts));
+  return this._formatLocalDate('toLocaleTimeString', value, opts, locale);
 },
 _fmtDate(value, opts = {}, locale) {
-  const d = (value instanceof Date) ? value : new Date(value);
-  return d.toLocaleDateString(locale, this._dtOpts(opts));
+  return this._formatLocalDate('toLocaleDateString', value, opts, locale);
 },
 _fmtDateTime(value, opts = {}, locale) {
-  const d = (value instanceof Date) ? value : new Date(value);
-  return d.toLocaleString(locale, this._dtOpts(opts));
+  return this._formatLocalDate('toLocaleString', value, opts, locale);
+},
+
+// Habitat fork: Intl and Date supply different omitted fields. Cache only matching shapes.
+_formatLocalDate(method, value, opts, locale) {
+  const d = value instanceof Date ? value : new Date(value);
+  const options = this._dtOpts(opts);
+  const timeFields = options.hour || options.minute || options.second;
+  const dateFields = options.year || options.month || options.day || options.weekday;
+  const cacheable = method === 'toLocaleTimeString' ? timeFields
+    : method === 'toLocaleDateString' ? dateFields || Object.keys(opts || {}).length === 0
+    : timeFields || dateFields;
+  if (!cacheable || (locale !== undefined && typeof locale !== 'string') || options.dateStyle || options.timeStyle || !Number.isFinite(d.getTime())) {
+    return d[method](locale, options);
+  }
+  const key = JSON.stringify([method, locale, locale === undefined && globalThis.navigator?.language, options]);
+  const formats = this._dateFormats ||= new Map();
+  if (!formats.has(key)) {
+    if (formats.size >= 64) formats.clear();
+    formats.set(key, new Intl.DateTimeFormat(locale, options));
+  }
+  return formats.get(key).format(d);
 },
 
 // ── Wall-clock <-> instant in the reader's confirmed zone ───────────────
@@ -904,7 +924,10 @@ _startDayRolloverWatch() {
   if (this._dayRolloverTimer || typeof document === 'undefined') return;
   const dayKey = () => this._fmtDate(new Date(), { year: 'numeric', month: '2-digit', day: '2-digit' });
   this._dayRolloverKey = dayKey();
+  // Habitat fork: default Intl formatters capture the device zone. Refresh it on a tick or return.
   const check = () => {
+    this._dateFormats?.clear();
+    this._messageDays = null;
     const key = dayKey();
     if (key === this._dayRolloverKey) return;
     this._dayRolloverKey = key;
@@ -924,13 +947,19 @@ _formatTime(dateStr) {
   // device zone when unset), so "today"/"yesterday" don't drift across a date
   // boundary when a timezone is picked.
   const dayKey = (d) => this._fmtDate(d, { year: 'numeric', month: '2-digit', day: '2-digit' });
-  const yesterday = new Date(now);
-  yesterday.setDate(yesterday.getDate() - 1);
-  const isToday = dayKey(date) === dayKey(now);
-  const isYesterday = dayKey(date) === dayKey(yesterday);
-
-  if (isToday) return t('utils.today_at', { time });
-  if (isYesterday) return t('utils.yesterday_at', { time });
+  // Habitat fork: a history page shares the two reference dates, including their locale and zone.
+  const minute = Math.floor(now.getTime() / 60000);
+  const zone = this._userTimeZone();
+  const locale = globalThis.navigator?.language;
+  let days = this._messageDays;
+  if (!days || days.minute !== minute || days.zone !== zone || days.locale !== locale) {
+    const yesterday = new Date(now);
+    yesterday.setDate(yesterday.getDate() - 1);
+    days = this._messageDays = { minute, zone, locale, today: dayKey(now), yesterday: dayKey(yesterday) };
+  }
+  const day = dayKey(date);
+  if (day === days.today) return t('utils.today_at', { time });
+  if (day === days.yesterday) return t('utils.yesterday_at', { time });
   return `${this._fmtDate(date)} ${time}`;
 },
 

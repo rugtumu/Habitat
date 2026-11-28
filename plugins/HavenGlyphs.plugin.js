@@ -105,7 +105,8 @@ class HavenGlyphs {
     // Nearly every text change in the app has no icon emoji in it. One test
     // settles those, instead of looking up the host and searching the text
     // for each of the map's keys in turn.
-    if (!HavenGlyphs.ICON_TEST.test(node.data)) return;
+    let match = HavenGlyphs.ICON_TEST.exec(node.data);
+    if (!match) return;
     const parent = node.parentElement;
     const host = this._iconHost(parent);
     if (!parent || !host || this._iconExcluded(parent, host)) return;
@@ -114,18 +115,10 @@ class HavenGlyphs {
     let data = node.data;
     const fragment = document.createDocumentFragment();
     let found = false;
-    while (true) {
-      let index = -1;
-      let hit = null;
-      for (const key of HavenGlyphs.ICON_KEYS) {
-        const at = data.indexOf(key);
-        const isLeading = at !== -1 && /^\s*$/.test(data.slice(0, at));
-        if (at !== -1 && (explicit || isLeading) && (index === -1 || at < index)) {
-          index = at;
-          hit = key;
-        }
-      }
-      if (hit === null) break;
+    while (match) {
+      const index = match.index;
+      const hit = match[0];
+      if (!explicit && /\S/.test(data.slice(0, index))) break;
       found = true;
       if (index > 0) fragment.appendChild(document.createTextNode(data.slice(0, index)));
       const icon = document.createElement('i');
@@ -135,6 +128,7 @@ class HavenGlyphs {
       icon.setAttribute('data-haven-glyph', hit);
       fragment.appendChild(icon);
       data = data.slice(index + hit.length);
+      match = HavenGlyphs.ICON_TEST.exec(data);
     }
     if (!found) return;
     if (data) fragment.appendChild(document.createTextNode(data));

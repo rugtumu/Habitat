@@ -18,6 +18,14 @@ function plainEscape(event) {
   return event.key === 'Escape' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
 }
 
+// Channel redraws can insert an entire group. Faces, glyphs and unread badges inside rows
+// are decorations; only changes to the lists or the participant rows affect membership.
+function voiceListsChanged(records, list) {
+  return records.some(record => record.target === list || record.target.matches?.('.channel-voice-users')
+    || [...record.addedNodes, ...record.removedNodes].some(node => node.matches?.('.channel-voice-user, .channel-voice-users')
+      || node.querySelector?.('.channel-voice-users')));
+}
+
 class HabitatLayout {
   start() {
     if (this._started) return;
@@ -484,7 +492,8 @@ class HabitatLayout {
     let known = null;  // room and person -> their row and its list, at the last painting
     const paint = () => {
       const now = new Map();
-      for (const row of list.querySelectorAll('.channel-voice-user')) {
+      const rows = list.querySelectorAll('.channel-voice-user');
+      for (const row of rows) {
         if (row.hasAttribute('data-habitat-leave')) continue;
         const home = row.parentElement;
         const key = `${home.previousElementSibling?.getAttribute('data-code')}:${row.getAttribute('data-user-id')}`;
@@ -505,7 +514,8 @@ class HabitatLayout {
         setTimeout(gone, 400)?.unref?.();
       }
       known = now;
-      for (const row of list.querySelectorAll('.channel-voice-user:not(:has([data-habitat-face]))')) {
+      for (const row of rows) {
+        if (row.hasAttribute('data-habitat-leave') || row.querySelector('[data-habitat-face]')) continue;
         const id = row.dataset.userId;
         const code = row.parentElement.previousElementSibling?.dataset.code;
         const member = window.app._onlineByChannel?.get(code)?.find(user => String(user.id) === id)
@@ -517,8 +527,11 @@ class HabitatLayout {
         row.prepend(this._memberFace(member, row.dataset.username));
         this._make('span', { 'data-habitat-speaking': '' }, row).textContent = this._text('speaking');
       }
+      this._voiceFaces?.takeRecords?.();
     };
-    this._voiceFaces = new MutationObserver(paint);
+    this._voiceFaces = new MutationObserver(records => {
+      if (!records.length || voiceListsChanged(records, list)) paint();
+    });
     this._voiceFaces.observe(list, { childList: true, subtree: true });
     paint();
   }
@@ -627,7 +640,7 @@ class HabitatLayout {
       }
       shownRosterLine = null;
       // Haven lists a room's people in the row after it; count what it drew.
-      const row = [...document.querySelectorAll('.channel-item')].find(item => item.dataset?.code === channel);
+      const row = document.querySelector(`.channel-item[data-code="${CSS.escape(channel)}"]`);
       const list = row?.nextElementSibling;
       const count = String(list?.className || '').includes('channel-voice-users')
         ? list.querySelectorAll('.channel-voice-user').length : 0;
@@ -697,7 +710,9 @@ class HabitatLayout {
     // Haven redraws the channel list when someone joins or leaves a room.
     const channels = document.getElementById('channel-list');
     if (channels) {
-      this._peopleObserver = new MutationObserver(syncJoin);
+      this._peopleObserver = new MutationObserver(records => {
+        if (!records.length || records.some(record => record.target === roster) || voiceListsChanged(records, channels)) syncJoin();
+      });
       this._peopleObserver.observe(channels, { childList: true, subtree: true });
       if (roster) this._peopleObserver.observe(roster, { childList: true });
     }
@@ -881,11 +896,15 @@ class HabitatLayout {
       arrange();
     };
     const menu = this._buildStageMenu(more, stage, spreadButton, showGrid);
+    let mirrorFrame = null;
     const mirror = () => {
-      for (const proxy of proxies) {
-        const real = document.getElementById(proxy.getAttribute('data-habitat-for'));
-        proxy.hidden = !real || real.hidden || real.getAttribute('aria-hidden') === 'true'
-          || !real.getClientRects().length || getComputedStyle(real).visibility === 'hidden';
+      mirrorFrame = null;
+      const sources = proxies.map(proxy => document.getElementById(proxy.getAttribute('data-habitat-for')));
+      const hidden = sources.map(real => !real || real.hidden || real.getAttribute('aria-hidden') === 'true'
+        || !real.getClientRects().length || getComputedStyle(real).visibility === 'hidden');
+      for (const [index, proxy] of proxies.entries()) {
+        const real = sources[index];
+        proxy.hidden = hidden[index];
         if (!real) continue;
         const ariaDisabled = real.getAttribute('aria-disabled');
         proxy.disabled = real.disabled || ariaDisabled === 'true';
@@ -1145,6 +1164,7 @@ class HabitatLayout {
         setTimeout(gone, 400)?.unref?.();
       }
       cast = present;
+      this._stageObserver?.takeRecords?.();
     };
     // Moving a playing video the plain way pauses it in some browsers.
     const carry = (node, parent, before) => {
@@ -1233,21 +1253,31 @@ class HabitatLayout {
         // Tiles coming and going, and a picture Haven hides or pops out into
         // its own window (a class on the tile), change who gets which cell.
         // The roster's own class changes, one per spoken word, do not.
-        this._stageObserver = new MutationObserver((records) => {
-          const relevant = !records?.length || records.some(record => record.type === 'childList'
-            || record.target?.matches?.('.webcam-tile, .screen-share-tile'));
-          if (relevant) arrange();
+        const members = document.getElementById('online-users');
+        const tiles = '.webcam-tile, .screen-share-tile';
+        this._stageObserver = new MutationObserver(records => {
+          const changed = records.some(({ type, target, addedNodes, removedNodes }) => {
+            if (type === 'attributes') return target.matches(tiles);
+            if (target === members) return false;
+            if (target === users || target.closest?.('.user-item-name, .webcam-tile-label, .screen-share-tile-label')) return true;
+            return [...addedNodes, ...removedNodes].some(node => node.matches?.(tiles) || node.querySelector?.(tiles));
+          });
+          if (!records.length || changed) arrange();
+          else if (records.some(record => record.target === members)) drawAvatars();
         });
         this._stageObserver.observe(stage, {
           childList: true, subtree: true, attributes: true, attributeFilter: ['data-hidden', 'class']
         });
+        if (members) this._stageObserver.observe(members, { childList: true });
         if (typeof ResizeObserver === 'function') {
           this._stageSize = new ResizeObserver(arrange);
           this._stageSize.observe(stage);
         }
         focusKey = null; autoFocus = true; shareCount = 0; spread = false; cast = null; lastSize = '';
         if (proxies.length) {
-          this._controlsObserver = new MutationObserver(mirror);
+          this._controlsObserver = new MutationObserver(() => {
+            if (mirrorFrame === null) mirrorFrame = requestAnimationFrame(mirror);
+          });
           this._controlsObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-habitat-layout', 'data-habitat-in-voice'] });
           for (const home of [document.querySelector('[data-habitat-tools]'), this._region('voice-controls'), document.getElementById('voice-bar')]) {
             if (home) this._controlsObserver.observe(home, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'title', 'aria-label', 'disabled', 'aria-disabled', 'hidden', 'aria-hidden'] });
@@ -1261,6 +1291,8 @@ class HabitatLayout {
         this._stageObserver?.disconnect();
         this._stageSize?.disconnect();
         this._controlsObserver?.disconnect();
+        if (mirrorFrame !== null) cancelAnimationFrame(mirrorFrame);
+        mirrorFrame = null;
         dockBar(false);
         for (const ghost of stage.querySelectorAll('[data-habitat-leave]')) ghost.remove();
         cast = null;
@@ -1570,7 +1602,9 @@ class HabitatLayout {
       // The card was placed before it grew.
       app._positionProfilePopup?.(card);
     };
-    this._cardObserver = new MutationObserver(dress);
+    this._cardObserver = new MutationObserver(records => {
+      if (!records.length || records.some(record => record.target === document.body) || voiceListsChanged(records, list)) dress();
+    });
     this._cardObserver.observe(document.body, { childList: true });
     // A join or leave can change the controls on a profile that is already open.
     if (list) this._cardObserver.observe(list, { childList: true, subtree: true });

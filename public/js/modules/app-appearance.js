@@ -759,7 +759,21 @@ _setupToolbarIconPicker() {
   // it and the plugin turns those into glyphs (#5673).
   const GLYPHS_PLUGIN = 'HavenGlyphs.plugin.js';
   const applyIconMode = (mode) => {
-    document.documentElement.dataset.toolbaricons = mode === 'glyphs' ? 'emoji' : mode;
+    const root = document.documentElement;
+    const variant = mode === 'glyphs' ? 'emoji' : mode;
+    if (root.dataset.toolbaricons !== variant) {
+      root.dataset.toolbaricons = variant;
+      // Habitat fork: change mounted icons immediately, including scrolled-back history and an open DM.
+      const icons = this._messageToolbarIcons();
+      const aliases = { unpin: 'pin', unarchive: 'archive', unnsfw: 'nsfw' };
+      for (const btn of document.querySelectorAll('.msg-toolbar button')) {
+        const old = btn.querySelector('.tb-icon:only-child');
+        if (!old) continue;
+        const key = btn.dataset.action || 'more';
+        const html = icons[aliases[key] || key];
+        if (html) old.outerHTML = html;
+      }
+    }
     picker.querySelectorAll('[data-toolbaricons]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.toolbaricons === mode);
     });

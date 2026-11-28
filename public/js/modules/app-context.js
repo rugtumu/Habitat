@@ -1472,38 +1472,55 @@ _startStatusBar() {
   // fixed 35px, taller than the bar, so a strip of the member list and its
   // resize edge showed under the panel. It follows the bar's real height now.
   const sb = document.getElementById('status-bar');
+  // Habitat fork: CSS can show the desktop bar or hide just its clock at phone widths.
+  const clock = document.getElementById('status-clock');
+  const syncClock = () => {
+    if (document.hidden || !clock?.getClientRects().length) {
+      clearInterval(this._clockInterval);
+      this._clockInterval = null;
+    } else if (!this._clockInterval) {
+      this._updateClock();
+      this._clockInterval = setInterval(() => this._updateClock(), 1000);
+    }
+  };
   if (sb && typeof ResizeObserver === 'function' && !this._statusBarObserver) {
     const follow = () => {
       // 0 while the bar is hidden.
       const h = sb.getBoundingClientRect().height;
-      document.documentElement.style.setProperty('--thread-footer-offset', `${h}px`);
+      const style = document.documentElement.style;
+      if (style.getPropertyValue('--thread-footer-offset') !== `${h}px`) style.setProperty('--thread-footer-offset', `${h}px`);
+      syncClock();
     };
     this._statusBarObserver = new ResizeObserver(follow);
     this._statusBarObserver.observe(sb);
+    if (clock) this._statusBarObserver.observe(clock.parentElement);
+    document.addEventListener('visibilitychange', syncClock);
     follow();
+  } else if (typeof ResizeObserver !== 'function' && !this._clockInterval) {
+    this._updateClock();
+    this._clockInterval = setInterval(() => this._updateClock(), 1000);
   }
-  this._updateClock();
-  if (this._clockInterval) clearInterval(this._clockInterval);
-  this._clockInterval = setInterval(() => this._updateClock(), 1000);
 },
 
 _updateClock() {
   const el = document.getElementById('status-clock');
-  if (!el) return;
+  // Habitat fork: the fallback timer and visibility transitions can tick while the clock is hidden.
+  if (document.hidden || !el?.getClientRects().length) return;
+  const write = value => { if (el.textContent !== value) el.textContent = value; };
   const now = new Date();
   // Honour a confirmed timezone / clock preference. With nothing confirmed the
   // clock keeps its original device-local 24-hour HH:MM:SS look, so Skip and
   // "Remind later" change nothing here.
   if (this._userTimeZone?.() || this._userHour12?.() !== undefined) {
     try {
-      el.textContent = this._fmtTime(now, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      write(this._fmtTime(now, { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
       return;
     } catch { /* fall through to the device-local default */ }
   }
   const h = now.getHours().toString().padStart(2, '0');
   const m = now.getMinutes().toString().padStart(2, '0');
   const s = now.getSeconds().toString().padStart(2, '0');
-  el.textContent = `${h}:${m}:${s}`;
+  write(`${h}:${m}:${s}`);
 },
 
 /**
@@ -1599,13 +1616,6 @@ _startPerfDiagnostics() {
   const BURST_MS = 3000;
   let burstStart = 0;
   const countFrame = (now) => {
-    if (document.hidden) {
-      // Reset so the first sample after becoming visible starts clean
-      frameCount = 0;
-      lastSampleTime = now;
-      rafId = requestAnimationFrame(countFrame);
-      return;
-    }
     frameCount++;
     const elapsed = now - lastSampleTime;
     if (elapsed >= SAMPLE_INTERVAL) {
@@ -1628,10 +1638,8 @@ _startPerfDiagnostics() {
     lastSampleTime = burstStart;
     rafId = requestAnimationFrame(countFrame);
   };
-  startBurst();
-
-  // Periodic evaluation
-  reportTimer = setInterval(() => {
+  // Habitat fork: foreground console and desktop logs can consume the automatic diagnostic.
+  const reportSamples = () => {
     if (samples.length < 5) return; // not enough data yet
 
     const recent = samples.slice(-15); // last ~15 seconds
@@ -1644,16 +1652,6 @@ _startPerfDiagnostics() {
     const secondHalfAvg = recent.slice(half).reduce((s, r) => s + r.fps, 0) / (recent.length - half);
     const trend = secondHalfAvg - firstHalfAvg; // negative = degrading
 
-    // Collect system context
-    const mem = performance.memory
-      ? { heapUsed: Math.round(performance.memory.usedJSHeapSize / 1048576), heapTotal: Math.round(performance.memory.totalJSHeapSize / 1048576) }
-      : null;
-    const domCount = document.querySelectorAll('*').length;
-    const msgCount = document.getElementById('messages')?.children.length || 0;
-    const visibleModals = document.querySelectorAll('.modal-overlay[style*="display:flex"], .modal-overlay[style*="display: flex"]').length;
-    const isRgbCycling = document.documentElement.classList.contains('rgb-cycling');
-    const theme = document.documentElement.getAttribute('data-theme') || 'none';
-
     // Determine severity
     let severity = null;
     if (avgFps < FPS_CRITICAL) severity = 'CRITICAL';
@@ -1661,6 +1659,15 @@ _startPerfDiagnostics() {
     else if (trend < -10 && avgFps < 50) severity = 'DEGRADING';
 
     if (severity) {
+      // Collect system context
+      const mem = performance.memory
+        ? { heapUsed: Math.round(performance.memory.usedJSHeapSize / 1048576), heapTotal: Math.round(performance.memory.totalJSHeapSize / 1048576) }
+        : null;
+      const domCount = document.querySelectorAll('*').length;
+      const msgCount = document.getElementById('messages')?.children.length || 0;
+      const visibleModals = document.querySelectorAll('.modal-overlay[style*="display:flex"], .modal-overlay[style*="display: flex"]').length;
+      const isRgbCycling = document.documentElement.classList.contains('rgb-cycling');
+      const theme = document.documentElement.getAttribute('data-theme') || 'none';
       const report = [
         `[Haven Perf ${severity}]`,
         `FPS avg:${avgFps} min:${minFps} trend:${trend > 0 ? '+' : ''}${Math.round(trend)}`,
@@ -1674,19 +1681,31 @@ _startPerfDiagnostics() {
 
     // Always log a quiet heartbeat every 60 s (every 4th report) for baseline tracking
     if (samples.length % 4 === 0) {
-      console.log(`[Haven Perf] FPS:${avgFps} trend:${trend > 0 ? '+' : ''}${Math.round(trend)} DOM:${domCount}${mem ? ' heap:' + mem.heapUsed + 'MB' : ''} rgb:${isRgbCycling}`);
+      console.log(`[Haven Perf] FPS:${avgFps} trend:${trend > 0 ? '+' : ''}${Math.round(trend)}`);
     }
-  }, REPORT_INTERVAL);
+  };
 
-  // Take the next reading (#5456); the frame loop is idle between bursts.
-  const burstTimer = setInterval(startBurst, REPORT_INTERVAL);
-
-  this._perfDiag = { reportTimer, burstTimer, samples, stop: () => {
+  let burstTimer = null;
+  const pause = () => {
     clearInterval(reportTimer);
     clearInterval(burstTimer);
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = null;
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    reportTimer = burstTimer = rafId = null;
+  };
+  const sync = () => {
+    if (document.hidden) { pause(); return; }
+    if (reportTimer !== null) return;
+    startBurst();
+    reportTimer = setInterval(reportSamples, REPORT_INTERVAL);
+    burstTimer = setInterval(startBurst, REPORT_INTERVAL);
+  };
+  document.addEventListener('visibilitychange', sync);
+  this._perfDiag = { samples, stop: () => {
+    document.removeEventListener('visibilitychange', sync);
+    pause();
+    this._perfDiag = null;
   } };
+  sync();
 },
 
 // Toggle visual HUD overlay: app._perfHUD(true)

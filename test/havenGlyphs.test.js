@@ -109,7 +109,6 @@ test('Haven Glyphs scopes hosts and protects user content', () => {
   };
   assert.equal(plugin._iconHost(translatedSpan), translatedSpan);
   assert.equal(plugin._iconHost(broadSection), null);
-  assert.match(pluginSource, /const isLeading = at !== -1 && \/\^\\s\*\$\/\.test\(data\.slice\(0, at\)\);/);
   assert.doesNotMatch(pluginSource, /\/tmp\/opencode|https?:\/\//i);
 });
 
@@ -150,6 +149,49 @@ test('redrawn interface does not pile up in memory, and plain text is skipped ch
   } finally {
     global.document = realDocument;
   }
+});
+
+test('the regex draws exactly the old leftmost, longest sequence in both kinds of host', () => {
+  function reference(data, explicit) {
+    const parts = [];
+    while (data) {
+      let at = -1, hit;
+      for (const key of HavenGlyphs.ICON_KEYS) {
+        const i = data.indexOf(key);
+        if (i >= 0 && (explicit || /^\s*$/.test(data.slice(0, i))) && (at < 0 || i < at)) {
+          at = i;
+          hit = key;
+        }
+      }
+      if (!hit) break;
+      if (at) parts.push(data.slice(0, at));
+      parts.push({ icon: hit });
+      data = data.slice(at + hit.length);
+    }
+    if (data) parts.push(data);
+    return parts;
+  }
+  const doc = global.document;
+  global.document = {
+    createDocumentFragment: () => ({ parts: [], appendChild(part) { this.parts.push(part); } }),
+    createTextNode: text => text,
+    createElement: () => ({ setAttribute(key, val) { if (key === 'data-haven-glyph') this.icon = val; } }),
+  };
+  try {
+    const plugin = new HavenGlyphs();
+    for (const explicit of [true, false]) {
+      const host = { matches: () => explicit };
+      plugin._iconHost = () => host;
+      plugin._iconExcluded = () => false;
+      for (const data of [...HavenGlyphs.ICON_KEYS, '⚙️⚙', '  🔒 Private', 'x 📌 y 🗑️', '  ▶️ ▶ x 🔊', 'plain']) {
+        let parts = [data];
+        plugin._swapIconNode({ nodeType: 3, data, parentElement: host, replaceWith(fragment) {
+          parts = fragment.parts.map(p => typeof p === 'string' ? p : { icon: p.icon });
+        } });
+        assert.deepEqual(parts, reference(data, explicit), data);
+      }
+    }
+  } finally { global.document = doc; }
 });
 
 test('native channel template options keep their emoji', () => {

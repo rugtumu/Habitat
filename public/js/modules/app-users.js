@@ -1180,6 +1180,24 @@ _closeProfilePopup() {
 
 // ── Voice Users ───────────────────────────────────────
 
+// Habitat fork: speaking changes independently of roster markup. A Retry line can replace the rows.
+_syncVoiceRows(el, html, selector, members) {
+  const changed = el._voiceMembers !== members || el._voiceHtml !== html || el.firstElementChild !== el._voiceFirst;
+  if (changed) {
+    el.innerHTML = html;
+    el._voiceHtml = html;
+    el._voiceMembers = members;
+    el._voiceFirst = el.firstElementChild;
+  }
+  const talking = this.voice?.talkingState;
+  for (const row of el.querySelectorAll(selector)) {
+    if (row.hasAttribute('data-habitat-leave')) continue;
+    const id = Number(row.dataset.userId);
+    row.classList.toggle('talking', !!(talking?.get(id) || (id === this.user.id && talking?.get('self'))));
+  }
+  return changed;
+},
+
 _renderVoiceUsers(users, channelCode) {
   // Track which channel this list belongs to so cached re-renders
   // (stream info, nickname refresh, webcam status) preserve channel
@@ -1217,14 +1235,10 @@ _renderVoiceUsers(users, channelCode) {
   }
   this._lastVoiceUsers = users; // Cache for re-render on stream info updates
   const el = document.getElementById('voice-users');
-  if (users.length === 0) {
-    el.innerHTML = `<p class="surface-state muted-text" role="status">${t('right_sidebar.no_one_in_voice')}</p>`;
-    return;
-  }
   const streams = this._streamInfo || [];
-  el.innerHTML = users.map(u => {
+  // Habitat fork: preserve decorated rows and their handlers across identical roster replies.
+  const html = !users.length ? `<p class="surface-state muted-text" role="status">${t('right_sidebar.no_one_in_voice')}</p>` : users.map(u => {
     const isSelf = u.id === this.user.id;
-    const talking = this.voice && ((isSelf && this.voice.talkingState.get('self')) || this.voice.talkingState.get(u.id));
     const dotColor = this._safeColor(u.roleColor);
     // A gradient role fills the dot with its gradient; the talking glow
     // keeps the role's first color.
@@ -1285,7 +1299,7 @@ _renderVoiceUsers(users, channelCode) {
     const statusIconsHtml = `<span class="voice-status-icons">${statusIcons.join('')}</span>`;
     const botBadge = u.isBot ? '<span class="bot-badge">BOT</span>' : '';
     return `
-      <div class="user-item voice-user-item${talking ? ' talking' : ''}" data-user-id="${u.id}" data-is-bot="${u.isBot ? 'true' : 'false'}"${dotColor ? ` style="--voice-dot-color:${dotColor}"` : ''}>
+      <div class="user-item voice-user-item" data-user-id="${u.id}" data-is-bot="${u.isBot ? 'true' : 'false'}"${dotColor ? ` style="--voice-dot-color:${dotColor}"` : ''}>
         <span class="user-dot voice"${dotStyle}></span>
         ${this._birthdayMarkHtml(this._memberById(u.id)?.birthday)}
         <span class="user-item-name"${this._nicknames[u.id] ? ` title="${this._escapeHtml(u.username)}"` : ''}>${this._escapeHtml(this._getNickname(u.id, u.username))}</span>
@@ -1296,6 +1310,8 @@ _renderVoiceUsers(users, channelCode) {
       </div>
     `;
   }).join('');
+
+  if (!this._syncVoiceRows(el, html, '.voice-user-item')) return;
 
   // Bind "..." buttons to open per-user voice submenu
   el.querySelectorAll('.voice-user-menu-btn').forEach(btn => {

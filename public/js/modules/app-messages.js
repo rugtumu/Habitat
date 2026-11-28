@@ -466,11 +466,32 @@ _restyleMessageAuthors() {
   });
 },
 
+// Habitat fork: reformat only the live message body. Compact tags and burn covers belong to the row.
+_refreshMessageMentions(row) {
+  const content = row.querySelector('.message-content');
+  if (!content || row.classList.contains('message-burned')) return;
+  if (row.classList.contains('editing') || content.querySelector('.burn-reveal-btn')) {
+    row._mentionsPending = true;
+    return;
+  }
+  delete row._mentionsPending;
+  const keep = selector => [...content.children].filter(el => el.matches(selector));
+  const before = keep('.msg-highlight-badge, .burn-countdown-pill, .pinned-tag, .archived-tag, .ephemeral-tag');
+  const after = keep('.edited-tag, .silent-tag, .message-inline-status, .burn-pending-label');
+  const raw = this._roleMenuText(Number(row.dataset.msgId), row.dataset.rawContent);
+  content.innerHTML = this._formatContent(raw, { e2e: row.dataset.e2e === '1' });
+  content.prepend(...before.flatMap(el => el.matches('.msg-highlight-badge') ? [el, ' '] : [el]));
+  content.append(...after);
+  this._fetchLinkPreviews(row);
+  this._setupVideos(row);
+  this._decryptE2EImages(row);
+  this._decryptE2EFiles(row);
+  if (this._isDmContainer(row)) this._enforceDmLinkPolicy(row);
+},
+
 _renderMessages(messages, lastReadMessageId) {
-  // Cache the last batch so other handlers can re-render (e.g. mention
-  // formatting after channel-members arrives on first load). (#5273)
+  // Habitat fork: attachment lookups and local DM searches still use the history page.
   this._lastRenderedMessages = messages;
-  this._lastRenderedReadId = lastReadMessageId;
   // Track persona names seen in this channel so @PersonaName mentions
   // resolve and ping the persona's owner. (#5349)
   if (!(this._channelPersonas instanceof Map)) this._channelPersonas = new Map();
@@ -1011,6 +1032,28 @@ _labelMessageRow(row) {
   row.setAttribute('aria-label', [d.personaUsername || d.username, d.timeShort || d.time, excerpt].filter(Boolean).join(', '));
 },
 
+// Habitat fork: the picker can replace icons in mounted rows, including an offline DM pop-out.
+_messageToolbarIcons() {
+  const mode = document.documentElement.dataset.toolbaricons;
+  const emojiMode = mode === 'emoji' || mode === 'color';
+  const icon = (emoji, svg) => emojiMode
+    ? `<span class="tb-icon tb-icon-emoji" aria-hidden="true">${emoji}</span>`
+    : `<span class="tb-icon tb-icon-mono" aria-hidden="true">${svg}</span>`;
+  return {
+    'react': icon('😀', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-width="1.8"></circle><path d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8" stroke-width="1.8" stroke-linecap="round"></path><circle cx="9.2" cy="10.2" r="1" fill="currentColor" stroke="none"></circle><circle cx="14.8" cy="10.2" r="1" fill="currentColor" stroke="none"></circle></svg>'),
+    'reply': icon('↩️', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8L4 12L10 16" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><path d="M20 12H5" stroke-width="1.8" stroke-linecap="round"></path></svg>'),
+    'quote': icon('💬', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7H5v6h4l-2 4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><path d="M19 7h-4v6h4l-2 4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>'),
+    'thread': icon('🧵', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9h8" stroke-width="1.8" stroke-linecap="round"></path><path d="M8 13h6" stroke-width="1.8" stroke-linecap="round"></path><path d="M6 6h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-8l-4 3v-3H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" stroke-width="1.8" stroke-linejoin="round"></path></svg>'),
+    'pin': icon('📌', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l-2 5v4l2 2H8l2-2V9L8 4z" stroke-width="1.8" stroke-linejoin="round"></path><path d="M12 15v5" stroke-width="1.8" stroke-linecap="round"></path></svg>'),
+    'archive': icon('🛡️', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v11H4z" stroke-width="1.8" stroke-linejoin="round"></path><path d="M9 11h6" stroke-width="1.8" stroke-linecap="round"></path><path d="M3 7l2-3h14l2 3" stroke-width="1.8" stroke-linejoin="round"></path></svg>'),
+    'edit': icon('✏️', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4.5-1 9-9-3.5-3.5-9 9L4 20z" stroke-width="1.8" stroke-linejoin="round"></path><path d="M13.5 6.5l3.5 3.5" stroke-width="1.8" stroke-linecap="round"></path></svg>'),
+    'delete': icon('🗑️', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14" stroke-width="1.8" stroke-linecap="round"></path><path d="M9 7V5h6v2" stroke-width="1.8" stroke-linecap="round"></path><path d="M7 7l1 12h8l1-12" stroke-width="1.8" stroke-linejoin="round"></path></svg>'),
+    'copy-link': icon('🔗', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>'),
+    'more': icon('⋯', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.6" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"></circle><circle cx="18" cy="12" r="1.6" fill="currentColor" stroke="none"></circle></svg>'),
+    'nsfw': icon('🔞', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" stroke-width="1.8" stroke-linejoin="round"></path><circle cx="12" cy="12" r="2.5" stroke-width="1.8"></circle><path d="M4 4l16 16" stroke-width="1.8" stroke-linecap="round"></path></svg>'),
+  };
+},
+
 _createMessageEl(msg, prevMsg) {
   // Persisted welcome message (new-member greeting). Rendered as a simple,
   // non-interactive system line reusing the .welcome-message styling: no
@@ -1088,33 +1131,23 @@ _createMessageEl(msg, prevMsg) {
   const needsStatusSlot = !!e2eTag || !!(msg.burn_seconds && msg.burn_seconds > 0);
   const statusSlotHtml = needsStatusSlot ? `<span class="message-inline-status">${e2eTag}</span>` : '';
 
-  const iconPair = (emoji, monoSvg) => `<span class="tb-icon tb-icon-emoji" aria-hidden="true">${emoji}</span><span class="tb-icon tb-icon-mono" aria-hidden="true">${monoSvg}</span>`;
-  const iReact = iconPair('😀', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-width="1.8"></circle><path d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8" stroke-width="1.8" stroke-linecap="round"></path><circle cx="9.2" cy="10.2" r="1" fill="currentColor" stroke="none"></circle><circle cx="14.8" cy="10.2" r="1" fill="currentColor" stroke="none"></circle></svg>');
-  const iReply = iconPair('↩️', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8L4 12L10 16" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><path d="M20 12H5" stroke-width="1.8" stroke-linecap="round"></path></svg>');
-  const iQuote = iconPair('💬', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7H5v6h4l-2 4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><path d="M19 7h-4v6h4l-2 4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>');
-  const iThread = iconPair('🧵', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9h8" stroke-width="1.8" stroke-linecap="round"></path><path d="M8 13h6" stroke-width="1.8" stroke-linecap="round"></path><path d="M6 6h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-8l-4 3v-3H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" stroke-width="1.8" stroke-linejoin="round"></path></svg>');
-  const iPin = iconPair('📌', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l-2 5v4l2 2H8l2-2V9L8 4z" stroke-width="1.8" stroke-linejoin="round"></path><path d="M12 15v5" stroke-width="1.8" stroke-linecap="round"></path></svg>');
-  const iArchive = iconPair('🛡️', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v11H4z" stroke-width="1.8" stroke-linejoin="round"></path><path d="M9 11h6" stroke-width="1.8" stroke-linecap="round"></path><path d="M3 7l2-3h14l2 3" stroke-width="1.8" stroke-linejoin="round"></path></svg>');
-  const iEdit = iconPair('✏️', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4.5-1 9-9-3.5-3.5-9 9L4 20z" stroke-width="1.8" stroke-linejoin="round"></path><path d="M13.5 6.5l3.5 3.5" stroke-width="1.8" stroke-linecap="round"></path></svg>');
-  const iDelete = iconPair('🗑️', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14" stroke-width="1.8" stroke-linecap="round"></path><path d="M9 7V5h6v2" stroke-width="1.8" stroke-linecap="round"></path><path d="M7 7l1 12h8l1-12" stroke-width="1.8" stroke-linejoin="round"></path></svg>');
-  const iLink = iconPair('🔗', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>');
-  const iMore = iconPair('⋯', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.6" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"></circle><circle cx="18" cy="12" r="1.6" fill="currentColor" stroke="none"></circle></svg>');
-  const iNsfw = iconPair('🔞', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" stroke-width="1.8" stroke-linejoin="round"></path><circle cx="12" cy="12" r="2.5" stroke-width="1.8"></circle><path d="M4 4l16 16" stroke-width="1.8" stroke-linecap="round"></path></svg>');
+  // Habitat fork: every button only carries the icon the picker currently shows.
+  const icons = this._messageToolbarIcons();
   const canShareLink = !isDmContext && this._canShareChannelLink?.(this.currentChannel);
 
   const reactionsAllowed = isDmContext || this._channelAllowsReactions?.(this.currentChannel) !== false;
   const postBlocked = !isDmContext && !!this._channelBlocksPosting?.(this.currentChannel);
   const toolbarActions = [
-    ...(reactionsAllowed ? [{ key: 'react', html: `<button data-action="react" title="${t('msg_toolbar.react')}">${iReact}</button>` }] : []),
+    ...(reactionsAllowed ? [{ key: 'react', html: `<button data-action="react" title="${t('msg_toolbar.react')}">${icons.react}</button>` }] : []),
     // Always drawn, and hidden while posting is blocked, so they come back
     // when a channel stops being read-only (_applyReactionLock toggles them).
-    { key: 'reply', html: `<button data-action="reply" title="${t('msg_toolbar.reply')}"${postBlocked ? ' hidden' : ''}>${iReply}</button>` }, { key: 'quote', html: `<button data-action="quote" title="${t('msg_toolbar.quote')}"${postBlocked ? ' hidden' : ''}>${iQuote}</button>` },
+    { key: 'reply', html: `<button data-action="reply" title="${t('msg_toolbar.reply')}"${postBlocked ? ' hidden' : ''}>${icons.reply}</button>` }, { key: 'quote', html: `<button data-action="quote" title="${t('msg_toolbar.quote')}"${postBlocked ? ' hidden' : ''}>${icons.quote}</button>` },
     // Threads are not available in DMs - omit the button entirely so there is
     // no entry point. Server-side `send-thread-message` and `get-thread-messages`
     // also reject DM channels as a defence in depth.
-    ...(isDmContext ? [] : [{ key: 'thread', html: `<button data-action="thread" title="${t('msg_toolbar.thread')}"${postBlocked ? ' hidden' : ''}>${iThread}</button>` }]),
+    ...(isDmContext ? [] : [{ key: 'thread', html: `<button data-action="thread" title="${t('msg_toolbar.thread')}"${postBlocked ? ' hidden' : ''}>${icons.thread}</button>` }]),
     // Message links contain the DM channel code - never expose them in DM context.
-    ...(canShareLink ? [{ key: 'copy-link', html: `<button data-action="copy-link" title="${t('msg_toolbar.copy_link')}">${iLink}</button>` }] : [])
+    ...(canShareLink ? [{ key: 'copy-link', html: `<button data-action="copy-link" title="${t('msg_toolbar.copy_link')}">${icons['copy-link']}</button>` }] : [])
   ];
   // Gate pin/unpin on the explicit `pin_message` permission so granting it via
   // a role (without making the user a moderator) actually shows the button.
@@ -1132,28 +1165,28 @@ _createMessageEl(msg, prevMsg) {
     toolbarActions.push({
       key: 'pin',
       html: msg.pinned
-        ? `<button data-action="unpin" title="${t('msg_toolbar.unpin')}">${iPin}</button>`
-        : `<button data-action="pin" title="${t('msg_toolbar.pin')}">${iPin}</button>`
+        ? `<button data-action="unpin" title="${t('msg_toolbar.unpin')}">${icons.pin}</button>`
+        : `<button data-action="pin" title="${t('msg_toolbar.pin')}">${icons.pin}</button>`
     });
   }
   if (canArchive) {
     toolbarActions.push({
       key: 'archive',
       html: msg.is_archived
-        ? `<button data-action="unarchive" title="${t('app.messages.unprotect_btn')}">${iArchive}</button>`
-        : `<button data-action="archive" title="${t('app.messages.protect_btn')}">${iArchive}</button>`
+        ? `<button data-action="unarchive" title="${t('app.messages.unprotect_btn')}">${icons.archive}</button>`
+        : `<button data-action="archive" title="${t('app.messages.protect_btn')}">${icons.archive}</button>`
     });
   }
   // NSFW mark (app-message-nsfw.js): your own message, or anyone's you could
   // delete; in a DM only your own.
   if (isDmContext ? msg.user_id === this.user.id : canDelete) {
-    toolbarActions.push({ key: 'nsfw', html: this._messageNsfwToolbarHtml(!!msg.nsfw, iNsfw) });
+    toolbarActions.push({ key: 'nsfw', html: this._messageNsfwToolbarHtml(!!msg.nsfw, icons.nsfw) });
   }
   if (msg.user_id === this.user.id) {
-    toolbarActions.push({ key: 'edit', html: `<button data-action="edit" title="${t('msg_toolbar.edit')}">${iEdit}</button>` });
+    toolbarActions.push({ key: 'edit', html: `<button data-action="edit" title="${t('msg_toolbar.edit')}">${icons.edit}</button>` });
   }
   if (canDelete) {
-    toolbarActions.push({ key: 'delete', html: `<button data-action="delete" title="${t('msg_toolbar.delete')}">${iDelete}</button>` });
+    toolbarActions.push({ key: 'delete', html: `<button data-action="delete" title="${t('msg_toolbar.delete')}">${icons.delete}</button>` });
   }
 
   // Habitat fork: reserve default slots by rank, including Edit on the author's messages.
@@ -1167,12 +1200,12 @@ _createMessageEl(msg, prevMsg) {
   const coreToolbarBtns = visibleActions.map(a => a.html).join('');
   const overflowToolbarBtns = overflowActions.map(a => a.html).join('');
   const moreMenuHtml = overflowActions.length
-    ? `<div class="msg-toolbar-more"><button class="msg-toolbar-more-btn" type="button" aria-label="${t('users.more_actions')}">${iMore}</button><div class="msg-toolbar-overflow">${overflowToolbarBtns}</div></div>`
+    ? `<div class="msg-toolbar-more"><button class="msg-toolbar-more-btn" type="button" aria-label="${t('users.more_actions')}">${icons.more}</button><div class="msg-toolbar-overflow">${overflowToolbarBtns}</div></div>`
     : '';
   // Habitat fork: a second Delete that only shows while Shift is held (see
   // _bindMessageActions), for when the member's own bar keeps it under More.
   const shiftDeleteHtml = canDelete && !visibleActions.some(a => a.key === 'delete')
-    ? `<button class="msg-shift-delete" data-action="delete" title="${t('msg_toolbar.delete')}">${iDelete}</button>`
+    ? `<button class="msg-shift-delete" data-action="delete" title="${t('msg_toolbar.delete')}">${icons.delete}</button>`
     : '';
   const toolbarHtml = `<div class="msg-toolbar"><div class="msg-toolbar-group">${coreToolbarBtns}${shiftDeleteHtml}</div>${moreMenuHtml}</div>`;
   const replyHtml = msg.replyContext ? this._renderReplyBanner(msg.replyContext) : '';

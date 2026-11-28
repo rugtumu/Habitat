@@ -231,13 +231,15 @@ _listenFeatureEvents() {
   // ── Channel members (for @mentions) ────────────────
   this.socket.on('channel-members', (data) => {
     if (data.channelCode === this.currentChannel) {
-      const wasEmpty = !this.channelMembers || this.channelMembers.length === 0;
+      // Habitat fork: history can arrive with the previous room's names. Repair only live rows.
+      const firstList = this._channelMembersCode !== data.channelCode || !this.channelMembers?.length;
+      this._channelMembersCode = data.channelCode;
       this.channelMembers = data.members;
-      // First load can render messages before members arrive, so the
-      // mention regex falls back to login names. Re-render once members
-      // are known so display names + valid-mention filtering kick in. (#5273)
-      if (wasEmpty && this._lastRenderedMessages && this._lastRenderedMessages.length) {
-        try { this._renderMessages(this._lastRenderedMessages, this._lastRenderedReadId); } catch (err) { console.warn('[Messages] re-render after the member list arrived failed', err); }
+      if (firstList && data.members?.length) {
+        this._syncBirthdayMarks?.();
+        for (const row of document.querySelectorAll('#messages > [data-raw-content*="@"]')) {
+          this._refreshMessageMentions(row);
+        }
       }
     }
   });

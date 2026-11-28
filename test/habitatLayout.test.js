@@ -48,8 +48,9 @@ class FakeMutationObserver {
   constructor(callback) { this.callback = callback; this.targets = new Set(); }
   observe(target) { this.targets.add(target); FakeMutationObserver.live.add(this); }
   disconnect() { FakeMutationObserver.live.delete(this); this.targets.clear(); }
-  static notify(target) {
-    for (const observer of [...FakeMutationObserver.live]) if (observer.targets.has(target)) observer.callback([]);
+  takeRecords() { return []; }
+  static notify(target, records = []) {
+    for (const observer of [...FakeMutationObserver.live]) if (observer.targets.has(target)) observer.callback(records);
   }
 }
 FakeMutationObserver.live = new Set();
@@ -330,6 +331,17 @@ function buildApp({ desktop = true, phone = false, lang = 'en', layoutOn = '1', 
   };
   globalThis.HavenApi = api;
   globalThis.MutationObserver = FakeMutationObserver;
+  globalThis.CSS = { escape: value => String(value) }; // fixtures use plain channel codes
+  const frames = new Map();
+  let nextFrame = 0;
+  globalThis.requestAnimationFrame = fn => { frames.set(++nextFrame, fn); return nextFrame; };
+  globalThis.cancelAnimationFrame = id => frames.delete(id);
+  doc.frames = frames;
+  doc.flushFrames = () => {
+    const batch = [...frames.values()];
+    frames.clear();
+    batch.forEach(fn => fn());
+  };
   // Nothing is laid out here; a test that measures the call stage supplies its own.
   globalThis.getComputedStyle = () => ({});
   const call = (on) => {
@@ -360,6 +372,9 @@ test.afterEach(() => {
   delete globalThis.window;
   delete globalThis.HavenApi;
   delete globalThis.MutationObserver;
+  delete globalThis.CSS;
+  delete globalThis.requestAnimationFrame;
+  delete globalThis.cancelAnimationFrame;
   FakeMutationObserver.live.clear();
 });
 
@@ -1386,6 +1401,7 @@ test('the stage carries stand-ins for the call buttons on a desktop, and they pr
   stand.fire('click');
   assert.equal(pressed, 1);
   FakeMutationObserver.notify(doc.getElementById('voice-bar'));
+  doc.flushFrames();
   assert.equal(stand.getAttribute('aria-pressed'), 'true', 'and shows its state');
   assert.ok(group.children[2].hidden, 'a button the page does not have gets no stand-in');
   assert.ok(!stage.fire('click', { target: stand }).stopped);
@@ -1403,29 +1419,39 @@ test('the stage mirrors native and ARIA availability, including a replacement so
   source.click = () => clicks++;
   source.disabled = true;
   FakeMutationObserver.notify(tools);
+  doc.flushFrames();
   proxy.fire('click');
   assert.equal(proxy.disabled, true);
   source.disabled = false;
   source.setAttribute('aria-disabled', 'true');
   FakeMutationObserver.notify(tools);
+  doc.flushFrames();
   proxy.fire('click');
   assert.equal(clicks, 0);
   assert.equal(proxy.getAttribute('aria-disabled'), 'true');
   source.removeAttribute('aria-disabled');
   source.hidden = true;
   FakeMutationObserver.notify(tools);
+  doc.flushFrames();
   assert.equal(proxy.hidden, true);
   assert.equal(proxy.getAttribute('aria-disabled'), null);
   source.hidden = false;
   source.style.display = 'none';
   FakeMutationObserver.notify(tools);
+  doc.flushFrames();
   assert.equal(proxy.hidden, true);
   source.remove();
   tools.appendChild(el(doc, 'button', { id: source.id, title: 'Replacement' }));
   FakeMutationObserver.notify(tools);
+  doc.flushFrames();
   assert.equal(proxy.hidden, false);
   assert.ok(!proxy.disabled);
   assert.equal(proxy.getAttribute('aria-label'), 'Replacement');
+  FakeMutationObserver.notify(tools);
+  FakeMutationObserver.notify(tools);
+  assert.equal(doc.frames.size, 1);
+  layout._disengage(false);
+  assert.equal(doc.frames.size, 0);
   layout.stop();
 });
 
@@ -2247,4 +2273,53 @@ test('a connection reading from a departed call cannot grade the next call', asy
   } finally {
     layout.stop();
   }
+});
+
+test('a roster mutation arranges the stage once; its drawings and speaking state leave the grid alone', () => {
+  const { doc, stage, users, person, layout } = buildCall();
+  const added = person(8);
+  users.appendChild(added);
+  let layouts = 0;
+  const look = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = node => { if (node === stage) layouts++; return look(node); };
+  const observer = layout._stageObserver;
+  const record = (target, child) => ({ type: 'childList', target, addedNodes: [child], removedNodes: [] });
+  observer.callback([record(users, added)]);
+  assert.equal(layouts, 1);
+  const face = added.querySelector('[data-habitat-call-avatar]');
+  assert.ok(face);
+  observer.callback([record(added, face), { type: 'attributes', target: added }]);
+  const proxy = stage.querySelector('[data-habitat-for]');
+  observer.callback([record(proxy, el(doc, 'i'))]);
+  assert.equal(layouts, 1);
+  layout.stop();
+});
+
+test('one sidebar roster change paints once; an unread badge or the resulting face does no painting', () => {
+  const { doc } = buildApp();
+  const list = doc.getElementById('channel-list');
+  const channel = el(doc, 'div', { class: 'channel-item', 'data-code': 'voice' });
+  const roster = el(doc, 'div', { class: 'channel-voice-users' });
+  list.appendChild(channel);
+  list.appendChild(roster);
+  window.app._renderChannels = () => {};
+  window.app._getUserColor = () => '#abc';
+  const layout = new HabitatLayout();
+  layout.start();
+  const observer = layout._voiceFaces;
+  const row = el(doc, 'div', { class: 'channel-voice-user', 'data-user-id': '7', 'data-username': 'A' });
+  roster.appendChild(row);
+  let scans = 0;
+  const query = list.querySelectorAll.bind(list);
+  list.querySelectorAll = selector => {
+    if (selector === '.channel-voice-user') scans++;
+    return query(selector);
+  };
+  const record = (target, child) => ({ type: 'childList', target, addedNodes: [child], removedNodes: [] });
+  observer.callback([record(roster, row)]);
+  const face = row.querySelector('[data-habitat-face]');
+  assert.ok(face);
+  observer.callback([record(row, face), record(channel, el(doc, 'span', { class: 'channel-badge' }))]);
+  assert.equal(scans, 1);
+  layout.stop();
 });
