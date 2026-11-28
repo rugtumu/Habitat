@@ -1031,6 +1031,8 @@ _scrollToBottom(force) {
 // the newest messages aren't loaded, so re-fetch from the present; otherwise a
 // plain scroll reaches the true bottom instantly.
 _jumpToLatest() {
+  // Habitat fork: reaching the present by Escape also dismisses the opening unread banner.
+  document.getElementById('messages')?.removeAttribute('data-opening-unread');
   document.getElementById('jump-to-bottom')?.classList.remove('visible');
   if (this._noMoreFuture === false) {
     this._reloadChannelFromPresent();

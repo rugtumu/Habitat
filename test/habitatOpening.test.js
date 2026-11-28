@@ -107,6 +107,17 @@ test('reopening selects only the saved member conversation, including a DM or vo
   }
 });
 
+test('the opening banner remembers only the selected conversation’s unread count', async () => {
+  const c = client();
+  c.list([room, voice]);
+  Object.assign(c.app.unreadCounts, { [room.code]: 9, [voice.code]: 0 });
+  await c.app.switchChannel(room.code);
+  assert.equal(c.el('messages').dataset.openingUnread, '9');
+  assert.equal(c.app.unreadCounts[room.code], 0);
+  await c.app.switchChannel(voice.code);
+  assert.equal(c.el('messages').dataset.openingUnread, '0');
+});
+
 test('switching channels preserves the dialog opener’s focus after a server reply', async () => {
   const addDialog = { hidden: false };
   const c = client({ touch: false, addDialog });
@@ -246,6 +257,7 @@ test('slow, empty, full, older and around pages have distinct presentation', asy
   await c.history([], { around: 13 });
   assert.equal(list.dataset.history, 'ready');
   assert.match(layout, /\[data-haven-region="message-list"\]\[data-history="empty"\][^\n]+\+ \[data-habitat-intro\]/);
+  assert.match(layout, /\[data-history="empty"\]:not\(:has\(> :not\(#msg-more-btn, \.dm-safety-notice, \.e2e-notice\)\)\)/);
   assert.match(css, /\.history-status\s*\{\s*position: absolute/);
 });
 

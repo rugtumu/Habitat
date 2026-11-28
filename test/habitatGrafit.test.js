@@ -18,6 +18,18 @@ function rule(css, selector) {
   return css.slice(start + selector.length + 2, css.indexOf('}', start));
 }
 
+test('intro and jump geometry belong to the history scrollport', () => {
+  const intro = part => '#messages[data-habitat-history-' + part + ']:not([data-habitat-history-' + part
+    + '=""], .forum-view, .forum-gallery, .forum-feed):has(> [data-msg-id])';
+  assert.match(rule(theme, intro('title') + '::before'), /content: attr\(data-habitat-history-title\)/);
+  assert.match(rule(theme, intro('hint') + '::after'), /order: -1/);
+  assert.match(theme, /order: -2; margin-block-start: auto/);
+  assert.match(theme, /@supports selector\(::-webkit-scrollbar\) \{\s*#messages \{ scrollbar-color: auto; scrollbar-width: auto/);
+  assert.match(rule(theme, '#messages::-webkit-scrollbar'), /width: 1rem/);
+  assert.match(rule(theme, '#jump-to-bottom[data-habitat-present]'), /calc\(var\(--hb-below-list, 6rem\) \+ .5rem\)/);
+  assert.match(layout, /#message-area:has\(> \[data-habitat-call-stage\]\[data-habitat-voice-room\], > \[data-habitat-intro="voice"\]:not\(\[hidden\]\)\)\s*> :is\(\[data-habitat-unread\], #jump-to-bottom\) \{ display: none/);
+});
+
 test('Grafit marks unread rooms at the scrollport edge and keeps mentions and collapsed counts numeric', () => {
   const ordinary = rule(theme, page + ' .channel-item:not(.dm-item) > .channel-badge:not([data-mentions], .channel-badge-bubble, .thread-mention-badge)');
   for (const declaration of ['position: absolute;', 'width: 0;', 'height: 0;', 'font-size: 0;']) assert.ok(ordinary.includes(declaration));
@@ -52,14 +64,14 @@ test('channel rows use the navigation sizes, palette states and focus-accessible
   assert.match(rule(theme, 'html[data-habitat-layout] ' + page + ' [data-habitat-header]'), /height: 6\.5rem;/);
 });
 
-test('cozy and spacious scale from the Grafit base above every matching core text-size rule', () => {
+test('all three densities scale from the same Grafit base above every matching core text-size rule', () => {
   const content = ' :is(.message-content, .thread-msg-content)';
   const size = 'font-size: calc(var(--hb-msg-text) * var(--msg-text-scale, 1))';
-  assert.match(rule(theme, ':root'), /--hb-msg-text: 1\.0625rem;/);
-  assert.ok(rule(theme, 'html' + comfortable + ' ' + page + content).includes(size + ';'));
-  const selector = 'html' + relativeSize + comfortable + ' ' + page + content;
+  assert.match(rule(theme, ':root'), /--hb-msg-text: 1rem;/);
+  assert.ok(rule(theme, 'html ' + page + content).includes(size + ';'));
+  const selector = 'html' + relativeSize + ' ' + page + ' :is(.message-content, .thread-msg-content, .thread-panel .thread-topic-body)';
   assert.ok(rule(theme, selector).includes(size + ' !important;'));
-  // The theme selector has (0,6,1): :is contributes one class, as does each :not.
+  // The thread panel branch gives the scaled rule specificity (0,6,1), including without an explicit density.
   // Check the class/attribute budget of each relevant core rule, including multi-class topic bodies.
   const rules = [...accessibility.matchAll(/^(:root\[data-text-size\][^{]+)\{\s*font-size:[^}]*!important/gm)];
   const matching = rules.map(m => m[1]).filter(s => /\.(?:message-content|thread-msg-content|thread-topic-body|forum-topic-snippet)\b/.test(s));
@@ -70,7 +82,7 @@ test('cozy and spacious scale from the Grafit base above every matching core tex
     assert.ok((core.match(/:root|\[|\.[\w-]+/g) || []).length <= 6, core);
     assert.doesNotMatch(core.replace(/:root|:not|\[[^\]]+\]|\.[\w-]+/g, ''), /[a-z]/i, core);
   }
-  assert.equal(theme.split(size).length - 1, 2, 'both Grafit message rules exclude compact');
+  assert.equal(theme.split(size).length - 1, 2, 'each density uses the same normal and scaled rules');
 });
 
 test('the scaled composer override is desktop-only and leaves compact to core', () => {
@@ -132,6 +144,54 @@ test('welcome text and system notices wrap even when a word exceeds the phone co
   assert.match(notice, /white-space: normal;/);
   assert.match(notice, /overflow-wrap: anywhere;/);
   assert.doesNotMatch(notice, /ellipsis|nowrap/);
+});
+
+test('density changes group spacing and avatar geometry while the body keeps its 22px line at default zoom', () => {
+  for (const [density, avatar, gap, padding] of [
+    [':not([data-density="compact"], [data-density="spacious"])', '2.5rem', '1rem', '.125rem'],
+    ['[data-density="spacious"]', '2.5rem', '1rem', '.25rem'],
+    ['[data-density="compact"]', '1.5rem', '.5rem', '0rem'],
+  ]) {
+    const css = rule(theme, 'html' + density + ' :is(#message-area, .density-sample)');
+    for (const [prop, value] of [['avatar', avatar], ['gap', gap], ['pad-y', padding], ['pad-x', '0rem']]) {
+      assert.ok(css.includes('--msg-' + prop + ': ' + value + ';'));
+    }
+  }
+  assert.match(rule(theme, 'html ' + page + ' :is(.message-content, .thread-msg-content)'), /line-height: 1\.375/);
+  assert.match(rule(theme, '#messages > .message-compact'), /margin-block-start: 0; padding-block: var\(--msg-pad-y\)/);
+  assert.match(rule(theme, '#messages > .message-compact .compact-time'), /text-align: end/);
+  assert.match(rule(theme, '#messages .message-header'), /gap: \.25rem; margin-block-end: 0/);
+});
+
+test('dated follow-ups keep their tools below the date and the unread rule carries its own end badge', () => {
+  const date = rule(theme, '#messages .habitat-day-divider');
+  for (const part of ['padding: .5rem var(--hb-feed-inset) .25rem', 'var(--hb-text-xs)/1.25']) assert.ok(date.includes(part));
+  assert.match(theme, /--hb-day-height: calc\(\.5rem \+ \.75rem \* 1\.25 \+ \.25rem\)/);
+  assert.match(rule(theme, '#messages > .message-compact:has(> .habitat-day-divider) :is(.compact-time, .msg-toolbar)'),
+    /top: calc\(var\(--hb-day-height\) \+ var\(--msg-pad-y\)\)/);
+  assert.match(rule(theme, '#messages .new-messages-divider'), /justify-content: flex-end; border-block-start: [^;]*var\(--danger\)/);
+  assert.match(rule(theme, '#messages .new-messages-divider span'), /background: var\(--danger\); color: var\(--danger-text\)/);
+});
+
+test('reply spines can reach the gutter and only unquoted mentions colour a row', () => {
+  const banner = rule(theme, '#messages .reply-banner');
+  for (const part of ['overflow: visible', 'flex-wrap: nowrap', 'height: 1.375rem']) assert.ok(banner.includes(part));
+  assert.match(rule(theme, '#messages .reply-preview'), /text-overflow: ellipsis; white-space: nowrap/);
+  assert.match(rule(theme, '#messages .reply-banner::before'), /inset-inline-start: calc\(-1 \* \(var\(--msg-gap\) \+ var\(--msg-avatar\) \/ 2\)\)/);
+  assert.match(theme, /\.message-content :is\(\.mention-self, \.mention-everyone\):not\(blockquote \*\), \.reply-banner\.reply-to-self\)/);
+  assert.match(rule(theme, '#messages > :is(.message, .message-compact).highlight-flash'), /animation: none; background: color-mix\(in srgb, var\(--accent\) 12%, transparent\)/);
+});
+
+test('the message toolbar frame leaves room for More and keeps row labels quiet', () => {
+  const toolbar = rule(theme, page + ' .msg-toolbar');
+  for (const part of ['padding: 0; gap: 0', 'var(--hb-raise)', 'var(--hb-elev-raised)']) assert.ok(toolbar.includes(part));
+  assert.doesNotMatch(toolbar, /overflow: hidden/);
+  const front = page + ' .msg-toolbar > :where(.msg-toolbar-group, .msg-toolbar-more) > button';
+  assert.match(rule(theme, front), /width: 2rem; height: 2rem; border-radius: 0/);
+  assert.match(rule(theme, front + ' :is(svg, .haven-glyph, .tb-icon)'), /width: 1\.25rem; height: 1\.25rem/);
+  assert.match(rule(theme, '#messages .edited-tag'), /font-style: normal/);
+  assert.match(rule(theme, '#messages :is(.pinned-tag, .archived-tag, .e2e-tag)'), /width: \.875rem; height: \.875rem/);
+  assert.match(rule(theme, '#messages :is(.bot-badge, .discord-badge, .guest-msg-badge)'), /background: var\(--accent\); color: var\(--accent-text\)/);
 });
 
 test('stage and voice marks use a bounded square with a centered, contained mask', () => {

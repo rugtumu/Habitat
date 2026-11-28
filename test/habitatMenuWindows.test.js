@@ -119,6 +119,15 @@ test('both icon settings draw exactly once and keep adjacent translated labels a
 });
 
 test('temporary and plugin windows retain their primary, wrapping labels and natural focus order', () => {
+  const core = read('public/css/style-messages.css');
+  for (const [selector, mark] of [['#pinned-count', '📌'], ['.invite-code-status > span', '●'],
+    ['#dm-pip-title[data-kind="direct"]', '@'], ['#dm-pip-title[data-kind="group"]', '👥'], ['#dm-pip-title[data-kind="self"]', '📝']]) {
+    assert.ok(core.includes(selector + "::before { content: '" + mark + " ' / ''; }"));
+  }
+  assert.match(moduleText('admin-controls'), /class="invite-code-status"[^>]*>\$\{status\}/);
+  const info = moduleText('people').match(/<button class="user-group-channel-info"[^>]*>/)[0];
+  assert.match(info, /aria-label=/);
+  assert.doesNotMatch(info, /\stitle=/);
   const cleanup = moduleText('members-admin').split('_openBulkCleanup() {')[1].split('document.body.appendChild')[0];
   assert.deepEqual([...cleanup.matchAll(/class="([^"]*\bbtn-accent\b[^"]*)"/g)].map(m => m[1]), ['btn-sm btn-accent bc-preview-btn']);
   assert.doesNotMatch(cleanup, /style="width:(?:70px|4.375rem)"/);

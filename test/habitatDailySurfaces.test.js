@@ -56,6 +56,29 @@ function load(doc, files, globals = {}) {
   return app;
 }
 
+test('the attachment preview names the queued picture and keeps spoiler and removal on the original file', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="image-queue-bar"></div>';
+  const app = load(doc, ['attachments'], { URL: { createObjectURL: () => 'blob:picture' } });
+  app._eyeIcon = () => '';
+  const file = { name: 'drawing <final>.png', type: 'image/png', _tags: ['art'] };
+  app._imageQueue = [file];
+  app._activeAttachment = file;
+  app._renderImageQueue();
+  const bar = doc.getElementById('image-queue-bar');
+  const card = bar.children[0];
+  assert.equal(card.title, file.name);
+  assert.equal(card.querySelector('img').alt, file.name);
+  assert.ok(card.classList.contains('is-active') && card.classList.contains('has-tags'));
+  const spoiler = card.querySelector('.image-queue-spoiler');
+  spoiler.click();
+  assert.equal(file._spoiler, true);
+  assert.equal(spoiler.getAttribute('aria-pressed'), 'true');
+  card.querySelector('.image-queue-remove').click();
+  assert.equal(app._imageQueue.length, 0);
+  assert.equal(bar.style.display, 'none');
+});
+
 test('a remote server keeps a named Visit or Remove button focused across a health refresh', () => {
   const doc = page();
   doc.body.innerHTML = '<div id="server-list"></div>';
@@ -216,6 +239,7 @@ test('Escape steps through context, reaction, theme, search and thread before ju
 
 test('bulk read waits for success then clears and persists all mention indicators', () => {
   const doc = page(), saved = new Map();
+  doc.body.innerHTML = '<ul id="messages" data-opening-unread="2"></ul>';
   const localStorage = { setItem: (k, v) => saved.set(k, v), getItem: k => saved.get(k) };
   const app = load(doc, ['channel-context', 'mentions', 'threads'], { localStorage });
   let redraws = 0, reply;
@@ -228,8 +252,10 @@ test('bulk read waits for success then clears and persists all mention indicator
     socket: { emit(event, data, cb) { events.push(event); if (cb) reply = cb; } },
   });
   app._markAllRead(); reply({ error: 'offline' });
+  assert.equal(doc.getElementById('messages').getAttribute('data-opening-unread'), '2');
   assert.equal(app._unseenMentions.length, 1); assert.equal(redraws, 0);
   app._markAllRead(); reply({ ok: true });
+  assert.equal(doc.getElementById('messages').getAttribute('data-opening-unread'), null);
   assert.deepEqual(Object.keys(app._channelMentionIds), []);
   assert.equal(app._unseenMentions.length, 0); assert.deepEqual(Object.keys(app._threadMentions), []);
   assert.equal(saved.get('haven_unseen_mentions'), '[]');

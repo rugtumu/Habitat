@@ -116,7 +116,7 @@ test('the coarse pointer minimum covers both axes of the phone controls', () => 
   for (const selector of ['[data-habitat-add-button]', '.mobile-panel-close', '[data-habitat-room-heading] button',
     '[data-habitat-jump]', '[data-habitat-call-view]', '[data-habitat-room-members]', '.mobile-srv-bubble',
     '[data-habitat-servers-button]', '.mobile-menu-btn', '.mobile-users-btn', '#search-toggle-btn',
-    '[data-habitat-channel-tools] summary', '.btn-composer-plus', '.btn-send', '.icon-btn', '.msg-toolbar button',
+    '[data-habitat-channel-tools] summary', '.btn-composer-plus', '.btn-send', '.btn-emoji', '.btn-gif', '.icon-btn', '.msg-toolbar button',
     '.reaction-pick-btn', '.quick-switcher-item']) assert.ok(controls.includes(selector), selector);
   assert.match(touch, /\.mobile-servers-row:not\(\.collapsed\) \{\s*max-height: none;/);
 });

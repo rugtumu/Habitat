@@ -161,6 +161,8 @@ _searchFailed(key) {
   clearTimeout(this._searchTimer);
   st.pending = false;
   st.failure = key;
+  // Habitat fork: announce the failed next page once, even if presence redraws the panel.
+  st.revealFailure = true;
   if (this._searchContextKey() === '__public__') this._searchRenderPanel();
 },
 
@@ -629,14 +631,17 @@ _searchRenderPanel() {
   this._searchSetLoading(!!st.pending);
   // Habitat fork: the first wait sits under the header. Later waits sit below the existing rows.
   list.hidden = !!st.pending && !st.results.length;
-  list.querySelector('.search-request-error')?.remove();
+  const oldFailure = list.querySelector('.search-request-error');
+  if (st.failure && oldFailure && list._shownResults === st.results) return;
+  oldFailure?.remove();
   const showFailure = () => {
     if (!st.failure) return;
     const line = HabitatSurface.line(st.failure, () => this._requestSearch(st, st.requestPage));
     line.classList.add('search-request-error');
     list.appendChild(line);
     // Habitat fork: expose the next page’s retry without moving keyboard focus.
-    if (st.results.length) line.scrollIntoView?.({ block: 'nearest' });
+    if (st.results.length && st.revealFailure) line.scrollIntoView?.({ block: 'nearest' });
+    st.revealFailure = false;
   };
   if (st.pending || st.failure) {
     if (!st.results.length) {

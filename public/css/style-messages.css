@@ -3,6 +3,13 @@
 
 .message-area { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
 
+/* Habitat fork: keep these decorative marks beside labels that are replaced on redraw. */
+#pinned-count::before { content: '📌 ' / ''; }
+#dm-pip-title[data-kind="direct"]::before { content: '@ ' / ''; }
+#dm-pip-title[data-kind="group"]::before { content: '👥 ' / ''; }
+#dm-pip-title[data-kind="self"]::before { content: '📝 ' / ''; }
+.invite-code-status > span::before { content: '● ' / ''; }
+
 /* Habitat fork: a slow or failed request can report its status without shifting any message. */
 .history-status {
   position: absolute; inset-block-start: .75rem; align-self: center;

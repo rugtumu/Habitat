@@ -61,7 +61,19 @@ _updateComposerVisibility(channel) {
   const _emojiBtn = document.getElementById('emoji-btn');
   const _gifBtn = document.getElementById('gif-btn');
   const _pollBtn = document.getElementById('poll-btn');
-  if (_msgInput) _msgInput.style.display = _textOff ? 'none' : '';
+  if (_msgInput) {
+    _msgInput.style.display = _textOff ? 'none' : '';
+    // Habitat fork: show the destination on every screen and pick up renames from live channel updates.
+    if (channel?.is_forum) _msgInput.placeholder = t('app.messages.placeholder_forum');
+    else if (channel?.is_dm) {
+      const target = channel.dm_target;
+      const name = channel.is_group ? this._groupName(channel) : target && this._getNickname(target.id, target.username);
+      _msgInput.placeholder = name ? t('app.messages.placeholder_dm', { name }) : t('app.messages.placeholder_short');
+    } else {
+      const name = channel?.name || this.currentChannel;
+      _msgInput.placeholder = name ? t('app.messages.placeholder_channel', { name }) : t('app.messages.placeholder_short');
+    }
+  }
   if (_sendBtn) _sendBtn.style.display = (_textOff && _mediaOff) ? 'none' : '';
   if (_emojiBtn) _emojiBtn.style.display = _textOff ? 'none' : '';
   if (_gifBtn) _gifBtn.style.display = _textOff ? 'none' : '';
@@ -293,19 +305,6 @@ async switchChannel(code) {
   this._updateDmCleanupNotice(channel);
 
   this._updateComposerVisibility(channel);
-  // In a forum the composer starts topics, and says so. (#144)
-  const _msgInput = document.getElementById('message-input');
-  if (_msgInput) {
-    const _forumCh = this.channels && this.channels.find(c => c.code === code);
-    // A DM's box says who the message goes to (#5920).
-    const _dmTo = isDm && !channel.is_group && channel.dm_target
-      ? this._getNickname(channel.dm_target.id, channel.dm_target.username) : '';
-    _msgInput.placeholder = (_forumCh && _forumCh.is_forum)
-      ? t('app.messages.placeholder_forum')
-      : _dmTo ? t('app.messages.placeholder_dm', { name: _dmTo })
-      : isDm ? t('app.messages.placeholder_dm_group')
-      : t(window.innerWidth <= 480 ? 'app.messages.placeholder_short' : 'header.message_placeholder_commands');
-  }
 
   const messagesEl = document.getElementById('messages');
   // Habitat fork: changing the title must not present an empty list as the start of history.
@@ -322,6 +321,8 @@ async switchChannel(code) {
   const activeEl = document.querySelector(`.channel-item[data-code="${code}"]`);
   if (activeEl) activeEl.classList.add('active');
 
+  // Habitat fork: retain the opening count for the history banner before clearing the sidebar.
+  messagesEl.dataset.openingUnread = String(this.unreadCounts[code] ?? channel?.unreadCount ?? 0);
   this.unreadCounts[code] = 0;
   this._updateBadge(code);
   // Refresh thread-mention pill for the channel we just entered

@@ -135,8 +135,7 @@ class HabitatLayout {
     this._syncComposer();
   }
 
-  // The phone uses Haven's + menu for secondary tools so the draft has room.
-  // The app keeps attach and emoji beside it for the default Habitat arrangement.
+  // The phone folds GIF into Add so the draft and emoji picker keep their space.
   _syncComposer() {
     const fold = this._mode === 'compact' && this._phone?.matches === true;
     const active = Boolean(this._mode);
@@ -159,7 +158,7 @@ class HabitatLayout {
 
   _labelComposerTools() {
     this._composerLabelLocale = document.documentElement.lang;
-    for (const [id, key] of [['upload-btn', 'attachFile'], ['composer-plus-btn', 'moreTools']]) {
+    for (const [id, key] of [['upload-btn', 'attachFile'], ['composer-plus-btn', 'addTool']]) {
       const button = document.getElementById(id);
       if (!button) continue;
       const nativeKey = button.getAttribute('data-i18n-title');
@@ -209,6 +208,7 @@ class HabitatLayout {
       this._buildChannelTools();
       this._buildMemberToggle();
       this._buildConversationIntro();
+      this._buildHistoryControls();
       if (mode === 'compact') this._watchToastClearance();
       this._buildCallStage(mode);
       this._buildVoicePeople();
@@ -705,18 +705,35 @@ class HabitatLayout {
     const people = this._make('div', { 'data-habitat-room-people': '', role: 'status' }, intro);
     const roster = document.getElementById('voice-users');
     let shownRosterLine;
+    // Typing replaces its entire text on every update, so slow mode has its own status line.
+    const typing = document.getElementById('typing-indicator');
+    const slowMode = typing && this._make('span', { 'data-habitat-slowmode': '', role: 'status' });
+    if (slowMode) typing.parentNode.insertBefore(slowMode, typing.nextSibling);
+    const syncSlowMode = () => {
+      if (!slowMode) return;
+      const channel = window.app?.channels?.find(ch => ch.code === HavenApi.currentChannel);
+      slowMode.hidden = !channel || channel.is_dm || !(channel.slow_mode_interval > 0);
+      const label = slowMode.hidden ? '' : this._text('slowModeOn');
+      if (slowMode.textContent !== label) slowMode.textContent = label;
+    };
+    this._on(document, 'haven:localechange', syncSlowMode);
     const join = this._make('button', { type: 'button', class: 'btn-sm btn-accent', 'data-habitat-join-room': '' }, intro);
     join.textContent = this._text('joinRoom');
     this._on(join, 'click', () => window.app?._joinVoice());
     // A generated heading scrolls with the first page without becoming a
     // message. Haven relies on its real first child to paginate and trim.
     const historyTitle = 'data-habitat-history-title';
+    const historyHint = 'data-habitat-history-hint';
     this._setAttr(messages, historyTitle, '');
+    this._setAttr(messages, historyHint, '');
+    this._setAttr(messages, 'data-habitat-dm-start', null);
     const syncHistory = () => {
       const history = messages.getAttribute('data-history');
       const atStart = (history === 'start' || history === 'empty') && window.app?._noMoreHistory;
-      const name = atStart ? header.textContent.trim() : '';
-      if (messages.getAttribute(historyTitle) !== name) messages.setAttribute(historyTitle, name);
+      const heading = atStart ? title.textContent : '';
+      const description = atStart && !hint.hidden ? hint.textContent : '';
+      if (messages.getAttribute(historyTitle) !== heading) messages.setAttribute(historyTitle, heading);
+      if (messages.getAttribute(historyHint) !== description) messages.setAttribute(historyHint, description);
     };
     const syncJoin = () => {
       const app = window.app;
@@ -751,6 +768,7 @@ class HabitatLayout {
     };
     this._syncJoin = syncJoin;
     const sync = () => {
+      syncSlowMode();
       const name = header.textContent.trim();
       const dm = document.body.classList.contains('viewing-dm');
       const channel = HavenApi.currentChannel;
@@ -762,12 +780,21 @@ class HabitatLayout {
       const voiceRoom = !dm && !!window.app?._isVoiceOnlyChannel?.(channel);
       if (voiceRoom) header.setAttribute('data-habitat-voice-title', name.replace(/^#\s*/, ''));
       else header.removeAttribute('data-habitat-voice-title');
-      mark.textContent = dm ? '@' : voiceRoom ? '' : '#';
-      intro.setAttribute('data-habitat-intro', voiceRoom ? 'voice' : '');
-      title.textContent = voiceRoom ? name.replace(/^#\s*/, '') : name;
+      const bare = name.replace(dm ? /^(?:@|👥)\s*/ : /^#\s*/, '');
+      const partner = dm && window.app?.channels?.find(ch => ch.code === channel && !ch.is_group)?.dm_target;
+      if (partner) {
+        const person = { ...window.app._memberById?.(partner.id), ...partner };
+        mark.replaceChildren(this._memberFace(person, bare));
+      } else {
+        mark.textContent = dm ? '@' : voiceRoom ? '' : '#';
+      }
+      if (dm) messages.setAttribute('data-habitat-dm-start', '');
+      else messages.removeAttribute('data-habitat-dm-start');
+      intro.setAttribute('data-habitat-intro', voiceRoom ? 'voice' : dm ? 'dm' : 'channel');
+      title.textContent = voiceRoom || dm || !bare ? bare : this._text('channelWelcome').replace('{name}', () => bare);
       hint.hidden = voiceRoom;
       syncJoin();
-      hint.textContent = this._text(dm ? 'dmStart' : 'channelStart');
+      hint.textContent = bare ? this._text(dm ? 'dmStart' : 'channelStart').replace('{name}', () => partner ? '@' + bare : bare) : '';
       syncHistory();
     };
     // Keep date labels inside their messages. Pagination, deletion and window trimming
@@ -812,6 +839,7 @@ class HabitatLayout {
     const channels = document.getElementById('channel-list');
     if (channels) {
       this._peopleObserver = new MutationObserver(records => {
+        if (!records.length || records.some(record => record.target === channels)) syncSlowMode();
         if (!records.length || records.some(record => record.target === roster) || voiceListsChanged(records, channels)) syncJoin();
       });
       this._peopleObserver.observe(channels, { childList: true, subtree: true });
@@ -819,7 +847,56 @@ class HabitatLayout {
     }
     this._nameObserver = new MutationObserver(sync);
     this._nameObserver.observe(header, { childList: true, characterData: true, subtree: true });
+    this._on(document, 'haven:localechange', sync);
     sync();
+  }
+
+  _buildHistoryControls() {
+    const messages = this._region('message-list');
+    const area = this._region('message-area');
+    const jump = document.getElementById('jump-to-bottom');
+    if (!messages || !area || !jump) return;
+    const banner = this._make('div', { 'data-habitat-unread': '' });
+    area.insertBefore(banner, messages);
+    const count = this._make('span', {}, banner);
+    const read = this._make('button', { type: 'button' }, banner);
+    const sync = () => {
+      const n = Number(messages.getAttribute('data-opening-unread'));
+      banner.hidden = !(n > 0 && ['start', 'ready'].includes(messages.getAttribute('data-history')))
+        || messages.matches('.forum-view, .forum-gallery, .forum-feed');
+      if (!banner.hidden) count.textContent = this._text(n === 1 ? 'oneUnread' : 'manyUnread').replace('{n}', n);
+    };
+    // Ignore the opening scroll to the unread divider. A member scrolling back to the live end has read it.
+    let browsingView;
+    const browsing = () => { if (!banner.hidden) browsingView = window.app?._openingView; };
+    for (const event of ['wheel', 'pointerdown', 'keydown']) this._on(messages, event, browsing, { passive: true });
+    this._on(messages, 'scroll', () => {
+      if (!browsingView || browsingView !== window.app?._openingView || banner.hidden || window.app?._noMoreFuture === false) return;
+      if (messages.scrollHeight - messages.clientHeight - messages.scrollTop > 1) return;
+      browsingView = null;
+      messages.removeAttribute('data-opening-unread');
+    }, { passive: true });
+    this._on(read, 'click', () => window.app?._markAllRead());
+    this._setAttr(jump, 'data-habitat-older', '');
+    this._setAttr(jump, 'data-habitat-present', '');
+    const label = () => {
+      jump.setAttribute('data-habitat-older', this._text('olderMessages'));
+      jump.setAttribute('data-habitat-present', this._text('jumpPresent'));
+      read.textContent = this._text('markAllRead');
+      sync();
+    };
+    label();
+    this._on(document, 'haven:localechange', label);
+    this._unreadObserver = new MutationObserver(sync);
+    this._unreadObserver.observe(messages, { attributes: true, attributeFilter: ['data-history', 'data-opening-unread', 'class'] });
+    // Bars, media panels and a multiline draft can all move the bottom edge of the scroller.
+    if (typeof ResizeObserver !== 'function') return;
+    const prop = '--hb-below-list';
+    this._inlineRestores.push([area, prop, area.style.getPropertyValue(prop), area.style.getPropertyPriority(prop)]);
+    const measure = () => area.style.setProperty(prop, Math.max(0, area.clientHeight - messages.offsetTop - messages.offsetHeight) + 'px');
+    this._historySize = new ResizeObserver(measure);
+    for (const el of [area, ...area.children]) this._historySize.observe(el);
+    measure();
   }
 
   // The largest tile that lets `count` tiles share a box. A tile stays
@@ -2680,6 +2757,8 @@ class HabitatLayout {
     this._callLabelObserver?.disconnect();
     for (const face of document.querySelectorAll('[data-habitat-dm-avatar]')) face.remove();
     this._historyObserver?.disconnect();
+    this._unreadObserver?.disconnect();
+    this._historySize?.disconnect();
     for (const label of document.querySelectorAll('#messages .habitat-day-divider')) label.remove();
     this._nameObserver?.disconnect();
     this._joinObserver?.disconnect();
@@ -2763,12 +2842,15 @@ HabitatLayout.TEXT = Object.freeze({
     returnCamera: 'Return camera for {name}', returnScreen: 'Return screen for {name}', minimizeStreams: 'Minimize streams',
     showGrid: 'Return to grid', closeCameras: 'Close cameras', closeStreams: 'Close streams',
     callView: 'Call view', find: 'Find a conversation', messages: 'Messages',
-    attachFile: 'Attach a file', moreTools: 'More tools',
+    attachFile: 'Attach a file', addTool: 'Add', slowModeOn: 'Slow mode is on',
     noteHeading: 'Note', noteHint: 'This note is kept in this browser only (500 characters maximum).',
     tools: 'Channel actions', noDM: 'No conversations yet. Open a member’s profile to send a message.',
     callAsk: 'Start a call with this person?', callLeaves: 'You will leave the call you are in.',
     roomEmpty: 'No one is here yet. Be the first in.', roomOne: '1 person is here', roomMany: '{n} people are here',
-    channelStart: 'This is the beginning of this channel.', dmStart: 'This is the beginning of your conversation.',
+    channelWelcome: 'Welcome to #{name}!', channelStart: 'This is the start of the #{name} channel.',
+    dmStart: 'This is the beginning of your direct message history with {name}.',
+    olderMessages: 'You’re viewing older messages', jumpPresent: 'Jump to present',
+    oneUnread: '1 new message', manyUnread: '{n} new messages', markAllRead: 'Mark all as read',
     volume: 'User volume', mute: 'Mute', unmute: 'Unmute', connection: 'Connection details',
     good: 'Connection is good', fair: 'Connection is unsteady', poor: 'Connection is poor',
     people: 'Connected to', alone: 'No one else here yet', serverPing: 'Server ping', voicePing: 'Voice delay',
@@ -2805,12 +2887,15 @@ HabitatLayout.TEXT = Object.freeze({
     returnCamera: '{name} için kamerayı geri getir', returnScreen: '{name} için ekranı geri getir', minimizeStreams: 'Yayınları küçült',
     showGrid: 'Izgaraya dön', closeCameras: 'Kameraları kapat', closeStreams: 'Yayınları kapat',
     callView: 'Arama görünümü', find: 'Sohbet bul', messages: 'Mesajlar',
-    attachFile: 'Dosya ekle', moreTools: 'Diğer araçlar',
+    attachFile: 'Dosya ekle', addTool: 'Ekle', slowModeOn: 'Yavaş mod açık',
     noteHeading: 'Not', noteHint: 'Bu not yalnızca bu tarayıcıda saklanır (en fazla 500 karakter).',
     tools: 'Kanal işlemleri', noDM: 'Henüz sohbet yok. Mesaj göndermek için bir üyenin profilini aç.',
     callAsk: 'Bu kişiyi aramak istiyor musun?', callLeaves: 'İçinde olduğun çağrıdan çıkacaksın.',
     roomEmpty: 'Henüz kimse yok. İlk sen katıl.', roomOne: '1 kişi burada', roomMany: '{n} kişi burada',
-    channelStart: 'Bu kanalın başlangıcındasın.', dmStart: 'Bu sohbetin başlangıcındasın.',
+    channelWelcome: '#{name} kanalına hoş geldin!', channelStart: '#{name} kanalının başlangıcı.',
+    dmStart: '{name} ile doğrudan mesaj geçmişinin başlangıcı.',
+    olderMessages: 'Eski mesajları görüntülüyorsun', jumpPresent: 'Son mesaja git',
+    oneUnread: '1 yeni mesaj', manyUnread: '{n} yeni mesaj', markAllRead: 'Tümünü okundu işaretle',
     volume: 'Ses düzeyi', mute: 'Sustur', unmute: 'Sesini aç', connection: 'Bağlantı ayrıntıları',
     good: 'Bağlantı iyi', fair: 'Bağlantı dalgalı', poor: 'Bağlantı zayıf',
     people: 'Bağlı kişiler', alone: 'Henüz başka kimse yok', serverPing: 'Sunucu gecikmesi', voicePing: 'Ses gecikmesi',
@@ -2849,6 +2934,7 @@ HabitatLayout.CSS = `
   --hb-radius-xl: 1.25rem;
   --hb-radius-pill: 62.5rem;
   --hb-shadow-ink: rgba(0, 0, 0, .5);
+  --hb-elev-raised: 0 .25rem .75rem color-mix(in srgb, var(--hb-shadow-ink) 50%, transparent);
   --hb-elev-popover: 0 .75rem 2rem var(--hb-shadow-ink);
   --hb-elev-dialog: 0 1.5rem 4rem var(--hb-shadow-ink);
   --hb-ring-hairline: inset 0 0 0 .0625rem color-mix(in srgb, var(--text-primary) 7%, transparent);
@@ -3595,18 +3681,30 @@ html[data-habitat-layout] [data-habitat-channel-menu] > #voice-join-mobile > spa
 [data-habitat-channel-menu] .channel-code-tag:empty, html[data-habitat-layout] .header-actions-divider { display: none; }
 html[data-habitat-layout] .channel-header:has(details[open]) { z-index: 65; overflow: visible; }
 [data-habitat-intro] { display: none; }
+/* DM privacy and key notices can share the empty feed with its introduction. */
 [data-habitat-intro="voice"]:not([hidden]),
-[data-haven-region="message-list"][data-history="empty"]:not(:has(> :not(#msg-more-btn))) + [data-habitat-intro]:not([hidden]) {
-  display: block; flex: none; padding: 1rem 1.5rem; color: var(--text-primary);
+[data-haven-region="message-list"][data-history="empty"]:not(:has(> :not(#msg-more-btn, .dm-safety-notice, .e2e-notice))) + [data-habitat-intro]:not([hidden]) {
+  display: block; flex: none; padding: 1rem var(--hb-feed-inset, 1rem); color: var(--text-primary);
 }
 [data-habitat-intro] > span {
-  display: grid; place-items: center; width: 3.25rem; height: 3.25rem;
-  background: var(--bg-active); border-radius: 50%; font: 600 1.875rem/1 var(--font-main);
+  display: grid; place-items: center; width: 4.25rem; height: 4.25rem;
+  background: var(--bg-active); border-radius: 50%; font: 700 var(--hb-text-2xl)/1 var(--font-heading);
 }
-[data-habitat-intro] h2 { margin: .75rem 0 .25rem; overflow-wrap: anywhere; font: 700 var(--hb-text-xl)/1.15 var(--font-heading); }
+[data-habitat-intro="dm"] > span:has(> [data-habitat-face]), [data-habitat-intro="dm"] [data-habitat-face] { width: 5rem; height: 5rem; }
+[data-habitat-intro] h2 { margin: .5rem 0 0; overflow-wrap: anywhere; font: 700 var(--hb-text-2xl)/1.25 var(--font-heading); }
 [data-habitat-join-room] { margin-block-start: .5rem; min-height: 2.5rem; }
 [data-habitat-join-room][hidden] { display: none; }
-[data-habitat-intro] p { margin: 0; color: var(--text-secondary); }
+[data-habitat-intro] p { margin: 0; overflow-wrap: anywhere; font: 400 var(--hb-text-md)/1.25 var(--font-main); color: var(--text-secondary); }
+[data-habitat-unread]:not([hidden]) {
+  display: flex; flex: none; justify-content: space-between; align-items: center; gap: .5rem;
+  min-height: 2rem; padding: .25rem .75rem; margin-inline: var(--hb-feed-inset, 1rem);
+  background: var(--accent); color: var(--accent-text);
+  border-end-start-radius: var(--radius); border-end-end-radius: var(--radius);
+  font: 600 var(--hb-text-sm)/1.25 var(--font-main);
+}
+[data-habitat-unread] button { padding: .25rem; border: 0; color: inherit; background: transparent; font: inherit; cursor: pointer; }
+#message-area:has(> [data-habitat-call-stage][data-habitat-voice-room], > [data-habitat-intro="voice"]:not([hidden]))
+  > :is([data-habitat-unread], #jump-to-bottom) { display: none; }
 [data-habitat-room-people][hidden] { display: none; }
 /* A voice room has no history to sit under, so its way in takes the middle
    of the room instead of a corner, and the empty list gives it the space.
@@ -3618,7 +3716,7 @@ html[data-habitat-layout] #message-area > [data-habitat-intro="voice"][data-habi
 }
 [data-haven-region="message-list"]:has(+ [data-habitat-intro="voice"]:not([hidden])) { display: none; }
 [data-habitat-intro="voice"] > span { width: 4.5rem; height: 4.5rem; }
-[data-habitat-intro="voice"] h2 { margin: 1rem 0 .25rem; }
+[data-habitat-intro="voice"] h2 { margin: 1rem 0 .25rem; font: 700 var(--hb-text-xl)/1.15 var(--font-heading); }
 [data-habitat-intro="voice"] [data-habitat-join-room] { margin-block-start: 1rem; min-height: 2.75rem; padding-inline: 1.5rem; font-size: 1rem; }
 /* The room's own button is the way in; the header's copy of it would be a
    second one a hand's width away. Haven sets its display inline, so it is

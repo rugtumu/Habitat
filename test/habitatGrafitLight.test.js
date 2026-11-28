@@ -42,6 +42,12 @@ function fraction(css, rule) {
   return Number(body.match(/color-mix\(in srgb, [^;]*? (\d+)%/)[1]) / 100;
 }
 
+test('the jump labels stay legible above the composer in Grafit Light', () => {
+  for (const rule of [/#jump-to-bottom\[data-habitat-present\] \{([^}]+)/, /#jump-to-bottom\[data-habitat-present\]:hover \{([^}]+)/]) {
+    check(color('text-primary'), mix(color('accent'), fraction(base, rule), color('bg-secondary')), 4.5, 'jump to present');
+  }
+});
+
 test('one light root covers every shared colour, including later additions to Grafit', () => {
   assert.equal(roots(light).length, 1);
   assert.equal(entries.length, Object.keys(tokens).length, 'a light token was declared twice');
@@ -98,14 +104,23 @@ test('offline status text remains readable on both member-row surfaces in each p
 test('mentions, reactions, hover, selection and search hits keep their contrast after mixing', () => {
   const primary = color('bg-primary');
   const accent = color('accent');
-  const mention = fraction(base, /\.mention:not\(\.mention-everyone\)[^{]*\{([^}]+)/);
-  const self = fraction(light, /\.mention\.mention-self\s*\{([^}]+)/);
-  for (const tint of [mention, self]) check(accent, mix(accent, tint, primary), 4.5, 'mention');
-  const everyone = fraction(light, /\.mention\.mention-everyone\s*\{([^}]+)/);
-  check(color('warning'), mix(color('warning'), everyone, primary), 4.5, 'everyone');
-  const own = fraction(base, /\.reaction-badge:is\(\.own, :hover\)\s*\{([^}]+)/);
-  for (const fg of ['text-primary', 'text-secondary']) check(color(fg), mix(accent, own, primary), 4.5, 'reaction ' + fg);
-  const hover = fraction(base, /#messages > :is\(\.message, \.message-compact\):hover\s*\{([^}]+)/);
+  const chip = base.match(/\[data-haven-page="app"\] \.mention\s*\{([^}]+)/)[1];
+  const tint = fraction(chip, /(background: [^;]+)/);
+  const ink = fraction(chip, /(color: [^;]+)/);
+  for (const signal of [accent, color('warning')]) {
+    check(mix(signal, ink, color('text-primary')), mix(signal, tint, primary), 4.5, 'mention');
+  }
+  const normalWash = Number(base.match(/var\(--hb-mention-wash, (\d+)%\)/)[1]) / 100;
+  const hoverWash = Number(base.match(/--hb-mention-wash: (\d+)%/)[1]) / 100;
+  for (const wash of [normalWash, hoverWash]) {
+    check(color('text-muted'), mix(color('warning'), wash, primary), 4.5, 'time on mentioned row');
+  }
+  const spineAlpha = Number(base.match(/\.reply-banner::before \{[^}]*opacity: ([.\d]+)/)[1]);
+  check(mix(color('text-muted'), spineAlpha, primary), primary, 3, 'reply spine');
+  const own = fraction(base, /\.reaction-badge\.own\s*\{([^}]+)/);
+  check(color('accent-hover'), mix(accent, own, primary), 4.5, 'own reaction count');
+  pair('text-secondary', 'bg-secondary', 4.5);
+  const hover = fraction(base, /\.message-row:hover, #messages > \.message-compact:hover\s*\{([^}]+)/);
   check(color('text-muted'), mix(color('bg-hover'), hover, primary), 4.5, 'hover time');
   const selection = fraction(base, /::selection\s*\{([^}]+)/);
   for (const bg of surfaces.slice(0, 4)) check(color('text-primary'), mix(accent, selection, color(bg)), 4.5, 'selection on ' + bg);

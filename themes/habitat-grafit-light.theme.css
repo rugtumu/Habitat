@@ -94,19 +94,13 @@
   --bg-active: var(--hb-media-plate-hover);
   color: var(--hb-on-media);
 }
+#messages .spoiler { --hb-spoiler-fill: color-mix(in srgb, var(--text-muted) 70%, var(--bg-primary)); }
+
 /* The room title and unfilled tools share the readable ink on a shaded banner. */
 .main:is(.banner-mode-shaded, .banner-mode-minimal) .channel-header :is(.channel-info, .voice-controls, [data-habitat-channel-tools] > summary) {
   --text-muted: var(--hb-on-media);
   --text-primary: var(--hb-on-media);
   --bg-hover: var(--hb-media-plate-hover);
-}
-
-[data-haven-page="app"] .mention.mention-self {
-  background: color-mix(in srgb, var(--role-color, var(--accent)) 20%, var(--bg-primary));
-}
-.mention.mention-everyone {
-  background: color-mix(in srgb, var(--warning) 12%, var(--bg-primary));
-  color: var(--warning);
 }
 
 /* Haven sets each author's colour inline. Mix the glyph ink with graphite

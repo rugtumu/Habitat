@@ -483,6 +483,8 @@ _closeChannelCtxMenu() {
 _markAllRead() {
   this.socket.emit('mark-all-read', {}, (res) => {
     if (!res || res.error) return this._showToast(res?.error || t('context_menu.channel.mark_all_read_failed'), 'error');
+    // Habitat fork: dismiss the opening count only when the bulk read succeeds.
+    document.getElementById('messages')?.removeAttribute('data-opening-unread');
     const codes = new Set([...Object.keys(this.unreadCounts || {}), ...(this.channels || []).map(c => c.code)]);
     codes.forEach(code => { this.unreadCounts[code] = 0; });
     // Habitat fork: clear the three mention indicators only after the server acknowledges the read.

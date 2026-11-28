@@ -10,10 +10,11 @@ _composerButtonsCfg() {
   let c;
   try { c = JSON.parse(localStorage.getItem('haven_composer_buttons') || '{}') || {}; } catch { c = {}; }
   const keys = Object.keys(COMPOSER_BUTTONS);
-  // Habitat fork: keep attach and emoji in the field and the secondary tools under +.
-  const defaults = document.documentElement.hasAttribute('data-habitat-layout')
-    ? ['gif', 'voice', 'poll', 'time', 'format', 'self-destruct', 'silent', 'highlight', 'burn'] : [];
-  return { order: [...new Set([...(Array.isArray(c.order) ? c.order : []), ...keys])].filter(k => keys.includes(k)), folded: (Array.isArray(c.folded) ? c.folded : defaults).filter(k => keys.includes(k)) };
+  // Habitat fork: Add opens with Upload first. The two pickers stay beside the draft.
+  const habitat = document.documentElement.hasAttribute('data-habitat-layout');
+  const defaults = habitat ? ['upload', 'voice', 'poll', 'time', 'format', 'self-destruct', 'silent', 'highlight', 'burn'] : [];
+  const order = Array.isArray(c.order) ? c.order : habitat ? ['upload', 'gif', 'emoji'] : [];
+  return { order: [...new Set([...order, ...keys])].filter(k => keys.includes(k)), folded: (Array.isArray(c.folded) ? c.folded : defaults).filter(k => keys.includes(k)) };
 },
 _applyComposerButtons() {
   const box = document.querySelector('#message-input-area .input-actions-box');
@@ -32,21 +33,12 @@ _applyComposerButtons() {
     const b = document.getElementById(`${k}-btn`);
     if (!b) return;
     b.style.order = custom ? String(i + 1) : '';
-    // Habitat fork: use the original controls in the field so upload and picker handlers survive.
-    // Explicit compact mode keeps every tool under +. A phone also folds the secondary tools.
-    if (inlineTools && (k === 'upload' || k === 'emoji')) {
-      // Habitat fork: the field uses DOM order even when another theme renders it as a flex row.
+    // Habitat fork: Add stays before both menus in native tab order. A phone folds GIF into the actions box.
+    if (inlineTools && (k === 'emoji' || (k === 'gif' && !compact))) {
       b.style.order = '';
-      box.parentNode.insertBefore(b, k === 'upload' ? document.getElementById('message-input') : document.getElementById('send-btn'));
+      box.parentNode.insertBefore(b, document.getElementById('send-btn'));
     } else if (!compact && folded.includes(k)) menu.appendChild(b);
   });
-  // Habitat fork: tabbing from the draft follows the visible tools. Restoring
-  // the native arrangement also restores the menu button's original place.
-  const plus = document.getElementById('composer-plus-btn');
-  if (plus) {
-    const next = inlineTools ? document.getElementById('emoji-btn') : box;
-    if (plus.nextElementSibling !== next) box.parentNode.insertBefore(plus, next);
-  }
   root.toggleAttribute('data-composer-custom', custom);
   const shown = [...menu.children].some(b => b.style.display !== 'none');
   root.toggleAttribute('data-composer-folded', shown);

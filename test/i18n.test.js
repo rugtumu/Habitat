@@ -202,6 +202,21 @@ test('opening copy has English text, and every other locale falls back to it', a
   }
 });
 
+test('each supported locale names the composer destination and preserves literal display names', async () => {
+  const directory = path.join(ROOT, 'public/locales');
+  for (const file of fs.readdirSync(directory).filter(file => file.endsWith('.json'))) {
+    const locale = file.slice(0, -5);
+    const catalog = JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8'));
+    const env = await createI18n({ storedLocale: locale, fetchOverride: url =>
+      url === '/locales/' + file ? jsonResponse(catalog) : undefined });
+    const name = "$& tester's $$$$";
+    for (const [kind, symbol] of [['channel', '#'], ['dm', '@']]) {
+      const text = env.i18n.t('app.messages.placeholder_' + kind, { name });
+      assert.ok(text.includes(symbol + name), locale + ' ' + kind + ' ' + text);
+    }
+  }
+});
+
 test('automatic language follows the first supported browser language without freezing it', async () => {
   const env = await createI18n({ languages: ['xx-ZZ', 'pt-BR'] });
   assert.equal(env.i18n.locale, 'pt');

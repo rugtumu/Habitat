@@ -36,6 +36,7 @@ const CLOCK = RING + 'M12 7.5V12l3 2';
 // name: path data, or [path data, second path drawn with a heavier butt stroke]
 const ICONS = {
   hash: 'M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16',
+  at: 'M15.5 9v5c0 2.7 4.5 2.2 4.5-3.2C20 6.6 16.4 3.7 12 3.7a8.3 8.3 0 1 0 4 15.6M15.5 11.7c0-4.5-6.9-4.1-6.9.6 0 4.9 6.9 4.3 6.9-.6Z',
   voice: SPEAKER + 'M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11',
   'voice-off': SPEAKER + 'M16 9.5l5 5M21 9.5l-5 5',
   megaphone: 'M5 10.2v3.6M5 10.2 18.5 5.5v13L5 13.8M8.5 14.9l1 4.1h2.3l-.9-3.3',
@@ -230,7 +231,7 @@ function encode(markup) {
 }
 
 // Voice status and settings categories also use these masks without the Glyphs plugin.
-const EXTRA = ['hash', 'signal', 'access', 'puzzle', 'bot', 'call',
+const EXTRA = ['hash', 'at', 'signal', 'access', 'puzzle', 'bot', 'call',
   'play', 'grip', 'broom', 'bolt', 'candle', 'cloud', 'crop', 'cross', 'distort', 'drop', 'flame', 'ice', 'move', 'opacity', 'radiation', 'rain', 'ring', 'snow', 'sun', 'water', 'window'];
 
 function svg(name) {

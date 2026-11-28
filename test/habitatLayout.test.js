@@ -2066,7 +2066,7 @@ test('explicit voice room re-entry settles from the voice bar without another ti
 });
 
 test('a room heading follows the start of history without adding a row to the feed', () => {
-  const { doc } = buildApp();
+  const { doc, api } = buildApp();
   const title = el(doc, 'h3', { id: 'channel-header-name' });
   title.textContent = '# oyun';
   const first = el(doc, 'div', { 'data-msg-id': '1' });
@@ -2081,16 +2081,96 @@ test('a room heading follows the start of history without adding a row to the fe
     feed.setAttribute('data-history', state);
     FakeMutationObserver.notify(feed);
     assert.equal(feed.getAttribute('data-habitat-history-title'), '');
+    assert.equal(feed.getAttribute('data-habitat-history-hint'), '');
   }
   feed.setAttribute('data-history', 'start');
   FakeMutationObserver.notify(feed);
-  assert.equal(feed.getAttribute('data-habitat-history-title'), '# oyun');
+  assert.equal(feed.getAttribute('data-habitat-history-title'), 'Welcome to #oyun!');
+  assert.equal(feed.getAttribute('data-habitat-history-hint'), 'This is the start of the #oyun channel.');
   assert.deepEqual(feed.children, [first]);
+  const intro = feed.nextSibling;
+  assert.equal(intro.querySelector('h2').textContent, feed.getAttribute('data-habitat-history-title'));
+  doc.body.setAttribute('class', 'viewing-dm');
+  api.currentChannel = 'dm';
+  window.app.channels = [{ code: 'dm', is_dm: true, dm_target: { id: 4, username: 'Ela' } }];
+  window.app._getUserColor = () => 'teal';
+  title.textContent = '@ Ela';
+  FakeMutationObserver.notify(title);
+  assert.equal(feed.getAttribute('data-habitat-history-title'), 'Ela');
+  assert.equal(intro.querySelector('p').textContent, 'This is the beginning of your direct message history with @Ela.');
+  assert.equal(intro.querySelector('[data-habitat-face]').getAttribute('data-habitat-avatar-id'), '4');
+  doc.documentElement.lang = 'tr';
+  doc.fire('haven:localechange');
+  assert.match(feed.getAttribute('data-habitat-history-hint'), /@Ela ile doğrudan/);
   window.app._noMoreHistory = false;
   FakeMutationObserver.notify(feed);
   assert.equal(feed.getAttribute('data-habitat-history-title'), '');
   layout.stop();
   assert.ok(!feed.hasAttribute('data-habitat-history-title'));
+  assert.ok(!feed.hasAttribute('data-habitat-history-hint'));
+  assert.ok(!feed.hasAttribute('data-habitat-dm-start'));
+});
+
+test('opening unreads and the jump bar follow this scroller, including composer resizes and teardown', t => {
+  const { doc } = buildApp();
+  const feed = region(doc, 'message-list');
+  const jump = el(doc, 'button', { id: 'jump-to-bottom' });
+  const area = region(doc, 'message-area', [feed, jump]);
+  area.clientHeight = 600;
+  feed.offsetTop = 30;
+  feed.offsetHeight = 500;
+  area.style.setProperty('--hb-below-list', '1rem');
+  doc.body.appendChild(area);
+  const observers = [];
+  globalThis.ResizeObserver = class {
+    constructor(cb) { this.resize = cb; this.targets = new Set(); observers.push(this); }
+    observe(node) { this.targets.add(node); }
+    disconnect() { this.targets.clear(); }
+  };
+  t.after(() => { delete globalThis.ResizeObserver; });
+  const before = snapshot(doc.body);
+  const layout = new HabitatLayout();
+  layout.start();
+  const banner = doc.querySelector('[data-habitat-unread]');
+  const observer = observers.find(o => o.targets.has(feed));
+  assert.equal(area.style.getPropertyValue('--hb-below-list'), '70px');
+  feed.offsetHeight = 410;
+  observer.resize();
+  assert.equal(area.style.getPropertyValue('--hb-below-list'), '160px');
+  assert.equal(jump.getAttribute('data-habitat-present'), 'Jump to present');
+  feed.setAttribute('data-opening-unread', '4');
+  for (const state of ['pending', 'failed', 'empty', 'ready', 'start']) {
+    feed.setAttribute('data-history', state);
+    FakeMutationObserver.notify(feed);
+    assert.equal(banner.hidden, !['ready', 'start'].includes(state));
+  }
+  assert.equal(banner.querySelector('span').textContent, '4 new messages');
+  Object.assign(window.app, { _openingView: Symbol(), _noMoreFuture: false });
+  Object.assign(feed, { scrollHeight: 900, clientHeight: 300, scrollTop: 600 });
+  feed.fire('scroll');
+  assert.equal(feed.getAttribute('data-opening-unread'), '4', 'initial positioning');
+  let reads = 0;
+  window.app._markAllRead = () => reads++;
+  banner.querySelector('button').fire('click');
+  assert.equal(reads, 1);
+  assert.equal(banner.hidden, false);
+  feed.setAttribute('class', 'forum-gallery');
+  FakeMutationObserver.notify(feed);
+  assert.ok(banner.hidden);
+  feed.removeAttribute('class');
+  FakeMutationObserver.notify(feed);
+  feed.fire('wheel');
+  feed.fire('scroll');
+  assert.equal(feed.getAttribute('data-opening-unread'), '4', 'the latest page is still missing');
+  window.app._noMoreFuture = true;
+  feed.fire('scroll');
+  assert.equal(feed.getAttribute('data-opening-unread'), null);
+  FakeMutationObserver.notify(feed);
+  assert.ok(banner.hidden);
+  feed.removeAttribute('data-history');
+  layout.stop();
+  assert.equal(observer.targets.size, 0);
+  assert.equal(snapshot(doc.body), before);
 });
 
 test('the layout keeps to public regions and named buttons, and ships no remote resources', () => {
@@ -2365,7 +2445,7 @@ test('composer tools have distinct names and titles during layout ownership and 
   const composer = region(doc, 'composer');
   doc.body.appendChild(composer);
   const tools = [['upload-btn', 'Upload File', 'media.upload_file_title', 'Attach a file'],
-    ['composer-plus-btn', 'More', 'app.input_bar.plus_btn', 'More tools']];
+    ['composer-plus-btn', 'More', 'app.input_bar.plus_btn', 'Add']];
   for (const [id, name, key] of tools) {
     composer.appendChild(el(doc, 'button', { id, title: name, 'aria-label': name,
       'data-i18n-title': key, 'data-i18n-aria-label': key }));
@@ -2396,6 +2476,40 @@ test('composer tools have distinct names and titles during layout ownership and 
   } };
   layout.stop();
   assert.equal(doc.getElementById('composer-plus-btn').getAttribute('title'), 'Plus');
+});
+
+test('slow mode follows the current channel while typing, on a live channel update and on teardown', () => {
+  const { doc, api } = buildApp();
+  const title = el(doc, 'h3', { id: 'channel-header-name' });
+  const typing = el(doc, 'div', { id: 'typing-indicator' });
+  doc.body.appendChild(title);
+  doc.body.appendChild(region(doc, 'message-list'));
+  doc.body.appendChild(typing);
+  const channelList = doc.getElementById('channel-list');
+  const channel = { code: 'games', slow_mode_interval: 10 };
+  window.app.channels = [channel, { code: 'dm', is_dm: true }];
+  api.currentChannel = channel.code;
+  const layout = new HabitatLayout();
+  layout.start();
+  const status = typing.nextSibling;
+  assert.ok(status.hasAttribute('data-habitat-slowmode'));
+  assert.equal(status.hidden, false);
+  assert.equal(status.textContent, 'Slow mode is on');
+  typing.textContent = 'Ela is typing…';
+  doc.documentElement.lang = 'tr';
+  doc.fire('haven:localechange');
+  assert.equal(status.textContent, 'Yavaş mod açık');
+  channel.slow_mode_interval = 0;
+  FakeMutationObserver.notify(channelList, [{ target: channelList, addedNodes: [], removedNodes: [] }]);
+  assert.equal(status.hidden, true);
+  channel.slow_mode_interval = 2;
+  FakeMutationObserver.notify(channelList);
+  assert.equal(status.hidden, false);
+  api.currentChannel = 'dm';
+  FakeMutationObserver.notify(title);
+  assert.equal(status.hidden, true);
+  layout.stop();
+  assert.equal(doc.querySelector('[data-habitat-slowmode]'), null);
 });
 
 test('retrying Call on an open card gives the second DM request its full wait', async t => {

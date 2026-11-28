@@ -46,3 +46,26 @@ test('a reply line in a thread flashes its target as the channel does', () => {
   assert.match(thread, /this\._scrollToMessage\(target\);[\s\S]{0,200}target\.classList\.add\('highlight-flash'\);/);
   assert.doesNotMatch(src, /thread-highlight/);
 });
+
+test('reply previews identify their own author and keep the original jump target with and without a photo', async t => {
+  const content = (await import('../public/js/modules/app-message-content.js')).default;
+  const storage = Object.getOwnPropertyDescriptor(global, 'localStorage');
+  Object.defineProperty(global, 'localStorage', { configurable: true, value: { getItem: () => null } });
+  t.after(() => storage ? Object.defineProperty(global, 'localStorage', storage) : delete global.localStorage);
+  const app = {
+    user: { id: 12 },
+    _replyPreviewText: text => text,
+    _memberById: id => id === 12 ? { avatar: '/uploads/face.jpg' } : null,
+    _imgSrcAttr: url => 'src="' + url + '"',
+    _getNickname: (id, name) => name,
+    _getUserColor: () => 'red',
+    _escapeHtml: text => text.replaceAll('<', '&lt;'),
+  };
+  const render = (id, name) => content._renderReplyBanner.call(app, { id: 45, user_id: id, username: name, content: '<excerpt>' });
+  assert.match(render(12, 'Alex'), /class="reply-banner reply-to-self" data-reply-msg-id="45"/);
+  assert.match(render(12, 'Alex'), /class="reply-avatar" data-habitat-avatar-id="12" aria-hidden="true"><img src="\/uploads\/face.jpg" loading="lazy" alt="">/);
+  const offline = render(22, '<name>');
+  assert.match(offline, /class="reply-banner" data-reply-msg-id="45"/);
+  assert.match(offline, /class="reply-avatar" data-habitat-avatar-id="22" aria-hidden="true">&lt;<\/span>/);
+  assert.match(offline, /class="reply-preview">&lt;excerpt>/);
+});

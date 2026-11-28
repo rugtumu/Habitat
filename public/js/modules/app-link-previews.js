@@ -4,6 +4,8 @@
 
 // Cache generated video thumbnails so each URL is only captured once
 const _thumbCache = new Map();
+// Habitat fork: the visible wait includes time spent behind other previews.
+const PREVIEW_VISIBLE_WAIT = 45000;
 
 export default {
 
@@ -336,22 +338,21 @@ _fetchLinkPreviews(containerEl) {
       pending.replaceChildren(HabitatSurface.line(key, retry));
       if (this._coupledToBottom && host.isConnected) this._scrollToBottom(true);
     };
-    // Habitat fork: show Retry after the route's lookup budget, but still accept its late reply.
-    let current;
+    // Habitat fork: Retry gives immediate feedback while another card may still share this transport.
     const load = () => {
       const request = this._linkPreviewData(url);
-      current = request;
+      let retryTimer;
       const fail = () => {
-        if (current !== request) return;
         status('surface.preview_failed', () => {
-          if (this._linkPreviewInflight?.has(url)) return;
           status('surface.preview_loading');
-          load();
+          if (this._linkPreviewInflight?.get(url) === request) {
+            retryTimer = setTimeout(fail, PREVIEW_VISIBLE_WAIT);
+          } else load();
         });
       };
       request.slow?.then(fail);
       request.then(data => {
-        if (current !== request) return;
+        clearTimeout(retryTimer);
         if (!data || (!data.title && !data.description && !data.text)) {
           const visible = pending.style.display !== 'none';
           pending.remove();
@@ -441,6 +442,8 @@ _fetchLinkPreviews(containerEl) {
             card._previewImageSize = { width, imageHeight };
             card.style.setProperty('--lp-image-ratio', String(width / imageHeight));
             card.style.setProperty('--lp-image-width', width + 'px');
+            // Habitat fork: generic previews have no thumbnail type. The decoded size also works for old metadata.
+            card.classList.toggle('lp-thumb', !isSocial && !data.video && Math.max(width, imageHeight) <= 160);
           };
           sizeImage(Number(data.imageWidth ?? data.image_width ?? data.thumbnail_width),
             Number(data.imageHeight ?? data.image_height ?? data.thumbnail_height));
@@ -465,7 +468,7 @@ _fetchLinkPreviews(containerEl) {
         // Scroll if coupled to bottom. Uses the tracked flag rather than
         // a point-in-time scrollHeight check that content-visibility can skew.
         if (wasAtBottom && msgContent.isConnected) this._scrollToBottom(true);
-      }, fail);
+      }, () => { clearTimeout(retryTimer); fail(); });
     };
     load();
   });
@@ -491,7 +494,8 @@ _linkPreviewData(url) {
   // Habitat fork: all cards for a URL share its slow notification, including late subscribers.
   let notifySlow;
   const slow = new Promise(resolve => { notifySlow = resolve; });
-  const p = this._scheduleLinkPreview(url, notifySlow)
+  const slowTimer = setTimeout(notifySlow, PREVIEW_VISIBLE_WAIT);
+  const p = this._scheduleLinkPreview(url)
     .then(data => {
       if (data && this._linkPreviewInflight.get(url) === p) this._linkPreviewCache.set(url, { data, ts: Date.now() });
       // Light cap so the cache can't grow unbounded over a long session.
@@ -502,6 +506,7 @@ _linkPreviewData(url) {
       return data;
     })
     .finally(() => {
+      clearTimeout(slowTimer);
       if (this._linkPreviewInflight.get(url) === p) this._linkPreviewInflight.delete(url);
     });
   p.slow = slow;
@@ -514,11 +519,11 @@ _linkPreviewData(url) {
 // 429s with backoff, so a screen full of links resolves reliably instead of
 // stampeding the server's per-IP limit and dropping the overflow. Returns a
 // Promise that resolves to the preview data (or null on hard failure).
-_scheduleLinkPreview(url, notifySlow) {
+_scheduleLinkPreview(url) {
   if (!this._lpQueue) this._lpQueue = [];
   if (this._lpActive == null) this._lpActive = 0;
   return new Promise((resolve, reject) => {
-    this._lpQueue.push({ url, resolve, reject, notifySlow, attempt: 0 });
+    this._lpQueue.push({ url, resolve, reject, attempt: 0 });
     this._pumpLinkPreviewQueue();
   });
 },
@@ -533,8 +538,6 @@ _pumpLinkPreviewQueue() {
 async _runLinkPreviewTask(task) {
   const MAX_RETRIES = 4;
   this._lpActive++;
-  // Habitat fork: time a network attempt, excluding queue and rate-limit waits.
-  const slowTimer = setTimeout(task.notifySlow, 45000);
   let deadline;
   try {
     // Habitat fork: the card can accept a late result while a hung transport still has a finite lifetime.
@@ -558,7 +561,6 @@ async _runLinkPreviewTask(task) {
     if (error.name === 'SyntaxError') task.resolve(null);
     else task.reject(error);
   } finally {
-    clearTimeout(slowTimer);
     deadline?.clear();
     this._lpActive--;
     this._pumpLinkPreviewQueue();

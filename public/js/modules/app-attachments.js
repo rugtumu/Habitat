@@ -87,6 +87,8 @@ _renderImageQueue() {
       const thumb = document.createElement('div');
       thumb.className = 'image-queue-thumb' + (file._spoiler ? ' is-spoiler' : '')
         + (file === this._activeAttachment ? ' is-active' : '');
+      // Habitat fork: Grafit shows the filename below each picture before it is sent.
+      thumb.title = file.name;
       if (file._tags && file._tags.length) thumb.classList.add('has-tags');
       const img = document.createElement('img');
       img.src = URL.createObjectURL(file);

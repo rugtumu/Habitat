@@ -860,7 +860,8 @@ _updatePollVotes(messageId, votes, totalVotes) {
 // REACTIONS
 // ═══════════════════════════════════════════════════════
 
-_renderReactions(msgId, reactions) {
+// Habitat fork: only the main feed adds a picker beside its existing reaction counts.
+_renderReactions(msgId, reactions, showAdd = false) {
   if (!reactions || reactions.length === 0) return '';
   // Group by emoji
   const grouped = {};
@@ -881,10 +882,12 @@ _renderReactions(msgId, reactions) {
       const ce = this._findNamedEmoji(customMatch[1]);
       if (ce) emojiDisplay = `<img src="${this._escapeHtml(ce.url)}" alt=":${this._escapeHtml(ce.name)}:" class="custom-emoji reaction-custom-emoji">`;
     }
-    return `<button class="reaction-badge${isOwn ? ' own' : ''}" data-emoji="${this._escapeHtml(g.emoji)}" data-users="${usersJson}" title="${this._escapeHtml(names)}">${emojiDisplay} ${g.users.length}</button>`;
+    return `<button class="reaction-badge${isOwn ? ' own' : ''}" data-emoji="${this._escapeHtml(g.emoji)}" data-users="${usersJson}" title="${this._escapeHtml(names)}"><span class="reaction-emoji">${emojiDisplay}</span> ${g.users.length}</button>`;
   }).join('');
 
-  return badges ? `<div class="reactions-row">${badges}</div>` : '';
+  if (!badges) return '';
+  const add = showAdd ? `<button type="button" class="reaction-add" data-action="react" aria-label="${t('msg_toolbar.react')}" title="${t('msg_toolbar.react')}"><span data-habitat-mark="emoji" aria-hidden="true">＋</span></button>` : '';
+  return `<div class="reactions-row">${badges}${add}</div>`;
 },
 
 _updateMessageReactions(messageId, reactions) {
@@ -897,9 +900,10 @@ _updateMessageReactions(messageId, reactions) {
   // it loads: the feed anchor (app-feed-anchor.js) sees every change in a
   // message's height.
   const wasAtBottom = this._coupledToBottom;
-  const html = this._renderReactions(messageId, reactions);
-
   els.forEach((msgEl) => {
+    // Habitat fork: redraw the same actions when this message also appears in a thread or pop-out.
+    const main = msgEl.closest('#messages:not(.forum-view, .forum-gallery, .forum-feed, .reactions-locked)');
+    const html = this._renderReactions(messageId, reactions, !!main && this._channelAllowsReactions?.(this.currentChannel) !== false);
     const oldRow = msgEl.querySelector('.reactions-row');
     if (oldRow) oldRow.remove();
     if (!html) return;
@@ -963,9 +967,17 @@ _renderReplyBanner(replyCtx) {
   // A gradient role paints the name here as it does on the message.
   const name = this._getNickname(replyCtx.user_id, replyCtx.username);
   const nameHtml = role ? this._roleNameHtml(role, name) : this._escapeHtml(name);
+  // Habitat fork: replies identify the original speaker even when only their account ID is available.
+  const faceId = Number.isSafeInteger(replyCtx.user_id) && replyCtx.user_id > 0 && ownName
+    ? ` data-habitat-avatar-id="${replyCtx.user_id}"` : '';
+  const avatar = member?.avatar
+    ? `<img ${this._imgSrcAttr(member.avatar)} loading="lazy" alt="">`
+    : this._escapeHtml((replyCtx.username || '?').charAt(0).toUpperCase());
+  const toSelf = this.user?.id != null && replyCtx.user_id === this.user.id;
   return `
-    <div class="reply-banner" data-reply-msg-id="${replyCtx.id}">
+    <div class="reply-banner${toSelf ? ' reply-to-self' : ''}" data-reply-msg-id="${replyCtx.id}">
       <span class="reply-line" style="background:${color}"></span>
+      <span class="reply-avatar"${faceId} aria-hidden="true">${avatar}</span>
       <span class="reply-author" style="color:${color}">${nameHtml}</span>
       <span class="reply-preview">${this._escapeHtml(previewText)}</span>
     </div>
@@ -1344,6 +1356,8 @@ _setupHeldUploadNotes() {
     } else if (el.matches('.lp-image, .link-preview-gallery-img, .lp-avatar, .forum-thumb-img')) {
       const frame = el.closest('.lp-media, .forum-topic-thumb') || el;
       frame.style.display = 'none';
+      // Habitat fork: a local forum cover can be held just like an attachment in a message.
+      if (el.matches('.forum-thumb-img')) this._showHeldUploadNote(el);
       el.addEventListener(el instanceof HTMLVideoElement ? 'loadedmetadata' : 'load', () => {
         frame.style.removeProperty('display');
         el.style.removeProperty('display');
@@ -1413,7 +1427,8 @@ async _showHeldUploadNote(el) {
       .then(r => (r.ok ? r.json() : null)).finally(deadline.clear).then(d => d?.state || null).catch(() => null));
   }
   const tile = el.closest('.media-grid-tile');
-  const piece = tile || el.closest('.file-attachment') || el;
+  // Habitat fork: put the explanation on the topic card, outside its hidden thumbnail.
+  const piece = tile || el.closest('.file-attachment, .forum-topic-thumb') || el;
   const content = piece.closest('.message-content') || piece.parentElement;
   const state = await this._heldUploadStates.get(rel);
   if (!state || !piece.isConnected || !content) return;

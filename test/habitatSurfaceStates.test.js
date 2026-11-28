@@ -194,7 +194,9 @@ test('a preview arriving after the visible deadline replaces Retry without anoth
   open();
   expire(45000);
   await tick();
-  expectFailure(host, 'preview_failed');
+  expectFailure(host, 'preview_failed').dispatch('click');
+  assert.match(host.querySelector('[role="status"]').textContent, /preview_loading/);
+  assert.equal(app._lpActive, 1);
   resolve({ ok: true, json: async () => ({ title: 'Late article' }) });
   await tick();
   assert.match(host.firstChild.innerHTML, /Late article/);
@@ -203,15 +205,18 @@ test('a preview arriving after the visible deadline replaces Retry without anoth
   assert.equal(timers.size, 0);
 });
 
-test('a queued preview has no visible deadline and Retry waits for the shared transport', async () => {
+test('a queued preview expires from enqueue time and Retry immediately shows the shared pending read', async () => {
   const { app, open, host, expire, requests, timers } = preview();
   // Occupy all three scheduler slots before drawing the fourth card.
   const earlier = ['a', 'b', 'c'].map(url => app._linkPreviewData(url).catch(() => {}));
   open();
   expire(45000);
   await tick();
-  assert.equal(host.querySelector('[role="alert"]'), null);
+  expectFailure(host, 'preview_failed').dispatch('click');
+  assert.match(host.querySelector('[role="status"]').textContent, /preview_loading/);
   assert.equal(requests.length, 3);
+  assert.equal(app._lpQueue.length, 1);
+  assert.equal(app._lpActive, 3);
   expire(120000);
   await Promise.all(earlier);
   assert.equal(requests.length, 4);
@@ -219,11 +224,13 @@ test('a queued preview has no visible deadline and Retry waits for the shared tr
   await tick();
   const retry = expectFailure(host, 'preview_failed');
   retry.dispatch('click');
+  assert.match(host.querySelector('[role="status"]').textContent, /preview_loading/);
   assert.equal(requests.length, 4);
   assert.equal(app._lpQueue.length, 0);
   expire(120000);
   await tick();
   expectFailure(host, 'preview_failed').dispatch('click');
+  assert.match(host.querySelector('[role="status"]').textContent, /preview_loading/);
   assert.equal(requests.length, 5);
   expire(120000);
   await tick();
@@ -583,6 +590,14 @@ test('a failed following search page scrolls Retry into view and keeps the old r
   expire();
   assert.equal(list.firstChild, row);
   assert.equal(scrolled, expectFailure(list, 'search_failed').parentElement);
+  const retry = scrolled;
+  scrolled = null;
+  app._searchRenderPanel();
+  assert.equal(scrolled, null);
+  assert.equal(expectFailure(list, 'search_failed').parentElement, retry);
+  retry.querySelector('button').dispatch('click');
+  expire();
+  assert.equal(scrolled, expectFailure(list, 'search_failed').parentElement);
 });
 
 test('a preview video source error preserves the card and the player recovers on retry', () => {
@@ -666,8 +681,27 @@ test('an actual forum chat-image hides its thumbnail frame and restores it on lo
     addEventListener(type, cb) { this[type] = cb; },
   });
   app._setupHeldUploadNotes();
+  let checked;
+  app._showHeldUploadNote = el => { checked = el; };
   document.listeners.error[0]({ target: image });
+  assert.equal(checked, image);
   assert.equal(frame.style.display, 'none');
   image.load();
   assert.equal(frame.style.display, undefined);
+});
+
+test('a held forum cover leaves its explanation on the visible topic card', async () => {
+  const { app, document, context } = surface('message-content', 'messages');
+  const topic = document.createElement('div');
+  const frame = document.createElement('div');
+  topic.appendChild(frame);
+  document.body.appendChild(topic);
+  frame.isConnected = true;
+  frame.closest = () => null;
+  const image = { src: '/uploads/cover.png', closest: selector => selector.includes('.forum-topic-thumb') ? frame : null };
+  context.location = { origin: 'https://example.test', href: 'https://example.test/app.html' };
+  context.fetch = async () => ({ ok: true, json: async () => ({ state: 'processing' }) });
+  await app._showHeldUploadNote(image);
+  assert.equal(frame.parentElement, null);
+  assert.match(topic.textContent, /upload_held_processing_this/);
 });

@@ -52,7 +52,7 @@ function makeElement(id) {
   };
 }
 
-function makeApp(user = { isAdmin: false }) {
+function makeApp(user = { isAdmin: false }, translate = (key) => key) {
   const elements = {
     'message-input-area': makeElement('message-input-area'),
     'message-input': makeElement('message-input'),
@@ -74,7 +74,7 @@ function makeApp(user = { isAdmin: false }) {
   const context = vm.createContext({
     module: { exports: {} },
     console,
-    t: (k) => k,
+    t: translate,
     document,
     localStorage: {},
     window: { innerWidth: 1280 },
@@ -151,6 +151,27 @@ test('socket channel updates delegate to _updateComposerVisibility', () => {
     /this\._updateComposerVisibility(?:\?\.)?\s*\(\s*curCh\s*\)/,
     'app-socket-channels.js should call _updateComposerVisibility(curCh) on channel updates',
   );
+});
+
+test('the composer names channels, renamed rooms, DM recipients and groups, and preserves the forum action', () => {
+  const strings = require('../public/locales/en.json').app.messages;
+  const translate = (key, args) => strings[key.split('.').at(-1)].replace('{{name}}', () => args?.name);
+  const { app, elements } = makeApp(undefined, translate);
+  const field = elements['message-input'];
+  const room = { code: 'abc', name: 'games' };
+  app._updateComposerVisibility(room);
+  assert.equal(field.placeholder, 'Message #games');
+  room.name = 'replays';
+  app._updateComposerVisibility(room);
+  assert.equal(field.placeholder, 'Message #replays');
+  app._getNickname = () => 'Ela';
+  app._groupName = () => 'Playtest';
+  app._updateComposerVisibility({ is_dm: true, dm_target: { id: 2, username: 'ela' } });
+  assert.equal(field.placeholder, 'Message @Ela');
+  app._updateComposerVisibility({ is_dm: true, is_group: true });
+  assert.equal(field.placeholder, 'Message @Playtest');
+  app._updateComposerVisibility({ ...room, is_forum: true });
+  assert.equal(field.placeholder, strings.placeholder_forum);
 });
 
 test('hide-send-btn CSS preference preserves send button in media-only channels', () => {

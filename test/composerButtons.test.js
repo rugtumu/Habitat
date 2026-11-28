@@ -44,12 +44,14 @@ test('the saved layout is cleaned: unknown buttons dropped, missing ones added i
 test('Habitat groups secondary tools until the member saves a personal layout', () => {
   const { app, attrs, box, menu, data, byId } = setup();
   attrs.add('data-habitat-layout');
+  assert.deepEqual(plain(app._composerButtonsCfg().order).slice(0, 3), ['upload', 'gif', 'emoji']);
   app._applyComposerButtons();
   assert.deepEqual(ids(box), []);
-  assert.deepEqual(box.parentNode.children.map(el => el.id), ['actions', 'upload-btn', 'message-input', 'composer-plus-btn', 'emoji-btn', 'send-btn']);
-  assert.equal(byId['upload-btn'].style.order, '');
+  assert.deepEqual(box.parentNode.children.map(el => el.id), ['composer-plus-btn', 'actions', 'message-input', 'gif-btn', 'emoji-btn', 'send-btn']);
+  assert.equal(menu.children[0], byId['upload-btn']);
+  assert.equal(byId['gif-btn'].style.order, '');
   assert.equal(byId['emoji-btn'].style.order, '');
-  assert.deepEqual(ids(menu), KEYS.filter(key => key !== 'emoji' && key !== 'upload'));
+  assert.deepEqual(ids(menu), KEYS.filter(key => key !== 'emoji' && key !== 'gif'));
   data.set('haven_composer_buttons', JSON.stringify({ folded: [] }));
   app._applyComposerButtons();
   assert.deepEqual(ids(box), KEYS);
@@ -59,12 +61,12 @@ test('Habitat groups secondary tools until the member saves a personal layout', 
   assert.deepEqual(ids(box), KEYS);
   assert.deepEqual(box.parentNode.children.map(el => el.id), ['composer-plus-btn', 'actions', 'message-input', 'send-btn']);
 });
-test('a phone keeps attach and emoji in the field and gives an explicit compact choice back its tools', () => {
+test('a phone opens Add on Upload, folds GIF and keeps the emoji picker just after the draft', () => {
   const { app, attrs, box, data } = setup(undefined, true);
   attrs.add('data-habitat-layout');
   app._applyComposerButtons();
-  assert.deepEqual(box.parentNode.children.map(el => el.id), ['actions', 'upload-btn', 'message-input', 'composer-plus-btn', 'emoji-btn', 'send-btn']);
-  assert.deepEqual(ids(box), KEYS.filter(key => key !== 'emoji' && key !== 'upload'));
+  assert.deepEqual(box.parentNode.children.map(el => el.id), ['composer-plus-btn', 'actions', 'message-input', 'emoji-btn', 'send-btn']);
+  assert.deepEqual(ids(box), KEYS.filter(key => key !== 'emoji'));
   data.set('haven_compact_composer', 'true');
   app._applyComposerButtons();
   assert.deepEqual(ids(box.parentNode), ['composer-plus', 'send']);

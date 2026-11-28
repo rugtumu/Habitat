@@ -557,7 +557,12 @@ _renderMessages(messages, lastReadMessageId) {
       const divider = document.createElement('div');
       divider.className = 'new-messages-divider';
       divider.id = 'new-messages-divider';
-      divider.innerHTML = `<span>${t('messages.new_messages')}</span>`;
+      // Habitat fork: the short translated badge leaves the full label available to screen readers.
+      divider.setAttribute('role', 'separator');
+      divider.setAttribute('aria-label', t('messages.new_messages'));
+      const label = document.createElement('span');
+      label.textContent = t('settings.admin.badge_new');
+      divider.appendChild(label);
       frag.appendChild(divider);
       newMsgDividerInserted = true;
     }
@@ -1065,6 +1070,8 @@ _createMessageEl(msg, prevMsg) {
     el.className = 'welcome-message';
     el.dataset.type = 'welcome';
     el.dataset.time = msg.created_at;
+    // Habitat fork: notices share the time format of the other rows in the feed.
+    el.dataset.timeShort = this._fmtTime(msg.created_at);
     if (Number.isInteger(msg.id) && msg.id > 0) el.dataset.msgId = msg.id;
     el.textContent = msg.content;
     return el;
@@ -1076,6 +1083,7 @@ _createMessageEl(msg, prevMsg) {
     el.dataset.type = 'notice';
     // Habitat fork: a group join can be the first entry of a day.
     el.dataset.time = msg.created_at;
+    el.dataset.timeShort = this._fmtTime(msg.created_at);
     if (Number.isInteger(msg.id) && msg.id > 0) el.dataset.msgId = msg.id;
     el.textContent = this._groupNoticeText?.(msg.content) || '';
     return el;
@@ -1115,7 +1123,9 @@ _createMessageEl(msg, prevMsg) {
 
   // The role menu first: it decides which reactions and lines it stands in for.
   const roleMenuHtml = msg.roleMenu ? this._renderRoleMenu(msg.id, msg.roleMenu) : '';
-  const reactionsHtml = this._renderReactions(msg.id, msg.reactions || []);
+  // Habitat fork: the main feed's reaction chips offer the same picker as its toolbar.
+  const reactionsAllowed = isDmContext || this._channelAllowsReactions?.(this.currentChannel) !== false;
+  const reactionsHtml = this._renderReactions(msg.id, msg.reactions || [], reactionsAllowed && !isForum && !msg._isDmRender);
   const tagsHtml = this._renderAttachmentTags(msg.attachmentTags);
   const pollHtml = msg.poll ? this._renderPollWidget(msg.id, msg.poll) : '';
   const destructHtml = this._selfDestructHtml(msg.destruct_at);
@@ -1135,7 +1145,6 @@ _createMessageEl(msg, prevMsg) {
   const icons = this._messageToolbarIcons();
   const canShareLink = !isDmContext && this._canShareChannelLink?.(this.currentChannel);
 
-  const reactionsAllowed = isDmContext || this._channelAllowsReactions?.(this.currentChannel) !== false;
   const postBlocked = !isDmContext && !!this._channelBlocksPosting?.(this.currentChannel);
   const toolbarActions = [
     ...(reactionsAllowed ? [{ key: 'react', html: `<button data-action="react" title="${t('msg_toolbar.react')}">${icons.react}</button>` }] : []),
@@ -1283,8 +1292,8 @@ _createMessageEl(msg, prevMsg) {
     if (discordAvatar) {
       avatarHtml = `<img class="message-avatar message-avatar-img ${shapeClass}"${this._animAttr(msg.animateProfile)} ${this._imgSrcAttr(discordAvatar)} loading="lazy" alt="${initial}"><div class="message-avatar ${shapeClass}" style="background-color:${color};display:none">${initial}</div>`;
     } else {
-      // Generic Discord-style avatar (colored circle with initial)
-      avatarHtml = `<div class="message-avatar ${shapeClass} discord-import-avatar" style="background-color:#5865f2">${initial}</div>`;
+      // Habitat fork: imported authors without a photo use their name colour.
+      avatarHtml = `<div class="message-avatar ${shapeClass} discord-import-avatar" style="background-color:${color}">${initial}</div>`;
     }
   } else if (msg.avatar) {
     avatarHtml = `<img class="message-avatar message-avatar-img ${shapeClass}"${this._animAttr(msg.animateProfile)} ${this._imgSrcAttr(msg.avatar)} loading="lazy" alt="${initial}"><div class="message-avatar ${shapeClass}" style="background-color:${color};display:none">${initial}</div>`;
@@ -1338,10 +1347,9 @@ _createMessageEl(msg, prevMsg) {
     ? `<span class="ferry-badge" title="${this._escapeHtml(t('app.messages.relayed_to_discord'))}">🛶 ${this._escapeHtml(msg.ferry_target === 'dm' ? t('app.messages.discord_dm') : msg.ferry_target)}</span>`
     : '';
 
-  // (#5381) Guest badge, shown next to the username when the author is
-  // an ephemeral guest account.
+  // Habitat fork: each palette supplies readable ink for the temporary guest badge.
   const guestBadge = (onlineUser && onlineUser.isGuest)
-    ? `<span class="guest-msg-badge" style="background:rgba(136,136,136,0.18);color:#aaa;font-size:0.62rem;padding:1px 5px;border-radius:3px;margin-left:4px;letter-spacing:0.04em" title="${t('app.messages.temporary_guest')}">${t('app.messages.guest_badge')}</span>`
+    ? `<span class="guest-msg-badge" title="${t('app.messages.temporary_guest')}">${t('app.messages.guest_badge')}</span>`
     : '';
 
   const el = document.createElement(msg._isDmRender ? 'div' : 'li');
@@ -1545,11 +1553,14 @@ _appendSystemMessage(text, symbol) {
   const el = document.createElement('div');
   el.className = 'system-message';
   el.dataset.time = new Date().toISOString();
+  // Habitat fork: live notices have the same trailing clock as historical notices.
+  el.dataset.timeShort = this._fmtTime(el.dataset.time);
   el.title = text;
   el.textContent = text;
   if (symbol) {
     const mark = document.createElement('span');
     mark.className = 'system-mark';
+    if (symbol === '📌') mark.dataset.habitatMark = 'pin';
     mark.setAttribute('aria-hidden', 'true');
     mark.textContent = symbol + ' ';
     el.prepend(mark);

@@ -590,10 +590,11 @@ _setupImageModePicker() {
   if (!picker) return;
 
   // Restore saved image mode (default: thumbnail)
-  const saved = localStorage.getItem('haven-image-mode') || 'thumbnail';
+  // Habitat fork: Grafit's larger default leaves an explicitly chosen thumbnail at its original size.
+  const saved = localStorage.getItem('haven-image-mode');
   this._applyImageMode(saved);
   picker.querySelectorAll('[data-image-mode]').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.imageMode === saved);
+    btn.classList.toggle('active', btn.dataset.imageMode === (saved || 'thumbnail'));
   });
 
   picker.addEventListener('click', (e) => {
@@ -608,6 +609,8 @@ _setupImageModePicker() {
 },
 
 _applyImageMode(mode) {
+  // Habitat fork: expose a saved small-image preference independently of the initial picker default.
+  document.body.classList.toggle('image-mode-thumbnail', mode === 'thumbnail');
   document.body.classList.toggle('image-mode-full', mode === 'full');
 },
 

@@ -1087,6 +1087,19 @@ html:not([data-toolbaricons="emoji"]):not([data-toolbaricons="color"]) .tb-icon-
 
 .reply-author { font-weight: 600; flex-shrink: 0; }
 
+/* Habitat fork: a reply photo and a guest label stay legible in every theme. */
+.reply-avatar {
+  display: inline-grid; place-items: center; overflow: hidden; flex: none;
+  width: 1rem; height: 1rem; border-radius: 50%;
+  background: var(--bg-active); color: var(--text-primary);
+  font-size: .75rem; line-height: 1;
+}
+.reply-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.guest-msg-badge {
+  background: var(--bg-active); color: var(--text-secondary);
+  font-size: .75rem; padding: 0 .25rem; border-radius: var(--radius-sm);
+}
+
 .reply-preview {
   overflow: hidden;
   text-overflow: ellipsis;

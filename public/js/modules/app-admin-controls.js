@@ -853,7 +853,7 @@ _bindAdminControls() {
     host.innerHTML = (localOnly
       ? `<p class="settings-hint invite-local-hint" style="margin:0 0 8px">${t('settings.admin.invite_links.local_address_hint')}</p>`
       : '') + this._inviteCodes.map(ic => {
-      // Habitat fork: the card keeps its label, actions and channel editor on wrapping rows.
+      // Habitat fork: the status dot follows its label colour in every theme, including on wrapped cards.
       const status = !ic.enabled
         ? `<span style="color:var(--text-muted)">${t('settings.admin.invite_links.disabled')}</span>`
         : ic.max_uses > 0 && ic.use_count >= ic.max_uses
@@ -873,7 +873,7 @@ _bindAdminControls() {
       return `<div class="invite-code-card" data-id="${ic.id}" style="border:0.0625rem solid var(--border);border-radius:0.5rem;padding:.75rem">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap">
           <div class="invite-code-name" title="${this._escapeHtml(ic.label || ic.code)}">${label} &nbsp;<code style="font-size:var(--hb-text-sm, .875rem)">${this._escapeHtml(ic.code)}</code></div>
-          <div style="font-size:var(--hb-text-sm, .875rem)">${status}</div>
+          <div class="invite-code-status" style="font-size:var(--hb-text-sm, .875rem)">${status}</div>
         </div>
         <div style="display:flex;align-items:center;gap:.5rem;margin-top:.5rem">
           <input type="text" readonly value="${this._escapeHtml(link)}" class="settings-text-input" style="flex:1;min-width:0;font-size:var(--hb-text-sm, .875rem)" data-role="invite-link">

@@ -39,7 +39,7 @@ const textSizes = {
 
 test('the layout supplies the shared scale once with zero specificity', () => {
   const tokens = ['--radius-sm', '--radius', '--hb-radius-lg', '--hb-radius-xl', '--hb-radius-pill',
-    '--hb-shadow-ink', '--hb-elev-popover', '--hb-elev-dialog', '--hb-ring-hairline', '--hb-ring-speaking',
+    '--hb-shadow-ink', '--hb-elev-raised', '--hb-elev-popover', '--hb-elev-dialog', '--hb-ring-hairline', '--hb-ring-speaking',
     '--hb-scrim', '--hb-media-surface', '--hb-media-plate', '--hb-media-plate-hover', '--hb-on-media',
     '--hb-on-media-fill', '--hb-ease', '--hb-fast', '--hb-base', ...Object.keys(textSizes)];
   for (const property of tokens) {
@@ -63,7 +63,7 @@ const radii = new Set(['0', 'inherit', '50%', 'var(--radius-sm)', 'var(--radius)
   // The phone profile sheet meets the bottom edge of the viewport.
   'var(--hb-radius-xl) var(--hb-radius-xl) 0 0']);
 
-const shadows = new Set(['none', 'var(--hb-elev-popover)', 'var(--hb-elev-dialog)',
+const shadows = new Set(['none', 'var(--hb-elev-raised)', 'var(--hb-elev-popover)', 'var(--hb-elev-dialog)',
   'var(--hb-ring-hairline)', 'var(--hb-ring-speaking)', 'var(--hb-ring-speaking, inset 0 0 0 .125rem var(--success))']);
 
 // These outlines convey a state or cut one avatar out of the surface behind it.
@@ -121,7 +121,7 @@ const body = app + ':is(.message-content, .thread-msg-content)';
 const sizeExceptions = new Map([
   // These characters draw icons, including the close button and the room introduction mark.
   [app + '.channel-voice-user .cvu-mic, ' + app + '.channel-voice-user .cvu-deafen', '.8125rem'],
-  [app + '.welcome-icon', '2.5rem'], ['[data-habitat-intro] > span', '1.875rem'],
+  [app + '.welcome-icon', '2.5rem'],
   [habitat + '.voice-stream-badge.live .haven-glyph', '.5rem'],
   [habitat + ':is([data-haven-region="voice-controls"], [data-haven-region="account"]) button > :is(.haven-glyph, svg), '
     + habitat + '[data-habitat-stage-controls] > button > :is(.haven-glyph, svg)', 'var(--hb-mark, 1.125rem)'],
@@ -131,8 +131,8 @@ const sizeExceptions = new Map([
   [stage + '[data-habitat-call-avatar]', 'clamp(1rem, calc(var(--hb-tile-h, 9rem) * .15), 2.25rem)'],
   [stage + '.voice-user-item[data-habitat-focused] [data-habitat-call-avatar]', '2.25rem'],
   // Conversation type follows the member's density and text-size settings.
-  ['html:not([data-density="compact"]) ' + body, 'calc(var(--hb-msg-text) * var(--msg-text-scale, 1))'],
-  ['html' + scaled + body, 'calc(var(--hb-msg-text) * var(--msg-text-scale, 1))'],
+  ['html ' + body, 'calc(var(--hb-msg-text) * var(--msg-text-scale, 1))'],
+  ['html:root[data-text-size]:not([data-text-size="100"]) ' + app + ':is(.message-content, .thread-msg-content, .thread-panel .thread-topic-body)', 'calc(var(--hb-msg-text) * var(--msg-text-scale, 1))'],
   [scaled + composer + ' > textarea', 'calc(var(--hb-composer-text) * var(--msg-text-scale, 1))'],
 ]);
 
@@ -142,7 +142,6 @@ const spacingExceptions = [
   // Frames, the history illustration, crop handles and overlapping faces need clearance.
   [stage + '[data-habitat-call-avatar]:has(> .pfp-border)', 'margin-block', '.5rem .625rem'],
   ['#border-crop-modal .border-crop-stage', 'padding', '2.5rem'],
-  [app + '#messages[data-habitat-history-title]:not([data-habitat-history-title=""], .forum-view, .forum-gallery, .forum-feed):has(> .message)::before', 'padding', '3.5rem 0 .75rem'],
   // The voice status hit area expands around its original position.
   [app + '.voice-bar-status[role="button"]', 'margin', '-.25rem -.375rem'],
   [app + '.voice-bar-status[role="button"]', 'padding', '.25rem .375rem'],
@@ -180,13 +179,38 @@ test('the composer and grouped messages share the density gutter and reserve the
   has('#messages > .message-compact', 'padding-inline', 'var(--hb-text-column) var(--hb-feed-inset)');
   has('#messages > .message-compact.msg-selected', 'padding-bottom', 'var(--hb-followup-end, .0625rem) !important');
   has('#messages > .message-compact.msg-selected .compact-time', 'display', 'block !important');
-  has('#typing-indicator', 'flex', '0 0 1rem');
+  has('#typing-indicator', 'flex', '0 0 calc(1.5rem + var(--hb-safe-bottom))');
+  has('#typing-indicator', 'order', '1');
+  has('#typing-indicator', 'padding', '0 var(--hb-feed-inset) var(--hb-safe-bottom) var(--hb-text-column)');
   has('#message-input-area', 'grid-template-columns', 'var(--msg-gutter) minmax(0, 1fr) auto fit-content(40%) auto');
+  has('#message-input-area', 'margin', '0 var(--hb-feed-inset)');
+  has('#message-input-area', 'border-radius', 'var(--radius)');
   has('#message-input-area > textarea', 'grid-column', '2');
-  has('#message-input-area > textarea', 'padding', '.5rem 0');
+  has('#message-input-area > textarea', 'padding', 'calc((2.75rem - 1.375rem) / 2) 0');
+  has('#message-input-area > textarea', 'line-height', '1.375');
+  has('#message-input-area > .btn-composer-plus', 'grid-column', '1');
+  has('#message-input-area > #gif-btn', 'grid-column', '3');
+  has('#message-input-area > #emoji-btn', 'grid-column', '4');
+  has('#message-input-area > #send-btn', 'grid-column', '5');
   const cozy = 'html:not([data-density="compact"], [data-density="spacious"]) :is(#message-area, .density-sample)';
   has(cozy, '--msg-avatar', '2.5rem');
   has(cozy, '--msg-gap', '1rem');
+});
+
+test('the attachment stack joins visible bars, names each card and keeps its actions available on touch and focus', () => {
+  const bar = '#message-area > :is(#reply-bar, #image-queue-bar, #tag-queue-bar, #tag-frequent-bar, #upload-progress-bar, #read-only-note)';
+  const shown = ':not([hidden], [style*="display:none"], [style*="display: none"])';
+  const corner = (selector, value) => ['border-start-start-radius', 'border-start-end-radius'].every(property =>
+    grafitRules.some(rule => rule.selector.includes(selector) && rule.property === property && rule.value === value));
+  assert.ok(corner(bar, 'var(--radius)'));
+  assert.ok(corner(bar + shown + ' ~ #message-input-area', '0'));
+  assert.match(theme, /#image-queue-bar > :is\(\.image-queue-thumb, \.file-queue-chip\) \{[^}]+width: min\(13\.5rem, 100%, 32dvh\);[^}]+aspect-ratio: 1;/);
+  assert.match(theme, /#image-queue-bar \.image-queue-thumb::before \{ content: attr\(title\);/);
+  assert.match(theme, /@media \(hover: hover\) and \(pointer: fine\) \{\s*#image-queue-bar > :not\(:hover, :focus-within\)/);
+  assert.match(theme, /@media \(pointer: coarse\) \{\s*#image-queue-bar :is\(\.image-queue-remove, \.image-queue-spoiler\) \{ width: 2\.75rem; height: 2\.75rem;/);
+  assert.match(theme, /#message-input-area:not\(\.media-only\):has\(> #message-input:placeholder-shown\)/);
+  assert.match(theme, /#image-queue-bar:not\(:empty\) ~ #message-input-area > #send-btn:not\(:hover\) \{ color: var\(--accent\);/);
+  assert.match(theme, /#message-area:has\(> \[data-habitat-call-stage\]\[data-habitat-voice-room\]\) > :is\(#typing-indicator, \[data-habitat-slowmode\]:not\(\[hidden\]\)\) \{ display: none;/);
 });
 
 test('the member list has a desktop width and one row height across pointer types', () => {

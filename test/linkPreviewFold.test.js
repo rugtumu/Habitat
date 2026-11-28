@@ -80,6 +80,7 @@ test('bottom-coupled history reserves a single slot before metadata and keeps th
     querySelectorAll() { return this.card ? [this.card] : []; }, appendChild(card) { this.card = card; } };
   const dom = { ...globals.document, createElement: () => ({
     dataset: {}, style: { setProperty(k, v) { this[k] = v; } }, setAttribute(k, v) { this[k] = v; },
+    classList: { toggle(key, active) { this[key] = active; } },
     removeAttribute(k) { delete this[k]; }, replaceChildren(line) { this.line = line; },
     querySelector() { return this.innerHTML?.includes('class="lp-media"') ? image : null; },
     replaceWith(card) { assert.equal(host.card, this); host.card = card; }, remove() { host.card = null; }
@@ -106,6 +107,10 @@ test('bottom-coupled history reserves a single slot before metadata and keeps th
   image.load();
   assert.equal(host.card.style['--lp-image-ratio'], String(80 / 120), 'decoded dimensions win');
   assert.equal(host.card.style['--lp-image-width'], '80px');
+  assert.equal(host.card.classList['lp-thumb'], true, 'a small article image moves beside its text');
+  Object.assign(image, { naturalWidth: 1280, naturalHeight: 720 });
+  image.load();
+  assert.equal(host.card.classList['lp-thumb'], false, 'a larger replacement keeps its full-width frame');
   assert.equal(scrolls, 2);
   host.card = null;
   app._fetchLinkPreviews(container);
@@ -124,6 +129,7 @@ test('bottom-coupled history reserves a single slot before metadata and keeps th
   assert.equal(scrolls, 4, 'successful metadata also respects someone who has scrolled away');
   assert.equal(host.card.style['--lp-image-ratio'], String(80 / 120), 'reload reserves a portrait before its load event');
   assert.equal(host.card.style['--lp-image-width'], '80px');
+  assert.equal(host.card.classList['lp-thumb'], true);
   app._coupledToBottom = true;
   for (const heights of [null, {}, { '42/1/false': 20 }, { '43/0/false': 20 }]) {
     host.card = null;

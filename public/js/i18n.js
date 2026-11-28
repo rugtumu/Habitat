@@ -180,7 +180,8 @@ const I18n = (() => {
     }
     let str = String(val);
     for (const [k, v] of Object.entries(params)) {
-      str = str.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), String(v));
+      // Habitat fork: channel and display names can contain literal replacement characters such as $&.
+      str = str.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), () => String(v));
     }
     return str;
   }
