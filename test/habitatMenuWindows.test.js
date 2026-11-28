@@ -253,7 +253,7 @@ test('a hint stays by the pointer on a wide row, and other themes give the membe
   assert.match(core, /:where\(\.modal\) :where\(p, div\) \{ overflow-wrap: anywhere; \}/);
 });
 
-test('logging out removes this account's private notes and last conversation from the browser', () => {
+test('logging out removes the account private notes and last conversation from the browser', () => {
   const ui = read('public/js/modules/app-ui.js');
   assert.match(ui, /key\.startsWith\(`habitat_profile_note_\$\{me\}_`\) \|\| key === `habitat_last_conversation_\$\{me\}`/);
 });

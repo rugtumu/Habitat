@@ -80,8 +80,8 @@ is open, no code needed, just sign up. Volunteer-hosted, thanks MutantRabbit.
 
 **Coming from Discord**
 
-- **Import your whole server history** from inside Haven. Every channel, thread,
-  forum post, reaction, pin and attachment. Paste a token, pick a server, go.
+- **Import Discord history** from inside Haven. Choose channels and threads to bring
+  across with their messages, reactions, pins and attachments.
 - **Ferry, a two-way Discord bridge.** Messages pass both ways between a Haven
   channel and a Discord channel, under each person's real name. Friends who are not
   ready to leave Discord can still talk to the ones who did.

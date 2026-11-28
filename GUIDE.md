@@ -217,7 +217,7 @@ Every conversation in Haven happens inside a **channel**. Channels are like room
 
 ### Forum Channels 🗂️
 
-Turn any channel into a forum from **Channel Functions → Forum**, or tick **Forum** when creating it. In a forum channel every message is a topic, and the feed runs newest first: the most recently active topic sits at the top. Replies go in that message's thread, the topic shows its reply count, and a new reply moves the topic back to the top, so old topics resurface instead of sinking. Inside a topic's thread, replies read top to bottom as usual. Every topic carries a **Reply to this topic** button, and the Reply action on a topic opens its thread rather than quoting it as a new topic. Everything else works as usual: topics can be pinned, reacted to, searched, and moved between channels with Move Messages.
+In an existing forum channel every message is a topic, and the feed runs newest first: the most recently active topic sits at the top. Replies go in that message's thread, the topic shows its reply count, and a new reply moves the topic back to the top, so old topics resurface instead of sinking. Inside a topic's thread, replies read top to bottom as usual. Every topic carries a **Reply to this topic** button, and the Reply action on a topic opens its thread rather than quoting it as a new topic. Everything else works as usual: topics can be pinned, reacted to, searched, and moved between channels with Move Messages.
 
 ### Creating Sub-Channels
 
@@ -266,7 +266,7 @@ Don't give the bot **Administrator** to get around this. Anyone who got hold of 
 
 **What gets imported:** messages, replies, embeds, reactions, pins, links to attachments, and the original Discord names and avatars.
 
-**Channel types supported:** text, announcement, forum, media, plus active and archived public threads.
+Discord Direct imports text channels, announcement channels and active or archived public threads. Posts from a Discord forum or media channel appear as individual threads. A post goes into its previously imported parent when available, or into a new text channel.
 
 ### Method 2: Upload an export file
 
@@ -375,7 +375,7 @@ choice under **Settings → Layout**.
 
 ### Effect Overlays
 
-Effects are stackable visual layers on top of any theme. Choose from the effect selector in the theme popup:
+Effects are stackable visual layers on top of any theme. Open **Settings → Interface & accessibility → Visual effects** to choose them.
 
 | Effect | Description |
 |--------|-------------|
@@ -405,7 +405,7 @@ When the Glitch effect is active, text around the UI randomly "scrambles", cycli
 - The channel header
 - User names in the member list
 
-A **Glitch Frequency** slider appears in the theme popup when this effect is active. Slide left for rare, subtle glitches, or right for constant chaos.
+A **Glitch Frequency** slider appears in **Visual effects** when Glitch is active. Slide left for rare, subtle glitches, or right for constant chaos.
 
 ### Bundled optional themes and plugins
 
