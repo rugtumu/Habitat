@@ -101,7 +101,20 @@ test('core search and GIF buttons retain their row and tile sizing without a fil
     const body = source.split(selector + ' {')[1].split('}')[0];
     for (const declaration of expected) assert.ok(body.includes(declaration), selector + ' ' + declaration);
   }
-  assert.match(search, /@media \(min-width: 901px\) \{\s*html\[data-habitat-layout\] \.channel-header:has\(> #search-container\[style\*="flex"\]\) #channel-header-name \{ display: none;/);
+});
+
+test('the docked search exposes its idle input without giving the closed search container a box', () => {
+  hasRule('[data-habitat-header-search]', ['width: 9rem']);
+  hasRule('[data-habitat-header-search]:focus-within', ['width: 14rem']);
+  hasRule('#search-container[style*="none"]', ['display: contents !important']);
+  hasRule('#search-container[style*="none"] > :not(#search-input)', ['display: none']);
+});
+
+test('the channel title, topic and reading buttons share a single row at the requested scale', () => {
+  hasRule('.channel-info h3', ['font: 600 var(--hb-text-md)']);
+  hasRule('.channel-info > #channel-topic-bar', ['border-inline-start: 1px solid', 'font: 400 var(--hb-text-sm)']);
+  hasRule('[data-haven-region="channel-header"]', ['--hb-header-gap: 1rem', 'gap: var(--hb-header-gap)']);
+  hasRule('[data-habitat-reading-tools] > button, #voice-join-btn', ['width: 1.5rem', 'height: 1.5rem', 'color: var(--text-muted)']);
 });
 
 test('the Grafit padding rule respects modal bodies with their own full-bleed headers', () => {

@@ -24,10 +24,11 @@
 
       <!-- ─── Server Bar (far left, like Discord) ─────── -->
       <nav class="server-bar" id="server-bar" data-haven-region="server-rail">
-        <div class="server-icon home active" id="home-server" data-i18n-title="app.sidebar.this_server" title="This Server">
+        <!-- Habitat fork: name the home button from the live server brand, even while its tooltip is open. -->
+        <button type="button" class="server-icon home active" id="home-server" aria-labelledby="sidebar-brand-name" data-i18n-title="app.sidebar.this_server" title="This Server">
           <span class="server-icon-text">⬡</span>
           <span class="server-status-dot online"></span>
-        </div>
+        </button>
         <div class="server-separator"></div>
         <div id="server-list" data-haven-region="server-list"></div>
         <button class="server-icon add-server" id="add-server-btn" data-i18n-title="app.sidebar.add_server" title="Add Server">
@@ -47,7 +48,8 @@
         <div class="sidebar-header">
           <div class="brand">
             <span class="logo-sm">⬡</span>
-            <span class="brand-text">HABITAT</span>
+            <!-- Habitat fork: the server rail uses this same name when branding changes. -->
+            <span class="brand-text" id="sidebar-brand-name">HABITAT</span>
           </div>
           <button id="mobile-sidebar-close" class="mobile-panel-close" data-i18n-title="modals.common.close" data-i18n-aria-label="app.actions.close_sidebar" title="Close" aria-label="Close sidebar">&times;</button>
           <div class="user-bar" data-haven-region="account">
@@ -466,6 +468,9 @@
             </div>
           </div>
         </header>
+        <!-- Habitat fork: the layout docks the folding topic while its sibling notice stays below the header. -->
+        <div id="channel-topic-bar" class="channel-topic-bar" style="display:none"></div>
+        <div id="dm-cleanup-notice" class="dm-cleanup-notice" style="display:none"></div>
 
         <!-- Welcome Screen -->
         <div id="no-channel-msg" class="welcome-screen" data-haven-region="welcome">
@@ -809,8 +814,10 @@
             <div class="user-search-wrap" id="user-search-wrap" style="display:none">
               <input type="search" id="user-search" class="user-search-input" autocomplete="off" spellcheck="false"
                      data-i18n-placeholder="right_sidebar.search_members" placeholder="Search members...">
+              <!-- Habitat fork: the clear icon uses the same translated action for hover and speech. -->
               <button type="button" class="user-search-clear" id="user-search-clear" style="display:none"
-                      data-i18n-title="right_sidebar.search_clear" title="Clear">&times;</button>
+                      data-i18n-title="right_sidebar.search_clear" title="Clear"
+                      data-i18n-aria-label="right_sidebar.search_clear" aria-label="Clear">&times;</button>
             </div>
             <!-- Habitat fork: the member list keeps its name across presence updates. -->
             <div id="online-users" role="list" tabindex="0" data-i18n-aria-label="settings.nav.members" aria-label="Members" class="user-list">

@@ -287,8 +287,9 @@ _startVoiceUiReconciler() {
 
 /** Update all mute/deafen button instances (sidebar + header) to reflect current state */
 _syncMuteDeafenButtons() {
-  const isMuted = this.voice.isMuted;
-  const isDeafened = this.voice.isDeafened;
+  // Habitat fork: the account bar also renders before voice is initialized.
+  const isMuted = !!this.voice?.isMuted;
+  const isDeafened = !!this.voice?.isDeafened;
   // Deafened means hearing nothing, the settings mic test included.
   this._syncCallSettingsPlayback?.();
   const ptmHeld = !!this._pushToMuteHeld?.();
@@ -297,6 +298,8 @@ _syncMuteDeafenButtons() {
     if (!btn) return;
     btn.textContent = '🎙️';
     btn.title = ptmHeld ? t('voice.push_to_mute_held') : t(isMuted ? 'voice.unmute' : 'voice.mute');
+    // Habitat fork: a glyph and a changing tooltip share the same accessible name.
+    btn.setAttribute('aria-label', btn.title);
     btn.classList.toggle('muted', isMuted);
     btn.classList.toggle('ptm-held', ptmHeld);
   });
@@ -305,6 +308,8 @@ _syncMuteDeafenButtons() {
     if (!btn) return;
     btn.textContent = isDeafened ? '🔇' : '🔊';
     btn.title = t(isDeafened ? 'voice.undeafen' : 'voice.deafen');
+    // Habitat fork: the account deafen control has no visible text label.
+    btn.setAttribute('aria-label', btn.title);
     btn.classList.toggle('muted', isDeafened);
   });
   this._syncFullscreenCallControls?.();
@@ -381,15 +386,8 @@ _updateVoiceButtons(inVoice) {
   if (inVoice) this._applyVoiceRoomLimits();
 
   if (!inVoice) {
-    // Reset all mute/deafen buttons (sidebar + header)
-    ['voice-mute-btn', 'voice-mute-btn-header'].forEach(id => {
-      const b = document.getElementById(id);
-      if (b) { b.textContent = '🎙️'; b.title = t('voice.mute'); b.classList.remove('muted'); }
-    });
-    ['voice-deafen-btn', 'voice-deafen-btn-header'].forEach(id => {
-      const b = document.getElementById(id);
-      if (b) { b.textContent = '🔊'; b.title = t('voice.deafen'); b.classList.remove('muted'); }
-    });
+    // Habitat fork: the account controls can set the mute and deafen state before joining.
+    this._syncMuteDeafenButtons();
     document.getElementById('screen-share-btn').textContent = '🖥️';
     document.getElementById('screen-share-btn').title = t('voice.screen_share');
     document.getElementById('screen-share-btn').classList.remove('sharing');

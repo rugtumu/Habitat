@@ -93,12 +93,22 @@ test('reduced motion is left to Haven\'s own switch in the app, and follows the 
   assert.doesNotMatch(HabitatLayout.CSS, /prefers-reduced-motion/);
 });
 
-test('the mark beside a server grows with the pointer and the selection', () => {
-  const base = theme.match(/\.server-icon:not\(\.add-server\)[^{}]*::before\s*\{[^}]*\}/)?.[0] || '';
-  assert.match(base, /height:\s*2\.25rem;/);
-  assert.match(base, /scale:\s*1 0;/);
-  assert.match(base, /transition:\s*scale/);
-  assert.match(base, /clip-path:\s*polygon/, 'it carries the Habitat cut');
-  assert.match(theme, /\.server-icon:not\([^{}]*:hover::before\s*\{\s*scale:\s*1 \.556/);
-  assert.match(theme, /\.server-icon\.active:not\([^{}]*::before\s*\{\s*scale:\s*1 1/);
+test('a fixed rail pill scales to 0, 8, 20 and 40px for rest, unread, hover and selection', () => {
+  const rules = [...theme.matchAll(/\[data-haven-region="server-rail"\] \.server-icon(:[^{}]*?)?::before\s*\{([^}]+)\}/g)];
+  assert.equal(rules.length, 4);
+  const [, , base] = rules[0];
+  assert.match(base, /width: \.25rem;/);
+  assert.match(base, /height: 2\.5rem;/);
+  assert.match(base, /border-top-right-radius: var\(--hb-radius-pill\)/);
+  assert.match(base, /border-bottom-right-radius: var\(--hb-radius-pill\)/);
+  assert.match(base, /transition: scale var\(--hb-fast\)/);
+  assert.match(rules[1][1], /server-has-unread.*\.server-unread-dot\.active.*data-habitat-count/);
+  assert.match(rules[2][1], /:hover, :focus-within/);
+  assert.match(rules[3][1], /\[aria-pressed="true"\].*\.active:not\(\[aria-pressed="false"\]\)/);
+  assert.deepEqual(rules.map(([, , body]) => 40 * Number(body.match(/scale: 1 ([\d.]+);/)[1])), [0, 8, 20, 40]);
+  assert.match(theme, /\.server-bubble-face \{[^}]*radial-gradient\(circle closest-side[^}]*transition: opacity var\(--hb-fast\)/);
+  assert.match(theme, /\.server-icon:is\(:hover, :focus-within, \[aria-pressed="true"\][^{}]*> \.server-bubble-face \{\s*opacity: 0/);
+  assert.match(theme, /@media \(min-width: 769px\) \{\s*html\[data-habitat-layout\] \[data-haven-region="server-rail"\] \{[^}]*width: 4\.5rem;[^}]*gap: \.5rem;[^}]*\}\s*[^{}]*\.server-icon \{\s*width: 3rem; height: 3rem;/);
+  assert.match(theme, /\[data-haven-region="server-list"\] \{[^}]*gap: \.5rem;/);
+  assert.match(theme, /\[data-habitat-count\]:not\(:empty\) \{ border: \.125rem solid var\(--hb-rail\)/);
 });

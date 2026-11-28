@@ -489,6 +489,8 @@ _updateTopicBar(topic) {
   bar.toggleAttribute('data-empty-topic', !topic);
   if (topic || canEdit) {
     text.textContent = topic || t('channels.topic_placeholder');
+    // Habitat fork: a truncated topic reveals its full text even for members who can edit it.
+    text.title = topic || '';
     bar.style.display = '';
     bar.title = topic ? (canEdit ? t('channels.topic_edit_hint') : topic) : '';
     bar.style.cursor = canEdit ? 'pointer' : 'default';
@@ -777,13 +779,17 @@ _renderChannels() {
     const indicators = _badges.length ? `<span class="channel-indicators" style="margin-left:auto;display:flex;gap:2px;align-items:center;flex-shrink:0">${_badges.join('')}</span>` : '';
 
     const expiryTitle = isTemporary ? ` title="${t('channels.temporary_expires', { date: this._fmtDateTime(ch.expires_at) })}"` : '';
+    // Habitat fork: Grafit can draw a full-size hash without replacing special channel marks.
+    const plainHash = hashIcon === '#' && !ch.is_private && !voiceRoom(ch) ? ' data-habitat-hash' : '';
     el.innerHTML = `
       ${hasSubs ? `<span class="channel-collapse-arrow${isCollapsed ? ' collapsed' : ''}" title="${t('channels.expand_collapse')}">▾</span>` : ''}
-      <span class="channel-hash"${expiryTitle}>${hashIcon}</span>
+      <span class="channel-hash"${plainHash}${expiryTitle}>${hashIcon}</span>
       ${voiceRow ? '<button type="button" tabindex="-1" class="channel-name">' : '<span class="channel-name">'}${this._escapeHtml(ch.name)}${voiceRow ? '</button>' : '</span>'}
       ${indicators}
-      <button tabindex="-1" class="channel-more-btn" title="${t('channels.channel_options')}">⋯</button>
+      <button tabindex="-1" class="channel-more-btn" aria-label="${t('channels.channel_options')}" title="${t('channels.channel_options')}">⋯</button>
     `;
+    // Habitat fork: let the active layout add its permitted shortcuts as each native row is drawn.
+    voiceSection?.addSidebarActions?.(el, ch);
 
     // If parent has sub-channels, clicking the arrow toggles them
     if (hasSubs) {
@@ -975,6 +981,8 @@ _renderChannels() {
       catText.className = 'cat-name';
       catText.textContent = cat;
       catLabel.appendChild(catText);
+      // Habitat fork: the category shortcut belongs to this row's keyboard stops.
+      voiceSection?.addSidebarActions?.(catLabel);
       // Look, short name and tab grid: app-channel-categories.js (#5756).
       this._decorateCategoryLabel?.(catLabel, cat, catCollapsed);
       (this._categoryHeaderHolder?.(list) || list).appendChild(catLabel);

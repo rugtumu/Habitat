@@ -142,3 +142,12 @@ test('the tooltip stays inside the window', async () => {
   const wide = placeTooltip({ x: 50, y: 50 }, { width: 2000, height: 60 }, view);
   assert.equal(wide.left, 8, 'never off the left edge');
 });
+
+test('a server name follows its bubble on the right and clears the viewport edges', async () => {
+  const { placeTooltip } = await import(pathToFileURL(path.join(ROOT, 'public/js/modules/tooltips.js')).href);
+  const pointer = { x: 24, y: 580 }, size = { width: 152, height: 32 }, view = { width: 800, height: 600 };
+  const bubble = { right: 60, top: 56, height: 48 };
+  assert.deepEqual(placeTooltip(pointer, size, view, bubble), { left: 68, top: 64, rail: true });
+  assert.equal(placeTooltip(pointer, size, view, { ...bubble, top: 565 }).top, 560);
+  assert.deepEqual(placeTooltip(pointer, size, view, { ...bubble, right: 790 }), placeTooltip(pointer, size, view));
+});

@@ -274,6 +274,9 @@ _updateStatusPickerUI() {
       line.title = textValue;
       line.classList.remove('is-empty');
     } else {
+      // Habitat fork: the account bar shows presence in the same slot as a custom status.
+      const presenceKey = { away: 'app.profile.away', dnd: 'app.profile.dnd', invisible: 'app.profile.invisible' };
+      line.dataset.presenceLabel = t(presenceKey[this.userStatus] || 'app.profile.online');
       line.textContent = t('app.profile.set_status');
       line.title = t('app.profile.set_status');
       line.classList.add('is-empty');

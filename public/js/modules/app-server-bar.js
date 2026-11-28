@@ -726,6 +726,9 @@ _withCacheBust(url) {
 
 _renderServerBar() {
   const list = document.getElementById('server-list');
+  // Habitat fork: a health poll replaces the buttons while a keyboard user may be on one.
+  const focused = list.contains(document.activeElement) ? document.activeElement : null;
+  const focusedUrl = focused?.closest('.server-icon.remote')?.dataset.url;
   // Not this server, and a server reachable at two addresses only once.
   const servers = this.serverManager.railServers(window.location.origin);
 
@@ -751,7 +754,10 @@ _renderServerBar() {
         ${iconContent}
         <span class="server-status-dot ${statusClass}"></span>
         ${window.havenDesktop ? '<span class="server-unread-dot"></span>' : ''}
-        <button class="server-remove" title="${t('servers.remove')}">&times;</button>
+        <!-- Habitat fork: visiting and removing a server have separate keyboard targets. -->
+        <span class="server-bubble-face" aria-hidden="true"></span>
+        <button type="button" class="server-visit" aria-label="${this._escapeHtml(s.name)}"></button>
+        <button type="button" class="server-remove" aria-label="${t('servers.remove')}" title="${t('servers.remove')}">&times;</button>
       </div>
     `;
   }).join('');
@@ -772,6 +778,11 @@ _renderServerBar() {
   });
 
   list.querySelectorAll('.server-icon.remote').forEach(el => {
+    // Habitat fork: reveal the remove action by focusing its tile first.
+    if (focusedUrl === el.dataset.url) {
+      el.querySelector('.server-visit').focus({ preventScroll: true });
+      if (focused.classList.contains('server-remove')) el.querySelector('.server-remove').focus({ preventScroll: true });
+    }
     el.addEventListener('click', (e) => {
       if (e.target.classList.contains('server-remove')) {
         e.stopPropagation();

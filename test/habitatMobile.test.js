@@ -121,10 +121,11 @@ test('the coarse pointer minimum covers both axes of the phone controls', () => 
   assert.match(touch, /\.mobile-servers-row:not\(\.collapsed\) \{\s*max-height: none;/);
 });
 
-test('touch options reserve the trailing edge even for badges appended after the button', () => {
+test('touch keeps room options in its 32px row and reserves the DM overflow slot', () => {
   const css = media(theme, '(hover: none)');
-  assert.match(css, /\.channel-item:has\(> \.channel-more-btn\) \{[^}]*padding-inline-end: 3rem;/);
-  const button = css.match(/\.channel-item > \.channel-more-btn \{([^}]+)}/)[1];
+  assert.match(css, /#channel-list \.channel-more-btn \{[^}]*width: 2rem; height: 2rem;[^}]*opacity: 1; pointer-events: auto;/);
+  assert.match(css, /\.dm-item:has\(> \.channel-more-btn\) \{[^}]*padding-inline-end: 3rem;/);
+  const button = css.match(/\.dm-item > \.channel-more-btn \{([^}]+)}/)[1];
   for (const rule of ['position: absolute', 'inset-inline-end: 0', 'width: 2.75rem', 'min-height: 2.75rem',
     'max-width: none', 'opacity: 1', 'pointer-events: auto']) assert.ok(button.includes(rule), rule);
 });

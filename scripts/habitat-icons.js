@@ -230,7 +230,7 @@ function encode(markup) {
 }
 
 // Voice status and settings categories also use these masks without the Glyphs plugin.
-const EXTRA = ['signal', 'access', 'puzzle', 'bot', 'call',
+const EXTRA = ['hash', 'signal', 'access', 'puzzle', 'bot', 'call',
   'play', 'grip', 'broom', 'bolt', 'candle', 'cloud', 'crop', 'cross', 'distort', 'drop', 'flame', 'ice', 'move', 'opacity', 'radiation', 'rain', 'ring', 'snow', 'sun', 'water', 'window'];
 
 function svg(name) {

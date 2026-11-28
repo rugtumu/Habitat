@@ -40,11 +40,11 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 
 ## Theme and layout conventions
 
-- Grafit marks ordinary channel unreads with a dot and a bolder name. Personal mentions and replies show their count. DMs and collapsed groups keep numeric badges. The quick switcher uses the same marks and groups text channels, voice rooms and DMs. Private text channels use a lock in the top-level icon slot.
+- Grafit marks an unread channel with a short white pill at the sidebar edge and a semibold name. Muted channels omit the pill. Personal mentions and replies show their count. DMs and collapsed groups keep numeric badges. The quick switcher keeps its unread dot and groups text channels, voice rooms and DMs. Private text channels use a lock in the top-level icon slot.
 - Escape closes the front surface before it closes a thread or jumps to the latest message. Shift+Escape uses the same bulk read as the channel and DM menus.
 - The main conversation and composer share a density-dependent text column. The thread feed and reply field share a narrower column in docked and floating views. The Settings sample follows Cozy’s avatar and gap. Keep date labels inside messages so pagination still counts the original rows.
 - Channel, DM, member and message lists use one roving row stop. Preserve channel codes, user IDs and message IDs on redraw. The focused row’s own buttons stay reachable with Tab.
-- Member rows open profiles. Birthday marks appear beside member names and on profiles. Scores stay on profiles. On touch the profile carries the DM and moderation actions. Another member’s default card can show a personal note saved in this browser.
+- Member rows open profiles. Group online members by the highest visible role supplied for this channel, then show Online and Offline. Sort names alphabetically within each group and count only search matches. A member who chose Invisible sees their own row under Offline. Birthday marks appear beside member names and on profiles. Scores stay on profiles. On touch the profile carries the DM and moderation actions. Another member’s default card can show a personal note saved in this browser.
 - The default message toolbar shows React, Reply, Edit on your own messages, and More. Quote is under More. Personal orders fill available slots.
 - List placeholders use `.surface-state` on the status line. Keep interactive lists outside live regions. A read that waits for a server reply needs a deadline and a Retry action in its own panel.
 - Server and account dialogs reserve one filled action per footer. Put a Grafit mask on its own decorative span so a translated label can wrap and Haven’s mono and Glyphs styles each paint one mark.
@@ -65,11 +65,11 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   compact it sits beside Find a conversation in the navigation sidebar. A
   second press or the server icon returns to channels. Guests see channels.
   The + at the end of the rail opens Add, Manage and Sync. On phones the
-  same actions use ⋯ beside the drawer’s server bubbles. The drawer is the
+  same actions use ⋯ beside the drawer’s server bubbles. The vertical rail shows unread, hovered and selected bubbles with an 8px, 20px or 40px edge pill. The drawer is the
   phone’s server switcher. The server name and chevron open server actions. The
   avatar and name in the account bar open Edit profile and Log out. Status
   and Settings have their own buttons there.
-- The right sidebar is Members only, in both shapes. Invite Users lives in the
+- The header’s Members icon reflects whether the list is open. The right sidebar is Members only, in both shapes. Invite Users lives in the
   server menu when Haven allows it. The voice roster stays available on the
   stage and each room lists its participants on the left. In compact the
   roster's home holds the drawer close button. On phones the way into a text

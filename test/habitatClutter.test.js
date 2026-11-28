@@ -49,6 +49,7 @@ test('an empty topic loses its strip in Habitat and a live topic brings it back'
   assert.ok(attrs.has('data-empty-topic'));
   app._updateTopicBar('Friday at eight');
   assert.equal(text.textContent, 'Friday at eight');
+  assert.equal(text.title, 'Friday at eight');
   assert.equal(attrs.has('data-empty-topic'), false);
   bar.onclick();
   assert.equal(edits, 1);
@@ -108,10 +109,10 @@ test('Habitat reserves the channel header during boot and after the layout engag
   const css = read('public/css/style-sidebar.css');
   const selector = 'html:is([data-habitat-boot], [data-habitat-layout]) [data-haven-region="channel-header"]';
   const headers = css.split(selector).slice(1).map(part => part.split('}')[0]);
-  assert.match(headers[0], /box-sizing: border-box; height: 3\.8125rem; flex: none/);
+  assert.match(headers[0], /box-sizing: border-box; height: 3rem; flex: none/);
   assert.match(headers[2], /flex-wrap: nowrap; overflow: hidden;/);
   assert.match(CSS, /\.channel-header:has\(details\[open\]\).*overflow: visible/);
-  assert.match(headers[1], /height: calc\(3\.25rem \+ var\(--safe-top/);
+  assert.match(headers[1], /height: calc\(3rem \+ var\(--safe-top/);
 });
 
 test('Sound Manager fits short tabs and scrolls long ones inside the resizable modal', () => {

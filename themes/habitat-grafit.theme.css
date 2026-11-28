@@ -82,7 +82,7 @@
   --hb-channel-height: 2.25rem;
   --hb-channel-mark: 1.25rem;
   --hb-channel-end: .5rem;
-  --hb-member-height: 2.5rem;
+  --hb-member-height: 2.75rem;
   --hb-search-height: 2.25rem;
   --hb-rail:       #14171a;
   --hb-raise:      #31373b;
@@ -307,6 +307,61 @@ html[data-haven-theme-api="1"] ::selection {
 
 [data-haven-page="app"] .server-separator {
   background: var(--border);
+  height: .0625rem;
+  margin: 0;
+}
+
+/* Keep the rail scrollable with any number of servers. The phone uses its drawer. */
+@media (min-width: 769px) {
+  html[data-habitat-layout] [data-haven-region="server-rail"] {
+    --hb-rail-gap: .75rem;
+    width: 4.5rem; min-width: 4.5rem;
+    gap: .5rem; scrollbar-width: none;
+  }
+  html[data-habitat-layout] [data-haven-region="server-rail"] .server-icon {
+    width: 3rem; height: 3rem;
+  }
+}
+[data-haven-region="server-rail"] [data-haven-region="server-list"] {
+  display: flex; flex-direction: column; align-items: center; gap: .5rem;
+}
+
+/* Fade the resting circle over the jade tile. A photo stays in place while
+   the corners appear, and only opacity changes during the transition. */
+[data-haven-region="server-rail"] .server-icon:has(> .server-bubble-face) {
+  isolation: isolate; border: 0; padding: 0;
+  border-radius: var(--hb-radius-lg); background: var(--accent);
+}
+[data-haven-region="server-rail"] .server-bubble-face {
+  position: absolute; inset: 0; pointer-events: none;
+  border-radius: var(--hb-radius-lg);
+  background: radial-gradient(circle closest-side, var(--hb-bubble-rest, var(--hb-raise)) calc(100% - .0625rem), var(--hb-rail) 100%);
+  opacity: 1; transition: opacity var(--hb-fast) var(--hb-ease);
+}
+[data-haven-region="server-rail"] .server-icon:has(> img:not([style*="display: none"])) { --hb-bubble-rest: transparent; }
+[data-haven-region="server-rail"] .server-icon > :is(svg, .server-icon-text) { position: relative; z-index: 1; }
+[data-haven-region="server-rail"] .server-icon > :is(.server-status-dot, [data-habitat-count]) { z-index: 1; }
+[data-haven-region="server-rail"] .server-icon .server-visit { z-index: 1; }
+[data-haven-region="server-rail"] .server-icon:is(:hover, :focus-within, [aria-pressed="true"], .active:not([aria-pressed="false"])) > .server-bubble-face {
+  opacity: 0;
+}
+[data-haven-page="app"] [data-haven-region="server-rail"] .server-icon:is(:hover, :focus-within, [aria-pressed="true"], .active:not([aria-pressed="false"])) > :is(svg, .server-icon-text) {
+  color: var(--accent-text);
+}
+[data-haven-page="app"] .server-icon.home[aria-pressed="false"]:not(:hover, :focus-within) .server-icon-text { color: var(--text-primary); }
+[data-haven-region="server-rail"] .server-icon.home.bounce { animation: none; }
+[data-haven-region="server-rail"] [data-habitat-count]:not(:empty) { border: .125rem solid var(--hb-rail); }
+[data-haven-region="server-rail"] .server-icon:has(> [data-habitat-count]:not(:empty)) > .server-status-dot {
+  right: auto; left: 0;
+}
+[data-haven-region="server-rail"] .server-icon .server-unread-dot.active { display: none; }
+
+.haven-tooltip[data-rail-tooltip] {
+  background: var(--hb-media-surface); color: var(--hb-on-media); border-color: var(--hb-media-surface);
+}
+.haven-tooltip[data-rail-tooltip]::before {
+  content: ""; position: absolute; top: 50%; right: 100%; translate: 0 -50%;
+  border: .25rem solid transparent; border-right-color: var(--hb-media-surface);
 }
 
 /* Channel rows. */
@@ -352,16 +407,15 @@ html[data-haven-theme-api="1"] ::selection {
 }
 [data-haven-page="app"] .private-channel:not(.sub-channel-item, .dm-item) > .channel-hash > .haven-glyph { display: none; }
 
-/* The original text remains the total unread count for Haven and other themes.
-   Announcements force their own colours in core, including on personal mentions. */
+/* The total remains available to Haven and assistive technology. The row paints
+   the edge mark, so a personal mention can show both the pill and its count. */
 [data-haven-page="app"] .channel-item:not(.dm-item) > .channel-badge:not([data-mentions], .channel-badge-bubble, .thread-mention-badge) {
-  flex: none;
-  width: .4375rem;
+  position: absolute;
+  width: 0;
   min-width: 0;
-  height: .4375rem;
+  height: 0;
   padding: 0;
-  border-radius: 50%;
-  background: var(--text-primary) !important;
+  overflow: hidden;
   font-size: 0;
 }
 [data-haven-page="app"] .channel-badge[data-mentions],
@@ -376,7 +430,7 @@ html[data-haven-theme-api="1"] ::selection {
 [data-haven-page="app"] .channel-badge[data-mentions] { font-size: 0; }
 [data-haven-page="app"] .channel-badge[data-mentions]::after {
   content: attr(data-mentions);
-  font-size: .625rem;
+  font-size: var(--hb-text-xs);
 }
 [data-haven-page="app"] .announcement-badge[data-mentions] {
   background: var(--danger) !important;
@@ -525,10 +579,12 @@ html[data-haven-theme-api="1"] ::selection {
 [data-haven-page="app"] .avatar-rounded ~ .pfp-border { clip-path: inset(-12.5% round .5rem); }
 
 [data-haven-page="app"] [data-haven-region="member-list"] .user-group-label {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
   margin-block: 1.5rem .25rem;
+  padding: 0 .5rem;
+  color: var(--text-muted);
+  font: 600 var(--hb-text-xs)/1.25 var(--font-main);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 /* A group is set apart by the space above its label. Haven also rules a
    line over the offline label; with the label's own line that made two. */
@@ -1287,32 +1343,31 @@ html[data-compact-composer] [data-haven-region="composer"] .input-actions-box > 
   scale: .96;
 }
 
-/* The mark beside a server grows from nothing to a tick on hover and to full
-   height for the one you are in. It carries the Habitat cut at both ends. */
-[data-haven-page="app"] .server-icon:not(.add-server):not(.manage-servers):not(.sync-servers)::before {
+/* The outer edge is flat against the rail. Unread, hover and selection share one pill. */
+[data-haven-region="server-rail"] .server-icon::before {
   content: "";
   position: absolute;
   top: 50%;
   left: calc(-1 * var(--hb-rail-gap, .5rem));
-  width: .3125rem;
-  height: 2.25rem;
+  width: .25rem;
+  height: 2.5rem;
+  box-sizing: border-box;
+  border: .0625rem solid var(--hb-rail-mark-edge, transparent);
+  border-top-right-radius: var(--hb-radius-pill);
+  border-bottom-right-radius: var(--hb-radius-pill);
   scale: 1 0;
   translate: 0 -50%;
-  background: var(--text-primary);
-  clip-path: polygon(0 0, 100% .1875rem, 100% calc(100% - .1875rem), 0 100%);
-  transition: scale var(--hb-base) var(--hb-ease);
+  background: var(--hb-on-media);
+  transition: scale var(--hb-fast) var(--hb-ease);
 }
-
-[data-haven-page="app"] .server-icon:not(.add-server):not(.manage-servers):not(.sync-servers):hover::before {
-  scale: 1 .556;
+[data-haven-region="server-rail"] .server-icon:where(.server-has-unread, :has(> .server-unread-dot.active), :has(> [data-habitat-count]:not(:empty)))::before {
+  scale: 1 .2;
 }
-
-[data-haven-page="app"] .server-icon.active:not(.add-server):not(.manage-servers):not(.sync-servers)::before {
+[data-haven-region="server-rail"] .server-icon:is(:hover, :focus-within)::before {
+  scale: 1 .5;
+}
+[data-haven-region="server-rail"] .server-icon:is([aria-pressed="true"], .active:not([aria-pressed="false"]))::before {
   scale: 1 1;
-}
-
-html[data-habitat-layout-desktop="1"] {
-  --hb-rail-gap: .75rem;
 }
 
 /* The login page has no reduce-motion switch of its own, so it follows the system. */
@@ -1366,7 +1421,7 @@ html:root[data-text-size]:not([data-text-size="100"]):not([data-density="compact
   font: 500 var(--hb-text-lg)/1 var(--font-main);
 }
 [data-haven-page="app"] .channel-item.active .channel-hash { color: var(--accent); }
-[data-haven-page="app"] .channel-item:has(> .channel-badge:not(.thread-mention-badge)) .channel-name {
+[data-haven-page="app"] .dm-item:has(> .channel-badge:not(.thread-mention-badge)) .channel-name {
   color: var(--text-primary);
   font-weight: 700;
 }
@@ -1387,11 +1442,15 @@ html:root[data-text-size]:not([data-text-size="100"]):not([data-density="compact
   font-size: 1rem;
   font-weight: 700;
 }
+@media (min-width: 901px) {
+  [data-haven-page="app"] [data-haven-region="context-sidebar"] { --right-width: 15rem; }
+}
 [data-haven-page="app"] [data-haven-region="member-list"] .user-item {
   height: var(--hb-member-height);
   flex: none;
-  padding: 0 .5rem;
+  padding: .5rem;
   gap: .5rem;
+  border-radius: var(--radius-sm);
 }
 [data-haven-page="app"] [data-haven-region="member-list"] :is(.user-avatar-wrapper, .user-item-avatar, .user-item-avatar-img) {
   width: 2rem;
@@ -1401,14 +1460,11 @@ html:root[data-text-size]:not([data-text-size="100"]):not([data-density="compact
 [data-haven-page="app"] [data-haven-region="member-list"] .user-item[data-user-id] div.user-item-avatar { font-size: 0; }
 [data-haven-page="app"] [data-haven-region="member-list"] .user-item-name {
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 500;
 }
-
-[data-haven-page="app"] .user-group-label {
-  font-size: .75rem;
-  letter-spacing: .01em;
-  text-transform: none;
-}
+[data-haven-region="member-list"] .user-item.offline { opacity: .9; }
+/* The hover surface is closer to the status text in both palettes. */
+[data-haven-region="member-list"] .user-item.offline:hover { opacity: .95; }
 [data-haven-page="app"] .user-search-input {
   border-radius: var(--radius); border-color: var(--border); background: var(--bg-tertiary);
 }
@@ -1538,7 +1594,6 @@ html:root[data-text-size]:not([data-text-size="100"]):not([data-density="compact
   }
   [data-haven-page="app"] .settings-nav.sp-nav { width: 14rem; min-width: 12rem; padding: .75rem; }
   [data-haven-page="app"] .settings-body { padding-inline: 1rem; }
-  [data-haven-page="app"] [data-haven-region="channel-header"] { min-height: 3.25rem; }
 }
 @media (max-width: 768px) {
   [data-haven-page="app"] .channel-header { gap: .25rem; }
@@ -1614,12 +1669,14 @@ html:root[data-text-size]:not([data-text-size="100"]):not([data-density="compact
   background-color: var(--hb-sky);
   font: 700 var(--hb-text-2xl)/1 var(--font-heading);
 }
+/* The skyline is Habitat's own mark and keeps its height, like a server
+   banner in other apps; the name and chevron sit on a 3rem row at its foot. */
 html[data-habitat-layout] [data-haven-page="app"] [data-habitat-header] {
   isolation: isolate;
   height: 6.5rem;
   min-height: 6.5rem;
   align-items: flex-end;
-  padding-block-end: .5rem;
+  padding-block: 0 .5rem;
   background:
     radial-gradient(circle at 75% 30%, var(--hb-moon) 0 .625rem, transparent .68rem),
     radial-gradient(circle at 24% 18%, var(--hb-moon) 0 .055rem, transparent .085rem),
@@ -1649,13 +1706,7 @@ html[data-habitat-layout] [data-haven-page="app"] [data-habitat-header] {
 }
 [data-haven-page="app"] [data-habitat-header] .brand-text {
   color: var(--text-primary);
-  font: 700 var(--hb-text-lg)/1.2 var(--font-heading);
-}
-@media (max-width: 900px) {
-  html[data-habitat-layout] [data-haven-page="app"] [data-habitat-header] {
-    height: 5rem;
-    min-height: 5rem;
-  }
+  font: 600 var(--hb-text-md)/1.25 var(--font-main);
 }
 @media (max-width: 480px) {
   /* The desktop positioner anchors cards next to the clicked member. A phone
@@ -2119,9 +2170,8 @@ html[data-habitat-layout] #settings-modal .modal-maximized {
 
 /* A room stays on one row, with the people connected to it directly underneath. */
 [data-habitat-voice-section] {
-  margin-block: 1.5rem 0;
+  margin-block: 1rem 0;
   padding-block-start: 0;
-  border-block-start: .0625rem solid var(--border);
 }
 [data-habitat-no-rooms] { margin: .125rem .75rem .5rem; color: var(--text-muted); font-size: var(--hb-text-sm); }
 [data-habitat-rooms] [data-voice-connected] .channel-hash,
@@ -2129,7 +2179,8 @@ html[data-habitat-layout] #settings-modal .modal-maximized {
 [data-habitat-room-heading] { display: flex; align-items: center; padding-inline: .5rem; }
 [data-habitat-room-heading] button {
   display: inline-flex; align-items: center; gap: .25rem; min-height: 1.5rem;
-  padding: 0; border: 0; background: transparent; color: var(--text-secondary);
+  padding: 0; border: 0; background: transparent; color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: .02em;
   font: 600 var(--hb-text-xs)/1.25 var(--font-main); cursor: pointer;
 }
 [data-habitat-room-heading] button:first-child { flex: 1; }
@@ -2178,7 +2229,7 @@ html[data-habitat-layout] #channel-header-name[data-habitat-voice-title]::before
   background: var(--text-muted); mask: var(--hb-icon-voice) center / contain no-repeat;
 }
 html[data-habitat-layout] #channel-header-name[data-habitat-voice-title]::after {
-  content: attr(data-habitat-voice-title); min-width: 0; overflow: hidden; font-size: var(--hb-text-lg); text-overflow: ellipsis;
+  content: attr(data-habitat-voice-title); min-width: 0; overflow: hidden; font-size: var(--hb-text-md); text-overflow: ellipsis;
 }
 /* The same speaker opens an empty voice room. */
 [data-haven-page="app"] [data-habitat-intro="voice"] > span::before {
@@ -2506,7 +2557,7 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
 }
 
 @media (pointer: coarse) {
-  :root { --hb-channel-height: 2.75rem; --hb-member-height: 2.75rem; --hb-search-height: 2.75rem; }
+  :root { --hb-channel-height: 2.75rem; --hb-search-height: 2.75rem; }
   [data-haven-page="app"] :is([data-habitat-add-button], .mobile-panel-close,
     [data-habitat-room-heading] button, [data-habitat-jump], [data-habitat-call-view],
     [data-habitat-room-members], .mobile-srv-bubble, [data-habitat-servers-button],
@@ -2530,12 +2581,12 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
 @media (hover: none) {
   /* A fixed slot keeps the last unread mark aligned whether the renderer
      appended it before or after the menu button. The hit box uses the row height. */
-  [data-haven-page="app"] .channel-item:has(> .channel-more-btn) {
+  [data-haven-page="app"] .dm-item:has(> .channel-more-btn) {
     min-height: 2.75rem;
     --hb-channel-end: 3rem;
     padding-inline-end: 3rem;
   }
-  [data-haven-page="app"] .channel-item > .channel-more-btn {
+  [data-haven-page="app"] .dm-item > .channel-more-btn {
     position: absolute;
     inset-block: 0;
     inset-inline-end: 0;
@@ -2548,6 +2599,12 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
     opacity: 1;
     pointer-events: auto;
     color: var(--text-muted);
+  }
+  /* Touch has no reliable hover. The overflow button opens these same
+     actions without opening the channel and marking it read. */
+  #channel-list .channel-more-btn {
+    width: 2rem; height: 2rem; max-width: none; padding: 0;
+    opacity: 1; pointer-events: auto;
   }
 }
 
@@ -2576,7 +2633,7 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
 [data-haven-page="app"] .temp-channel-create-btn:hover { background: var(--bg-hover); }
 [data-haven-page="app"] :is(#channels-pane, #dm-pane) { padding-inline: .5rem; }
 [data-haven-page="app"] :is(#channel-list, #dm-list) { padding-block: 0; }
-[data-haven-page="app"] :is(#channels-toggle, #dm-toggle-header, #channel-list > .category-label, .dm-category-header, .user-group-label) {
+[data-haven-page="app"] :is(#channels-toggle, #dm-toggle-header, #channel-list > .category-label, .dm-category-header) {
   margin-block: 1.5rem .25rem;
   padding: 0 .5rem;
   color: var(--text-secondary);
@@ -2749,9 +2806,14 @@ html:not([data-compact-composer]) #message-input-area:has(> #emoji-btn) > .input
 
 [data-haven-page="app"] #online-users { gap: 0; }
 #online-users .user-item-text { gap: 0; }
-#online-users .user-item-sub :is(.user-status-text, .user-activity) { font-size: var(--hb-text-xs); }
-#online-users .user-status-dot { bottom: 0; right: 0; }
-#online-users :is(.offline .user-status-dot, .user-status-dot.invisible) { background: var(--bg-secondary); }
+#online-users .user-item-sub :is(.user-status-text, .user-activity) { font-size: var(--hb-text-xs); opacity: 1; }
+#online-users .user-status-dot {
+  bottom: 0; right: 0; width: .75rem; height: .75rem; border-color: var(--bg-secondary);
+}
+#online-users :is(.offline .user-status-dot, .user-status-dot.invisible) {
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--bg-secondary) 32%, var(--text-muted) 36%);
+}
 @media (hover: hover) and (pointer: fine) {
   #online-users .user-item:is(:hover, :focus-within) .user-admin-actions { display: flex; }
 }
@@ -2823,6 +2885,90 @@ html[data-habitat-layout] :is(#screen-share-btn, [data-habitat-for="screen-share
 }
 html[data-haven-theme-api="1"] [data-haven-region="composer"] > textarea:focus-visible { outline-color: transparent !important; }
 
+/* The scrollport reaches the sidebar edge. Its padding leaves the room rows
+   inset, with a clear strip at the left for unread marks. */
+@media (min-width: 901px) {
+  [data-haven-region="navigation-sidebar"] { --sidebar-width: 15rem; }
+}
+html[data-habitat-layout] [data-habitat-header] > [data-habitat-menu-button] {
+  align-items: center; padding-block: 0;
+}
+[data-haven-page="app"] #channels-pane { padding-inline: 0; }
+[data-haven-page="app"] #channel-list { --hb-channel-height: 2rem; }
+[data-haven-page="app"] #channel-list, [data-haven-page="app"] #channels-toggle { padding-inline: .5rem; }
+[data-haven-page="app"] #channel-list .channel-item[data-code] {
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+[data-haven-page="app"] #channel-list .channel-item[data-code] > .channel-name { color: inherit; }
+[data-haven-page="app"] #channel-list .channel-item[data-code]:hover {
+  background: var(--bg-hover); color: var(--text-secondary);
+}
+[data-haven-page="app"] #channel-list .channel-item[data-code].active {
+  background: var(--bg-active); color: var(--text-primary);
+}
+[data-haven-page="app"] #channel-list .channel-item.active::before { content: none; }
+[data-haven-page="app"] #channel-list .channel-item:not([data-muted]):has(> :is(.channel-forum-dot, .channel-badge:not(.thread-mention-badge))) > .channel-name {
+  color: var(--text-primary); font-weight: 600;
+}
+[data-haven-page="app"] #channel-list .channel-item:not([data-muted]):has(> :is(.channel-forum-dot, .channel-badge:not(.thread-mention-badge, .channel-badge-bubble)))::before {
+  content: ''; position: absolute; inset: 50% auto auto -.5rem; translate: 0 -50%;
+  width: .25rem; height: .5rem; background: var(--hb-on-media);
+  box-sizing: border-box; border: .0625rem solid var(--hb-rail-mark-edge, transparent);
+  border-radius: 0; border-start-end-radius: var(--hb-radius-pill); border-end-end-radius: var(--hb-radius-pill);
+}
+[data-haven-page="app"] #channel-list .channel-item[data-muted] { opacity: var(--hb-disabled-opacity); }
+[data-haven-page="app"] #channel-list .channel-item[data-muted] .channel-name { opacity: 1; }
+[data-haven-page="app"] #channel-list .channel-forum-dot,
+[data-haven-page="app"] #channel-list .channel-item[data-muted] > .channel-badge-nested-dot { display: none; }
+[data-haven-page="app"] #channel-list .channel-item > .channel-hash { color: var(--text-muted); }
+[data-haven-page="app"] #channel-list .channel-item:not(.dm-item) > .channel-hash { mask-size: var(--hb-channel-mark); }
+[data-haven-page="app"] #channel-list [data-habitat-hash] {
+  font-size: 0; background: currentColor; mask: var(--hb-icon-hash) center / contain no-repeat;
+}
+[data-haven-page="app"] #channel-list > .category-label, [data-haven-page="app"] #channels-toggle {
+  margin-block: 1rem .25rem; border: 0; color: var(--text-muted);
+  text-transform: uppercase !important; letter-spacing: .02em !important;
+}
+[data-haven-page="app"] #channel-list .cat-collapse-arrow, [data-haven-page="app"] #channels-toggle-arrow {
+  transform: none; transition: rotate var(--hb-fast) var(--hb-ease);
+  width: 1rem; height: 1rem; font-size: 0; background: currentColor;
+  mask: var(--hb-icon-chevron-down) center / contain no-repeat;
+}
+[data-haven-page="app"] #channel-list .cat-collapse-arrow.collapsed, [data-haven-page="app"] #channels-toggle-arrow.collapsed {
+  rotate: -90deg;
+}
+[data-habitat-row-action] {
+  display: inline-flex; position: absolute; opacity: 0; pointer-events: none;
+  align-items: center; justify-content: center; flex: none;
+  width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-muted); cursor: pointer;
+}
+:is(.channel-item, .category-label):is(:hover, :focus-within) > [data-habitat-row-action] {
+  position: static; opacity: 1; pointer-events: auto;
+}
+[data-habitat-row-action="plus"] { margin-inline-start: auto; }
+[data-habitat-row-action]:hover { background: var(--bg-active); color: var(--text-primary); }
+[data-haven-page="app"] #channels-toggle:not(:hover, :focus-within) [data-habitat-add-button],
+[data-haven-page="app"] [data-habitat-room-heading]:not(:hover, :focus-within) button:not([aria-controls]) {
+  opacity: 0; pointer-events: none;
+}
+html[data-habitat-layout] [data-haven-region="sidebar-footer"] > [data-haven-region="account"] {
+  min-height: 3.25rem; height: 3.25rem; background: var(--hb-rail);
+}
+html[data-habitat-layout] #current-user { font-size: var(--hb-text-sm); font-weight: 600; }
+html[data-habitat-layout] #user-bar-status-text { font-size: var(--hb-text-xs); margin: 0; }
+html[data-habitat-layout] #user-bar-status-text.is-empty[data-presence-label] { font-size: 0; }
+html[data-habitat-layout] #user-bar-status-text.is-empty[data-presence-label]::after {
+  content: attr(data-presence-label); font-size: var(--hb-text-xs);
+}
+/* Haven records the member's pre-call mute and deafen choices at join.
+   The original buttons have an inline display setting for the native layout. */
+html[data-habitat-layout] [data-haven-region="account"] [data-habitat-tools] > :is(#voice-mute-btn, #voice-deafen-btn) {
+  display: inline-flex !important;
+}
+
 /* HABITAT-ICONS:START (generated by scripts/habitat-icons.js, do not edit by hand) */
 :root {
   --hb-icon-access: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6zM4 8.5l8 2 8-2M12 10.5v4M12 14l-4.5 6.5M12 14l4.5 6.5'/%3E%3C/svg%3E");
@@ -2871,6 +3017,7 @@ html[data-haven-theme-api="1"] [data-haven-region="composer"] > textarea:focus-v
   --hb-icon-globe: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c2.5 2.5 2.5 14.5 0 17M12 3.5c-2.5 2.5-2.5 14.5 0 17'/%3E%3C/svg%3E");
   --hb-icon-grip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6h.1M15 6h.1M9 12h.1M15 12h.1M9 18h.1M15 18h.1'/%3E%3C/svg%3E");
   --hb-icon-hangup: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 14.5c0-2 3.5-4.5 8.5-4.5s8.5 2.5 8.5 4.5v1.2l-4 .8-.9-2.6c-1.2-.4-2.4-.5-3.6-.5s-2.4.1-3.6.5l-.9 2.6-4-.8z'/%3E%3C/svg%3E");
+  --hb-icon-hash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16'/%3E%3C/svg%3E");
   --hb-icon-headphones: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 14v-2a7.5 7.5 0 0 1 15 0v2M4.5 14h3v5.5h-3zM16.5 14h3v5.5h-3z'/%3E%3C/svg%3E");
   --hb-icon-heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19.5 4.6 12.4a4.3 4.3 0 0 1 6.1-6.1L12 7.6l1.3-1.3a4.3 4.3 0 0 1 6.1 6.1z'/%3E%3C/svg%3E");
   --hb-icon-home: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 11.5 12 4l8 7.5V20h-5.5v-5.5h-5V20H4z'/%3E%3C/svg%3E");
@@ -2973,6 +3120,7 @@ html[data-haven-theme-api="1"] [data-haven-region="composer"] > textarea:focus-v
 [data-habitat-mark="globe"] { --hb-mark-image: var(--hb-icon-globe); }
 [data-habitat-mark="grip"] { --hb-mark-image: var(--hb-icon-grip); }
 [data-habitat-mark="hangup"] { --hb-mark-image: var(--hb-icon-hangup); }
+[data-habitat-mark="hash"] { --hb-mark-image: var(--hb-icon-hash); }
 [data-habitat-mark="headphones"] { --hb-mark-image: var(--hb-icon-headphones); }
 [data-habitat-mark="heart"] { --hb-mark-image: var(--hb-icon-heart); }
 [data-habitat-mark="home"] { --hb-mark-image: var(--hb-icon-home); }
@@ -3697,6 +3845,87 @@ html[data-haven-theme-api="1"] .rac-perm-item.disabled input:disabled { opacity:
 }
 #dm-pip-title[data-kind="group"]::before { mask-image: var(--hb-icon-members); }
 #dm-pip-title[data-kind="self"]::before { mask-image: var(--hb-icon-edit); }
+
+/* Keep the topic, the reading tools and the native search field on the same baseline. */
+html[data-habitat-layout] [data-haven-region="channel-header"] {
+  --hb-header-gap: 1rem;
+  gap: var(--hb-header-gap); padding-inline: 1rem; padding-block: 0;
+}
+html[data-habitat-layout] .channel-header > [style="flex:1"] { display: none; }
+html[data-habitat-layout] .channel-header .channel-info { flex: 1 1 0; min-width: 0; gap: .5rem; overflow: hidden; }
+html[data-habitat-layout] .channel-info h3 {
+  font: 600 var(--hb-text-md)/1.25 var(--font-main); letter-spacing: 0; color: var(--text-primary);
+}
+html[data-habitat-layout] .channel-info:has(> #channel-topic-bar:not([data-empty-topic]):not([style*="none"])) > h3 {
+  flex: none; max-width: 60%;
+}
+html[data-habitat-layout] .channel-header:has(#header-actions-box[style*="flex"]) #channel-header-name::first-letter { color: var(--text-muted); }
+html[data-habitat-layout] .channel-info > #channel-topic-bar {
+  flex: 0 1 auto; min-width: 0; min-height: 0; height: 1.5rem; align-items: center;
+  gap: .25rem; margin: 0; padding: 0 0 0 .5rem;
+  border: 0; border-inline-start: 1px solid var(--border-light); background: transparent;
+  color: var(--text-muted); font: 400 var(--hb-text-sm)/1.25 var(--font-main);
+}
+html[data-habitat-layout] #channel-topic-bar.collapsed .channel-topic-toggle {
+  position: static; width: 1.5rem; height: 1.5rem; border: 0; border-radius: var(--radius-sm); background: transparent;
+}
+html[data-habitat-layout] .channel-header :is(.voice-controls, .header-actions-box, [data-habitat-reading-tools]) {
+  align-items: center; gap: var(--hb-header-gap); padding: 0; margin: 0;
+}
+html[data-habitat-layout] .channel-header .header-actions-box { min-width: 0; flex-shrink: 1; }
+html[data-habitat-layout] .channel-header :is([data-habitat-reading-tools] > button, #voice-join-btn,
+    [data-habitat-channel-tools] > summary, #search-toggle-btn) {
+  flex: none; width: 1.5rem; height: 1.5rem; padding: 0; justify-content: center;
+  border: 0; color: var(--text-muted); background: transparent; opacity: 1;
+}
+html[data-habitat-layout] .channel-header :is([data-habitat-reading-tools] > button, #voice-join-btn,
+    [data-habitat-channel-tools] > summary, #search-toggle-btn):hover { color: var(--text-primary); background: var(--bg-hover); }
+html[data-habitat-layout] [data-habitat-reading-tools] > button,
+html[data-habitat-layout] .channel-header #search-toggle-btn { font-size: 0; }
+html[data-habitat-layout] [data-habitat-reading-tools] > button > .haven-glyph,
+html[data-habitat-layout] #search-toggle-btn > .haven-glyph,
+html[data-habitat-layout] .channel-header #voice-join-label { display: none; }
+html[data-habitat-layout] [data-habitat-reading-tools] > #threads-toggle-btn { --hb-header-icon: var(--hb-icon-thread); }
+html[data-habitat-layout] [data-habitat-reading-tools] > #pinned-toggle-btn { --hb-header-icon: var(--hb-icon-pin); }
+html[data-habitat-layout] .channel-header #voice-join-btn { --hb-header-icon: var(--hb-icon-call); }
+html[data-habitat-layout] .channel-header #search-toggle-btn { --hb-header-icon: var(--hb-icon-search); }
+html[data-habitat-layout] .channel-header :is([data-habitat-reading-tools] > button, #voice-join-btn, #search-toggle-btn)::before {
+  content: ''; width: 1.25rem; height: 1.25rem; background: currentColor; mask: var(--hb-header-icon) center / contain no-repeat;
+}
+html[data-habitat-layout] [data-habitat-header-search] { min-width: 0; }
+html[data-habitat-layout] [data-habitat-header-search] #search-container {
+  min-width: 0; min-height: 1.5rem; width: 100%; margin: 0; padding: 0 .25rem;
+}
+html[data-habitat-layout] [data-habitat-header-search] #search-input {
+  min-width: 0; width: 0; flex: 1; padding: .125rem .25rem; font-size: var(--hb-text-sm);
+}
+html[data-habitat-layout] [data-habitat-header-search] #search-input::placeholder { font-size: var(--hb-text-sm); }
+html[data-habitat-layout] [data-habitat-header-search]:has(#search-container[style*="flex"]) > #search-toggle-btn {
+  position: absolute; visibility: hidden;
+}
+@media (min-width: 769px) {
+  html[data-habitat-layout] [data-habitat-header-search] {
+    width: 9rem; background: var(--bg-input); border-radius: var(--radius-sm);
+  }
+  /* A closed container has no box, so Haven's type-to-focus and Escape checks stay accurate. */
+  html[data-habitat-layout] [data-habitat-header-search] #search-container[style*="none"] { display: contents !important; }
+  html[data-habitat-layout] #search-container[style*="none"] > :not(#search-input) { display: none; }
+  html[data-habitat-layout] [data-habitat-header-search]:focus-within,
+  html[data-habitat-layout] [data-habitat-header-search]:has(#search-container[style*="flex"]) { width: 14rem; }
+}
+@media (max-width: 1100px) {
+  html[data-habitat-layout] [data-haven-region="channel-header"] { --hb-header-gap: .5rem; padding-inline: .5rem; }
+  html[data-habitat-layout] [data-habitat-header-search] { max-width: 6rem; }
+  html[data-habitat-layout] [data-habitat-header-search]:has(#search-container[style*="flex"]) { max-width: 12rem; }
+}
+@media (max-width: 768px) {
+  html[data-habitat-layout] [data-haven-region="channel-header"] {
+    --hb-header-gap: .25rem; padding-block-start: var(--safe-top, env(safe-area-inset-top, 0rem));
+  }
+  html[data-habitat-layout] [data-habitat-header-search]:has(#search-container[style*="flex"]) {
+    position: absolute; z-index: 1; inset-inline: .5rem 3.5rem; width: auto; max-width: none;
+  }
+}
 
 @media (max-width: 600px) {
   #perm-matrix-overlay .perm-users-side { width: 100%; max-height: 25vh; }

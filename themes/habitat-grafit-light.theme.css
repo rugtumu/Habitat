@@ -20,6 +20,7 @@
   --bg-card:       #ffffff;
 
   --hb-rail:       #e0e5e4;
+  --hb-rail-mark-edge: var(--text-muted);
   --hb-rail-hover: #d3dad9;
   --hb-rail-active: #c5cecc;
   --hb-raise:      #ffffff;
@@ -93,6 +94,12 @@
   --bg-active: var(--hb-media-plate-hover);
   color: var(--hb-on-media);
 }
+/* The room title and unfilled tools share the readable ink on a shaded banner. */
+.main:is(.banner-mode-shaded, .banner-mode-minimal) .channel-header :is(.channel-info, .voice-controls, [data-habitat-channel-tools] > summary) {
+  --text-muted: var(--hb-on-media);
+  --text-primary: var(--hb-on-media);
+  --bg-hover: var(--hb-media-plate-hover);
+}
 
 [data-haven-page="app"] .mention.mention-self {
   background: color-mix(in srgb, var(--role-color, var(--accent)) 20%, var(--bg-primary));
@@ -109,8 +116,6 @@
     .aml-role-badge, .profile-popup:not(.has-profile-theme) .profile-popup-role, .mention-role) {
   -webkit-text-fill-color: color-mix(in srgb, currentColor var(--hb-name-weight), var(--text-primary));
 }
-/* The offline ring still conveys presence when the name is shown at full contrast. */
-[data-haven-region="member-list"] .user-item.offline { opacity: 1; color: var(--text-muted); }
 /* The gradient is already clipped to the letters. Multiply its stops by
    the lightest allowed ink, preserving the role's shimmer and colour emoji. */
 :is(.message-author, .reply-author, .thread-msg-author, [data-haven-region="member-list"] .user-item-name,

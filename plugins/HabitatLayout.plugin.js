@@ -207,7 +207,7 @@ class HabitatLayout {
       this._buildNavigation(mode);
       this._buildVoiceRooms();
       this._buildChannelTools();
-      this._buildMemberPreview();
+      this._buildMemberToggle();
       this._buildConversationIntro();
       if (mode === 'compact') this._watchToastClearance();
       this._buildCallStage(mode);
@@ -272,38 +272,47 @@ class HabitatLayout {
       'aria-label': label, title: label
     });
     inbox.appendChild(this._icon('M4 4h16v12H9l-5 4zM8 8h8M8 12h5'));
+    this._make('span', { class: 'server-bubble-face', 'aria-hidden': 'true' }, inbox);
     // Haven hides the vertical rail when the phone drawer opens.
-    if (mode === 'desktop' && rail && home?.parentNode === rail) rail.insertBefore(inbox, home);
-    else nav.insertBefore(inbox, jump);
+    if (mode === 'desktop' && rail && home?.parentNode === rail) {
+      rail.insertBefore(inbox, home);
+      const divider = rail.querySelector('.server-separator');
+      if (divider && !document.body.classList.contains('is-guest')) this._move(divider, rail, home);
+    } else nav.insertBefore(inbox, jump);
+    this._setAttr(home, 'aria-pressed', 'true');
     const select = name => {
       this._list = document.body.classList.contains('is-guest') ? 'channels' : name;
       inbox.setAttribute('aria-pressed', String(this._list === 'messages'));
+      home?.setAttribute('aria-pressed', String(this._list === 'channels'));
       split.setAttribute('data-habitat-list', this._list);
     };
     this._on(inbox, 'click', () => select(this._list === 'messages' ? 'channels' : 'messages'));
     if (home) {
       this._on(home, 'click', () => select('channels'));
-      this._setAttr(home, 'role', 'button');
-      this._setAttr(home, 'tabindex', '0');
-      this._on(home, 'keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          home.click();
-        }
-      });
+      home.appendChild(this._make('span', { class: 'server-bubble-face', 'aria-hidden': 'true' }));
     }
     this._selectList = select;
-    const badge = document.getElementById('dm-unread-badge');
-    if (badge) {
-      const count = this._make('span', { 'data-habitat-count': '' }, inbox);
+    const mirrorCount = (button, badge, updateName) => {
+      if (!button || !badge) return;
+      const count = this._make('span', { 'data-habitat-count': '' });
+      button.appendChild(count);
       const sync = () => {
         count.textContent = badge.style.display === 'none' ? '' : badge.textContent;
-        inbox.setAttribute('aria-label', count.textContent ? label + ' · ' + count.textContent : label);
+        updateName(count.textContent);
       };
-      this._badgeObserver = new MutationObserver(sync);
-      this._badgeObserver.observe(badge, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style'] });
+      const observer = new MutationObserver(sync);
+      observer.observe(badge, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style'] });
       sync();
-    }
+      return observer;
+    };
+    this._badgeObserver = mirrorCount(inbox, document.getElementById('dm-unread-badge'), count =>
+      inbox.setAttribute('aria-label', count ? label + ' · ' + count : label));
+    const mentions = document.getElementById('mentions-btn');
+    this._setAttr(home, 'aria-describedby', null);
+    this._mentionBadgeObserver = mirrorCount(home, document.getElementById('mentions-btn-count'), count => {
+      if (count && mentions) home.setAttribute('aria-describedby', 'mentions-btn mentions-btn-count');
+      else home.removeAttribute('aria-describedby');
+    });
     const empty = this._make('div', { 'data-habitat-dm-empty': '' });
     empty.textContent = this._text('noDM');
     split.appendChild(empty);
@@ -368,43 +377,44 @@ class HabitatLayout {
     return face;
   }
 
-  _buildMemberPreview() {
+  _buildMemberToggle() {
     const mobile = document.getElementById('mobile-users-btn');
     const toggle = document.getElementById('sidebar-toggle-btn');
-    const roster = document.getElementById('online-users');
-    const name = document.getElementById('channel-header-name');
-    if (!mobile || !toggle || !roster || !name) return;
-    const button = this._make('button', { type: 'button', 'data-habitat-room-members': '', 'aria-controls': 'right-sidebar' });
-    mobile.before(button);
-    const faces = this._make('span', { 'data-habitat-stack': '', 'aria-hidden': 'true' }, button);
-    const count = this._make('span', {}, button);
-    const sync = () => {
-      const app = window.app;
-      const people = app?._onlineByChannel?.get(app.currentChannel) || [];
-      button.hidden = !people.length || document.body.classList.contains('viewing-dm');
-      if (button.hidden) return;
-      const first = people.filter(person => person.online !== false).slice(0, 3);
-      faces.replaceChildren(...(first.length ? first : people.slice(0, 3)).map(person => this._memberFace(person, person.username)));
-      count.textContent = String(people.length);
-      const label = window.t('settings.nav.members') + ' · ' + people.length;
-      button.title = label;
-      button.setAttribute('aria-label', label);
-    };
     const sidebar = document.getElementById('right-sidebar');
     const body = document.getElementById('app-body');
-    const syncExpanded = () => button.setAttribute('aria-expanded', String(this._media.matches
+    if (!mobile || !toggle || !sidebar || !body) return;
+    const button = this._make('button', { type: 'button', 'data-habitat-room-members': '', 'aria-controls': 'right-sidebar' });
+    mobile.parentNode.insertBefore(button, mobile);
+    this._make('span', { 'data-habitat-mark': 'members', 'aria-hidden': 'true' }, button).textContent = '👥';
+    // Haven's phone button is called "All Members", which is the name of the
+    // members window on the server menu; this one only shows or hides the list.
+    const labelButton = () => {
+      const label = this._text(sidebarOpen() ? 'hideMemberList' : 'showMemberList');
+      button.setAttribute('title', label);
+      button.setAttribute('aria-label', label);
+    };
+    const results = document.getElementById('search-panel');
+    const sidebarOpen = () => this._media.matches
       ? !sidebar.classList.contains('collapsed')
-      : body.classList.contains('mobile-right-open')));
-    if (sidebar && body) {
-      this._drawerObserver = new MutationObserver(syncExpanded);
-      this._drawerObserver.observe(this._media.matches ? sidebar : body, { attributes: true, attributeFilter: ['class'] });
-      syncExpanded();
-    }
-    this._memberObserver = new MutationObserver(sync);
-    this._memberObserver.observe(roster, { childList: true });
-    this._memberObserver.observe(name, { childList: true, characterData: true, subtree: true });
-    this._on(button, 'click', () => (this._media.matches ? toggle : mobile).click());
-    sync();
+      : body.classList.contains('mobile-right-open');
+    labelButton();
+    this._on(document, 'haven:localechange', labelButton);
+    const syncPressed = () => {
+      button.setAttribute('aria-pressed', String(sidebarOpen() && results?.style.display !== 'flex'));
+      labelButton();
+    };
+    this._drawerObserver = new MutationObserver(syncPressed);
+    this._drawerObserver.observe(this._media.matches ? sidebar : body, { attributes: true, attributeFilter: ['class'] });
+    if (results) this._drawerObserver.observe(results, { attributes: true, attributeFilter: ['style'] });
+    syncPressed();
+    this._on(button, 'click', () => {
+      const native = this._media.matches ? toggle : mobile;
+      if (results?.style.display !== 'flex') return native.click();
+      // Search occupies the members panel and may have temporarily expanded it.
+      window.app._searchClose();
+      if (!sidebarOpen()) native.click();
+      button.focus();
+    });
   }
 
   _wireVoiceMoves(rooms) {
@@ -454,11 +464,44 @@ class HabitatLayout {
     }, true);
   }
 
+  _addSidebarActions(row, channel) {
+    const app = window.app;
+    const action = (mark, label, glyph, activate) => {
+      const button = this._make('button', {
+        type: 'button', tabindex: '-1', 'data-habitat-row-action': mark, title: label, 'aria-label': label
+      }, row);
+      const more = row.querySelector('.channel-more-btn');
+      if (more) row.insertBefore(button, more);
+      this._make('span', { 'data-habitat-mark': mark, 'aria-hidden': 'true' }, button).textContent = glyph;
+      // The row goes away on every refresh; its children own their listeners.
+      button.addEventListener('click', event => { event.stopPropagation(); activate(button); });
+      button.addEventListener('dblclick', event => event.stopPropagation());
+    };
+    if (!channel) {
+      if (app.user?.isAdmin || app._hasGlobalPerm?.('create_channel')) {
+        action('plus', this._text('createChannel'), '+', button => this._toggleDialog(true, button));
+      }
+      return;
+    }
+    if (app._canAddChannelMembers?.(channel)) {
+      action('members', this._text('invite'), '👥', () => app._openAddChannelMembers(channel.code));
+    }
+    if (app.user?.isAdmin || channel.canManageSettings) {
+      action('gear', window.t('context_menu.channel.functions'), '⚙', button => {
+        app._openChannelCtxMenu(channel.code, button);
+        const trigger = app._ctxMenuEl?.querySelector('[data-action="channel-functions"]');
+        trigger?.click();
+        trigger?.focus();
+      });
+    }
+  }
+
   _buildVoiceRooms() {
     const list = document.getElementById('channel-list');
     const create = this._region('create-channel');
     if (!list || !window.app?._renderChannels) return;
     const section = this._make('section', { 'data-habitat-voice-section': '', 'aria-label': this._text('voiceRooms') });
+    section.addSidebarActions = (row, channel) => this._addSidebarActions(row, channel);
     const header = this._make('div', { 'data-habitat-room-heading': '' }, section);
     const toggle = this._make('button', { type: 'button', 'aria-expanded': 'true', 'aria-controls': 'habitat-voice-rooms' }, header);
     toggle.appendChild(this._icon('m6 9 6 6 6-6'));
@@ -555,9 +598,54 @@ class HabitatLayout {
       const item = document.getElementById(id);
       if (item && box.contains(item)) this._move(item, parent);
     };
-    for (const id of ['pinned-toggle-btn', 'gallery-toggle-btn', 'threads-toggle-btn']) move(id, panel);
+    const header = this._region('channel-header');
+    const voices = header?.querySelector('.voice-controls');
+    const info = header?.querySelector('.channel-info');
+    const topicBar = document.getElementById('channel-topic-bar');
+    if (topicBar && info) this._move(topicBar, info);
+    if (voices) this._move(box, header);
+    const tools = this._make('span', { 'data-habitat-reading-tools': '' });
+    if (voices) voices.insertBefore(tools, voices.children[0]);
+    else box.insertBefore(tools, box.children[0]);
+    const pins = document.getElementById('pinned-toggle-btn');
+    const threads = document.getElementById('threads-toggle-btn');
+    move('gallery-toggle-btn', panel);
+    // Record each native button's home just once, even across phone rotations.
+    if (threads) this._move(threads, tools);
+    if (pins) this._move(pins, tools);
     const join = document.getElementById('voice-join-mobile');
     if (join) this._move(join, panel);
+    const readingTools = () => {
+      if (this._phone.matches) {
+        if (pins) panel.insertBefore(pins, panel.children[0]);
+        if (threads) panel.insertBefore(threads, join || topic);
+      } else {
+        if (threads) tools.appendChild(threads);
+        if (pins) tools.appendChild(pins);
+      }
+    };
+    this._on(this._phone, 'change', readingTools);
+    const search = document.getElementById('search-container');
+    const searchButton = document.getElementById('search-toggle-btn');
+    if (search && searchButton) {
+      const slot = this._make('div', { 'data-habitat-header-search': '' });
+      box.insertBefore(slot, details);
+      this._move(search, slot);
+      this._move(searchButton, slot);
+      const input = document.getElementById('search-input');
+      // The idle desktop input shares Haven's open, close and per-channel search state.
+      if (input) this._on(input, 'focus', () => {
+        if (search.style.display === 'none') searchButton.click();
+      });
+    }
+    const call = document.getElementById('voice-join-btn');
+    const callLabel = document.getElementById('voice-join-label');
+    if (call && callLabel) {
+      const labelCall = () => call.setAttribute('title', callLabel.textContent.trim());
+      this._setAttr(call, 'title', callLabel.textContent.trim());
+      this._callLabelObserver = new MutationObserver(labelCall);
+      this._callLabelObserver.observe(callLabel, { childList: true, characterData: true, subtree: true });
+    }
     const channelSelected = () => {
       const channel = window.app?.channels?.find(ch => ch.code === window.app.currentChannel);
       return channel && !channel.is_dm;
@@ -567,6 +655,7 @@ class HabitatLayout {
       if (canEdit()) window.app._editTopic();
     });
     const group = this._make('div', { 'data-habitat-channel-management': '' }, panel);
+    readingTools();
     move('channel-code-display', group);
     move('copy-code-btn', group);
     const canRotate = () => channelSelected() && window.app.user?.isAdmin;
@@ -1405,7 +1494,10 @@ class HabitatLayout {
     account.appendChild(tools);
     for (const id of ['voice-mute-btn', 'voice-deafen-btn']) {
       const button = document.getElementById(id);
-      if (button && actions.contains(button)) this._move(button, tools, null);
+      if (button && actions.contains(button)) {
+        this._setAttr(button, 'aria-label', button.title);
+        this._move(button, tools, null);
+      }
     }
     const settings = document.getElementById('open-settings-btn');
     const context = this._region('context-sidebar');
@@ -1866,7 +1958,7 @@ class HabitatLayout {
   // ── Server name menu ───────────────────────────────────────
   _buildMenu(header, actions) {
     const button = this._make('button', {
-      type: 'button', 'data-habitat-menu-button': '', 'aria-label': this._text('menu')
+      type: 'button', 'data-habitat-menu-button': '', 'aria-label': this._text('menu'), title: this._text('menu')
     });
     button.appendChild(this._icon('M6 9.5l6 6 6-6'));
     header.appendChild(button);
@@ -2018,9 +2110,10 @@ class HabitatLayout {
       if (row && rail.contains(row)) this._move(row, menu);
     }
     const button = this._make('button', {
-      type: 'button', 'data-habitat-servers-button': '', 'aria-label': this._text('serverActions')
+      type: 'button', 'data-habitat-servers-button': '', 'aria-label': this._text('serverActions'), title: this._text('serverActions')
     });
     const mark = this._make('span', { class: 'server-icon-text', 'aria-hidden': 'true' }, button);
+    this._make('span', { class: 'server-bubble-face', 'aria-hidden': 'true' }, button);
     const place = () => {
       // Tablet widths still use the vertical rail. Phones have server bubbles
       // in the navigation drawer and the exact same three actions follow them.
@@ -2411,8 +2504,11 @@ class HabitatLayout {
     };
     const listeners = { disconnect: () => done(this._text('connectionLost')) };
     if (create) {
+      const category = this._addOpener?.closest('[data-category]')?.dataset.category;
       listeners['channel-created'] = ch => {
-        if (ch.name === value && ch.created_by === app.user.id) done();
+        if (ch.name !== value || ch.created_by !== app.user.id) return;
+        if (category && ch.code) socket.emit('set-channel-category', { code: ch.code, category });
+        done();
       };
     } else {
       // Only the requesting socket gets this receipt, including when a role gate hides the room broadcast.
@@ -2443,7 +2539,15 @@ class HabitatLayout {
     this._restoreAddDraft?.();
     this._restoreAddDraft = null;
     if (this._addRequest) this._addRequest.dismissed = true;
-    this._addOpener?.focus();
+    let returnTo = this._addOpener;
+    if (returnTo && !document.body.contains(returnTo)) {
+      // Creating a channel redraws its category before the receipt closes the dialog.
+      const category = returnTo.closest('[data-category]')?.dataset.category;
+      const heading = category && Array.from(this._region('channels').querySelectorAll('[data-category]'))
+        .find(row => row.dataset.category === category);
+      returnTo = heading?.querySelector('[data-habitat-row-action="plus"]') || this._addButton;
+    }
+    returnTo?.focus();
   }
 
   // ── Bookkeeping ────────────────────────────────────────────
@@ -2559,13 +2663,14 @@ class HabitatLayout {
     this._openConnection = this._closeCallConnection = null;
     this._selectList = null;
     this._badgeObserver?.disconnect();
+    this._mentionBadgeObserver?.disconnect();
     this._dmAvatarObserver?.disconnect();
     this._syncJoin = null;
     this._syncStage = null;
     this._voiceFaces?.disconnect();
     this._voiceCreateObserver?.disconnect();
-    this._memberObserver?.disconnect();
     this._drawerObserver?.disconnect();
+    this._callLabelObserver?.disconnect();
     for (const face of document.querySelectorAll('[data-habitat-dm-avatar]')) face.remove();
     this._historyObserver?.disconnect();
     for (const label of document.querySelectorAll('#messages .habitat-day-divider')) label.remove();
@@ -2663,6 +2768,7 @@ HabitatLayout.TEXT = Object.freeze({
     loss: 'Packet loss', jitter: 'Jitter', route: 'Route', server: 'Server',
     direct: 'Direct', relay: 'Relay (TURN)', mixed: 'Direct and relay',
     sideBySide: 'Show every shared screen together',
+    showMemberList: 'Show member list', hideMemberList: 'Hide member list',
     musicResize: 'Resize the player',
     aloneTitle: 'You are the first one here', aloneHint: 'People appear here as they join.', invite: 'Invite people',
     upload: 'Upload', download: 'Download', video: 'Picture you send',
@@ -2704,6 +2810,7 @@ HabitatLayout.TEXT = Object.freeze({
     loss: 'Paket kaybı', jitter: 'Seğirme', route: 'Yol', server: 'Sunucu',
     direct: 'Doğrudan', relay: 'Aktarıcı (TURN)', mixed: 'Doğrudan ve aktarıcı',
     sideBySide: 'Paylaşılan ekranları birlikte göster',
+    showMemberList: 'Üye listesini göster', hideMemberList: 'Üye listesini gizle',
     musicResize: 'Oynatıcıyı boyutlandır',
     aloneTitle: 'Buraya ilk gelen sensin', aloneHint: 'Katılanlar burada görünür.', invite: 'Davet et',
     upload: 'Yükleme', download: 'İndirme', video: 'Gönderdiğin görüntü',
@@ -2984,7 +3091,7 @@ html[data-habitat-layout] [data-haven-region="sidebar-footer"] > [data-haven-reg
   align-items: center;
   gap: 0.25rem;
   box-sizing: border-box;
-  min-height: 3.5rem;
+  min-height: 3.25rem;
   margin: 0;
   padding: 0.5rem;
   border-radius: 0;
@@ -3394,18 +3501,17 @@ body.is-guest [data-habitat-inbox] { display: none; }
   text-align: start;
 }
 [data-habitat-room-members] {
-  display: inline-flex; align-items: center; justify-content: center; gap: .25rem;
-  border: 0; padding: .25rem; border-radius: var(--radius); color: var(--text-secondary); background: var(--bg-hover);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.5rem; height: 1.5rem; padding: 0; flex: none; border: 0; border-radius: var(--radius-sm);
+  color: var(--text-muted); background: transparent; cursor: pointer;
 }
-[data-habitat-room-members] { flex: none; font: 600 var(--hb-text-sm)/1 var(--font-main); cursor: pointer; }
+[data-habitat-room-members]:is(:hover, [aria-pressed="true"]) { color: var(--text-primary); background: var(--bg-hover); }
 [data-habitat-room-members][hidden] { display: none; }
 /* Haven forces its mobile button visible even when the roster already has a trigger. */
 [data-habitat-room-members]:not([hidden]) + #mobile-users-btn { display: none !important; }
-[data-habitat-stack] { display: inline-flex; padding-inline-start: .25rem; }
-[data-habitat-stack] [data-habitat-face] { width: 1.5rem; height: 1.5rem; margin-inline-start: -.25rem; box-shadow: 0 0 0 .125rem var(--bg-hover); }
-@media (max-width: 480px) {
-  [data-habitat-stack] [data-habitat-face]:not(:first-child) { display: none; }
-}
+[data-habitat-reading-tools], [data-habitat-header-search] { display: flex; align-items: center; }
+[data-habitat-reading-tools]:empty,
+.channel-header:has(#header-actions-box[style*="none"]) [data-habitat-reading-tools] { display: none; }
 [data-habitat-face] {
   position: relative; display: inline-grid; place-items: center; flex: none;
   width: 1.875rem; height: 1.875rem; overflow: hidden; border-radius: 50%;
@@ -3532,7 +3638,7 @@ html[data-habitat-layout] .channel-header:has(#e2e-dropdown[style*="display: blo
 @media (max-width: 768px) {
   /* Limit the banner band even when Branding sets its preferred height inline. */
   html[data-habitat-layout] .main.has-banner:not(.banner-mode-shaded):not(.banner-mode-minimal):not(.banner-mode-transparent) > #server-banner-display {
-    max-height: 3.25rem;
+    max-height: 3rem;
   }
   html[data-habitat-layout="compact"] #mobile-server-dropdown { display: none; }
   html[data-habitat-layout] #header-actions-box[style*="display: flex"] { display: flex !important; padding: 0; gap: 0; }

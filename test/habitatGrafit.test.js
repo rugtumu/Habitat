@@ -18,10 +18,11 @@ function rule(css, selector) {
   return css.slice(start + selector.length + 2, css.indexOf('}', start));
 }
 
-test('Grafit draws plain channel unreads as dots and personal mentions as a count', () => {
-  const dot = rule(theme, page + ' .channel-item:not(.dm-item) > .channel-badge:not([data-mentions], .channel-badge-bubble, .thread-mention-badge)');
-  for (const declaration of ['font-size: 0;', 'min-width: 0;', 'padding: 0;', 'border-radius: 50%;',
-    'width: .4375rem;', 'height: .4375rem;', 'background: var(--text-primary) !important;']) assert.ok(dot.includes(declaration));
+test('Grafit marks unread rooms at the scrollport edge and keeps mentions and collapsed counts numeric', () => {
+  const ordinary = rule(theme, page + ' .channel-item:not(.dm-item) > .channel-badge:not([data-mentions], .channel-badge-bubble, .thread-mention-badge)');
+  for (const declaration of ['position: absolute;', 'width: 0;', 'height: 0;', 'font-size: 0;']) assert.ok(ordinary.includes(declaration));
+  const edge = rule(theme, page + ' #channel-list .channel-item:not([data-muted]):has(> :is(.channel-forum-dot, .channel-badge:not(.thread-mention-badge, .channel-badge-bubble)))::before');
+  for (const css of ['width: .25rem;', 'height: .5rem;', 'background: var(--hb-on-media);', 'inset: 50% auto auto -.5rem;']) assert.ok(edge.includes(css), css);
   const numbers = rule(theme, [page + ' .channel-badge[data-mentions]', page + ' .dm-item > .channel-badge',
     page + ' .channel-badge-bubble'].join(',\n'));
   assert.match(numbers, /background: var\(--danger\)/);
@@ -30,10 +31,25 @@ test('Grafit draws plain channel unreads as dots and personal mentions as a coun
   assert.match(rule(theme, page + ' .channel-badge[data-mentions]'), /font-size: 0;/);
   const count = rule(theme, page + ' .channel-badge[data-mentions]::after');
   assert.match(count, /content: attr\(data-mentions\)/);
-  assert.match(count, /font-size: \.625rem/);
-  const name = rule(theme, page + ' .channel-item:has(> .channel-badge:not(.thread-mention-badge)) .channel-name');
-  assert.match(name, /font-weight: 700;/);
+  assert.match(count, /font-size: var\(--hb-text-xs\)/);
+  const name = rule(theme, page + ' #channel-list .channel-item:not([data-muted]):has(> :is(.channel-forum-dot, .channel-badge:not(.thread-mention-badge))) > .channel-name');
+  assert.match(name, /font-weight: 600;/);
   assert.match(name, /color: var\(--text-primary\)/);
+});
+
+test('channel rows use the navigation sizes, palette states and focus-accessible shortcuts', () => {
+  assert.match(theme, /@media \(min-width: 901px\) \{\s*\[data-haven-region="navigation-sidebar"\] \{ --sidebar-width: 15rem;/);
+  assert.match(rule(theme, page + ' #channel-list'), /--hb-channel-height: 2rem;/);
+  const row = page + ' #channel-list .channel-item[data-code]';
+  assert.match(rule(theme, row), /border-radius: var\(--radius-sm\);\s*color: var\(--text-muted\);\s*font-weight: 500;/);
+  assert.match(rule(theme, row + ':hover'), /background: var\(--bg-hover\); color: var\(--text-secondary\);/);
+  assert.match(rule(theme, row + '.active'), /background: var\(--bg-active\); color: var\(--text-primary\);/);
+  assert.match(rule(theme, page + ' #channel-list .channel-item[data-muted]'), /opacity: var\(--hb-disabled-opacity\)/);
+  assert.match(rule(theme, '[data-habitat-row-action]'), /position: absolute; opacity: 0; pointer-events: none;/);
+  assert.match(rule(theme, ':is(.channel-item, .category-label):is(:hover, :focus-within) > [data-habitat-row-action]'), /position: static; opacity: 1; pointer-events: auto;/);
+  const account = rule(theme, 'html[data-habitat-layout] [data-haven-region="sidebar-footer"] > [data-haven-region="account"]');
+  assert.match(account, /height: 3\.25rem/);
+  assert.match(rule(theme, 'html[data-habitat-layout] ' + page + ' [data-habitat-header]'), /height: 6\.5rem;/);
 });
 
 test('cozy and spacious scale from the Grafit base above every matching core text-size rule', () => {

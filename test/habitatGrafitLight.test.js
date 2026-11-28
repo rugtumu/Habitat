@@ -83,6 +83,18 @@ test('filled controls, presence marks and the skyline keep their foregrounds leg
   pair('text-secondary', 'hb-near-ridge', 3);
 });
 
+test('offline status text remains readable on both member-row surfaces in each palette', () => {
+  for (const palette of [Object.fromEntries(declarations(roots(base)[0])), tokens]) {
+    const background = palette['--bg-secondary'];
+    for (const [suffix, surface] of [['', background], [':hover', palette['--bg-hover']]]) {
+      const prefix = '[data-haven-region="member-list"] .user-item.offline' + suffix + ' { opacity: ';
+      const opacity = parseFloat(base.split(prefix)[1]);
+      assert.ok(opacity > 0 && opacity < 1);
+      check(mix(palette['--text-muted'], opacity, background), mix(surface, opacity, background), 4.5, 'offline' + suffix);
+    }
+  }
+});
+
 test('mentions, reactions, hover, selection and search hits keep their contrast after mixing', () => {
   const primary = color('bg-primary');
   const accent = color('accent');

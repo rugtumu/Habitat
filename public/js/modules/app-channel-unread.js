@@ -490,12 +490,14 @@ _updateTabTitle() {
   try {
     mutedSet = new Set(JSON.parse(localStorage.getItem('haven_muted_channels') || '[]'));
   } catch { mutedSet = new Set(); }
-  const validCodes = new Set((this.channels || []).map(c => c.code));
-  const total = Object.entries(this.unreadCounts).reduce((s, [k, v]) => {
-    if (!validCodes.has(k)) return s;
-    if (mutedSet.has(k)) return s;
-    return s + v;
+  // Habitat fork: the rail has its own Messages bubble, so only rooms light the server mark.
+  let unreadRooms = false;
+  const total = (this.channels || []).reduce((sum, channel) => {
+    const count = mutedSet.has(channel.code) ? 0 : this.unreadCounts[channel.code] || 0;
+    if (count > 0 && !channel.is_dm) unreadRooms = true;
+    return sum + count;
   }, 0);
+  document.getElementById('home-server')?.classList.toggle('server-has-unread', unreadRooms);
   // Include the server's display name so multiple Haven tabs are easy to tell
   // apart at a glance (issue #5284).
   const serverName = (this.serverSettings && this.serverSettings.server_name) || '';

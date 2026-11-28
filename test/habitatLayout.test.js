@@ -267,7 +267,7 @@ function buildApp({ desktop = true, phone = false, lang = 'en', layoutOn = '1', 
   dms.setAttribute('id', 'dm-pane');
   const split = el(doc, 'div', { id: 'sidebar-split' }, [channels, el(doc, 'div', { class: 'sidebar-split-handle' }), dms]);
   const content = region(doc, 'sidebar-content', [el(doc, 'div', { id: 'mobile-servers-row' }, [button('mobile-srv-add-btn')]), join, create, split]);
-  const rail = region(doc, 'server-rail', [el(doc, 'div', { id: 'home-server' }), region(doc, 'server-list'),
+  const rail = region(doc, 'server-rail', [button('home-server', 'This Server'), region(doc, 'server-list'),
     button('add-server-btn', 'Add Server'), button('manage-servers-btn', 'Manage Servers'), button('sync-servers-btn', 'Sync Server List')]);
   const actions = region(doc, 'sidebar-actions', [
     button('theme-popup-toggle', 'Theme'),
@@ -469,6 +469,11 @@ for (const [shape, options] of [
     window.app._openQuickSwitcher = () => { searches++; };
     api.currentChannel = 'general';
     badge.textContent = '3';
+    const mentionCount = el(doc, 'span', { id: 'mentions-btn-count' });
+    mentionCount.textContent = '2';
+    doc.getElementById('mentions-btn').appendChild(mentionCount);
+    const divider = el(doc, 'div', { class: 'server-separator' });
+    rail.insertBefore(divider, rail.children[1]);
     const before = snapshot(doc.documentElement);
     const layout = new HabitatLayout();
     layout.start();
@@ -477,11 +482,23 @@ for (const [shape, options] of [
     const nav = doc.querySelector('[data-habitat-nav]');
     const home = doc.getElementById('home-server');
     assert.equal(inbox.parentNode, options.desktop ? rail : nav);
+    if (options.desktop) {
+      assert.equal(inbox.nextSibling, divider);
+      assert.equal(divider.nextSibling, home);
+    }
+    const serverCount = home.querySelector('[data-habitat-count]');
+    assert.equal(serverCount.textContent, '2');
+    assert.equal(home.getAttribute('aria-describedby'), 'mentions-btn mentions-btn-count');
+    mentionCount.style.display = 'none';
+    FakeMutationObserver.notify(mentionCount);
+    assert.equal(serverCount.textContent, '');
+    assert.equal(home.hasAttribute('aria-describedby'), false);
     assert.equal(inbox.getAttribute('aria-controls'), dms.id);
     assert.equal(doc.querySelector('[data-habitat-lists], [data-habitat-inbox-page]'), null);
     const state = name => {
       assert.equal(split.getAttribute('data-habitat-list'), name);
       assert.equal(inbox.getAttribute('aria-pressed'), String(name === 'messages'));
+      assert.equal(home.getAttribute('aria-pressed'), String(name === 'channels'));
     };
     state('channels');
     inbox.fire('click');
@@ -880,6 +897,64 @@ test('a refused create keeps the settings for retry and only the creator’s mat
   assert.equal(a.doc.activeElement, a.add);
   assert.equal(window.app._habitatAddError, undefined);
   a.plugin.stop();
+});
+
+test('the category plus assigns the new channel only after its matching creation receipt', () => {
+  const a = channelDialog();
+  a.plugin._toggleDialog(false);
+  const category = el(a.doc, 'h5', { 'data-category': 'Studio' });
+  a.channels.appendChild(category);
+  a.plugin._addSidebarActions(category);
+  const plus = category.querySelector('[data-habitat-row-action="plus"]');
+  assert.equal(plus.getAttribute('aria-label'), plus.title);
+  assert.equal(plus.fire('click').stopped, true);
+  const assigned = [];
+  a.socket.on('set-channel-category', data => assigned.push(data));
+  a.name.value = 'mix';
+  a.create.fire('submit');
+  a.socket.emit('channel-created', { code: 'aaaa1111', name: 'mix', created_by: 21 });
+  a.socket.emit('channel-created', { code: 'bbbb2222', name: 'other', created_by: 17 });
+  assert.deepEqual(assigned, []);
+  category.remove();
+  const redrawn = el(a.doc, 'h5', { 'data-category': 'Studio' });
+  a.channels.appendChild(redrawn);
+  a.plugin._addSidebarActions(redrawn);
+  a.socket.emit('channel-created', { code: 'cccc3333', name: 'mix', created_by: 17 });
+  assert.deepEqual(assigned, [{ code: 'cccc3333', category: 'Studio' }]);
+  assert.ok(a.dialog.hidden);
+  assert.equal(a.doc.activeElement, redrawn.querySelector('[data-habitat-row-action="plus"]'));
+  a.plugin.stop();
+});
+
+test('room shortcuts inherit channel permissions and operate on their own room', () => {
+  const { doc } = buildApp();
+  const layout = new HabitatLayout();
+  const calls = [];
+  const makeRow = () => el(doc, 'div', { 'data-code': 'studio' }, [el(doc, 'button', { class: 'channel-more-btn' })]);
+  const trigger = el(doc, 'button', { 'data-action': 'channel-functions' });
+  trigger.addEventListener('click', () => calls.push('functions'));
+  window.t = key => key;
+  window.app = {
+    user: {}, _ctxMenuEl: el(doc, 'div', {}, [trigger]),
+    _canAddChannelMembers: ch => ch.canInvitePrivate,
+    _openAddChannelMembers: code => calls.push('invite ' + code),
+    _openChannelCtxMenu: code => calls.push('settings ' + code),
+  };
+  const denied = makeRow();
+  layout._addSidebarActions(denied, { code: 'private' });
+  assert.equal(denied.querySelectorAll('[data-habitat-row-action]').length, 0);
+  const allowed = makeRow();
+  layout._addSidebarActions(allowed, { code: 'studio', canInvitePrivate: true, canManageSettings: true });
+  const actions = allowed.querySelectorAll('[data-habitat-row-action]');
+  assert.deepEqual(actions.map(b => b.dataset.habitatRowAction), ['members', 'gear']);
+  for (const button of actions) {
+    assert.equal(button.tabIndex, -1);
+    assert.ok(button.title);
+    assert.equal(button.getAttribute('aria-label'), button.title);
+    assert.equal(button.fire('click').stopped, true);
+  }
+  assert.deepEqual(calls, ['invite studio', 'settings studio', 'functions']);
+  assert.equal(doc.activeElement, trigger);
 });
 
 test('join handles code refusal, rotation and the two server invite receipts', () => {
@@ -1788,6 +1863,95 @@ test('the channel disclosure preserves its original buttons and their visibility
   assert.equal(snapshot(box), before);
 });
 
+test('the header keeps native controls in tab order across desktop, tablet and phone', () => {
+  const { doc, media, phoneMedia, context } = buildApp();
+  const workspace = doc.getElementById('app');
+  workspace.setAttribute('id', 'app-body');
+  context.setAttribute('id', 'right-sidebar');
+  const controls = ids => ids.map(id => el(doc, 'button', { id }));
+  const mobile = el(doc, 'button', { id: 'mobile-users-btn', 'aria-label': 'Members' });
+  const [toggle, call, join] = controls(['sidebar-toggle-btn', 'voice-join-btn', 'voice-join-mobile']);
+  const callLabel = el(doc, 'span', { id: 'voice-join-label' });
+  callLabel.textContent = 'Join Voice';
+  call.appendChild(callLabel);
+  const [searchButton, pins, gallery, threads] = controls(['search-toggle-btn', 'pinned-toggle-btn', 'gallery-toggle-btn', 'threads-toggle-btn']);
+  const box = el(doc, 'div', { id: 'header-actions-box' }, [searchButton, pins, gallery, threads]);
+  const input = el(doc, 'input', { id: 'search-input' });
+  const search = el(doc, 'div', { id: 'search-container' }, [input]);
+  search.style.display = 'none';
+  searchButton.addEventListener('click', () => { search.style.display = 'flex'; input.focus(); });
+  const info = el(doc, 'div', { class: 'channel-info' });
+  const voices = el(doc, 'div', { class: 'voice-controls' }, [mobile, call]);
+  const update = el(doc, 'a', { id: 'update-banner' });
+  const head = region(doc, 'channel-header', [info, box, search, update, voices]);
+  const topic = el(doc, 'div', { id: 'channel-topic-bar' });
+  const main = doc.querySelector('[data-haven-region="main"]');
+  main.appendChild(head);
+  main.appendChild(topic);
+  workspace.appendChild(toggle);
+  context.appendChild(join);
+  const results = el(doc, 'div', { id: 'search-panel' });
+  context.appendChild(results);
+  results.style.display = 'none';
+  window.app._searchClose = () => { results.style.display = 'none'; FakeMutationObserver.notify(results); };
+  const openClose = (button, target, state) => {
+    target.classList = { contains: value => target.matches('.' + value) };
+    button.addEventListener('click', () => {
+      if (target.classList.contains(state)) target.removeAttribute('class');
+      else target.setAttribute('class', state);
+      FakeMutationObserver.notify(target);
+    });
+  };
+  openClose(toggle, context, 'collapsed');
+  openClose(mobile, workspace, 'mobile-right-open');
+  const before = snapshot(doc.body);
+  const layout = new HabitatLayout();
+  layout.start();
+  for (const [desktop, phone] of [[true, false], [false, false], [false, true], [false, false]]) {
+    media.set(desktop);
+    phoneMedia.set(phone);
+    const members = head.querySelector('[data-habitat-room-members]');
+    const menu = head.querySelector('[data-habitat-channel-menu]');
+    const reading = head.querySelector('[data-habitat-reading-tools]');
+    const slot = head.querySelector('[data-habitat-header-search]');
+    assert.equal(topic.parentNode, info);
+    assert.deepEqual(head.children, [info, update, voices, box]);
+    assert.deepEqual(voices.children, [reading, members, mobile, call]);
+    assert.deepEqual(box.children, [slot, menu.parentNode]);
+    assert.deepEqual(slot.children, [search, searchButton]);
+    assert.deepEqual(reading.children, phone ? [] : [threads, pins]);
+    assert.deepEqual(menu.children.slice(0, phone ? 4 : 2), phone ? [pins, gallery, threads, join] : [gallery, join]);
+    // The toggle names what it does, not Haven's "All Members" window.
+    assert.match(members.getAttribute('aria-label'), /^(Show|Hide) member list$/);
+    assert.equal(members.title, members.getAttribute('aria-label'));
+    assert.equal(members.getAttribute('aria-label').startsWith('Hide'), members.getAttribute('aria-pressed') === 'true');
+    assert.equal(members.getAttribute('aria-pressed'), String(desktop));
+    members.click();
+    assert.equal(members.getAttribute('aria-pressed'), String(!desktop));
+    (desktop ? toggle : mobile).click();
+    assert.equal(members.getAttribute('aria-pressed'), String(desktop));
+    if (desktop) {
+      results.style.display = 'flex';
+      FakeMutationObserver.notify(results);
+      assert.equal(members.getAttribute('aria-pressed'), 'false', 'search results cover the members');
+      members.click();
+      assert.equal(results.style.display, 'none');
+      assert.equal(members.getAttribute('aria-pressed'), 'true');
+    }
+    assert.equal(call.title, 'Join Voice');
+  }
+  input.fire('focus');
+  assert.equal(search.style.display, 'flex');
+  assert.equal(doc.activeElement, input);
+  callLabel.textContent = 'Start Call';
+  FakeMutationObserver.notify(callLabel);
+  assert.equal(call.title, 'Start Call');
+  layout._disengage();
+  assert.equal(snapshot(doc.body), before);
+  assert.equal(FakeMutationObserver.live.size, 0);
+  layout.stop();
+});
+
 test('calendar labels follow the member timezone across prepends and deletions without adding feed rows', () => {
   const { doc } = buildApp();
   doc.body.appendChild(el(doc, 'h3', { id: 'channel-header-name' }));
@@ -2047,7 +2211,9 @@ test('channel actions put reading tools first and gate topic editing and rotatio
   const layout = new HabitatLayout();
   layout.start();
   const panel = box.querySelector('[data-habitat-channel-menu]');
-  assert.deepEqual(panel.children.slice(0, 3).map(el => el.id), ids.slice(3, 6));
+  assert.deepEqual(box.querySelector('[data-habitat-reading-tools]').children.map(el => el.id),
+    ['threads-toggle-btn', 'pinned-toggle-btn']);
+  assert.equal(panel.children[0].id, 'gallery-toggle-btn');
   const group = panel.children.at(-1);
   assert.deepEqual(group.children.map(el => el.id || el.getAttribute('aria-label')),
     ['channel-code-display', 'copy-code-btn', 'Rotate channel code', 'channel-code-settings-btn', 'move-select-btn']);

@@ -56,6 +56,27 @@ function load(doc, files, globals = {}) {
   return app;
 }
 
+test('a remote server keeps a named Visit or Remove button focused across a health refresh', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="server-list"></div>';
+  const url = 'https://example.test';
+  const window = { location: { origin: 'https://home.test' } };
+  const app = load(doc, ['server-bar'], { window });
+  Object.assign(app, {
+    serverManager: { railServers: () => [{ name: 'Studio', url, status: { online: true } }], iconFor: () => null },
+    _setupServerBarDrag() {}, _renderMobileSidebarServers() {},
+  });
+  app._renderServerBar();
+  for (const [selector, label] of [['.server-visit', 'Studio'], ['.server-remove', t('servers.remove')]]) {
+    const before = doc.querySelector(selector);
+    assert.equal(before.getAttribute('aria-label'), label);
+    before.focus();
+    app._renderServerBar();
+    assert.equal(doc.activeElement, doc.querySelector(selector));
+    assert.notEqual(doc.activeElement, before);
+  }
+});
+
 test('switcher groups searchable plain names, skips hidden rows and moves selection past headings', () => {
   const doc = page();
   const app = load(doc, ['channels']);
@@ -286,7 +307,7 @@ test('Grafit keeps private text upright with a lock and caps the opaque phone ba
   assert.match(theme, /\.private-channel\[data-habitat-voice-room\][^{]*\.channel-hash \{\s*mask-image: var\(--hb-icon-voice\)/);
   assert.match(theme, /\.channel-hash > \.haven-glyph \{ display: none;/);
   assert.match(theme, /@media \(pointer: coarse\) \{\s*[^{}]*\.toast-action-btn \{ min-height: 2\.75rem;/);
-  assert.match(layout, /@media \(max-width: 768px\) \{\s*\/\*[^*]*\*\/\s*html\[data-habitat-layout\] \.main\.has-banner:not\(\.banner-mode-shaded\):not\(\.banner-mode-minimal\):not\(\.banner-mode-transparent\) > #server-banner-display \{\s*max-height: 3\.25rem;\s*\}/);
+  assert.match(layout, /@media \(max-width: 768px\) \{\s*\/\*[^*]*\*\/\s*html\[data-habitat-layout\] \.main\.has-banner:not\(\.banner-mode-shaded\):not\(\.banner-mode-minimal\):not\(\.banner-mode-transparent\) > #server-banner-display \{\s*max-height: 3rem;\s*\}/);
 });
 
 test('Escape leaves self-clearing fields alone and Shift+Escape is not fired by typing, repeats or offline', () => {
@@ -792,6 +813,44 @@ test('the member row marks birthdays only on the day and keeps scores on the pro
     assert.equal(doc.querySelector('.user-item-name').textContent, 'Kim');
     assert.equal(doc.querySelector('.user-score-badge'), null);
   }
+});
+
+test('the roster groups visible channel roles by level and counts only matching members', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="user-search-wrap"></div><div id="online-users"></div>';
+  const app = load(doc, ['users', 'utilities'], { localStorage: { getItem: () => null } });
+  Object.assign(app, { user: { id: 8 }, _nicknames: {}, serverSettings: {}, _getNickname: (_, name) => name,
+    _birthdayMarkHtml: () => '', _pfpBorderMarker: () => '', _canModerate: () => false, _hasPerm: () => false });
+  const mod = { id: 7, name: 'Mod <team>', level: 5, color: '#669955' };
+  const helper = { id: 1, name: 'Helpers', level: 10, color: '#884433' };
+  const hidden = { id: 9, name: 'Private', level: 99, transparent: 1, color: '#339955' };
+  const people = [
+    { id: 1, username: 'Zara', role: mod },
+    { id: 2, username: 'Adam', role: { ...mod, level: 50 } },
+    { id: 3, username: 'Sam', role: helper, statusText: 'On duty' },
+    { id: 4, username: 'Lana', role: hidden },
+    { id: 5, username: 'Finn', role: null },
+    { id: 6, username: 'Bart', role: mod, online: false },
+    { id: 8, username: 'Ada', status: 'invisible', online: true, role: helper },
+  ];
+  const roster = doc.getElementById('online-users');
+  const entries = () => roster.children.map(el => el.dataset.userId || el.textContent);
+  app._renderOnlineUsers(people);
+  assert.deepEqual(entries(), ['Mod <team> — 2', '2', '1', 'Helpers — 1', '3', 'Online — 2', '5', '4', 'Offline — 2', '8', '6']);
+  assert.equal(roster.querySelector('[data-user-id="1"]').querySelector('.user-item-name').getAttribute('style'), 'color:#669955');
+  assert.equal(roster.querySelector('[data-user-id="4"]').querySelector('.user-role-badge'), null);
+  assert.equal(roster.querySelector('.user-status-text').textContent, 'On duty');
+  assert.match(roster.querySelector('[data-user-id="8"]').getAttribute('aria-label'), /Invisible/);
+  assert.equal(app._lastOnlineUsers[6].online, true);
+
+  app._userFilter = ' AD ';
+  app._renderOnlineUsers(people);
+  assert.deepEqual(entries(), ['Mod <team> — 1', '2', 'Offline — 1', '8']);
+  app._userFilter = 'no such person';
+  app._renderOnlineUsers(people);
+  assert.equal(roster.querySelector('.user-group-label'), null);
+  assert.equal(roster.querySelector('[role="status"]').textContent, t('users.no_search_matches'));
+  assert.equal(doc.getElementById('user-search-wrap').style.display, '');
 });
 
 test('the note prompt enforces its requested limit on the editor itself', async () => {

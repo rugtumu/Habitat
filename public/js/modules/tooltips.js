@@ -15,7 +15,12 @@ const BELOW = 18;         // under the pointer, clear of the cursor arrow
 
 // Where the tooltip goes: under the pointer, or above it when there is no
 // room below, and always inside the window.
-export function placeTooltip(pointer, size, view) {
+export function placeTooltip(pointer, size, view, bubble) {
+  // Habitat fork: rail names sit beside the bubble, clear of the scrolling server list.
+  if (bubble && bubble.right + EDGE + size.width <= view.width - EDGE) {
+    const top = bubble.top + (bubble.height - size.height) / 2;
+    return { left: bubble.right + EDGE, top: Math.max(EDGE, Math.min(top, view.height - size.height - EDGE)), rail: true };
+  }
   const left = Math.max(EDGE, Math.min(pointer.x, view.width - size.width - EDGE));
   let top = pointer.y + BELOW;
   if (top + size.height > view.height - EDGE) top = pointer.y - size.height - EDGE;
@@ -60,7 +65,11 @@ export function startTooltips(doc = document) {
     tip.style.top = '0px';
     const r = tip.getBoundingClientRect();
     const view = { width: doc.documentElement.clientWidth || win.innerWidth, height: doc.documentElement.clientHeight || win.innerHeight };
-    const at = placeTooltip(pointer, { width: r.width, height: r.height }, view);
+    // Habitat fork: use the same portal, title ownership and dismissal as all Haven hints.
+    const bubble = anchor?.matches('.server-icon') && doc.documentElement.hasAttribute('data-habitat-layout')
+      && anchor.closest('[data-haven-region="server-rail"]') && anchor.getBoundingClientRect();
+    const at = placeTooltip(pointer, r, view, bubble);
+    tip.toggleAttribute('data-rail-tooltip', !!at.rail);
     tip.style.left = `${at.left}px`;
     tip.style.top = `${at.top}px`;
   };

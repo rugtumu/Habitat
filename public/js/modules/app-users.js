@@ -46,45 +46,29 @@ _renderOnlineUsers(users) {
   // Your own row now sits where everyone else sees it: under Offline.
   users = users.map(u => (u.status === 'invisible' && u.online !== false ? { ...u, online: false } : u));
 
-  // Habitat fork: only opening a profile needs a score lookup.
-  // Sort: online first, then by role level, then alphabetically inside each
-  // level. Straight alphabetical buried whoever is actually in charge somewhere
-  // in the middle of the list, which is the opposite of what you want when you
-  // are looking for someone who can help. (#5470 follow-up, asked by @birdcrazy)
-  //
-  // The level already accounts for the channel you are in: the server sends the
-  // highest role that applies here, merging server-wide and channel-scoped ones.
-  // A user whose role badge is hidden reports no role and sorts as level 0, so
-  // hiding the admin badge does not out them by position either.
-  const levelOf = (u) => (u.role && Number.isFinite(u.role.level)) ? u.role.level : 0;
-  const sorted = [...users].sort((a, b) => {
-    const aOn = a.online !== false;
-    const bOn = b.online !== false;
-    if (aOn !== bOn) return aOn ? -1 : 1;
-    const lv = levelOf(b) - levelOf(a);
-    if (lv !== 0) return lv;
-    return a.username.toLowerCase().localeCompare(b.username.toLowerCase());
-  });
-
-  // Separate into online/offline groups
-  const onlineUsers = sorted.filter(u => u.online !== false);
-  const offlineUsers = sorted.filter(u => u.online === false);
-
-  // Habitat fork: presence alone supplies both groups of rows.
-  let html = '';
-  if (onlineUsers.length > 0) {
-    html += `<div class="user-group-label">${t('users.online_count', { count: onlineUsers.length })}</div>`;
-    html += onlineUsers.map(u => this._renderUserItem(u)).join('');
+  // Habitat fork: presence supplies the highest visible role in this channel.
+  // Its level can vary by assignment, while its id still identifies one group.
+  const roles = new Map();
+  const online = { name: t('app.profile.online'), members: [] };
+  const offline = { name: t('app.profile.offline'), members: [] };
+  for (const member of users) {
+    const user = member.role?.transparent ? { ...member, role: null } : member;
+    let group = user.online === false ? offline : online;
+    if (group === online && user.role) {
+      const { id, name, level = 0 } = user.role;
+      const key = id ?? name;
+      if (!roles.has(key)) roles.set(key, { name, level, members: [] });
+      group = roles.get(key);
+      group.level = Math.max(group.level, level);
+    }
+    group.members.push(user);
   }
-  if (offlineUsers.length > 0) {
-    html += `<div class="user-group-label offline-label">${t('users.offline_count', { count: offlineUsers.length })}</div>`;
-    html += offlineUsers.map(u => this._renderUserItem(u)).join('');
-  }
-  if (!onlineUsers.length && !offlineUsers.length) {
-    html = `<p class="surface-state muted-text" role="status">${t('users.no_one_here')}</p>`;
-  }
-
-  el.innerHTML = html;
+  const groups = [...roles.values()].sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
+  el.innerHTML = [...groups, online, offline].filter(group => group.members.length).map(group => {
+    group.members.sort((a, b) => a.username.toLowerCase().localeCompare(b.username.toLowerCase()));
+    const heading = `<h6 class="user-group-label${group === offline ? ' offline-label' : ''}">${this._escapeHtml(group.name)} — ${group.members.length}</h6>`;
+    return heading + group.members.map(user => this._renderUserItem(user)).join('');
+  }).join('');
 
   // Re-point the hover card at the rebuilt row. This list is redrawn on every
   // presence update (someone talking in voice triggers one every few seconds)
@@ -202,9 +186,10 @@ _renderUserItem(u) {
   const tooltipOnline = u.online === false ? `<div class="tooltip-status">${t('app.profile.offline')}</div>` : '';
   // Tooltip removed: the full profile popup (hover/click) provides this info.
 
-  const dmBtn = u.id === this.user.id
-    ? `<button tabindex="-1" class="user-action-btn user-dm-btn" data-dm-uid="${u.id}" title="${t('users.notes_to_self_hint')}">📝</button>`
-    : `<button tabindex="-1" class="user-action-btn user-dm-btn" data-dm-uid="${u.id}" title="${t('users.direct_message')}">💬</button>`;
+  // Habitat fork: name icon actions explicitly so their emoji never supplies the accessible name.
+  const self = u.id === this.user.id;
+  const dmLabel = this._escapeHtml(t(self ? 'users.notes_to_self_hint' : 'users.direct_message'));
+  const dmBtn = `<button tabindex="-1" class="user-action-btn user-dm-btn" data-dm-uid="${u.id}" title="${dmLabel}" aria-label="${dmLabel}">${self ? '📝' : '💬'}</button>`;
 
   // DM + gear. The gear opens the same unified menu as right-click (mod actions
   // sit behind a divider there); it stays visible so touch and keyboard users
@@ -215,8 +200,9 @@ _renderUserItem(u) {
   // _canModerate() threshold still needs the gear to appear. (v3.43.0)
   const canBanThis = this._hasPerm('ban_user') && u.id !== this.user.id;
   const hasGear = canModThis || canPromote || canBanThis;
+  const gearLabel = this._escapeHtml(t('users.more_actions'));
   const gearBtn = hasGear
-    ? `<button tabindex="-1" class="user-action-btn user-gear-btn" data-uid="${u.id}" data-uname="${this._escapeHtml(u.username)}" title="${t('users.more_actions')}">⚙️</button>`
+    ? `<button tabindex="-1" class="user-action-btn user-gear-btn" data-uid="${u.id}" data-uname="${this._escapeHtml(u.username)}" title="${gearLabel}" aria-label="${gearLabel}">⚙️</button>`
     : '';
   const modBtns = (dmBtn || gearBtn)
     ? `<div class="user-admin-actions">${dmBtn}${gearBtn}</div>`

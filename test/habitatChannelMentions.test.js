@@ -42,6 +42,26 @@ function setup() {
   return { app, row };
 }
 
+test('the server rail marks unread rooms and the tab also counts private conversations', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../public/js/modules/app-channel-unread.js'), 'utf8');
+  const document = makeDocument();
+  const home = document.createElement('button');
+  home.id = 'home-server';
+  document.body.appendChild(home);
+  const app = vm.runInNewContext(source.replace('export default {', '({').replace(/};\s*$/, '})'), {
+    document, localStorage: { getItem: () => '["muted"]' },
+  });
+  app.channels = [{ code: 'room' }, { code: 'muted' }, { code: 'dm', is_dm: true }];
+  app.unreadCounts = { room: 3, muted: 7, dm: 1, removed: 10 };
+  app._updateTabTitle();
+  assert.equal(home.classList.contains('server-has-unread'), true);
+  assert.equal(document.title, '(4) Habitat');
+  app.unreadCounts.room = 0;
+  app._updateTabTitle();
+  assert.equal(home.classList.contains('server-has-unread'), false);
+  assert.equal(document.title, '(1) Habitat');
+});
+
 test('server IDs seed the first row, union with live personal mentions, and survive opening @', async () => {
   const { app, row } = setup();
   const [badge] = row.children;

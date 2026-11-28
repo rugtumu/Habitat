@@ -71,7 +71,6 @@ const rings = new Map([
   [tile + ':hover:where(:not(.talking))', 'inset 0 0 0 .0625rem color-mix(in srgb, var(--text-primary) 16%, transparent)'],
   ['[data-haven-page="app"] .channel-voice-user.talking::before', '0 0 0 .1875rem color-mix(in srgb, var(--success) 28%, transparent)'],
   ['[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-avatar:is(.avatar-circle, .avatar-rounded, .avatar-squircle):not(:has(~ .pfp-border))', '0 0 0 .3125rem var(--bg-card)'],
-  ['[data-habitat-stack] [data-habitat-face]', '0 0 0 .125rem var(--bg-hover)'],
 ]);
 
 for (const [name, rules] of sources) {
@@ -120,8 +119,6 @@ const body = app + ':is(.message-content, .thread-msg-content)';
 
 // Each exception belongs to a specific selector, including sizes used in font shorthands.
 const sizeExceptions = new Map([
-  // The personal-mention count shares Haven’s numeric channel badge.
-  [app + '.channel-badge[data-mentions]::after', '.625rem'],
   // These characters draw icons, including the close button and the room introduction mark.
   [app + '.channel-voice-user .cvu-mic, ' + app + '.channel-voice-user .cvu-deafen', '.8125rem'],
   [app + '.welcome-icon', '2.5rem'], ['[data-habitat-intro] > span', '1.875rem'],
@@ -144,7 +141,6 @@ const spacingExceptions = [
   ['[data-habitat-dialog-panel]', 'padding-bottom', 'max(1rem, env(safe-area-inset-bottom))'],
   // Frames, the history illustration, crop handles and overlapping faces need clearance.
   [stage + '[data-habitat-call-avatar]:has(> .pfp-border)', 'margin-block', '.5rem .625rem'],
-  ['[data-habitat-stack] [data-habitat-face]', 'margin-inline-start', '-.25rem'],
   ['#border-crop-modal .border-crop-stage', 'padding', '2.5rem'],
   [app + '#messages[data-habitat-history-title]:not([data-habitat-history-title=""], .forum-view, .forum-gallery, .forum-feed):has(> .message)::before', 'padding', '3.5rem 0 .75rem'],
   // The voice status hit area expands around its original position.
@@ -193,11 +189,16 @@ test('the composer and grouped messages share the density gutter and reserve the
   has(cozy, '--msg-gap', '1rem');
 });
 
-test('member rows retain the avatar, optional status line and coarse target', () => {
-  assert.match(theme, /--hb-member-height: 2\.5rem;/);
-  assert.match(theme, /@media \(pointer: coarse\) \{\s*:root \{[^}]*--hb-channel-height: 2\.75rem;[^}]*--hb-member-height: 2\.75rem;/);
+test('the member list has a desktop width and one row height across pointer types', () => {
+  assert.match(theme, /@media \(min-width: 901px\) \{\s*\[data-haven-page="app"\] \[data-haven-region="context-sidebar"\] \{ --right-width: 15rem;/);
+  assert.deepEqual(grafitRules.filter(rule => rule.property === '--hb-member-height').map(rule => rule.value), ['2.75rem']);
   assert.match(theme, /\[data-haven-region="member-list"\] \.user-item \{\s*height: var\(--hb-member-height\)/);
+  const row = grafitRules.filter(rule => rule.selector === app + '[data-haven-region="member-list"] .user-item');
+  assert.ok(row.some(rule => rule.property === 'border-radius' && rule.value === 'var(--radius-sm)'));
+  assert.match(theme, /\[data-haven-region="member-list"\] \.user-item \{[^}]*padding: \.5rem;/);
   assert.match(theme, /:is\(\.user-avatar-wrapper, \.user-item-avatar, \.user-item-avatar-img\) \{\s*width: 2rem;\s*height: 2rem;/);
+  assert.match(theme, /\[data-haven-region="member-list"\] \.user-item-name \{\s*font-size: 1rem;\s*font-weight: 500;/);
+  assert.match(theme, /\[data-haven-region="member-list"\] \.user-group-label \{[^}]*margin-block: 1\.5rem \.25rem;[^}]*color: var\(--text-muted\);[^}]*font: 600 var\(--hb-text-xs\)[^}]*text-transform: uppercase;/);
   assert.match(theme, /#online-users \.user-item-sub :is\(\.user-status-text, \.user-activity\) \{ font-size: var\(--hb-text-xs\)/);
 });
 

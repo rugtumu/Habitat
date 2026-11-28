@@ -250,7 +250,9 @@
   padding: 0;
 }
 
-.server-icon.remote:hover .server-remove { display: flex; }
+/* Habitat fork: the two native buttons share a tile and the remove action follows keyboard focus. */
+.server-visit { position: absolute; inset: 0; border: 0; padding: 0; border-radius: inherit; background: transparent; cursor: inherit; }
+.server-icon.remote:is(:hover, :focus-within) .server-remove { display: flex; z-index: 2; }
 
 /* Server bar drag-and-drop reordering */
 .server-icon.remote[draggable="true"] { cursor: grab; }

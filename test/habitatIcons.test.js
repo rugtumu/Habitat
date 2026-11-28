@@ -56,6 +56,10 @@ test('each Habitat theme carries the current generated icon block', () => {
       icons.block(),
       `${file} is stale: run node scripts/habitat-icons.js`
     );
+    const tokens = new Set([...css.matchAll(/(--hb-icon-[\w-]+)\s*:/g)].map(match => match[1]));
+    for (const [, token] of css.matchAll(/var\((--hb-icon-[\w-]+)\)/g)) {
+      assert.ok(tokens.has(token), `${file} uses an undrawn mask ${token}`);
+    }
     assert.doesNotMatch(css, /https?:\/\/(?!www\.w3\.org\/2000\/svg)/i, `${file} loads something remote`);
   }
 });
