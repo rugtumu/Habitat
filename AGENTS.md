@@ -43,11 +43,15 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - Grafit marks an unread channel with a short white pill at the sidebar edge and a semibold name. Muted channels omit the pill. Personal mentions and replies show their count. DMs and collapsed groups keep numeric badges. The quick switcher keeps its unread dot and groups text channels, voice rooms and DMs. Private text channels use a lock in the top-level icon slot.
 - Escape closes the front surface before it closes a thread or jumps to the latest message. Shift+Escape uses the same bulk read as the channel and DM menus.
 - The main conversation and composer share a density-dependent text column. The thread feed and reply field share a narrower column in docked and floating views. The Settings sample follows Cozy’s avatar and gap. Keep date labels inside messages so pagination still counts the original rows.
-- At the start of loaded history, the title and hint scroll with the first message as list pseudo-elements. The empty introduction is a sibling and can show a DM partner’s face. The default composer’s Add menu starts with Upload. The typing row reserves 24px under the field plus the device safe area. The opening unread banner uses the same acknowledged bulk read as Shift+Escape.
+- At the start of loaded history, the title and hint scroll with the first message as list pseudo-elements. The empty introduction is a sibling and can show a DM partner’s face. The default composer’s Add menu starts with Upload. The typing row reserves 24px under the field plus the device safe area. The opening unread banner overlays the top of the message list. Its button dismisses the count for the open conversation.
 - Channel, DM, member and message lists use one roving row stop. Preserve channel codes, user IDs and message IDs on redraw. The focused row’s own buttons stay reachable with Tab.
 - Member rows open profiles. Group online members by the highest visible role supplied for this channel, then show Online and Offline. Sort names alphabetically within each group and count only search matches. A member who chose Invisible sees their own row under Offline. Birthday marks appear beside member names and on profiles. Scores stay on profiles. On touch the profile carries the DM and moderation actions. Another member’s default card can show a personal note saved in this browser.
 - The default message toolbar shows React, Reply, Edit on your own messages, and More. Quote is under More. Personal orders fill available slots.
 - List placeholders use `.surface-state` on the status line. Keep interactive lists outside live regions. A read that waits for a server reply needs a deadline and a Retry action in its own panel.
+- Popovers use the Grafit surface, edge, shadow and directional entrance tokens. Keep tooltip timing and title ownership in Haven’s tooltip module, and context-menu navigation in the shared keyboard handler.
+- Desktop Settings fills the viewport. Keep its five member pages, four admin pages, permission filtering and native phone category picker.
+- Prompts focus the input. Confirmations focus the primary action, or Cancel for a destructive action or an external-link warning. Defer focus until the opening keystroke has finished and restore it on dismissal.
+- Layout labels belong under `habitat` in all twelve locale catalogs. The plugin keeps English and Turkish fallbacks.
 - Server and account dialogs reserve one filled action per footer. Put a Grafit mask on its own decorative span so a translated label can wrap and Haven’s mono and Glyphs styles each paint one mark.
 - Sizes in `rem`. Colours through the tokens at the top of the theme.
 - Motion animates `opacity`, `translate`, `scale` or `rotate` only, never
@@ -66,7 +70,7 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   compact it sits beside Find a conversation in the navigation sidebar. A
   second press or the server icon returns to channels. Guests see channels.
   The + at the end of the rail opens Add, Manage and Sync. On phones the
-  same actions use ⋯ beside the drawer’s server bubbles. The vertical rail shows unread, hovered and selected bubbles with an 8px, 20px or 40px edge pill. The drawer is the
+  same actions use ⋯ beside the drawer’s server bubbles. Only server bubbles and Messages carry the unread, hover and selection edge pills. The drawer is the
   phone’s server switcher. The server name and chevron open server actions. The
   avatar and name in the account bar open Edit profile and Log out. Status
   and Settings have their own buttons there.
@@ -160,6 +164,7 @@ server's owner; the steps, checks and rollback are in
    place of real devices). Real cameras, real screen capture, more than two
    live participants and phones still need a real call. On a phone the camera,
    share and leave buttons move from the drawer to a row below the open stage.
+   An automatic rejoin preserves and announces the current mute and deafen choices.
 2. **Call quality.** A call is a mesh: a shared screen and a camera are sent
    once to every other person. `public/js/voice.js` gives up to three viewers
    the full screen share cap and holds the whole share to three caps beyond

@@ -1651,7 +1651,8 @@ class VoiceManager {
     }
   }
 
-  async join(channelCode) {
+  // Habitat fork: resuming an interrupted call keeps the member's choices from that call.
+  async join(channelCode, { resume = false } = {}) {
     if (this._joinInFlight) return false;
     this._joinInFlight = true;
     this._joiningChannelCode = channelCode;
@@ -1797,8 +1798,8 @@ class VoiceManager {
       this.currentChannel = channelCode;
       this.inVoice = true;
       this._voiceSessionGeneration = (this._voiceSessionGeneration || 0) + 1;
-      // Listener-only is always muted (no audio to send). mute-on-join also forces mute.
-      this.isMuted = this.isListenerOnly || muteOnJoin || preservedMuteState;
+      // Habitat fork: listener-only always mutes the mic. The join preference applies to a new call.
+      this.isMuted = this.isListenerOnly || (!resume && muteOnJoin) || preservedMuteState;
       this.isDeafened = preservedDeafenState;
 
       this._applyMuteStateToLocalTracks();
@@ -1807,15 +1808,14 @@ class VoiceManager {
       this._lastLiveRoom = channelCode;
 
       this.socket.emit('voice-join', { code: channelCode, ...this.getRelayClientInfo() });
-      // Inform peers / UI about our mute state so they show the muted icon
-      // immediately instead of waiting for someone to query.
-      if (this.isMuted) {
-        try { this.socket.emit('voice-mute-state', { code: channelCode, muted: true }); } catch (err) { console.warn('[Voice] could not send mute state', err); }
+      // Habitat fork: a reconnect may find an old roster entry, so announce both flags even when off.
+      if (resume || this.isMuted) {
+        try { this.socket.emit('voice-mute-state', { code: channelCode, muted: this.isMuted }); } catch (err) { console.warn('[Voice] could not send mute state', err); }
       }
       // Habitat fork: the account bar can deafen before joining; say so too,
       // or the room shows a deafened member as only muted.
-      if (this.isDeafened) {
-        try { this.socket.emit('voice-deafen-state', { code: channelCode, deafened: true }); } catch (err) { console.warn('[Voice] could not send deafen state', err); }
+      if (resume || this.isDeafened) {
+        try { this.socket.emit('voice-deafen-state', { code: channelCode, deafened: this.isDeafened }); } catch (err) { console.warn('[Voice] could not send deafen state', err); }
       }
 
       // Start local talk indicator (use raw stream for accurate detection).
@@ -1998,13 +1998,11 @@ class VoiceManager {
     }
     this.gainNodes.clear();
 
-    // Retain the interrupted room in this page until reconnection or explicit leave.
+    // Habitat fork: the rejoin uses this room and the member's existing mute and deafen choices.
     this._softLeftChannel = this.currentChannel;
 
     this.currentChannel = null;
     this.inVoice = false;
-    this.isMuted = false;
-    this.isDeafened = false;
     this.screenSharers.clear();
     this.screenStreamIds.clear();
     this.webcamStreamIds.clear();

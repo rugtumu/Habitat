@@ -507,11 +507,36 @@ _bindMessageActions() {
   }
 
   // Keep toolbar overflow menus visible: flip below when top space is too small.
-  const updateToolbarOverflowDirection = (moreWrap) => {
-    if (!moreWrap) return;
+  const updateToolbarOverflowDirection = (e) => {
+    const moreWrap = e.target.closest('.msg-toolbar-more, .thread-msg-more');
+    if (!moreWrap || moreWrap.contains(e.relatedTarget)) return;
     const overflow = moreWrap.querySelector('.msg-toolbar-overflow, .thread-msg-overflow');
     if (!overflow) return;
 
+    // Habitat fork: a hover reveals actions without taking focus. More opens the same rows by keyboard after Escape.
+    overflow.style.display = '';
+    if (!overflow._anchorEl) {
+      const more = moreWrap.querySelector('.msg-toolbar-more-btn, .thread-msg-more-btn');
+      more.setAttribute('aria-haspopup', 'menu');
+      this._focusContextMenu(overflow, more, false);
+      more.onkeydown = event => {
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' '].includes(event.key)) return;
+        overflow.style.display = '';
+        overflow.onkeydown(event);
+      };
+      more.addEventListener('click', () => { overflow.style.display = ''; });
+      const close = () => {
+        if (overflow.contains(document.activeElement)) more.focus({ preventScroll: true });
+        overflow.style.display = 'none';
+      };
+      overflow.addEventListener('close', close);
+      overflow.addEventListener('click', event => { if (event.target.closest('button')) close(); });
+    }
+
+    // Habitat fork: overflow actions keep their visible names while Haven lends their titles to the tooltip.
+    for (const item of overflow.querySelectorAll('button[title]')) {
+      if (item.getAttribute('aria-label') !== item.title) item.setAttribute('aria-label', item.title);
+    }
     overflow.classList.remove('flip-below');
 
     const container = moreWrap.closest('#messages, #thread-messages, #dm-pip-messages');
@@ -532,17 +557,8 @@ _bindMessageActions() {
   const bindOverflowDirection = (container) => {
     if (!container) return;
 
-    container.addEventListener('mouseover', (e) => {
-      const moreWrap = e.target.closest('.msg-toolbar-more, .thread-msg-more');
-      if (!moreWrap) return;
-      updateToolbarOverflowDirection(moreWrap);
-    });
-
-    container.addEventListener('focusin', (e) => {
-      const moreWrap = e.target.closest('.msg-toolbar-more, .thread-msg-more');
-      if (!moreWrap) return;
-      updateToolbarOverflowDirection(moreWrap);
-    });
+    container.addEventListener('mouseover', updateToolbarOverflowDirection);
+    container.addEventListener('focusin', updateToolbarOverflowDirection);
   };
 
   bindOverflowDirection(document.getElementById('messages'));

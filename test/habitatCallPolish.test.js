@@ -115,7 +115,7 @@ test('channel list add buttons hide only where there is a pointer to wait for', 
 });
 
 test('joining while deafened tells the room, and group headings drop browser margins', () => {
-  assert.match(read('public/js/voice.js'), /if \(this\.isDeafened\) \{\s*try \{ this\.socket\.emit\('voice-deafen-state', \{ code: channelCode, deafened: true \}\)/);
+  assert.match(read('public/js/voice.js'), /if \(resume \|\| this\.isDeafened\) \{\s*try \{ this\.socket\.emit\('voice-deafen-state', \{ code: channelCode, deafened: this\.isDeafened \}\)/);
   assert.match(read('public/css/style.css'), /:where\(h6\.user-group-label\) \{ margin: 0; font-size: inherit; \}/);
 });
 

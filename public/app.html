@@ -699,14 +699,17 @@
             <div id="composer-overflow" class="composer-overflow"></div>
             <div id="emoji-picker" class="emoji-picker" style="display:none"></div>
             <div id="gif-picker" class="gif-picker" style="display:none">
-              <div class="gif-picker-tabs">
-                <button type="button" class="gif-tab active" data-gif-tab="search" data-i18n="gifs.tab_search">Search</button>
-                <button type="button" class="gif-tab" data-gif-tab="favorites" data-i18n="gifs.tab_favorites">★ Favorites</button>
-              </div>
+              <!-- Habitat fork: search comes first in the tab order and the two collections sit beside their results. -->
               <div class="gif-picker-header">
                 <input type="text" id="gif-search-input" data-i18n-placeholder="header.gif_search_placeholder" placeholder="Search GIFs..." maxlength="100" autocomplete="off">
               </div>
-              <div class="gif-picker-grid" id="gif-grid"></div>
+              <div class="emoji-browser">
+                <div class="gif-picker-tabs">
+                  <button type="button" class="gif-tab active" data-gif-tab="search" data-i18n="gifs.tab_search">Search</button>
+                  <button type="button" class="gif-tab" data-gif-tab="favorites" data-i18n="gifs.tab_favorites">★ Favorites</button>
+                </div>
+                <div class="gif-picker-grid" id="gif-grid"></div>
+              </div>
               <div class="gif-picker-footer" data-i18n="header.powered_by_giphy">Powered by GIPHY</div>
             </div>
             <div id="format-picker" class="gif-picker format-picker" style="display:none">
@@ -1142,7 +1145,7 @@
 
       <div class="wizard-footer">
         <button id="wizard-back-btn" class="wizard-btn-secondary" style="display:none" data-i18n="modals.wizard.back_btn">← Back</button>
-        <div style="flex:1"></div>
+        <!-- Habitat fork: the wizard buttons share the same right-aligned footer. -->
         <button id="wizard-skip-btn" class="wizard-btn-text" data-i18n="modals.wizard.skip_btn">Skip Setup</button>
         <button id="wizard-next-btn" class="wizard-btn-primary" data-i18n="modals.wizard.next_btn">Next →</button>
       </div>
@@ -1181,7 +1184,8 @@
       </div>
       <div class="modal-actions">
         <button class="btn-sm" id="code-settings-cancel-btn" data-i18n="modals.common.cancel">Cancel</button>
-        <button class="btn-sm btn-accent" id="code-rotate-now-btn">🔄 <span data-i18n="modals.code_settings.rotate_now_btn">Rotate Now</span></button>
+        <!-- Habitat fork: Save is the primary action for this form. -->
+        <button class="btn-sm" id="code-rotate-now-btn">🔄 <span data-i18n="modals.code_settings.rotate_now_btn">Rotate Now</span></button>
         <button class="btn-sm btn-accent" id="code-settings-save-btn" data-i18n="modals.common.save">Save</button>
       </div>
     </div>
@@ -1537,8 +1541,8 @@
           <button class="settings-tab active" data-tab="user"><span data-i18n="settings.tab.user">User</span></button>
           <button class="settings-tab settings-tab-admin" data-tab="admin" style="display:none"><span data-i18n="settings.tab.admin">Admin</span></button>
         </div>
-        <!-- Habitat fork: admin settings uses the same close drawing as its child dialogs. -->
-        <button class="settings-close-btn" id="close-settings-btn" data-i18n-title="modals.common.close" data-i18n-aria-label="modals.common.close" title="Close" aria-label="Close"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
+        <!-- Habitat fork: Grafit prints the keyboard shortcut beneath the existing close control. -->
+        <button type="button" class="settings-close-btn" id="close-settings-btn" aria-keyshortcuts="Escape" data-i18n-title="modals.common.close" data-i18n-aria-label="modals.common.close" title="Close" aria-label="Close"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
       </div>
 
       <div class="settings-layout">
@@ -4388,7 +4392,8 @@
       </div>
 
       <div class="modal-actions rac-footer">
-        <button class="btn-sm btn-accent" id="rac-manage-roles-btn" style="display:none" data-i18n-title="modals.role_assign_center.manage_roles_title" title="Open role management">⚙️ <span data-i18n="modals.role_assign_center.manage_roles_btn">Manage Roles</span></button>
+        <!-- Habitat fork: opening role management is secondary to saving this assignment. -->
+        <button class="btn-sm" id="rac-manage-roles-btn" style="display:none" data-i18n-title="modals.role_assign_center.manage_roles_title" title="Open role management">⚙️ <span data-i18n="modals.role_assign_center.manage_roles_btn">Manage Roles</span></button>
         <div class="rac-footer-right">
           <button class="btn-sm" id="rac-cancel-btn" data-i18n="modals.common.cancel">Cancel</button>
           <button class="btn-sm btn-accent" id="rac-save-btn" data-i18n="modals.role_assign_center.save_btn" disabled>Save Changes</button>
@@ -4676,7 +4681,8 @@
       <div id="all-members-list" style="overflow-y:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:0.25rem">
         <p class="muted-text" style="text-align:center;padding:1.25rem" data-i18n="modals.common.loading">Loading...</p>
       </div>
-      <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;gap:0.375rem">
+      <!-- Habitat fork: let this footer wrap and align like the other account dialogs. -->
+      <div class="modal-actions">
         <div style="display:flex;gap:0.375rem;flex-wrap:wrap">
           <button class="btn-sm btn-accent" id="aml-view-invite-btn" style="display:none"><span data-habitat-mark="plus" aria-hidden="true">➕</span> <span data-i18n="settings.admin.view_invite_btn">Invite Users</span></button>
           <button class="btn-sm" id="aml-view-bans-btn" style="display:none"><span data-habitat-mark="clipboard" aria-hidden="true">📋</span> <span data-i18n="settings.admin.view_bans_btn">View Bans</span></button>
@@ -4803,9 +4809,10 @@
       <h3>⚙ <span data-i18n="modals.manage_servers.title">Manage Servers</span></h3>
       <p class="modal-desc" data-i18n="modals.manage_servers.desc">Edit or remove your linked servers</p>
       <div id="manage-servers-list" class="manage-servers-list"></div>
-      <div class="modal-actions" style="justify-content:space-between">
-        <button class="btn-sm btn-accent" id="manage-servers-add-btn" data-i18n="modals.manage_servers.add_btn">+ Add Server</button>
+      <!-- Habitat fork: put the primary action at the end of the footer. -->
+      <div class="modal-actions">
         <button class="btn-sm" id="manage-servers-close-btn" data-i18n="modals.common.close">Close</button>
+        <button class="btn-sm btn-accent" id="manage-servers-add-btn" data-i18n="modals.manage_servers.add_btn">+ Add Server</button>
       </div>
     </div>
   </div>
@@ -4829,8 +4836,9 @@
     <hr class="channel-ctx-sep">
     <button class="channel-ctx-item" data-action="add-members" style="display:none">👥 <span data-i18n="context_menu.channel.manage_members">Manage members</span></button>
     <button class="channel-ctx-item" data-action="channel-type" style="display:none">🏷️ <span data-i18n="context_menu.channel.type">Channel Type</span> <span class="ct-ctx-current"></span></button>
-    <button class="channel-ctx-item admin-only" aria-expanded="false" aria-controls="channel-functions-panel" data-action="channel-functions">⚙️ <span data-i18n="context_menu.channel.functions">Channel Functions</span> <span class="cfn-arrow">▶</span></button>
-    <div id="channel-functions-panel" class="channel-functions-panel" style="display:none">
+    <button class="channel-ctx-item admin-only" aria-expanded="false" aria-haspopup="menu" aria-controls="channel-functions-panel" data-action="channel-functions">⚙️ <span data-i18n="context_menu.channel.functions">Channel Functions</span> <span class="cfn-arrow">▶</span></button>
+    <!-- Habitat fork: functions open beside the scrolling menu in the browser top layer. -->
+    <div id="channel-functions-panel" popover="manual" class="channel-functions-panel" style="display:none">
       <div class="cfn-row" data-fn="voice" data-i18n-title="channel_functions.voice_hint" title="Enable or disable voice chat in this channel">
         <span class="cfn-label">🎙️ <span data-i18n="channel_functions.voice">Voice</span></span>
         <span class="cfn-badge cfn-on" data-i18n="channel_functions.on">ON</span>
@@ -5423,7 +5431,8 @@
         </div>
       </div>
       <p class="muted-text" style="font-size:0.75rem;margin:0 0 8px;opacity:0.6">ℹ️ <span data-i18n="modals.create_sub.admin_note">Admins always have access to all channels, including private ones.</span></p>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <!-- Habitat fork: the subchannel form uses the shared dialog footer. -->
+      <div class="modal-actions">
         <button class="btn-sm" id="create-sub-cancel-btn" data-i18n="modals.common.cancel">Cancel</button>
         <button class="btn-sm btn-accent" id="create-sub-confirm-btn" data-i18n="modals.create_sub.create_btn">Create</button>
       </div>
@@ -5464,7 +5473,8 @@
   </div>
 
   <div class="modal-overlay" id="push-error-modal" style="display:none">
-    <div class="modal" style="width:420px;text-align:center;padding:28px 24px;">
+    <!-- Habitat fork: delivery errors use the shared alert card. -->
+    <div class="modal modal-confirm">
       <div style="font-size:3rem;margin-bottom:12px;">🔕</div>
       <h3 style="margin:0 0 12px;color:var(--text-primary)" data-i18n="modals.push_error.title">Push Notifications Unavailable</h3>
       <p id="push-error-reason" style="color:var(--text-secondary);font-size:0.875rem;line-height:1.5;margin:0 0 16px;"></p>
@@ -5472,7 +5482,8 @@
         <strong>Recommended:</strong> Google Chrome, Microsoft Edge, or Opera on desktop.<br>
         iOS requires Safari 16.4+ with Habitat added to your Home Screen.
       </p>
-      <button class="btn-accent" id="push-error-dismiss-btn" style="width:100%;padding:10px;font-size:0.875rem;font-weight:600;" data-i18n="modals.push_error.got_it">Got It</button>
+      <!-- Habitat fork: put the acknowledgement in the same footer as other alerts. -->
+      <div class="modal-actions"><button class="btn-sm btn-accent" id="push-error-dismiss-btn" data-i18n="modals.push_error.got_it">Got It</button></div>
     </div>
   </div>
 
@@ -5485,9 +5496,10 @@
         <input type="password" id="e2e-pw-input" data-i18n-placeholder="modals.e2e_password.placeholder" placeholder="Enter your password" autocomplete="current-password" spellcheck="false">
       </div>
       <div id="e2e-pw-error" class="e2e-pw-error" style="display:none"></div>
+      <!-- Habitat fork: Tab reaches Cancel before the password confirmation. -->
       <div class="e2e-pw-actions">
-        <button class="btn-accent" id="e2e-pw-submit-btn" data-i18n="modals.e2e_password.unlock_btn">Unlock</button>
         <button class="btn-sm" id="e2e-pw-cancel-btn" data-i18n="modals.common.cancel">Cancel</button>
+        <button class="btn-accent" id="e2e-pw-submit-btn" data-i18n="modals.e2e_password.unlock_btn">Unlock</button>
       </div>
     </div>
   </div>

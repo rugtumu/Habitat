@@ -115,4 +115,23 @@ test('cancelling an edit restores all four moved release and channel appearance 
   app._snapshotAdminSettings();
   app._cancelAdminSettings();
   for (const [id, control] of Object.entries(controls)) assert.equal(control.checked, true, id);
+  assert.equal(modal.style.display, 'none');
+});
+
+test('Grafit Settings fills the desktop and keeps its close shortcut beside the reading column', () => {
+  const css = read('themes/habitat-grafit.theme.css');
+  const desktop = css.match(/@media \(min-width: 901px\) \{\s*#settings-modal \{[\s\S]*?\n\}/)?.[0];
+  assert.ok(desktop);
+  const frame = desktop.match(/\.modal-settings \{([^}]+)\}/)[1];
+  for (const declaration of ['width: 100%', 'height: 100dvh', 'min-width: 100%', 'min-height: 100dvh', 'max-height: 100dvh', 'box-shadow: none',
+    'border-radius: 0', '--nav-width: 13.5rem', '--hb-settings-content: 46rem',
+    'grid-template-columns: var(--nav-end) minmax(0, 1fr)']) assert.ok(frame.includes(declaration), declaration);
+  assert.match(desktop, /\.settings-body \{[^}]*padding: 2\.5rem /);
+  assert.match(desktop, /\.admin-save-bar > \* \{ width: min\(100%, var\(--hb-settings-content\)\)/);
+  assert.match(desktop, /\.sp-single > #admin-mod-panel > \.admin-settings\[id\]:not\(\.sp-off\) \{\s*padding-top: 0 !important/);
+  assert.match(desktop, /\.settings-close-btn \{[^}]*inset-inline-start:[^;]*var\(--hb-settings-content\)[^}]*border-radius: 50%/);
+  assert.match(desktop, /\.settings-close-btn::after \{[^}]*content: "ESC"/);
+  assert.match(html, /<button[^>]*id="close-settings-btn"[^>]*aria-keyshortcuts="Escape"/);
+  assert.match(read('public/js/modules/app-settings.js'), /getElementById\('close-settings-btn'\)\.addEventListener\('click', \(\) => \{\s*this\._cancelAdminSettings\(\)/);
+  assert.match(css, /@media \(max-width: 42rem\)[\s\S]*?\.sp-nav \.sp-list \{ display: none; \}[\s\S]*?\.sp-page-picker \{\s*display: block/);
 });

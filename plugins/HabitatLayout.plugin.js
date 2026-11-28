@@ -97,9 +97,16 @@ class HabitatLayout {
     return HavenApi.DOM.query(`[data-haven-region="${name}"]`);
   }
 
-  _text(key) {
+  _text(key, params) {
     const lang = (document.documentElement.lang || 'en').slice(0, 2).toLowerCase();
-    return (HabitatLayout.TEXT[lang] || HabitatLayout.TEXT.en)[key];
+    const path = 'habitat.' + key;
+    // Haven has no Turkish catalog. Members using Turkish keep the layout's translation.
+    if (lang !== 'tr') {
+      const label = window.t?.(path, params);
+      if (label && label !== path) return label;
+    }
+    const label = (HabitatLayout.TEXT[lang] || HabitatLayout.TEXT.en)[key];
+    return params ? label.replace(/\{(\w+)\}/g, (token, name) => params[name] ?? token) : label;
   }
 
   _engage(persist = true) {
@@ -161,9 +168,7 @@ class HabitatLayout {
     for (const [id, key] of [['upload-btn', 'attachFile'], ['composer-plus-btn', 'addTool']]) {
       const button = document.getElementById(id);
       if (!button) continue;
-      const nativeKey = button.getAttribute('data-i18n-title');
-      const label = () => HabitatLayout.TEXT[(document.documentElement.lang || 'en').slice(0, 2)]?.[key]
-        || window.t?.(nativeKey) || this._text(key);
+      const label = () => this._text(key);
       this._setAttr(button, 'data-i18n-title', null);
       this._setAttr(button, 'data-i18n-aria-label', null);
       const name = label();
@@ -675,7 +680,11 @@ class HabitatLayout {
       topic.hidden = !canEdit();
       rotate.hidden = !canRotate();
     };
-    this._on(details, 'toggle', sync);
+    this._bindMenuKeys(panel);
+    this._on(details, 'toggle', () => {
+      sync();
+      if (details.open) this._menuRows(panel)[0]?.focus();
+    });
     sync();
     this._on(document, 'pointerdown', event => {
       if (details.open && !details.contains(event.target)) details.open = false;
@@ -763,7 +772,7 @@ class HabitatLayout {
       const count = String(list?.className || '').includes('channel-voice-users')
         ? list.querySelectorAll('.channel-voice-user').length : 0;
       people.className = count ? '' : 'surface-state';
-      const text = count ? this._text(count === 1 ? 'roomOne' : 'roomMany').replace('{n}', count) : this._text('roomEmpty');
+      const text = count ? this._text(count === 1 ? 'roomOne' : 'roomMany', { n: count }) : this._text('roomEmpty');
       if (people.textContent !== text) people.textContent = text;
     };
     this._syncJoin = syncJoin;
@@ -791,10 +800,10 @@ class HabitatLayout {
       if (dm) messages.setAttribute('data-habitat-dm-start', '');
       else messages.removeAttribute('data-habitat-dm-start');
       intro.setAttribute('data-habitat-intro', voiceRoom ? 'voice' : dm ? 'dm' : 'channel');
-      title.textContent = voiceRoom || dm || !bare ? bare : this._text('channelWelcome').replace('{name}', () => bare);
+      title.textContent = voiceRoom || dm || !bare ? bare : this._text('channelWelcome', { name: bare });
       hint.hidden = voiceRoom;
       syncJoin();
-      hint.textContent = bare ? this._text(dm ? 'dmStart' : 'channelStart').replace('{name}', () => partner ? '@' + bare : bare) : '';
+      hint.textContent = bare ? this._text(dm ? 'dmStart' : 'channelStart', { name: partner ? '@' + bare : bare }) : '';
       syncHistory();
     };
     // Keep date labels inside their messages. Pagination, deletion and window trimming
@@ -858,15 +867,16 @@ class HabitatLayout {
     if (!messages || !area || !jump) return;
     const banner = this._make('div', { 'data-habitat-unread': '' });
     area.insertBefore(banner, messages);
-    const count = this._make('span', {}, banner);
-    const read = this._make('button', { type: 'button' }, banner);
+    const bar = this._make('div', { 'data-habitat-unread-bar': '' }, banner);
+    const count = this._make('span', {}, bar);
+    const read = this._make('button', { type: 'button' }, bar);
     const sync = () => {
       const n = Number(messages.getAttribute('data-opening-unread'));
       // History that fits without scrolling has been seen whole.
       banner.hidden = !(n > 0 && ['start', 'ready'].includes(messages.getAttribute('data-history')))
         || messages.matches('.forum-view, .forum-gallery, .forum-feed')
         || messages.scrollHeight <= messages.clientHeight + 1;
-      if (!banner.hidden) count.textContent = this._text(n === 1 ? 'oneUnread' : 'manyUnread').replace('{n}', n);
+      if (!banner.hidden) count.textContent = this._text(n === 1 ? 'oneUnread' : 'manyUnread', { n });
     };
     // Ignore the opening scroll to the unread divider. A member scrolling back to the live end has read it.
     let browsingView;
@@ -934,6 +944,7 @@ class HabitatLayout {
     const gap = rem / 2;
     const clamp = (value, max) => Math.max(gap, Math.min(value, max - gap));
     const above = anchor.top - box.height - gap;
+    panel.dataset.side = above >= gap ? 'above' : 'below';
     panel.style.left = clamp(anchor.right - box.width, window.innerWidth - box.width) / rem + 'rem';
     panel.style.top = clamp(above >= gap ? above : anchor.bottom + gap, window.innerHeight - box.height) / rem + 'rem';
   }
@@ -985,7 +996,7 @@ class HabitatLayout {
         }
         const name = tile.querySelector('.webcam-tile-label, .screen-share-tile-label')?.textContent;
         const key = popped ? (camera ? 'returnCamera' : 'returnScreen') : (camera ? 'popCamera' : 'popScreen');
-        if (popout) add(this._text(key).replace('{name}', () => name || this._text('participant')), '⧉', () => popout.click(), popout.disabled);
+        if (popout) add(this._text(key, { name: name || this._text('participant') }), '⧉', () => popout.click(), popout.disabled);
       }
       if (cameras.length) forward('webcam-close-btn', 'closeCameras', '×');
       if (shares.length) {
@@ -1256,7 +1267,7 @@ class HabitatLayout {
             part.setAttribute('role', canEnlarge ? 'button' : 'group');
             part.setAttribute('tabindex', '0');
             if (canEnlarge) part.setAttribute('aria-pressed', String(!cell)); else part.removeAttribute('aria-pressed');
-            part.setAttribute('aria-label', canEnlarge ? this._text(key).replace('{name}', () => name) : name);
+            part.setAttribute('aria-label', canEnlarge ? this._text(key, { name }) : name);
           } else restoreTile(part);
           if (cell) part.style.setProperty('grid-area', cell); else part.style.removeProperty('grid-area');
           for (const side of ['left', 'top', 'width', 'height']) {
@@ -2102,6 +2113,22 @@ class HabitatLayout {
     return button;
   }
 
+  _menuRows(menu) {
+    return [...menu.querySelectorAll('button')].filter(row => !row.disabled && !row.hidden && row.getClientRects().length);
+  }
+
+  _bindMenuKeys(menu) {
+    this._on(menu, 'keydown', event => {
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+      const rows = this._menuRows(menu);
+      if (!rows.length) return;
+      event.preventDefault();
+      const index = rows.indexOf(document.activeElement);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 : index + (event.key === 'ArrowDown' ? 1 : -1);
+      rows[(next + rows.length) % rows.length].focus();
+    });
+  }
+
   _bindMenu(button, menu, prepare, alternate) {
     this._setAttr(button, 'aria-controls', menu.id);
     this._setAttr(button, 'aria-expanded', 'false');
@@ -2126,8 +2153,7 @@ class HabitatLayout {
           labelled.add(row);
         }
       }
-      const first = [...menu.querySelectorAll('button')].find(row => !row.disabled && !row.hidden && row.getClientRects().length);
-      first?.focus();
+      this._menuRows(menu)[0]?.focus();
     };
     this._on(button, 'click', event => {
       // The native avatar opens Edit Profile directly outside this layout.
@@ -2137,15 +2163,7 @@ class HabitatLayout {
     this._on(document, 'focusin', event => {
       if (!menu.hidden && !menu.contains(event.target) && !button.contains(event.target)) close();
     });
-    this._on(menu, 'keydown', event => {
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-      const rows = [...menu.querySelectorAll('button')].filter(row => !row.disabled && !row.hidden && row.getClientRects().length);
-      if (!rows.length) return;
-      event.preventDefault();
-      const index = rows.indexOf(document.activeElement);
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 : index + (event.key === 'ArrowDown' ? 1 : -1);
-      rows[(next + rows.length) % rows.length].focus();
-    });
+    this._bindMenuKeys(menu);
     this._on(menu, 'click', event => {
       if (!event.target.closest('button')) return;
       // A dialog opened by the row may already own focus.
@@ -2329,14 +2347,15 @@ class HabitatLayout {
       if (event.target === dialog) this._toggleDialog(false);
     });
     this._on(document, 'keydown', event => {
-      if (dialog.hidden) return;
-      const confirm = document.getElementById('confirm-modal-ok')?.closest('.modal-overlay');
-      if (plainEscape(event) && !confirm) {
+      if (dialog.hidden || (event.key !== 'Tab' && !plainEscape(event))) return;
+      // A nested prompt, choice or confirmation owns its keys until it dismisses.
+      if ([...document.querySelectorAll('.modal-confirm')].some(card => card.getClientRects().length)) return;
+      if (plainEscape(event)) {
         event.stopImmediatePropagation();
         this._toggleDialog(false);
       }
       if (event.key !== 'Tab') return;
-      const stops = [...(confirm || panel).querySelectorAll('button, input, select, [tabindex]')].filter(el =>
+      const stops = [...panel.querySelectorAll('button, input, select, [tabindex]')].filter(el =>
         !el.disabled && el.tabIndex !== -1 && !el.closest('[hidden], [disabled]') && el.getClientRects().length);
       const first = stops[0], last = stops.at(-1);
       const active = document.activeElement;
@@ -2589,6 +2608,10 @@ class HabitatLayout {
     // channel-created also goes to members added by someone else. A join may
     // rotate its own code, and server-wide invites only send a textual receipt.
     app._habitatAddError = msg => {
+      if (request.categoryReceipt && ['Channel not found', "You don't have permission to set categories", 'Failed to set category'].includes(msg)) {
+        done();
+        return false; // The channel exists; show the category error in Haven's normal toast.
+      }
       if (!create && /^Server code accepted: joined \d+ channels?$/.test(msg)) return done();
       const refused = create
         ? /^(Channel name |Failed to create channel|You don't have permission to create channels)/
@@ -2600,8 +2623,19 @@ class HabitatLayout {
     if (create) {
       const category = this._addOpener?.closest('[data-category]')?.dataset.category;
       listeners['channel-created'] = ch => {
-        if (ch.name !== value || ch.created_by !== app.user.id) return;
-        if (category && ch.code) socket.emit('set-channel-category', { code: ch.code, category });
+        if (request.categoryReceipt || ch.name !== value || ch.created_by !== app.user.id) return;
+        if (category && ch.code) {
+          // Haven sends this receipt only to the requesting socket. Manual category edits keep their feedback.
+          request.categoryReceipt = `Category set to "${category}"`;
+          app._habitatAddToast = data => {
+            if (data?.type !== 'success' || data.message !== request.categoryReceipt) return false;
+            done();
+            return true;
+          };
+          if (!request.dismissed) this._toggleDialog(false);
+          socket.emit('set-channel-category', { code: ch.code, category });
+          return;
+        }
         done();
       };
     } else {
@@ -2617,6 +2651,7 @@ class HabitatLayout {
     request.cleanup = () => {
       clearTimeout(timer);
       delete app._habitatAddError;
+      delete app._habitatAddToast;
       for (const [event, handler] of Object.entries(listeners)) socket.off(event, handler);
     };
     this._addRequest = request;
@@ -2978,7 +3013,7 @@ html[data-habitat-layout] [data-habitat-icon] {
   from { opacity: 0; translate: 0 -0.25rem; }
 }
 @keyframes habitat-layout-pop {
-  from { opacity: 0; translate: 0 0.5rem; scale: 0.98; }
+  from { opacity: 0; scale: .96; }
 }
 html[data-habitat-layout] [data-habitat-menu]:not([hidden]) {
   animation: habitat-layout-drop var(--hb-fast) var(--hb-ease);
@@ -3284,19 +3319,20 @@ html[data-habitat-layout-desktop="1"] :where([data-haven-region="sidebar-footer"
   max-height: calc(100dvh - 2rem);
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 1.5rem;
+  --dialog-inset: 1.5rem;
+  padding: var(--dialog-inset);
   border: .0625rem solid var(--border);
   border-radius: var(--hb-radius-lg);
   background: var(--bg-card);
-  color: var(--text-primary);
-  font-size: .875rem;
+  color: var(--text-secondary);
+  font: 400 var(--hb-text-md)/1.5 var(--font-main);
   box-shadow: var(--hb-elev-dialog);
 }
 [data-habitat-dialog-top], [data-habitat-dialog] footer, [data-habitat-advanced] {
   display: flex; align-items: center; justify-content: space-between; gap: .5rem;
 }
 [data-habitat-dialog-top] > h2 {
-  margin: 0; font: 600 1.5rem/1.25 var(--font-heading); letter-spacing: -.02em;
+  margin: 0; color: var(--text-primary); font: 700 var(--hb-text-lg)/1.35 var(--font-heading);
 }
 [data-habitat-dialog] [role="tablist"] {
   display: flex; gap: .25rem; padding: .25rem; margin: 1rem 0;
@@ -3369,10 +3405,11 @@ html[data-habitat-layout-desktop="1"] :where([data-haven-region="sidebar-footer"
 #habitat-channel-options > label[for]:not(:first-child) { margin-top: .5rem; }
 [data-habitat-dialog] footer {
   justify-content: flex-end; flex-wrap: wrap;
-  margin-top: .75rem; padding-top: .5rem;
+  margin: .75rem calc(0rem - var(--dialog-inset)) calc(0rem - var(--dialog-inset));
+  padding: .75rem var(--dialog-inset); background: var(--bg-secondary);
 }
 [data-habitat-dialog] footer button {
-  min-height: 2.5rem; padding: .5rem 1rem; border: 0; border-radius: var(--radius-sm);
+  min-width: min(6rem, 100%); min-height: 2.5rem; padding: .5rem 1rem; border: 0; border-radius: var(--radius-sm);
   background: transparent; color: var(--text-secondary);
 }
 [data-habitat-dialog] footer button:hover { background: var(--bg-hover); }
@@ -3382,8 +3419,8 @@ html[data-habitat-layout-desktop="1"] :where([data-haven-region="sidebar-footer"
 [data-habitat-dialog] footer button[type="submit"]:hover { background: var(--accent-hover); }
 [data-habitat-dialog] footer button:disabled { opacity: var(--hb-disabled-opacity, .65); cursor: default; }
 @media (max-width: 479px) {
-  [data-habitat-dialog] { align-items: end; padding: .5rem; }
-  [data-habitat-dialog-panel] { width: 100%; padding: 1rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  [data-habitat-dialog] { padding: .5rem; }
+  [data-habitat-dialog-panel] { --dialog-inset: 1rem; width: 100%; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
   [data-habitat-dialog] [role="radiogroup"] { grid-template-columns: 1fr; }
   [data-habitat-dialog] [role="radio"] {
     grid-template-columns: auto 1fr; align-items: center; column-gap: .75rem;
@@ -3705,9 +3742,12 @@ html[data-habitat-layout] .channel-header:has(details[open]) { z-index: 65; over
 [data-habitat-join-room] { margin-block-start: .5rem; min-height: 2.5rem; }
 [data-habitat-join-room][hidden] { display: none; }
 [data-habitat-intro] p { margin: 0; overflow-wrap: anywhere; font: 400 var(--hb-text-md)/1.25 var(--font-main); color: var(--text-secondary); }
-[data-habitat-unread]:not([hidden]) {
-  display: flex; flex: none; justify-content: space-between; align-items: center; gap: .5rem;
-  min-height: 2rem; padding: .25rem .75rem; margin-inline: var(--hb-feed-inset, 1rem);
+/* This zero-height anchor follows any open media or pins above the scroller. */
+[data-habitat-unread] { position: relative; flex: none; height: 0; z-index: 2; }
+[data-habitat-unread-bar] {
+  position: absolute; inset-block-start: 0; inset-inline: var(--hb-feed-inset, 1rem);
+  display: flex; justify-content: space-between; align-items: center; gap: .5rem;
+  min-height: 2rem; padding: .25rem .75rem;
   background: var(--accent); color: var(--accent-text);
   border-end-start-radius: var(--radius); border-end-end-radius: var(--radius);
   font: 600 var(--hb-text-sm)/1.25 var(--font-main);

@@ -70,7 +70,7 @@ _openChannelCtxMenu(code, btnEl) {
   });
   // Habitat fork: reopen with the panel, its arrow and its accessible state in agreement.
   const cfnPanel = document.getElementById('channel-functions-panel');
-  if (cfnPanel) cfnPanel.style.display = 'none';
+  if (cfnPanel) { cfnPanel.hidePopover?.(); cfnPanel.style.display = 'none'; }
   cfnCtxBtn?.setAttribute('aria-expanded', 'false');
   const cfnArrow = cfnCtxBtn?.querySelector('.cfn-arrow');
   if (cfnArrow) cfnArrow.textContent = '▶';
@@ -476,7 +476,8 @@ _updateChannelFunctionsPanel(ch) {
 _closeChannelCtxMenu() {
   if (this._ctxMenuEl) this._ctxMenuEl.style.display = 'none';
   const cfnPanel = document.getElementById('channel-functions-panel');
-  if (cfnPanel) cfnPanel.style.display = 'none';
+  // Habitat fork: the portalled child must leave the top layer with its parent.
+  if (cfnPanel) { cfnPanel.hidePopover?.(); cfnPanel.style.display = 'none'; }
   this._ctxMenuChannel = null;
 },
 
@@ -700,21 +701,26 @@ _openDmCtxMenu(code, anchorEl, mouseEvent) {
   requestAnimationFrame(() => this._fitCtxMenu(menu, anchor));
 },
 
-// Habitat fork: all four menus navigate the same visible items and remember their opener.
-_focusContextMenu(menu, opener) {
+// Habitat fork: all context menus navigate their visible items and remember their opener.
+_focusContextMenu(menu, opener, focusFirst = true) {
   menu._anchorEl = opener;
   menu.setAttribute('role', 'menu');
-  const selector = 'button, .cfn-row';
-  const visibleItems = () => [...menu.querySelectorAll(selector)].filter(el =>
-    !el.disabled && el.getAttribute('aria-disabled') !== 'true' && !el.classList.contains('cfn-disabled') && el.getClientRects().length);
+  // Habitat fork: server destinations remain real links, including browser modifier shortcuts.
+  const selector = 'button, a[href], .cfn-row';
+  const visibleItems = (scope = menu) => [...scope.querySelectorAll(selector)].filter(el =>
+    !el.disabled && el.getAttribute('aria-disabled') !== 'true' && !el.classList.contains('cfn-disabled') &&
+    (el.closest('.channel-functions-panel, .user-ctx-submenu') || menu) === scope && el.getClientRects().length);
   for (const item of menu.querySelectorAll(selector)) {
-    item.setAttribute('role', item.hasAttribute('aria-checked') ? 'menuitemcheckbox' : 'menuitem');
-    item.tabIndex = -1;
+    if (item.getAttribute('role') !== 'menuitemradio') {
+      item.setAttribute('role', item.hasAttribute('aria-checked') ? 'menuitemcheckbox' : 'menuitem');
+    }
+    if (focusFirst) item.tabIndex = -1;
     // Some labels are rewritten as a single text node when the mute state changes.
     const first = item.firstChild;
-    const parts = first?.nodeType === 3 && first.textContent.match(/^(\p{Extended_Pictographic}\S*)\s+(.+)/u);
+    const parts = first?.nodeType === 3 && first.textContent.match(/^(\p{Extended_Pictographic}\S*|☑️?|⬆️?|↩️?|✅|@)\s+(.*)/u);
     if (parts) {
       const icon = document.createElement('span');
+      icon.className = 'ctx-icon';
       icon.setAttribute('aria-hidden', 'true');
       icon.textContent = parts[1];
       first.textContent = parts[2];
@@ -735,19 +741,40 @@ _focusContextMenu(menu, opener) {
   }
   menu.onkeydown = event => {
     if (event.ctrlKey || event.altKey || event.metaKey || event.target.closest('input, select, textarea')) return;
-    const items = visibleItems();
+    const items = visibleItems(event.target.closest('.channel-functions-panel, .user-ctx-submenu') || menu);
     if (!items.length) return;
     const i = items.indexOf(document.activeElement);
     let next;
-    switch (event.key) {
+    // The tone choices are a single horizontal row.
+    const key = menu.getAttribute('aria-orientation') === 'horizontal'
+      ? ({ ArrowLeft: 'ArrowUp', ArrowRight: 'ArrowDown' }[event.key] || event.key) : event.key;
+    switch (key) {
+      // Habitat fork: sideways keys enter or leave the open branch without activating its first action.
+      case 'ArrowRight': {
+        const trigger = items[i];
+        if (!trigger?.hasAttribute('aria-haspopup')) return;
+        if (trigger.getAttribute('aria-expanded') !== 'true') trigger.click();
+        next = visibleItems(trigger.nextElementSibling)[0];
+        break;
+      }
+      case 'ArrowLeft': {
+        const trigger = menu.querySelector('[aria-expanded="true"]');
+        if (!trigger) return;
+        trigger.click();
+        next = trigger;
+        break;
+      }
       case 'ArrowDown': next = items[(i + 1) % items.length]; break;
-      case 'ArrowUp': next = items[(i + items.length - 1) % items.length]; break;
+      case 'ArrowUp': next = i < 0 ? items.at(-1) : items[(i + items.length - 1) % items.length]; break;
       case 'Home': next = items[0]; break;
       case 'End': next = items.at(-1); break;
       case 'Enter': case ' ':
+        if (event.target.closest('a[href]')) return;
+        if (i < 0) { next = items[0]; break; }
         event.preventDefault();
         event.stopPropagation();
         items[i]?.click();
+        if (items[i]?.getAttribute('aria-expanded') === 'true') visibleItems(items[i].nextElementSibling)[0]?.focus();
         return;
       default:
         if (!/^\p{L}$/u.test(event.key)) return;
@@ -759,7 +786,28 @@ _focusContextMenu(menu, opener) {
     next?.focus();
   };
   menu.scrollTop = 0;
-  visibleItems()[0]?.focus({ preventScroll: true });
+  // The parent can scroll while its fixed flyout is open. Close the branch when its row moves away.
+  menu.onscroll = event => { if (event.target === menu) menu.querySelector('[aria-expanded="true"]')?.click(); };
+  // Habitat fork: hover-opened More shares these keys without moving focus out of the composer.
+  if (focusFirst) visibleItems()[0]?.focus({ preventScroll: true });
+},
+
+// Habitat fork: keep the flyout inside the viewport while the parent remains independently scrollable.
+_toggleContextSubmenu(panel, trigger, open) {
+  trigger.setAttribute('aria-haspopup', 'menu');
+  trigger.setAttribute('aria-expanded', String(open));
+  if (!open && panel.popover) panel.hidePopover();
+  panel.style.display = open ? 'block' : 'none';
+  if (!open) return;
+  panel.setAttribute('popover', 'manual');
+  panel.showPopover?.();
+  const rect = trigger.getBoundingClientRect();
+  // Meet the row edge so the pointer can cross directly into the flyout.
+  const width = panel.offsetWidth, edge = 8;
+  const right = rect.right + width <= window.innerWidth - edge;
+  panel.dataset.side = right ? 'right' : 'left';
+  panel.style.left = Math.max(edge, Math.min(right ? rect.right : rect.left - width, window.innerWidth - width - edge)) + 'px';
+  panel.style.top = Math.max(edge, Math.min(rect.top, window.innerHeight - panel.offsetHeight - edge)) + 'px';
 },
 
 /* Keep a context menu on screen. Open below the anchor, flip above when
@@ -777,8 +825,12 @@ _fitCtxMenu(menu, anchor) {
   const lastTop = window.innerHeight - pad - height;
   const above = anchor && anchor.top - 4 - height;
   const preferred = anchor && top > lastTop && above >= pad ? above : top;
+  // Habitat fork: an above-anchor menu enters from its bottom edge.
+  if (anchor) menu.dataset.side = preferred === above ? 'above' : 'below';
   menu.style.left = Math.max(pad, Math.min(left, window.innerWidth - pad - width)) + 'px';
   menu.style.top = Math.max(pad, Math.min(preferred, lastTop)) + 'px';
+  const branch = menu.querySelector('[aria-expanded="true"]');
+  if (branch?.nextElementSibling) this._toggleContextSubmenu(branch.nextElementSibling, branch, true);
 },
 
 _closeDmCtxMenu() {

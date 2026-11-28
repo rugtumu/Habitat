@@ -76,7 +76,33 @@ _decorateCategoryLabel(label, cat, collapsed) {
     label.dataset.shortNameMenu = '1';
     label.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      this._editCategoryShortName(cat);
+      // Habitat fork: the category's existing management action shares the channel context menu keys.
+      document.getElementById('category-context-menu')?.dispatchEvent(new Event('close'));
+      const menu = document.createElement('div');
+      menu.id = 'category-context-menu';
+      menu.className = 'channel-ctx-menu';
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'channel-ctx-item';
+      edit.textContent = '✏️ ' + t('channels.category_short_title', { name: cat });
+      menu.appendChild(edit);
+      const anchor = label.getBoundingClientRect();
+      menu.style.left = (e.clientX || anchor.left) + 'px';
+      menu.style.top = (e.clientY || anchor.bottom) + 'px';
+      document.body.appendChild(menu);
+      this._focusContextMenu(menu, label);
+      this._fitCtxMenu(menu, { top: e.clientY || anchor.top });
+      const outside = event => { if (!menu.contains(event.target)) menu.dispatchEvent(new Event('close')); };
+      document.addEventListener('pointerdown', outside, true);
+      menu.addEventListener('close', () => {
+        document.removeEventListener('pointerdown', outside, true);
+        menu.remove();
+      }, { once: true });
+      edit.addEventListener('click', () => {
+        menu.dispatchEvent(new Event('close'));
+        label.focus();
+        this._editCategoryShortName(cat);
+      });
     });
   }
 },

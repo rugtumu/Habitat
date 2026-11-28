@@ -122,16 +122,10 @@ _showUserContextMenu(e, targetUserId, targetNameOverride) {
       });
       submenu.appendChild(chBtn);
     }
-    // Habitat fork: expand inside the scrolling menu so touch and keyboard can reach every channel.
+    // Habitat fork: a side menu shares the channel-functions placement and keyboard controls.
     inviteBtn.setAttribute('aria-expanded', 'false');
-    const expand = open => {
-      inviteBtn.setAttribute('aria-expanded', String(open));
-      submenu.style.display = open ? 'block' : 'none';
-      this._fitCtxMenu(menu);
-      // Habitat fork: a menu held to the bottom edge no longer flips, so
-      // the list it just grew would open below the fold. Scroll it in.
-      if (open) menu.scrollTop = inviteItem.offsetTop;
-    };
+    inviteBtn.setAttribute('aria-haspopup', 'menu');
+    const expand = open => this._toggleContextSubmenu(submenu, inviteBtn, open);
     // Habitat fork: mouse hover already opened the submenu. Touch and keyboard activate it as a toggle.
     let pointerType = '';
     inviteBtn.addEventListener('pointerdown', ev => { pointerType = ev.pointerType; });

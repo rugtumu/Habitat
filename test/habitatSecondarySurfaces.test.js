@@ -49,16 +49,37 @@ test('gallery tiles keep the size preference, filename caption and selection out
   assert.equal(read('public/js/modules/app-media-gallery.js').match(/class="media-grid-name">\$\{esc\(fileName\(it\)\)\}/g).length, 2);
 });
 
-test('the emoji, reaction and GIF pickers share a popover and adapt their targets to touch', () => {
+test('both palettes give every popover one surface, hairline, elevation and directional entrance', () => {
+  for (const surface of ['.haven-tooltip', '.channel-ctx-menu', '.user-context-menu', '.image-context-menu', '.voice-user-menu',
+    '.user-ctx-submenu', '#channel-functions-panel', '[data-habitat-menu]', '[data-habitat-channel-menu]', '#status-picker',
+    '#emoji-picker', '#gif-picker', '.reaction-picker', '.reaction-full-picker', '.emoji-chooser',
+    '.mention-dropdown', '.emoji-dropdown', '.slash-dropdown', '#search-filter-popover', '.profile-popup:not(.has-profile-theme)',
+    '.mobile-server-menu', '.emoji-skin-menu', '.msg-toolbar-overflow', '.thread-msg-overflow', '#gif-slash-picker']) {
+    hasRule(surface, ['border: .0625rem solid var(--hb-popover-edge)', 'background: var(--hb-popover-surface)',
+      'box-shadow: var(--hb-elev-popover)', 'animation: hb-popover var(--hb-fast)']);
+  }
+  assert.match(css, /--hb-popover-surface: var\(--bg-card\)/);
+  assert.match(css, /--hb-popover-edge: var\(--border-light\)/);
+  hasRule('.haven-tooltip', ['--hb-popover-surface: var(--hb-media-surface)', 'font: 500 var(--hb-text-sm)', 'padding: .5rem .75rem']);
+  assert.match(read('themes/habitat-grafit-light.theme.css'), /@import [^;]*habitat-grafit\.theme\.css/);
+  assert.match(read('public/js/modules/app-emoji-picker.js'), /quick-emoji-editor reaction-full-picker/);
+  assert.match(app, /id="channel-dropdown" class="mention-dropdown"/);
+});
+
+test('the emoji, reaction and GIF pickers adapt their targets to touch', () => {
   hasRule(':is(#emoji-picker, #gif-picker, .reaction-picker, .reaction-full-picker)',
-    ['--picker-cell: 2rem', 'border-radius: var(--hb-radius-lg)', 'box-shadow: var(--hb-elev-popover)']);
+    ['--picker-cell: 2rem']);
+  for (const picker of ['#emoji-picker', '#gif-picker', '.reaction-picker', '.reaction-full-picker']) {
+    hasRule(picker, ['border-radius: var(--hb-radius-lg)']);
+  }
   assert.match(css, /@media \(pointer: coarse\)\s*\{\s*:is\(#emoji-picker,[^{]+\{ --picker-cell: 2.5rem/);
   hasRule('.reaction-picker .reaction-pick-btn', ['width: var(--picker-cell)', 'border-radius: var(--radius-sm)']);
   hasRule('#gif-grid', ['grid-template-columns: repeat(2, minmax(0, 1fr))', 'gap: .5rem']);
 });
 
 test('both media viewers use one toolbar, scrim and set of target sizes', () => {
-  hasRule(':is(#image-lightbox, #video-lightbox)', ['background: var(--hb-scrim)']);
+  hasRule(':is(#image-lightbox, #video-lightbox)', ['background: var(--hb-scrim)', 'animation: hb-fade var(--hb-base)']);
+  hasRule(':is(.lightbox-img, .lightbox-video)', ['border-radius: var(--hb-radius-lg)', 'box-shadow: var(--hb-elev-dialog)', 'animation: hb-pop-dialog var(--hb-base)']);
   hasRule('.image-lightbox .lightbox-bar button', ['width: 2.5rem', 'height: 2.5rem']);
   hasRule('.image-lightbox .lightbox-nav', ['width: 3rem', 'height: 3rem']);
   for (const file of ['app-media', 'app-media-gallery']) assert.match(read('public/js/modules/' + file + '.js'), /this\._lightboxBar\(/);
@@ -85,9 +106,17 @@ test('Link Server and admin recovery remain operable inside the login disclosure
 
 test('generic dialogs use the shared header, body, footer and danger styles', () => {
   hasRule('.modal-overlay > .modal:not(', ['padding: 1.5rem', 'border-radius: var(--hb-radius-lg)']);
-  hasRule('.modal-overlay > .modal > h3', ['font-size: var(--hb-text-lg)', 'font-weight: 600']);
-  hasRule('.modal-overlay > .modal > :is(p, .modal-desc)', ['color: var(--text-secondary)', 'font-size: var(--hb-text-sm)']);
-  hasRule('.modal-overlay > .modal > .modal-actions', ['justify-content: flex-end', 'gap: .5rem']);
+  hasRule('.modal-overlay > .modal > h3', ['font-size: var(--hb-text-lg)', 'font-weight: 700']);
+  hasRule('.modal-overlay > .modal > :is(p, .modal-desc)', ['color: var(--text-secondary)', 'font-size: var(--hb-text-md)', 'font-weight: 400']);
+  hasRule('.modal-overlay:not(#settings-modal)', ['background: var(--hb-scrim)']);
+  hasRule('.modal-overlay > .modal:not(.modal-settings, .has-profile-theme)', ['animation: hb-pop-dialog var(--hb-base)', 'box-shadow: var(--hb-elev-dialog)']);
+  assert.match(css, /@keyframes hb-pop-dialog\s*\{\s*from \{ opacity: 0; scale: \.96; \}/);
+  hasRule('.modal-overlay > .modal-confirm', ['max-width: 27.5rem']);
+  hasRule('.modal-overlay > .modal > .modal-controls button', ['width: 2rem', 'height: 2rem']);
+  for (const footer of ['.modal-actions', '.modal-footer', '.wizard-footer', '.tool-modal-actions', '.e2e-pw-actions', '.e2e-reset-actions']) {
+    hasRule(footer, ['justify-content: flex-end', 'gap: .5rem', 'background: var(--bg-secondary)']);
+    hasRule(footer, ['min-width: min(6rem, 100%)', 'min-height: 2.5rem']);
+  }
   hasRule('.modal-overlay > .modal .btn-danger-fill', ['background: var(--danger)']);
 });
 

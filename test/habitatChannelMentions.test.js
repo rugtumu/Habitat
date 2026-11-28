@@ -62,6 +62,43 @@ test('the server rail marks unread rooms and the tab also counts private convers
   assert.equal(document.title, '(1) Habitat');
 });
 
+test('muting an unread room immediately clears the rail until it is unmuted', async () => {
+  const document = makeDocument();
+  const home = document.createElement('button');
+  home.id = 'home-server';
+  document.body.appendChild(home);
+  const copyCode = document.createElement('button');
+  copyCode.id = 'copy-code-btn';
+  document.body.appendChild(copyCode);
+  const mute = document.createElement('button');
+  document.querySelector = selector => selector === '#channel-ctx-menu [data-action="mute"]' ? mute : null;
+  const store = new Map();
+  const localStorage = { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v) };
+  const app = {
+    channels: [{ code: 'room' }], unreadCounts: { room: 2 }, _ctxMenuChannel: 'room',
+    _initChannelContextMenu() {}, _initDmContextMenu() {}, _initDmSortMenu() {},
+    _closeChannelCtxMenu() {}, _renderChannels() {}, _showToast() {},
+  };
+  for (const file of ['app-utilities.js', 'app-channel-unread.js', 'app-channel-menu.js']) {
+    const src = fs.readFileSync(path.join(__dirname, '../public/js/modules', file), 'utf8');
+    Object.assign(app, vm.runInNewContext(src.replace('export default {', '({').replace(/};\s*$/, '})'), {
+      document, localStorage, t: key => key, fetch: async () => ({ ok: true, json: async () => ({ muted: ['room'] }) }),
+    }));
+  }
+  // The harness supplies the menu controls relevant to this check.
+  app._bindChannelForms = () => {};
+  app._bindChannelMenu();
+  app._updateTabTitle();
+  assert.ok(home.classList.contains('server-has-unread'));
+  mute.dispatch('click');
+  assert.equal(home.classList.contains('server-has-unread'), false, 'also works before the account is connected');
+  mute.dispatch('click');
+  assert.ok(home.classList.contains('server-has-unread'));
+  store.set('haven_token', 'token');
+  await app._bootstrapChannelPrefs();
+  assert.equal(home.classList.contains('server-has-unread'), false, 'a mute synced from another device also clears the pill');
+});
+
 test('server IDs seed the first row, union with live personal mentions, and survive opening @', async () => {
   const { app, row } = setup();
   const [badge] = row.children;

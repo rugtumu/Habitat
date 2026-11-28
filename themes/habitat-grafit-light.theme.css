@@ -20,6 +20,8 @@
   --bg-card:       #ffffff;
 
   --hb-rail:       #e0e5e4;
+  --hb-menu-fill: var(--accent);
+  --hb-menu-danger: var(--danger);
   --hb-rail-mark-edge: var(--text-muted);
   --hb-rail-hover: #d3dad9;
   --hb-rail-active: #c5cecc;
@@ -159,9 +161,7 @@
   background: var(--bg-active); border-color: var(--border-light);
 }
 
-[data-haven-page="app"] :is(#channel-ctx-menu, #dm-ctx-menu, #message-context-menu, #user-context-menu)
-    button:is(.danger, .user-ctx-danger):is(:hover, :focus-visible),
-.channel-ctx-item.danger:hover, .manage-server-actions button.danger-action:hover {
+.manage-server-actions button.danger-action:hover {
   background: color-mix(in srgb, var(--danger) 12%, var(--bg-card));
 }
 

@@ -1134,11 +1134,9 @@ _positionProfilePopup(popup) {
   // so it stays fully on-screen in short viewports.
   let top = Math.max(margin, Math.min(rect.top, window.innerHeight - ph - margin));
 
-  // Habitat fork: the default card's pop originates at the edge nearest the opener.
+  // Habitat fork: the default card enters from the edge nearest its opener.
   if (!popup.classList.contains('has-profile-theme')) {
-    const x = Math.max(0, Math.min(pw, (rect.left + rect.right) / 2 - left));
-    const y = Math.max(0, Math.min(ph, (rect.top + rect.bottom) / 2 - top));
-    popup.style.setProperty('--hb-profile-origin', x + 'px ' + y + 'px');
+    popup.dataset.side = left >= rect.right ? 'right' : 'left';
   }
   popup.style.left = left + 'px';
   popup.style.top = top + 'px';
@@ -1408,6 +1406,8 @@ _showVoiceUserMenu(anchorEl, userId, username) {
   const canWatchStream = isStreaming && !visibleTile;
   const menu = document.createElement('div');
   menu.className = 'voice-user-menu';
+  // Habitat fork: the shared menu handler returns Escape to this participant's button.
+  menu.id = 'voice-user-menu';
   menu.innerHTML = `
     <div class="voice-user-menu-header">${this._escapeHtml(this._getNickname(userId, username))}</div>
     <div class="voice-user-menu-row">
@@ -1435,11 +1435,15 @@ _showVoiceUserMenu(anchorEl, userId, username) {
   requestAnimationFrame(() => {
     const mr = menu.getBoundingClientRect();
     if (mr.right > window.innerWidth - 8) menu.style.left = `${window.innerWidth - mr.width - 8}px`;
-    if (mr.bottom > window.innerHeight - 8) menu.style.top = `${rect.top - mr.height - 4}px`;
+    if (mr.bottom > window.innerHeight - 8) {
+      menu.style.top = Math.max(8, rect.top - mr.height - 4) + 'px';
+      menu.dataset.side = 'above';
+    }
     if (mr.left < 8) menu.style.left = '8px';
   });
 
   // Bind volume slider
+  this._focusContextMenu?.(menu, anchorEl);
   const slider = menu.querySelector('.voice-user-vol-slider');
   const volLabel = menu.querySelector('.voice-user-vol-value');
   slider.addEventListener('input', () => {
@@ -1492,6 +1496,8 @@ _showVoiceUserMenu(anchorEl, userId, username) {
 
   // Close on outside click
   setTimeout(() => {
+    // Habitat fork: the menu may already have closed through Escape.
+    if (!menu.isConnected) return;
     this._voiceUserMenuHandler = (e) => {
       if (!menu.contains(e.target)) this._closeVoiceUserMenu();
     };

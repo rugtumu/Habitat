@@ -145,7 +145,7 @@ test('every built-in profile badge has Habitat artwork that stays readable', () 
 
 test('a member profile theme still paints its own card under Habitat Grafit', () => {
   const css = themeSource('habitat-grafit.theme.css');
-  const surface = css.match(/\.profile-popup[^{]*\{[^}]*background:\s*var\(--bg-card\)[^}]*\}/g) || [];
+  const surface = css.match(/\.profile-popup[^{]*\{[^}]*background:\s*var\(--(?:bg-card|hb-popover-surface)\)[^}]*\}/g) || [];
   assert.ok(surface.length > 0, 'the card gets a solid surface');
   for (const rule of surface) {
     assert.match(rule, /\.profile-popup:not\(\.has-profile-theme\)/, 'the solid surface must stand aside for a profile theme');

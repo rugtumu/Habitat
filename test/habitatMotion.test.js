@@ -50,7 +50,7 @@ test('windows, pickers, menus and the voice bar arrive instead of blinking in', 
   for (const selector of ['.modal-overlay > .modal', '.reply-bar', '.mobile-server-menu', '.haven-tooltip']) {
     assert.match(theme, animated(selector), `${selector} has no entrance`);
   }
-  for (const selector of ['.emoji-picker', '.user-context-menu', '.msg-toolbar', '.voice-bar']) {
+  for (const selector of ['#emoji-picker', '.user-context-menu', '.msg-toolbar', '.voice-bar']) {
     assert.ok(new RegExp(selector.replace('.', '\\.') + '[\\s\\S]{0,900}?animation:\\s*hb-').test(theme), `${selector} has no entrance`);
   }
   assert.match(HabitatLayout.CSS, /\[data-habitat-menu\]:not\(\[hidden\]\)\s*\{[^}]*animation:\s*habitat-layout-drop/);
@@ -96,6 +96,8 @@ test('reduced motion is left to Haven\'s own switch in the app, and follows the 
 test('a fixed rail pill scales to 0, 8, 20 and 40px for rest, unread, hover and selection', () => {
   const rules = [...theme.matchAll(/\[data-haven-region="server-rail"\] \.server-icon(:[^{}]*?)?::before\s*\{([^}]+)\}/g)];
   assert.equal(rules.length, 4);
+  for (const [, selector] of rules) assert.ok(selector.startsWith(':where(.home, .remote, [data-habitat-inbox])'),
+    'only navigable server and Messages bubbles get a rail pill');
   const [, , base] = rules[0];
   assert.match(base, /width: \.25rem;/);
   assert.match(base, /height: 2\.5rem;/);

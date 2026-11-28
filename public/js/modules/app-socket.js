@@ -477,8 +477,9 @@ _listenSession() {
     // Re-join voice if we were in voice before reconnect
     if (this.voice && this.voice.inVoice && this.voice.currentChannel) {
       this.socket.emit('voice-rejoin', { code: this.voice.currentChannel, ...this.voice.getRelayClientInfo() });
-      if (this.voice.isMuted) this.socket.emit('voice-mute-state', { code: this.voice.currentChannel, muted: true });
-      if (this.voice.isDeafened) this.socket.emit('voice-deafen-state', { code: this.voice.currentChannel, deafened: true });
+      // Habitat fork: refresh both roster flags even if the old socket last reported them as on.
+      this.socket.emit('voice-mute-state', { code: this.voice.currentChannel, muted: this.voice.isMuted });
+      this.socket.emit('voice-deafen-state', { code: this.voice.currentChannel, deafened: this.voice.isDeafened });
       // (#5427) When the socket flaps (common on the web client behind certain
       // proxies/browsers), this fast-path rejoin keeps the existing peer
       // connections instead of rebuilding them, but if ICE silently died
@@ -500,7 +501,8 @@ _listenSession() {
       this.voice._softLeftChannel = null;
       (async () => {
         try {
-          const ok = await this.voice.join(rejoinChannel);
+          // Habitat fork: the opening mute preference applies when starting a call.
+          const ok = await this.voice.join(rejoinChannel, { resume: true });
           if (ok) {
             this._updateVoiceButtons(true);
             this._updateVoiceStatus(true);

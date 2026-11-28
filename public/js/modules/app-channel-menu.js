@@ -216,17 +216,13 @@ _bindChannelMenu() {
     this._closeChannelCtxMenu();
     this._leaveVoice();
   });
-  // Habitat fork: disclose channel functions below their trigger.
+  // Habitat fork: open the functions beside their trigger without shifting the parent menu.
   document.querySelector('[data-action="channel-functions"]')?.addEventListener('click', (e) => {
     e.stopPropagation();
     const panel = document.getElementById('channel-functions-panel');
     if (!panel) return;
     const isHidden = panel.style.display === 'none' || panel.style.display === '';
-    // Habitat fork: keep the trigger in place while the new switches fill the menu's scroll area.
-    panel.style.display = isHidden ? 'block' : 'none';
-    e.currentTarget.setAttribute('aria-expanded', String(isHidden));
-    e.currentTarget.querySelector('.cfn-arrow').textContent = isHidden ? '▼' : '▶';
-    this._fitCtxMenu(this._ctxMenuEl);
+    this._toggleContextSubmenu(panel, e.currentTarget, isHidden);
   });
   // Channel Functions panel: row clicks
   document.getElementById('channel-functions-panel')?.addEventListener('click', (e) => {
@@ -356,8 +352,11 @@ _bindChannelMenu() {
       optimistic({ notification_type: newType });
       this.socket.emit('set-notification-type', { code, type: newType });
     } else if (fn === 'role-gate') {
+      // Habitat fork: the top-layer flyout must close before another dialog takes focus.
+      this._closeChannelCtxMenu();
       this._openRoleGateModal(code);
     } else if (fn === 'save-template') {
+      this._closeChannelCtxMenu();
       this._saveChannelAsTemplate(code);
     } else if (fn === 'default-role') {
       // (#5389) Dropdown of available server roles. Selecting one fires

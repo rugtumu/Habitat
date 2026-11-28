@@ -131,7 +131,8 @@ test('temporary and plugin windows retain their primary, wrapping labels and nat
   const cleanup = moduleText('members-admin').split('_openBulkCleanup() {')[1].split('document.body.appendChild')[0];
   assert.deepEqual([...cleanup.matchAll(/class="([^"]*\bbtn-accent\b[^"]*)"/g)].map(m => m[1]), ['btn-sm btn-accent bc-preview-btn']);
   assert.doesNotMatch(cleanup, /style="width:(?:70px|4.375rem)"/);
-  assert.match(css, /\.bulk-cleanup-overlay \.modal \.bc-confirm-btn:not\(:hover\) \{ background: transparent/);
+  assert.match(css, /\.bulk-cleanup-overlay \.modal \.bc-confirm-btn:enabled \{ background: var\(--danger\)/);
+  assert.match(css, /\.bulk-cleanup-overlay \.modal:has\(\.bc-confirm-btn:enabled\) \.modal-actions \.bc-preview-btn \{ background: transparent/);
   const status = moduleText('status').split('picker.innerHTML =')[1].split('userBar.appendChild')[0];
   assert.equal((status.match(/<button type="button" class="status-option/g) || []).length, 5);
   assert.doesNotMatch(status, /btn-accent|btn-primary/);

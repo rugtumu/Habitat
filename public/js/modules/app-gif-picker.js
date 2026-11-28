@@ -156,12 +156,15 @@ _toggleGifPicker(target, anchor) {
     picker.classList.add('gif-picker-floating');
   }
   picker.style.display = 'flex';
+  // Habitat fork: the floating picker can flip below a thread or DM composer.
+  picker.dataset.side = 'above';
   if ((target === 'dmpip' || target === 'thread') && anchor) {
     const r = anchor.getBoundingClientRect();
     const w = picker.offsetWidth;
     const h = picker.offsetHeight;
     let top = r.top - h - 8;
     if (top < 8) top = Math.max(8, Math.min(r.bottom + 8, window.innerHeight - h - 8));
+    picker.dataset.side = top < r.top ? 'above' : 'below';
     picker.style.top = top + 'px';
     picker.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
   }

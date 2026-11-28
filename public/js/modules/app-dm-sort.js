@@ -129,12 +129,9 @@ _initDmSortMenu() {
     menu.style.left = rect.left + 'px';
     menu.style.display = 'block';
     btn.setAttribute('aria-expanded', 'true');
-    // Keep inside viewport
-    requestAnimationFrame(() => {
-      const mr = menu.getBoundingClientRect();
-      if (mr.right > window.innerWidth) menu.style.left = (window.innerWidth - mr.width - 8) + 'px';
-      if (mr.bottom > window.innerHeight) menu.style.top = (rect.top - mr.height - 4) + 'px';
-    });
+    // Habitat fork: sort choices follow the same arrow keys, focus return and viewport bounds as DM actions.
+    this._focusContextMenu(menu, btn);
+    requestAnimationFrame(() => this._fitCtxMenu(menu, rect));
   });
   menu.querySelectorAll('[data-dm-sort]').forEach(item => {
     item.addEventListener('click', () => {

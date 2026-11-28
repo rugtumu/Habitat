@@ -776,6 +776,22 @@ function channelDialog({ canCreate = true, prepare, ...options } = {}) {
     name: byId('new-channel-name'), code: byId('channel-code-input') };
 }
 
+test('the Add backdrop dismisses only its own form and a nested question keeps its keys', () => {
+  const a = channelDialog();
+  a.dialog.fire('pointerdown', { target: a.name });
+  assert.ok(!a.dialog.hidden);
+  const question = el(a.doc, 'div', { class: 'modal-confirm' });
+  a.doc.body.appendChild(question);
+  assert.ok(!a.doc.fire('keydown', { key: 'Tab', target: question }).defaultPrevented);
+  a.doc.fire('keydown', { key: 'Escape', target: question });
+  assert.ok(!a.dialog.hidden);
+  question.remove();
+  a.dialog.fire('pointerdown', { target: a.dialog });
+  assert.ok(a.dialog.hidden);
+  assert.equal(a.doc.activeElement, a.add);
+  a.plugin.stop();
+});
+
 test('Create opens first with keyboard tabs, template cards and the original advanced controls', () => {
   const a = channelDialog();
   const { doc, dialog, byId, create, join } = a;
@@ -923,6 +939,28 @@ test('the category plus assigns the new channel only after its matching creation
   assert.deepEqual(assigned, [{ code: 'cccc3333', category: 'Studio' }]);
   assert.ok(a.dialog.hidden);
   assert.equal(a.doc.activeElement, redrawn.querySelector('[data-habitat-row-action="plus"]'));
+  assert.equal(a.toasts.at(-1).msg, 'toasts.channel_created');
+  const afterCreation = a.toasts.length;
+  const success = message => a.socket.emit('toast', { message, type: 'success' });
+  success('Category set to "Other"');
+  redrawn.querySelector('[data-habitat-row-action="plus"]').click();
+  success('Category set to "Studio"');
+  assert.equal(a.dialog.hidden, false, 'the delayed success leaves the fresh dialog open');
+  success('Category set to "Studio"'); // A later manual edit keeps its receipt.
+  assert.deepEqual(a.toasts.slice(afterCreation), [
+    { msg: 'Category set to "Other"', type: 'success' },
+    { msg: 'Category set to "Studio"', type: 'success' },
+  ]);
+  assert.equal(window.app._habitatAddToast, undefined);
+  a.name.value = 'kitchen';
+  a.create.fire('submit');
+  a.socket.emit('channel-created', { code: 'dddd4444', name: 'kitchen', created_by: 17 });
+  const refusal = "You don't have permission to set categories";
+  a.socket.emit('error-msg', refusal);
+  assert.deepEqual(a.toasts.at(-1), { msg: refusal, type: 'error' });
+  assert.equal(window.app._habitatAddToast, undefined);
+  success('Category set to "Studio"');
+  assert.equal(a.toasts.at(-1).msg, 'Category set to "Studio"');
   a.plugin.stop();
 });
 
@@ -2132,6 +2170,10 @@ test('opening unreads and the jump bar follow this scroller, including composer 
   const layout = new HabitatLayout();
   layout.start();
   const banner = doc.querySelector('[data-habitat-unread]');
+  assert.equal(banner.nextSibling, feed);
+  assert.equal(banner.children[0].hasAttribute('data-habitat-unread-bar'), true);
+  assert.match(HabitatLayout.CSS, /\[data-habitat-unread\] \{[^}]*position: relative;[^}]*flex: none; height: 0;/);
+  assert.match(HabitatLayout.CSS, /\[data-habitat-unread-bar\] \{\s*position: absolute; inset-block-start: 0;/);
   const observer = observers.find(o => o.targets.has(feed));
   assert.equal(area.style.getPropertyValue('--hb-below-list'), '70px');
   feed.offsetHeight = 410;
@@ -2476,9 +2518,11 @@ test('composer tools have distinct names and titles during layout ownership and 
   assert.equal(snapshot(doc.documentElement), before);
   layout._engage();
   doc.documentElement.lang = 'fr';
-  window.t = key => key === 'media.upload_file_title' ? 'Joindre un fichier' : 'Plus';
+  window.t = key => ({ 'habitat.attachFile': 'Joindre un fichier', 'habitat.addTool': 'Ajouter',
+    'app.input_bar.plus_btn': 'Plus' })[key] || key;
   doc.fire('haven:localechange');
   assert.equal(doc.getElementById('upload-btn').getAttribute('aria-label'), 'Joindre un fichier');
+  assert.equal(doc.getElementById('composer-plus-btn').getAttribute('aria-label'), 'Ajouter');
   window.i18n = { applyDOM(root) {
     assert.equal(root, composer);
     for (const button of root.children) {

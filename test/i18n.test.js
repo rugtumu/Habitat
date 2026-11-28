@@ -420,3 +420,36 @@ test('every bundled locale labels the screen optimization setting and its two ch
     }
   }
 });
+
+test('every Habitat layout label resolves through the active catalog with its original placeholders', async () => {
+  const plugin = fs.readFileSync(path.join(ROOT, 'plugins/HabitatLayout.plugin.js'), 'utf8');
+  const dir = path.join(ROOT, 'public/locales');
+  const bundled = url => {
+    const locale = /^\/locales\/([a-z]+)\.json$/.exec(url)?.[1];
+    if (locale) return jsonResponse(JSON.parse(fs.readFileSync(path.join(dir, locale + '.json'), 'utf8')));
+  };
+  for (const file of fs.readdirSync(dir).filter(name => name.endsWith('.json'))) {
+    const locale = file.slice(0, -5);
+    const env = await createI18n({ storedLocale: locale, fetchOverride: bundled });
+    const window = { t: env.i18n.t };
+    const Layout = vm.runInNewContext(plugin + '\nHabitatLayout', { window, document: env.document });
+    const layout = new Layout();
+    const labels = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')).habitat;
+    const params = { name: "$& Jo", n: 8 };
+    for (const [key, fallback] of Object.entries(Layout.TEXT.en)) {
+      const label = labels[key];
+      assert.ok(label?.trim(), file + ' ' + key);
+      const canonical = fallback.replace(/\{(\w+)\}/g, '{{$1}}');
+      assert.deepEqual(placeholders(label), placeholders(canonical), file + ' ' + key);
+      if (locale === 'en') assert.equal(label, canonical);
+      assert.equal(layout._text(key, params), label.replace(/\{\{(\w+)\}\}/g, (_, k) => params[k]));
+    }
+    if (locale === 'en') {
+      window.t = key => key;
+      assert.equal(layout._text('enlargeCamera', params), 'Enlarge camera for $& Jo');
+      env.document.documentElement.lang = 'tr';
+      window.t = () => 'English';
+      assert.equal(layout._text('enlargeCamera', params), '$& Jo için kamerayı büyüt');
+    }
+  }
+});

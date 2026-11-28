@@ -152,8 +152,8 @@ const spacingExceptions = [
   [app + '#sound-modal .soundboard-btn .sb-name', 'padding-inline-end', '1.25rem'],
   // The settings reading column and window controls share responsive insets.
   ['#settings-modal .sp-body', 'padding', '.25rem clamp(1rem, 3.5vw, 3rem) 3rem'],
-  [habitat + '#settings-modal .settings-header', 'padding', '2.75rem 1rem .75rem var(--nav-inset)'],
-  [habitat + '#settings-modal .settings-body', 'padding', '2.75rem 7.25rem 3rem var(--page-inset)'],
+  ['#settings-modal .settings-header', 'padding', '2.5rem 1rem .75rem var(--nav-inset)'],
+  ['#settings-modal .settings-body', 'padding', '2.5rem var(--close-clearance) 3rem var(--page-inset)'],
 ];
 
 test('channel marks, the voice tree and DM names share one starting column', () => {

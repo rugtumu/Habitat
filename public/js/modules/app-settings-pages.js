@@ -56,7 +56,20 @@ _setupSettingsPages() {
     empty.setAttribute('role', 'status');
     empty.textContent = tr('header.search_no_results', 'No results found');
     s.body.prepend(empty);
+    // Habitat fork: headings describe the existing pages, including limited admin views.
+    const headings = side === 'user'
+      ? { look: ['habitat.preferences', 'Preferences'], profile: ['settings.nav.account', 'Account'] }
+      : { server: ['settings.nav.group_server', 'Server'], network: ['settings.nav.group_advanced', 'Advanced'] };
+    s.groups = [];
     s.pages.forEach(([id, icon, key, label]) => {
+      if (headings[id]) {
+        const heading = document.createElement('h4');
+        heading.className = 'settings-nav-group-label';
+        heading.textContent = tr(...headings[id]);
+        list.append(heading);
+        s.groups.push({ heading, pages: [] });
+      }
+      s.groups.at(-1).pages.push(id);
       const item = Object.assign(document.createElement('div'), { className: 'sp-cat', tabIndex: 0 });
       item.dataset.sp = id;
       item.setAttribute('role', 'button');
@@ -128,6 +141,10 @@ _showSettingsPage(side, id, skip) {
   const s = this._spSides?.[side];
   if (!s?.pages) return;
   const usable = s.pages.filter(p => p[4].some(sid => this._spAvailable(side, sid)));
+  // Habitat fork: delegated admins may have access to just one group.
+  for (const group of s.groups) {
+    group.heading.hidden = !usable.some(([id]) => group.pages.includes(id));
+  }
   const page = usable.find(p => p[0] === (id || this._spPage[side])) || usable[0];
   if (!page) return;
   this._spPage[side] = page[0];

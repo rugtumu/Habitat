@@ -968,6 +968,8 @@ _listenPresenceAndVoice() {
   });
 
   this.socket.on('toast', (data) => {
+    // Habitat fork: creating from a category already confirms the dialog's category assignment.
+    if (this._habitatAddToast?.(data)) return;
     if (data && data.message) this._showToast(data.message, data.type || 'info');
   });
 

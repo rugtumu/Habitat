@@ -67,6 +67,7 @@ function makeApp(user = { isAdmin: false }, translate = (key) => key) {
   const dividers = [makeElement('div0'), makeElement('div1'), makeElement('div2')];
 
   const document = {
+    addEventListener() {},
     getElementById: (id) => elements[id] || null,
     querySelectorAll: (sel) => (sel === '.input-actions-box .input-actions-divider' ? dividers : []),
   };

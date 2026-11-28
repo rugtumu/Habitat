@@ -43,6 +43,10 @@
 }
 .emoji-skin-opt:hover { background: var(--bg-tertiary); }
 
+/* Habitat fork: themes can place category shortcuts beside the original scrollable grids. */
+.emoji-browser { display: contents; }
+.reaction-category-rail { display: none; }
+
 .emoji-tab-row {
   display: flex;
   gap: 0.125rem;

@@ -209,7 +209,9 @@ _toggleStatusPicker(opts = {}) {
     }
   }
   picker.style.display = 'block';
-  if (!opts.focusCustom) picker.querySelector('.status-option')?.focus();
+  // Habitat fork: status choices share menu keys, while the text field and switches retain native keys.
+  this._focusContextMenu?.(picker, dot);
+  picker.dataset.side = picker.style.top === 'auto' ? 'above' : 'below';
   if (opts.focusCustom) {
     const custom = document.getElementById('status-text-input');
     if (custom) {

@@ -885,6 +885,8 @@ _searchShowContextMenu(e, item) {
   menu.style.left = e.clientX + 'px';
   menu.style.top  = e.clientY + 'px';
   document.body.appendChild(menu);
+  // Habitat fork: search-result actions use the message menu's keyboard controls.
+  this._focusContextMenu?.(menu, item);
   const rect = menu.getBoundingClientRect();
   if (rect.right  > window.innerWidth)  menu.style.left = (window.innerWidth  - rect.width  - 8) + 'px';
   if (rect.bottom > window.innerHeight) menu.style.top  = (window.innerHeight - rect.height - 8) + 'px';

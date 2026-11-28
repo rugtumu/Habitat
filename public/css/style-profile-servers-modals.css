@@ -1237,7 +1237,7 @@ img[data-lazy="loaded"] { animation: lazy-media-in 0.15s ease; }
   font-size: 0.6875rem;
 }
 
-/* Habitat fork: both disclosures expand inside the menu so the viewport can bound it. */
+/* Habitat fork: each scrolling menu is bounded independently so a flyout can open beside it. */
 :is(#channel-ctx-menu, #dm-ctx-menu, #message-context-menu, #user-context-menu) {
   box-sizing: border-box;
   min-width: min(12.5rem, calc(100vw - 1rem));
@@ -1248,9 +1248,15 @@ img[data-lazy="loaded"] { animation: lazy-media-in 0.15s ease; }
 }
 #channel-ctx-menu .channel-functions-panel,
 .user-ctx-submenu {
-  position: static;
-  min-width: 0;
-  max-height: none;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: min(12rem, calc(100vw - 1rem));
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100dvh - 1rem);
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .user-ctx-submenu {
   display: none;

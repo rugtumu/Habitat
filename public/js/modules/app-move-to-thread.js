@@ -251,6 +251,8 @@ _showMoveThreadMenu(x, y, row) {
   menu.style.left = x + 'px';
   menu.style.top = y + 'px';
   document.body.appendChild(menu);
+  // Habitat fork: the selection menu keeps the same keyboard controls as the message that opened it.
+  this._focusContextMenu?.(menu, row);
   const rect = menu.getBoundingClientRect();
   if (rect.right > window.innerWidth) menu.style.left = Math.max(8, window.innerWidth - rect.width - 8) + 'px';
   if (rect.bottom > window.innerHeight) menu.style.top = Math.max(8, window.innerHeight - rect.height - 8) + 'px';

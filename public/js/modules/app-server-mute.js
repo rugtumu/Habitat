@@ -198,6 +198,8 @@ _showServerMuteMenu(e, { own = false, url = null } = {}) {
   menu.style.left = e.clientX + 'px';
   menu.style.top = e.clientY + 'px';
   document.body.appendChild(menu);
+  // Habitat fork: the rail context menu uses the same keyboard controls as a channel.
+  this._focusContextMenu?.(menu, e.target?.closest('.server-icon') || e.target);
   const r = menu.getBoundingClientRect();
   if (r.right > window.innerWidth) menu.style.left = (window.innerWidth - r.width - 8) + 'px';
   if (r.bottom > window.innerHeight) menu.style.top = (window.innerHeight - r.height - 8) + 'px';

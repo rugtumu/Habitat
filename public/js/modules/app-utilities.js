@@ -14,6 +14,8 @@ export default {
  *  initial localStorage→server sync happens in _bootstrapChannelPrefs. */
 _syncChannelMutePref(code, muted) {
   if (!code) return;
+  // Habitat fork: the local mute already changed, so refresh the home bubble even when offline.
+  this._updateTabTitle();
   const tok = localStorage.getItem('haven_token');
   if (!tok) return;
   fetch('/api/user/channel-prefs/mute', {
@@ -41,6 +43,8 @@ async _bootstrapChannelPrefs() {
     const local = JSON.parse(localStorage.getItem('haven_muted_channels') || '[]');
     const union = Array.from(new Set([...serverMuted, ...local]));
     localStorage.setItem('haven_muted_channels', JSON.stringify(union));
+    // Habitat fork: account mutes can arrive after the first unread counts.
+    this._updateTabTitle();
     // If local had entries the server didn't know about, push the union
     // back so the next message blast filters correctly.
     const localOnly = local.filter(c => !serverMuted.includes(c));
@@ -1215,73 +1219,32 @@ _showRecoveryNotice() {
   overlay.addEventListener('click', (e) => { if (e.target === overlay) dismiss(); });
 },
 
-/** Warn users before downloading potentially harmful file types */
-_showExternalLinkWarning(displayText, url) {
-  document.querySelector('.risky-download-overlay')?.remove();
-
-  const overlay = document.createElement('div');
-  overlay.className = 'risky-download-overlay';
-  overlay.innerHTML = `
-    <div class="risky-download-modal">
-      <div class="risky-download-icon">🔗</div>
-      <h3 style="color:var(--text-primary,#dbdee1)">${t('modals.external_link.title')}</h3>
-      <p>${t('modals.external_link.about_to_visit')}</p>
-      <p style="background:var(--bg-tertiary,#232428);padding:8px 12px;border-radius:6px;font-size:0.8125rem;word-break:break-all;color:var(--accent,#5865f2)">${this._escapeHtml(url)}</p>
-      <p class="risky-download-desc">${t('modals.external_link.trust_warning')}</p>
-      <div class="risky-download-actions">
-        <button class="risky-download-cancel">${t('modals.common.cancel')}</button>
-        <button class="risky-download-confirm" style="background:var(--accent,#5865f2)">${t('modals.external_link.open')}</button>
-      </div>
-    </div>
-  `;
-
-  document.body.appendChild(overlay);
-
-  overlay.querySelector('.risky-download-cancel').addEventListener('click', () => overlay.remove());
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
-
-  overlay.querySelector('.risky-download-confirm').addEventListener('click', () => {
-    overlay.remove();
-    window.open(url, '_blank', 'noopener,noreferrer');
-  });
+// Habitat fork: link and file warnings use the same named dialog, Cancel focus and dismissal as other confirmations.
+async _showExternalLinkWarning(displayText, url) {
+  const go = await this._confirmTransfer(t('modals.external_link.title'),
+    [t('modals.external_link.about_to_visit'), url, t('modals.external_link.trust_warning')],
+    t('modals.external_link.open'));
+  if (go) window.open(url, '_blank', 'noopener,noreferrer');
 },
 
-_showRiskyDownloadWarning(fileName, ext, url) {
-  // Remove any existing warning overlay
-  document.querySelector('.risky-download-overlay')?.remove();
+async _showRiskyDownloadWarning(fileName, ext, url) {
+  // The locale emphasizes just the extension. The confirmation inserts the entire message as text.
+  const warning = t('modals.risky_download.warning_html', { ext }).replace(/<\/?strong>/g, '');
+  const go = await this._confirmTransfer(t('modals.risky_download.title'), [fileName, warning],
+    t('modals.risky_download.download_anyway'), true);
+  if (!go) return;
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.rel = 'noopener noreferrer';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+},
 
-  const overlay = document.createElement('div');
-  overlay.className = 'risky-download-overlay';
-  overlay.innerHTML = `
-    <div class="risky-download-modal">
-      <div class="risky-download-icon">⚠️</div>
-      <h3>${t('modals.risky_download.title')}</h3>
-      <p><strong>${this._escapeHtml(fileName)}</strong></p>
-      <p class="risky-download-desc">${t('modals.risky_download.warning_html', { ext: this._escapeHtml(ext) })}</p>
-      <div class="risky-download-actions">
-        <button class="risky-download-cancel">${t('modals.common.cancel')}</button>
-        <button class="risky-download-confirm">${t('modals.risky_download.download_anyway')}</button>
-      </div>
-    </div>
-  `;
-
-  document.body.appendChild(overlay);
-
-  // Cancel
-  overlay.querySelector('.risky-download-cancel').addEventListener('click', () => overlay.remove());
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
-
-  // Confirm download
-  overlay.querySelector('.risky-download-confirm').addEventListener('click', () => {
-    overlay.remove();
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    a.rel = 'noopener noreferrer';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  });
+_confirmTransfer(title, paragraphs, confirmLabel, danger = false) {
+  document.querySelector('.risky-download-overlay')?.dispatchEvent(new CustomEvent('modal-dismiss'));
+  return this._showConfirmModal(title, paragraphs.join('\n\n'), { confirmLabel, danger, transferWarning: true });
 },
 
 // ═══════════════════════════════════════════════════════
@@ -1486,7 +1449,8 @@ _questionDialog(title, message, resolve, cancelValue) {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   overlay.style.display = 'flex';
-  overlay.style.zIndex = '100002';
+  // Habitat fork: questions can open above a profile, a media viewer or the quick emoji editor.
+  overlay.style.zIndex = '100022';
   // Habitat fork: an untitled alert still needs an accessible dialog name.
   const heading = this._escapeHtml(title || t('modals.common.confirm'));
   overlay.innerHTML = `
@@ -1507,8 +1471,27 @@ _questionDialog(title, message, resolve, cancelValue) {
   const dismiss = () => close(cancelValue);
   const closeButton = overlay.querySelector('.modal-expand-btn');
   closeButton.addEventListener('click', dismiss);
-  overlay.addEventListener('click', e => { if (e.target === overlay) dismiss(); });
+  overlay.addEventListener('click', e => {
+    // Habitat fork: answering a question must leave the underlying profile's outside-click listener alone.
+    e.stopPropagation();
+    if (e.target === overlay) dismiss();
+  });
   overlay.addEventListener('modal-dismiss', dismiss);
+  // Habitat fork: a held opening key can repeat after the next button or text field receives focus.
+  overlay.addEventListener('keydown', e => {
+    if (e.repeat && (e.key === 'Enter' || (e.key === ' ' && e.target.tagName === 'BUTTON'))) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    // Habitat fork: a nested question owns its Tab loop until it returns to the parent.
+    if (e.key !== 'Tab') return;
+    const stops = [...overlay.querySelectorAll('button, input')].filter(el => !el.disabled && el.getClientRects().length);
+    const first = stops[0], last = stops.at(-1);
+    if (e.target === (e.shiftKey ? first : last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  }, true);
   document.body.appendChild(overlay);
   return { overlay, row: overlay.querySelector('.modal-actions'), closeButton, close };
 },
@@ -1551,9 +1534,14 @@ _showPromptModal(title, message, defaultValue = '', { password = false, maxLengt
   });
 },
 
-_showConfirmModal(title, message, { confirmLabel, cancelLabel, danger = false } = {}) {
+_showConfirmModal(title, message, { confirmLabel, cancelLabel, danger = false, transferWarning = false } = {}) {
   return new Promise(resolve => {
-    const { row, close } = this._questionDialog(title, message, resolve, false);
+    const { overlay, row, close } = this._questionDialog(title, message, resolve, false);
+    // Habitat fork: warnings can open from links inside an already maximized tool.
+    if (transferWarning) {
+      overlay.classList.add('risky-download-overlay');
+      overlay.style.zIndex = '999999';
+    }
     row.innerHTML = `
       <button class="btn-sm" id="confirm-modal-cancel">${this._escapeHtml(cancelLabel || t('modals.common.cancel'))}</button>
       <button class="btn-sm ${danger ? 'btn-danger-fill' : 'btn-accent'}" id="confirm-modal-ok">${this._escapeHtml(confirmLabel || t(danger ? 'msg_toolbar.delete' : 'modals.common.confirm'))}</button>`;
@@ -1562,7 +1550,7 @@ _showConfirmModal(title, message, { confirmLabel, cancelLabel, danger = false } 
     const ok = row.querySelector('#confirm-modal-ok');
     ok.addEventListener('click', () => close(true));
     // Habitat fork: the next Enter activates the primary action unless it is destructive.
-    setTimeout(() => (danger ? cancel : ok).focus(), 0);
+    setTimeout(() => (danger || transferWarning ? cancel : ok).focus(), 0);
   });
 },
 
@@ -1580,17 +1568,22 @@ _alert(message) {
 _askChoice(title, message, buttons) {
   return new Promise(resolve => {
     const { row, closeButton, close } = this._questionDialog(title, message, resolve, null);
-    let safest;
-    for (const b of buttons) {
+    // Habitat fork: put an explicit Cancel first in reading and Tab order, preserving the order of the choices.
+    const cancel = buttons.find(b => b.id === 'cancel');
+    const ordered = cancel ? [cancel, ...buttons.filter(b => b !== cancel)] : buttons;
+    let safest, primary;
+    for (const b of ordered) {
       const el = document.createElement('button');
       el.className = b.danger ? 'btn-sm btn-danger-fill' : (b.accent ? 'btn-sm btn-accent' : 'btn-sm');
       el.textContent = b.label;
       el.addEventListener('click', () => close(b.id));
       row.appendChild(el);
-      if (b.id === 'cancel' || (!safest && !b.danger && (!b.accent || buttons.length === 1))) safest = el;
+      if (!safest && !b.danger) safest = el;
+      if (b.accent && !b.danger && !primary) primary = el;
     }
     // Habitat fork: the key that opened a choice or alert cannot also answer it.
-    setTimeout(() => (safest || closeButton).focus(), 0);
+    const initial = buttons.some(b => b.danger) ? safest : primary || safest;
+    setTimeout(() => (initial || closeButton).focus(), 0);
   });
 },
 

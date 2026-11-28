@@ -376,9 +376,8 @@ _setupModalExpand() {
       if (modal.dataset.modalControlsInjected === '1') return;
       modal.dataset.modalControlsInjected = '1';
 
-      // Settings/activities headers have their own close button, so keep it
-      // but inject the expand toggle next to it.
-      const settingsClose = modal.querySelector('.settings-close-btn');
+      // Habitat fork: reuse a window's own close action so a second cross cannot cover it.
+      const headerClose = modal.querySelector('.settings-close-btn, .modal-close, .modal-close-btn, #hidden-channels-close-btn, #sub-panel-close-btn');
 
       const expandBtn = document.createElement('button');
       expandBtn.type = 'button';
@@ -402,9 +401,10 @@ _setupModalExpand() {
       // directly next to its close button so the two stay aligned on
       // every viewport size. Otherwise drop both controls into a floating
       // group at the top-right of the modal.
-      if (settingsClose) {
+      if (headerClose) {
+        if (!headerClose.hasAttribute('aria-label')) headerClose.setAttribute('aria-label', t('modals.common.close'));
         expandBtn.classList.add('modal-expand-btn-inline');
-        settingsClose.parentElement.insertBefore(expandBtn, settingsClose);
+        headerClose.parentElement.insertBefore(expandBtn, headerClose);
       } else {
         const group = document.createElement('div');
         group.className = 'modal-controls';
@@ -862,6 +862,8 @@ _showImageContextMenu(e, src, opts = {}) {
   menu.style.top = e.clientY + 'px';
   document.body.appendChild(menu);
 
+  // Habitat fork: image actions share context-menu focus and keyboard navigation.
+  this._focusContextMenu?.(menu, e.target || sourceImg);
   // Warm the image bytes while the menu is on screen. By the time "Copy Image"
   // is clicked this is usually already resolved, so the clipboard write is the
   // first thing that awaits rather than the last. Errors are swallowed here;
@@ -887,7 +889,8 @@ _showImageContextMenu(e, src, opts = {}) {
   if (rect.bottom > window.innerHeight) menu.style.top = (window.innerHeight - rect.height - 8) + 'px';
 
   menu.addEventListener('click', async (ev) => {
-    const action = ev.target.dataset.action;
+    // Habitat fork: the action icon is its own child so it can share the menu's leading column.
+    const action = ev.target.closest('button')?.dataset.action;
     if (action === 'save') {
       this._hideImageContextMenu();
       this._saveContextImage(src, sourceImg);
@@ -1077,11 +1080,15 @@ _showImageContextMenu(e, src, opts = {}) {
   const closer = (ev) => {
     if (!menu.contains(ev.target)) {
       this._hideImageContextMenu();
-      document.removeEventListener('click', closer, true);
-      document.removeEventListener('contextmenu', closer, true);
     }
   };
   setTimeout(() => {
+    if (!menu.isConnected) return;
+    // Habitat fork: Escape and keyboard actions release the same outside-click listeners.
+    menu._release = () => {
+      document.removeEventListener('click', closer, true);
+      document.removeEventListener('contextmenu', closer, true);
+    };
     document.addEventListener('click', closer, true);
     document.addEventListener('contextmenu', closer, true);
   }, 0);
@@ -1089,6 +1096,7 @@ _showImageContextMenu(e, src, opts = {}) {
 
 _hideImageContextMenu() {
   const existing = document.getElementById('image-context-menu');
+  existing?._release?.();
   if (existing) existing.remove();
 },
 

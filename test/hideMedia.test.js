@@ -14,6 +14,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
+const { makeDocument } = require('./fakeDom');
 
 const ROOT = path.join(__dirname, '..');
 const MODULES = ['app-utilities.js', 'app-message-content.js', 'app-context.js', 'app-media.js'].map(name => ({
@@ -150,4 +151,55 @@ test('a server name follows its bubble on the right and clears the viewport edge
   assert.deepEqual(placeTooltip(pointer, size, view, bubble), { left: 68, top: 64, rail: true });
   assert.equal(placeTooltip(pointer, size, view, { ...bubble, top: 565 }).top, 560);
   assert.deepEqual(placeTooltip(pointer, size, view, { ...bubble, right: 790 }), placeTooltip(pointer, size, view));
+});
+
+test('the same tooltip waits for hover, opens immediately from keyboard focus and ignores a touch tap', async ctx => {
+  const { startTooltips } = await import(pathToFileURL(path.join(ROOT, 'public/js/modules/tooltips.js')).href);
+  ctx.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1000 });
+  const doc = makeDocument();
+  doc.defaultView = {
+    Element: doc.body.constructor, innerWidth: 800, innerHeight: 600, addEventListener() {},
+    MutationObserver: class { observe() {} disconnect() {} },
+  };
+  doc.documentElement = { clientWidth: 800, clientHeight: 600 };
+  const create = doc.createElement;
+  doc.createElement = tag => {
+    const el = create(tag);
+    el.getBoundingClientRect = () => ({ left: 20, top: 50, right: 100, bottom: 80, width: 80, height: 30 });
+    el.isConnected = true;
+    el.matches = selector => el._matches(selector);
+    el.closest = selector => el.matches(selector) ? el : null;
+    el.toggleAttribute = (attr, on) => on ? el.setAttribute(attr, '') : el.removeAttribute(attr);
+    el.style.setProperty = (key, value) => { el.style[key] = value; };
+    return el;
+  };
+  const target = doc.createElement('button');
+  target.title = 'Microphone';
+  target.setAttribute('aria-describedby', 'shortcut');
+  doc.body.appendChild(target);
+  const fire = (type, data = {}) => doc.listeners[type].forEach(fn => fn({ target, ...data }));
+  startTooltips(doc);
+  fire('pointerover', { pointerType: 'mouse', clientX: 30, clientY: 55 });
+  ctx.mock.timers.tick(299);
+  assert.equal(doc.getElementById('haven-tooltip'), null);
+  ctx.mock.timers.tick(1);
+  const tip = doc.getElementById('haven-tooltip');
+  assert.equal(tip.hidden, false);
+  assert.equal(tip.dataset.side, 'below');
+  assert.equal(target.getAttribute('aria-describedby'), 'shortcut haven-tooltip');
+  fire('pointerout', { relatedTarget: null });
+  assert.equal(target.title, 'Microphone');
+  assert.equal(target.getAttribute('aria-describedby'), 'shortcut');
+  fire('pointerover', { pointerType: 'touch' });
+  fire('pointerdown', { pointerType: 'touch' });
+  fire('focusin');
+  ctx.mock.timers.tick(1000);
+  assert.equal(tip.hidden, true);
+  fire('keydown', { key: 'Tab' });
+  fire('focusin');
+  assert.equal(tip.hidden, false);
+  assert.equal(doc.body.querySelectorAll('.haven-tooltip').length, 1);
+  fire('focusout');
+  assert.equal(tip.hidden, true);
+  assert.equal(target.title, 'Microphone');
 });

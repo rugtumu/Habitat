@@ -27,6 +27,7 @@ function page() {
     Object.defineProperty(el, 'innerHTML', { set(html) { el.replaceChildren(...parseHtml(html).map(build)); } });
     el.getClientRects = () => el.hidden || el.style.display === 'none' ? [] : [{}];
     el.click = () => el.dispatch('click');
+    el.matches = selector => selector.split(',').some(part => el._matches(part.trim()));
     el.closest = selector => {
       for (let node = el; node; node = node.parentElement) {
         if (selector.split(',').some(part => node._matches(part.trim()))) return node;
@@ -454,6 +455,165 @@ test('context keys wrap past hidden items, match the next label and restore the 
   assert.equal(doc.activeElement, opener);
 });
 
+test('a category opens its existing short-name action with menu keys and returns Escape to the category', () => {
+  const doc = page();
+  const create = doc.createElement;
+  doc.createElement = tag => {
+    const el = create(tag);
+    el.matches = selector => selector.split(', ').some(part => el._matches(part));
+    el.insertBefore = (node, before) => el.childNodes.splice(el.childNodes.indexOf(before), 0, node);
+    return el;
+  };
+  const app = load(doc, ['channel-categories', 'channel-context', 'ui'], { window: { innerWidth: 800, innerHeight: 600 } });
+  doc.body.innerHTML = '<h5 class="category-label" tabindex="0"><span class="cat-name"></span></h5>';
+  const label = doc.querySelector('.category-label');
+  label.isConnected = true;
+  label.getBoundingClientRect = () => ({ left: 8, right: 200, top: 100, bottom: 132 });
+  const edits = [];
+  Object.assign(app, { user: { isAdmin: true }, _editCategoryShortName: cat => edits.push(cat) });
+  app._decorateCategoryLabel(label, 'Garden', false);
+  app._bindEscapeShortcuts();
+  const open = () => {
+    label.dispatch('contextmenu', { clientX: 48, clientY: 120 });
+    return doc.getElementById('category-context-menu');
+  };
+  const menu = open(), action = menu.querySelector('button');
+  assert.equal(doc.activeElement, action);
+  menu.onkeydown({ key: 'End', target: action, preventDefault() {}, stopPropagation() {} });
+  doc.listeners.keydown[0]({ key: 'Escape', preventDefault() {}, stopImmediatePropagation() {} });
+  assert.equal(doc.activeElement, label);
+  assert.equal(doc.getElementById('category-context-menu'), null);
+  const reopened = open();
+  reopened.onkeydown({ key: 'Enter', target: doc.activeElement, preventDefault() {}, stopPropagation() {} });
+  assert.deepEqual(edits, ['Garden']);
+  assert.equal(doc.listeners.pointerdown.length, 0);
+});
+
+test('Right enters a flyout, Up and Down wrap within it and Left returns to its trigger', () => {
+  const doc = page();
+  const app = load(doc, ['channel-context']);
+  doc.body.innerHTML = '<div class="user-context-menu"><button>Profile</button><div class="user-ctx-submenu-wrapper">' +
+    '<button aria-haspopup="menu" aria-expanded="false">Invite</button><div class="user-ctx-submenu">' +
+    '<button>Garden</button><button>Library</button></div></div></div>';
+  const root = doc.querySelector('.user-context-menu'), panel = doc.querySelector('.user-ctx-submenu');
+  const [profile, trigger, garden, library] = root.querySelectorAll('button');
+  for (const el of root.children) el.matches = selector => selector.split(', ').some(part => el._matches(part));
+  trigger.nextElementSibling = panel;
+  trigger.click = () => trigger.setAttribute('aria-expanded', String(trigger.getAttribute('aria-expanded') !== 'true'));
+  app._focusContextMenu(root, null);
+  const key = name => root.onkeydown({ key: name, target: doc.activeElement, preventDefault() {}, stopPropagation() {} });
+  assert.equal(doc.activeElement, profile);
+  for (const [name, row] of [['End', trigger], ['ArrowRight', garden], ['ArrowUp', library], ['ArrowDown', garden], ['ArrowLeft', trigger]]) {
+    key(name);
+    assert.equal(doc.activeElement, row, name);
+  }
+  assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+});
+
+function menuKey(control, key, extra = {}) {
+  const event = { key, target: control.ownerDocument.activeElement, ...extra,
+    preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} };
+  control.onkeydown(event);
+  return event;
+}
+
+test('hovering More preserves the draft focus, and both toolbars reopen by keyboard after Escape', () => {
+  const doc = page(), window = { addEventListener() {} };
+  const app = load(doc, ['message-actions', 'channel-context', 'ui'], { window });
+  doc.body.innerHTML = '<textarea id="message-input"></textarea><div id="messages"></div><div id="thread-messages"></div>';
+  app._bindMessageActions();
+  app._bindEscapeShortcuts();
+  const draft = doc.getElementById('message-input');
+  for (const [list, prefix] of [['messages', 'msg-toolbar'], ['thread-messages', 'thread-msg']]) {
+    const container = doc.getElementById(list);
+    container.innerHTML = '<div class="' + prefix + '-more"><button class="' + prefix + '-more-btn"></button>' +
+      '<div class="' + prefix + '-overflow"><button title="Quote"></button><button title="Pin"></button></div></div>';
+    const wrapper = container.children[0], [more, menu] = wrapper.children, [quote, pin] = menu.children;
+    more.isConnected = true;
+    container.getBoundingClientRect = () => ({ top: 0, bottom: 800 });
+    wrapper.getBoundingClientRect = () => ({ top: 350, bottom: 382 });
+    draft.focus();
+    container.dispatch('mouseover', { target: more, relatedTarget: draft });
+    assert.equal(doc.activeElement, draft);
+    assert.equal(quote.getAttribute('aria-label'), 'Quote');
+    more.focus();
+    menuKey(more, 'ArrowUp');
+    assert.equal(doc.activeElement, pin);
+    menuKey(menu, 'ArrowDown');
+    assert.equal(doc.activeElement, quote);
+    pressKey(doc, 'Escape');
+    assert.equal(menu.style.display, 'none');
+    assert.equal(doc.activeElement, more);
+    container.dispatch('focusin', { target: more, relatedTarget: quote });
+    assert.equal(menu.style.display, 'none');
+    menuKey(more, 'Enter');
+    assert.equal(menu.style.display, '');
+    assert.equal(doc.activeElement, quote);
+    menuKey(menu, 'End');
+    assert.equal(doc.activeElement, pin);
+    let clicks = 0;
+    pin.addEventListener('click', () => clicks++);
+    menuKey(menu, 'Enter');
+    assert.equal(clicks, 1);
+  }
+});
+
+test('the phone server menu navigates actual links and leaves modified and native activation to the browser', () => {
+  const doc = page(), window = { matchMedia: () => ({ matches: false, addEventListener() {} }) };
+  const app = load(doc, ['mobile', 'channel-context', 'ui'], { window, navigator: { maxTouchPoints: 0 } });
+  doc.body.innerHTML = '<div id="app-body"></div><div id="mobile-overlay"></div><button id="mobile-menu-btn"></button>' +
+    '<button id="mobile-users-btn"></button><button id="mobile-server-btn"></button><div class="mobile-server-menu" id="mobile-server-menu">' +
+    '<div id="mobile-server-list"></div><button id="mobile-server-add-btn"></button></div>';
+  app.switchChannel = () => {};
+  app.serverManager = { getAll: () => [{ name: 'Library', url: 'https://library.test', status: {} }], iconFor: () => null };
+  app._setupMobile();
+  app._bindEscapeShortcuts();
+  const opener = doc.getElementById('mobile-server-btn'), menu = doc.getElementById('mobile-server-menu');
+  opener.isConnected = true;
+  opener.click();
+  const link = menu.querySelector('a[href]');
+  assert.equal(doc.activeElement, link);
+  assert.equal(link.getAttribute('target'), '_blank');
+  let clicks = 0;
+  link.addEventListener('click', () => clicks++);
+  for (const mod of [{}, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }]) {
+    assert.ok(!menuKey(menu, 'Enter', mod).defaultPrevented);
+  }
+  assert.equal(clicks, 0);
+  menuKey(menu, 'End');
+  assert.equal(doc.activeElement.id, 'mobile-server-add-btn');
+  menuKey(menu, 'Home');
+  assert.equal(doc.activeElement, link);
+  pressKey(doc, 'Escape');
+  assert.equal(menu.classList.contains('open'), false);
+  assert.equal(doc.activeElement, opener);
+});
+
+test('skin-tone keys move through the horizontal menu, and Escape preserves the emoji search', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="emoji-picker"></div><textarea id="message-input"></textarea>';
+  const app = load(doc, ['emoji-picker', 'channel-context', 'ui'], { window: { innerWidth: 1000 } });
+  app._skinTone = 'default';
+  app.emojiCategories = { Smileys: ['😀'] };
+  app._toggleEmojiPicker();
+  app._bindEscapeShortcuts();
+  const picker = doc.getElementById('emoji-picker'), skin = picker.querySelector('.emoji-skin-btn');
+  const menu = picker.querySelector('.emoji-skin-menu'), search = picker.querySelector('.emoji-search-input');
+  search.value = 'grin';
+  skin.isConnected = true;
+  skin.click();
+  assert.equal(doc.activeElement, menu.children[0]);
+  menuKey(menu, 'ArrowLeft');
+  assert.equal(doc.activeElement, menu.children.at(-1));
+  menuKey(menu, 'ArrowRight');
+  assert.equal(doc.activeElement, menu.children[0]);
+  pressKey(doc, 'Escape');
+  assert.equal(menu.style.display, 'none');
+  assert.equal(doc.activeElement, skin);
+  assert.equal(search.value, 'grin');
+  assert.equal(picker.style.display, 'flex');
+});
+
 test('only the open profile and requesting connection can turn a DM reply into a call', async () => {
   const doc = page();
   doc.documentElement = { hasAttribute: () => true };
@@ -573,6 +733,61 @@ test('only a destructive confirm defaults to Cancel and opening Enter cannot ans
   }
 });
 
+test('prompt and choice footers preserve reading order and a held opening Enter is consumed', async () => {
+  const doc = page();
+  const app = load(doc, ['ui', 'utilities'], { setTimeout });
+  const opener = doc.createElement('button');
+  doc.body.appendChild(opener);
+  opener.focus();
+  const dialogs = [
+    [() => app._showPromptModal('Name', '', 'Ada'), ['Cancel', 'OK'], 'prompt-modal-input', 'Ada'],
+    [() => app._confirm('Continue?'), ['Cancel', 'Confirm'], 'confirm-modal-ok', true],
+    [() => app._confirm('Delete?', { danger: true }), ['Cancel', 'Delete'], 'confirm-modal-cancel', false],
+    [() => app._askChoice('Choose', '', [{ id: 'keep', label: 'Keep', accent: true }, { id: 'cancel', label: 'Cancel' }]),
+      ['Cancel', 'Keep'], '', 'keep'],
+    [() => app._askChoice('Choose', '', [{ id: 'remove', label: 'Remove', danger: true }, { id: 'cancel', label: 'Cancel' }]),
+      ['Cancel', 'Remove'], '', 'cancel'],
+  ];
+  for (const [open, labels, focusId, expected] of dialogs) {
+    const pending = open();
+    const overlay = doc.querySelector('.modal-overlay');
+    assert.deepEqual(overlay.querySelector('.modal-actions').children.map(button => button.textContent), labels);
+    assert.equal(doc.activeElement, opener);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    if (focusId) assert.equal(doc.activeElement.id, focusId);
+    else assert.equal(doc.activeElement.textContent.toLowerCase(), expected);
+    const repeated = overlay.dispatch('keydown', { target: doc.activeElement, key: 'Enter', repeat: true,
+      stopImmediatePropagation() { this.stopped = true; } });
+    assert.ok(repeated.defaultPrevented && repeated.stopped);
+    assert.equal(doc.querySelector('.modal-overlay'), overlay);
+    pressKey(doc, 'Enter');
+    assert.equal(await pending, expected);
+    assert.equal(doc.activeElement, opener);
+  }
+});
+
+test('a link warning replaces a pending download warning, defaults to Cancel and opens only on confirmation', async () => {
+  const doc = page();
+  const visits = [];
+  const app = load(doc, ['ui', 'utilities'], { setTimeout, window: { open: (...args) => visits.push(args) } });
+  const url = 'https://example.test/path';
+  const download = app._showRiskyDownloadWarning('setup.exe', 'exe', '/file');
+  assert.ok(doc.querySelector('.btn-danger-fill'));
+  const visit = app._showExternalLinkWarning('Example', url);
+  await download;
+  assert.equal(doc.querySelectorAll('.risky-download-overlay').length, 1);
+  assert.ok(doc.querySelector('.risky-download-overlay').querySelector('p').textContent.includes(url));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(doc.activeElement.id, 'confirm-modal-cancel');
+  pressKey(doc, 'Enter');
+  await visit;
+  assert.deepEqual(visits, []);
+  const accepted = app._showExternalLinkWarning('Example', url);
+  doc.getElementById('confirm-modal-ok').click();
+  await accepted;
+  assert.deepEqual(visits, [[url, '_blank', 'noopener,noreferrer']]);
+});
+
 test('Escape preserves a thread draft and closes an empty floating thread only from inside', () => {
   const doc = page();
   doc.body.innerHTML = '<button id="opener">Thread</button><textarea id="message-input"></textarea>' +
@@ -605,6 +820,98 @@ test('Escape preserves a thread draft and closes an empty floating thread only f
   assert.equal(panel.style.display, 'none');
   assert.equal(clears, 1);
   assert.equal(doc.activeElement, opener);
+});
+
+test('a nested alert dismisses to the parent confirmation on backdrop or Escape', async () => {
+  const doc = page();
+  doc.body.innerHTML = '<button id="open">Open</button>';
+  const app = load(doc, ['ui', 'utilities'], { setTimeout });
+  app._bindEscapeShortcuts();
+  const opener = doc.getElementById('open');
+  opener.focus();
+  const confirm = app._confirm('Pin?');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const ok = doc.activeElement;
+  for (const method of ['backdrop', 'Escape']) {
+    const alert = app._alert('Notice');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const overlay = doc.querySelectorAll('.modal-overlay').at(-1);
+    assert.equal(doc.activeElement.textContent, 'OK');
+    const alertOk = doc.activeElement;
+    assert.ok(overlay.dispatch('keydown', { key: 'Tab', target: alertOk }).defaultPrevented);
+    assert.equal(doc.activeElement.getAttribute('aria-label'), 'Close');
+    assert.ok(overlay.dispatch('keydown', { key: 'Tab', target: doc.activeElement, shiftKey: true }).defaultPrevented);
+    assert.equal(doc.activeElement, alertOk);
+    overlay.dispatch('click', { target: overlay.querySelector('p') });
+    assert.equal(doc.querySelectorAll('.modal-overlay').length, 2);
+    if (method === 'backdrop') overlay.click();
+    else pressKey(doc, 'Escape');
+    assert.equal(await alert, null);
+    assert.equal(doc.activeElement, ok);
+    assert.equal(doc.querySelectorAll('.modal-overlay').length, 1);
+  }
+  pressKey(doc, 'Enter');
+  assert.equal(await confirm, true);
+  assert.equal(doc.activeElement, opener);
+});
+
+test('Escape and pointer confirmation above a profile leave its call button available', async () => {
+  const doc = page();
+  doc.body.innerHTML = '<div class="profile-popup"><button id="call">Call</button></div>';
+  const app = load(doc, ['ui', 'utilities'], { setTimeout });
+  let closes = 0;
+  app._closeProfilePopup = () => { closes++; };
+  app._bindEscapeShortcuts();
+  const call = doc.getElementById('call');
+  call.focus();
+  const confirmed = app._showConfirmModal('Call?', '');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  pressKey(doc, 'Escape');
+  assert.equal(await confirmed, false);
+  assert.equal(closes, 0);
+  assert.equal(doc.activeElement, call);
+  const clicked = app._showConfirmModal('Call?', '');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const overlay = doc.querySelector('.modal-overlay'), ok = doc.activeElement;
+  const profileLayer = read('public/css/style-messages.css').match(/\.profile-popup\s*\{[^}]*?z-index:\s*(\d+)/)[1];
+  assert.ok(Number(overlay.style.zIndex) > Number(profileLayer));
+  ok.click();
+  // Dispatch the rest of the browser click path after the button has removed its overlay.
+  let bubbled = true;
+  overlay.dispatch('click', { target: ok, stopPropagation() { bubbled = false; } });
+  assert.equal(bubbled, false);
+  assert.equal(await clicked, true);
+  assert.equal(doc.activeElement, call);
+  pressKey(doc, 'Escape');
+  assert.equal(closes, 1);
+});
+
+test('a modal with its own close button gets one adjacent expand control and retains its dismissal handler', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div class="modal-overlay"><div class="modal"><div class="modal-header">' +
+    '<h3>Title</h3><button class="modal-close">×</button></div></div></div>';
+  const ownClose = doc.querySelector('.modal-close');
+  const header = ownClose.parentElement;
+  header.insertBefore = (node, before) => {
+    const index = header.childNodes.indexOf(before);
+    assert.ok(index >= 0);
+    header.childNodes.splice(index, 0, node);
+    node.parentNode = header;
+  };
+  let count = 0;
+  ownClose.addEventListener('click', () => { count++; });
+  const app = load(doc, ['media'], { MutationObserver: class { observe() {} } });
+  app._setupModalExpand();
+  app._injectModalControls();
+  assert.deepEqual(header.children.map(el => el.tagName), ['h3', 'button', 'button']);
+  assert.equal(header.children[2], ownClose);
+  assert.equal(ownClose.getAttribute('aria-label'), 'Close');
+  assert.ok(header.children[1].classList.contains('modal-expand-btn'));
+  assert.equal(doc.querySelector('.modal-controls'), null);
+  header.children[1].click();
+  assert.ok(doc.querySelector('.modal').classList.contains('modal-maximized'));
+  ownClose.click();
+  assert.equal(count, 1);
 });
 
 test('lightbox, thread and static modal restore a visible opener and leave unrelated focus alone', () => {
@@ -709,6 +1016,27 @@ test('clicking an emoji category then pressing ArrowRight and Enter inserts the 
   assert.equal(picker.style.display, 'none');
 });
 
+test('quick-edit and full reaction searches keep their categories and select the filtered emoji', () => {
+  for (const favorites of [false, true]) {
+    const doc = page();
+    const app = load(doc, ['emoji-picker'], { setTimeout: fn => { fn(); } });
+    const selected = [];
+    Object.assign(app, {
+      _skinTone: 'default', emojiCategories: { Smileys: ['😀'], Animals: ['🐱'] }, emojiNames: { '😀': 'grin', '🐱': 'cat' },
+      _findNamedEmoji: () => null, _getEmojiFavorites: () => ['🐱'],
+      _emojiSearchScore(emoji, query) { return this.emojiNames[emoji].includes(query) ? 1 : -1; },
+    });
+    const { searchInput, browser } = app._reactionBrowser(favorites, emoji => selected.push(emoji));
+    assert.equal(browser.querySelectorAll('.emoji-tab').length, favorites ? 3 : 2);
+    searchInput.value = 'cat';
+    searchInput.dispatch('input');
+    assert.equal(browser.querySelectorAll('.emoji-tab').length, 1);
+    assert.equal(browser.querySelector('.reaction-full-category').textContent, t('emoji.categories.animals'));
+    browser.querySelector('.reaction-full-btn').click();
+    assert.deepEqual(selected, ['🐱']);
+  }
+});
+
 test('the alternate sign-in controls still open the linked-server form and admin recovery', () => {
   const doc = page();
   const html = read('public/index.html');
@@ -734,18 +1062,21 @@ test('the alternate sign-in controls still open the linked-server form and admin
 
 test('a touch release leaves the invite target available for click and only a mouse collapses on leave', () => {
   const doc = page();
-  const app = load(doc, ['context']);
+  const app = load(doc, ['context', 'channel-context'], { window: { innerWidth: 375, innerHeight: 660 } });
   const sent = [];
   Object.assign(app, { user: { id: 1, isAdmin: true }, channels: [{ name: 'General', id: 8 }],
     _hasPerm: () => true, _canManageBadges: () => false, _addGroupMemberActions() {}, _closeProfilePopup() {},
-    _placeUserContextMenu(menu) { doc.body.appendChild(menu); }, _fitCtxMenu(menu, anchor) { assert.equal(anchor, undefined); },
+    _placeUserContextMenu(menu) { doc.body.appendChild(menu); },
     socket: { emit: (event, data) => sent.push([event, data.targetUserId, data.channelId]) } });
   app._showUserContextMenu({ target: { closest: () => null } }, 2);
   const wrap = doc.querySelector('.user-ctx-submenu-wrapper');
   const trigger = wrap.querySelector('button');
   const panel = wrap.querySelector('.user-ctx-submenu');
+  trigger.getBoundingClientRect = () => ({ left: 180, right: 364, top: 530 });
+  Object.assign(panel, { offsetWidth: 200, offsetHeight: 240 });
   wrap.dispatch('pointerenter', { pointerType: 'mouse' });
   assert.equal(trigger.getAttribute('aria-expanded'), 'true');
+  assert.deepEqual([panel.dataset.side, panel.style.left, panel.style.top], ['left', '8px', '412px']);
   trigger.dispatch('click', { pointerType: 'mouse', detail: 1 });
   assert.equal(trigger.getAttribute('aria-expanded'), 'true', 'clicking after mouse hover keeps it open');
   trigger.dispatch('click', { detail: 0 });
@@ -764,7 +1095,7 @@ test('a touch release leaves the invite target available for click and only a mo
   assert.equal(doc.getElementById('user-context-menu'), null);
 });
 
-test('Channel Functions grows under the pointer, ignores pointer leave and reopens collapsed', () => {
+test('Channel Functions opens beside its row, stays inside the viewport and reopens collapsed', () => {
   const doc = page();
   doc.body.innerHTML = '<button id="copy-code-btn"></button><div id="channel-ctx-menu">' +
     '<button data-action="channel-functions"><span class="cfn-arrow"></span></button><div id="channel-functions-panel"></div></div>';
@@ -775,6 +1106,8 @@ test('Channel Functions grows under the pointer, ignores pointer leave and reope
   app._bindChannelMenu();
   const menu = app._ctxMenuEl, panel = doc.getElementById('channel-functions-panel');
   const trigger = menu.querySelector('button'), arrow = trigger.querySelector('.cfn-arrow');
+  trigger.getBoundingClientRect = () => ({ left: 28, right: 262, top: 700 });
+  Object.assign(panel, { offsetWidth: 200, offsetHeight: 400 });
   const anchor = { getBoundingClientRect: () => ({ left: 20, top: 540, bottom: 556 }) };
   menu.offsetWidth = 250;
   let closedHeight = 250;
@@ -787,9 +1120,9 @@ test('Channel Functions grows under the pointer, ignores pointer leave and reope
   trigger.dispatch('pointerleave', { pointerType: 'touch' });
   assert.equal(panel.style.display, 'block');
   assert.equal(trigger.getAttribute('aria-expanded'), 'true');
-  assert.equal(arrow.textContent, '▼');
+  assert.equal(arrow.textContent, '▶');
   assert.equal(menu.style.top, '560px');
-  assert.equal(menu.style.maxHeight, '332px');
+  assert.deepEqual([panel.dataset.side, panel.style.left, panel.style.top], ['right', '262px', '492px']);
   app._closeChannelCtxMenu();
   closedHeight = 420;
   app._openChannelCtxMenu('a', anchor);

@@ -94,15 +94,26 @@ _setupMobile() {
   const mobileServerBtn = document.getElementById('mobile-server-btn');
   const mobileServerMenu = document.getElementById('mobile-server-menu');
   if (mobileServerBtn && mobileServerMenu) {
+    // Habitat fork: the mobile switcher uses the same menu keys and returns Escape to its button.
+    const close = () => {
+      mobileServerMenu.classList.remove('open');
+      mobileServerBtn.setAttribute('aria-expanded', 'false');
+    };
+    mobileServerBtn.setAttribute('aria-haspopup', 'menu');
+    mobileServerBtn.setAttribute('aria-expanded', 'false');
     mobileServerBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (mobileServerMenu.classList.contains('open')) return close();
       this._renderMobileServerList();
-      mobileServerMenu.classList.toggle('open');
+      mobileServerMenu.classList.add('open');
+      mobileServerBtn.setAttribute('aria-expanded', 'true');
+      this._focusContextMenu(mobileServerMenu, mobileServerBtn);
     });
-    document.addEventListener('click', () => mobileServerMenu.classList.remove('open'));
+    document.addEventListener('click', close);
+    mobileServerMenu.addEventListener('close', close);
     mobileServerMenu.addEventListener('click', (e) => e.stopPropagation());
     document.getElementById('mobile-server-add-btn')?.addEventListener('click', () => {
-      mobileServerMenu.classList.remove('open');
+      close();
       this._editingServerUrl = null;
       document.getElementById('add-server-modal-title').textContent = t('modals.add_server.title');
       document.getElementById('add-server-modal').style.display = 'flex';

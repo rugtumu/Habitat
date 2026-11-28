@@ -43,7 +43,7 @@ function setup({ store = {}, failing = [] } = {}) {
   const context = vm.createContext({
     module: { exports: {} },
     navigator: { userAgent: '', platform: '', maxTouchPoints: 0, mediaDevices },
-    document: { getElementById: () => null },
+    document: { getElementById: () => null, querySelectorAll: () => [] },
     window: { AudioContext, addEventListener: (e, f) => { if (e === 'pagehide') pageHide.push(f); } },
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     console: { log() {}, warn() {}, error() {} },
@@ -172,6 +172,33 @@ test('a soft leave lets go of the mic even when a later step throws', async () =
   voice.stopBotAudio = () => { voice.stopBotAudio = real; throw new Error('teardown failed'); };
   assert.throws(() => voice._softLeave(), /teardown failed/);
   assert.equal(liveRaws(raws), 0);
+});
+test('a soft rejoin keeps the call’s mute and deafen choices and reports both before returning', async () => {
+  for (const muted of [false, true]) {
+    for (const deafened of [false, true]) {
+      const { voice, raws } = setup({ store: { haven_mute_on_join: '1' } });
+      assert.equal(await voice.join('aaaaaaaa'), true);
+      assert.equal(voice.isMuted, true);
+      if (!muted) voice.toggleMute();
+      if (deafened) voice.toggleDeafen();
+      voice._softLeave();
+      assert.equal(liveRaws(raws), 0);
+      const sent = [];
+      voice.socket.emit = (name, data) => sent.push([name, { ...data }]);
+      assert.equal(await voice.join(voice._softLeftChannel, { resume: true }), true);
+      assert.equal(voice.rawStream.getAudioTracks()[0].enabled, !muted);
+      assert.equal(voice.localStream.getAudioTracks()[0].enabled, !muted);
+      assert.equal(voice.isDeafened, deafened);
+      assert.deepEqual(sent, [
+        ['voice-join', { code: 'aaaaaaaa' }],
+        ['voice-mute-state', { code: 'aaaaaaaa', muted }],
+        ['voice-deafen-state', { code: 'aaaaaaaa', deafened }]
+      ]);
+      voice.leave();
+      assert.equal(voice.isMuted, false);
+      assert.equal(voice.isDeafened, false);
+    }
+  }
 });
 for (const persisted of [true, false]) {
   test(`pagehide ends the call and releases the microphone (persisted=${persisted})`, async () => {

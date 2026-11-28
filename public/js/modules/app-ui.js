@@ -249,12 +249,14 @@ _bindEscapeShortcuts() {
     'user-context-menu': () => this._hideUserContextMenu(),
     'message-context-menu': () => this._hideMessageContextMenu(),
     'search-context-menu': () => this._searchHideContextMenu(),
+    // Habitat fork: the front menu takes Escape even over a lightbox or another surface.
+    'image-context-menu': () => this._hideImageContextMenu(),
+    'voice-user-menu': () => this._closeVoiceUserMenu(),
   };
   const closeEvent = el => el.dispatchEvent(new Event('close'));
   const remove = el => el.remove();
   // Habitat fork: Escape returns even a pointer-opened menu to its row.
   const closeMenu = el => {
-    if (!menus[el.id]) return closeEvent(el);
     const trigger = el.querySelector('[aria-expanded="true"]');
     if (trigger) {
       trigger.click();
@@ -262,7 +264,8 @@ _bindEscapeShortcuts() {
       return;
     }
     let opener = el._anchorEl;
-    menus[el.id]();
+    if (menus[el.id]) menus[el.id]();
+    else closeEvent(el);
     // Habitat fork: a presence or history redraw can replace the row while focus is in its menu.
     if (opener && !opener.isConnected) {
       const row = opener.closest?.('[role="listitem"], li[data-msg-id]');
@@ -293,10 +296,14 @@ _bindEscapeShortcuts() {
   ];
   const trailing = [
     ['.channel-ctx-menu', closeMenu],
+    ['.emoji-skin-menu', closeMenu],
     ['#emoji-picker', el => { this._toggleEmojiPicker(); this._focusSurfaceOpener(el._opener); }],
     ['#gif-picker', el => { this._closeGifPicker(); this._focusSurfaceOpener(el._opener); }],
     ['.reaction-full-picker, .quick-emoji-editor', el => { remove(el); this._focusSurfaceOpener(el._opener); }],
     ['.reaction-picker', el => { this._closeReactionPickers(); this._focusSurfaceOpener(el._opener); }],
+    // Habitat fork: dismiss a hover-only toolbar without moving focus out of the member's draft.
+    ['.msg-toolbar-more:hover > .msg-toolbar-overflow, .thread-msg-more:hover > .thread-msg-overflow', closeEvent],
+    ['#mobile-server-menu.open', closeMenu],
     ['#theme-popup', el => { el.style.display = 'none'; }],
     ['#search-filter-popover', el => { el.style.display = 'none'; document.getElementById('search-input')?.focus(); }],
   ];
@@ -307,6 +314,11 @@ _bindEscapeShortcuts() {
     ['#search-container, #search-panel', () => this._searchClose()],
   ];
   const consume = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+  const dismissModal = (modal, e) => {
+    consume(e);
+    modal.style.display = 'none';
+    modal.dispatchEvent(new CustomEvent('modal-dismiss'));
+  };
   const dismiss = (surfaces, e) => {
     for (const [selector, close] of surfaces) {
       const el = top(selector);
@@ -339,8 +351,12 @@ _bindEscapeShortcuts() {
     const field = e.target;
     if ((field?.id === 'settings-search' || field?.id === 'user-search') && field.value) return;
     if (field?.closest?.('.bitrate-value, .cfn-input-wrap')) return;
+    // Habitat fork: a focused confirmation takes Escape before the profile or menu that opened it.
+    const question = field?.closest?.('.modal-confirm')?.closest('.modal-overlay');
+    if (question?.getClientRects().length) return dismissModal(question, e);
     // Habitat fork: a native context menu can sit above the layout menu or profile that opened it.
-    const focusedMenu = document.activeElement?.closest?.('#channel-ctx-menu, #dm-ctx-menu, #message-context-menu, #user-context-menu');
+    const focusedMenu = document.activeElement?.closest?.('.channel-ctx-menu, .user-context-menu, .image-context-menu, .voice-user-menu, .mobile-server-menu, .emoji-skin-menu, .msg-toolbar-overflow, .thread-msg-overflow') ||
+      document.activeElement?.closest?.('.msg-toolbar-more, .thread-msg-more')?.querySelector('.msg-toolbar-overflow, .thread-msg-overflow');
     if (focusedMenu?.getClientRects().length) {
       consume(e);
       closeMenu(focusedMenu);
@@ -356,12 +372,7 @@ _bindEscapeShortcuts() {
     if (dialog && (!modal || Number(modal.style.zIndex || 0) < Number(getComputedStyle(dialog).zIndex))) return;
     // These small editors have their own keys, including above a gallery or settings window.
     if (top('.emoji-chooser, .lang-picker-list') || e.target?.closest?.('.tag-editor-popup, .lp-size-menu, #tag-popup')) return;
-    if (modal) {
-      consume(e);
-      modal.style.display = 'none';
-      modal.dispatchEvent(new CustomEvent('modal-dismiss'));
-      return;
-    }
+    if (modal) return dismissModal(modal, e);
     // The other bundled layouts also restore their own popovers and DM drawer.
     if (top('#channel-actions-menu, html.dms-open, html[data-fc-pop]')) return;
     if (dismiss(trailing, e) || field?.closest?.('.edit-textarea') || dismiss(panels, e)) return;
