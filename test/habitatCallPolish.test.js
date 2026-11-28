@@ -93,3 +93,17 @@ test('in lists a picture frame keeps to the avatar, so every face is the same si
   assert.match(theme, /#messages, #channel-list, #dm-list, #thread-messages\) \.avatar-circle ~ \.pfp-border \{ clip-path: circle\(50%\); \}/);
   assert.match(theme, /\.avatar-squircle ~ \.pfp-border \{ clip-path: inset\(0 round 28%\); \}/);
 });
+
+test('pop out has its own mark, unlike full screen', () => {
+  const icons = read('scripts/habitat-icons.js');
+  const theme = read('themes/habitat-grafit.theme.css');
+  assert.match(icons, /'fa-up-right-and-down-left-from-center': 'popout'/);
+  assert.match(theme, /\.haven-glyph\.fa-up-right-and-down-left-from-center::before \{ --hb-icon: var\(--hb-icon-popout\); \}/);
+  assert.notEqual(theme.match(/--hb-icon-popout: ([^;]+);/)[1], theme.match(/--hb-icon-expand: ([^;]+);/)[1]);
+});
+
+test('Safari is told it cannot share sound instead of being sent to a picker switch', () => {
+  const src = read('public/js/modules/app-screen-webcam.js');
+  assert.match(src, /t\(safari \? 'voice\.screen_share_started_no_audio_safari' : 'voice\.screen_share_started_no_audio'\)/);
+  assert.ok(JSON.parse(read('public/locales/en.json')).voice.screen_share_started_no_audio_safari);
+});

@@ -109,6 +109,9 @@ const ICONS = {
   'arrow-down': 'M12 5v14M6 13l6 6 6-6',
   tag: 'M4.5 4.5h7l8 8-7 7-8-8zM8.5 8.5v.1',
   external: 'M13 5h6v6M19 5l-8.5 8.5M10 6.5H5V19h12.5v-5',
+  // Pop out: an arrow into the corner where the small window lands. Kept
+  // unlike expand, which is the full-screen mark beside it on a stream.
+  popout: 'M4.5 4.5l5.5 5.5M10 5.5V10H5.5M14 4.5h5.5V10M4.5 14v5.5H9M13 13.5h6.5v6H13z',
   phone: 'M7.5 3.5h7l2 2v15h-9zM11 17.5h2',
   poll: 'M6 19v-6M12 19V5M18 19v-9M4 19h16',
   shuffle: 'M4 7h3.5c4 0 5 10 9 10H20M17 14l3 3-3 3M4 17h3.5c1.3 0 2.3-1 3.2-2.5M13.3 9.5C14.2 8 15.2 7 16.5 7H20M17 4l3 3-3 3',
@@ -142,7 +145,7 @@ const GLYPHS = {
   'fa-caret-down': 'chevron-down', 'fa-caret-right': 'chevron-right',
   'fa-chevron-left': 'chevron-left', 'fa-chevron-right': 'chevron-right',
   'fa-reply': 'reply', 'fa-pen': 'edit', 'fa-paperclip': 'paperclip', 'fa-star': 'star',
-  'fa-phone-slash': 'hangup', 'fa-circle-info': 'info', 'fa-expand': 'expand',
+  'fa-phone-slash': 'hangup', 'fa-circle-info': 'info', 'fa-expand': 'expand', 'fa-up-right-and-down-left-from-center': 'popout',
   'fa-compress': 'compress', 'fa-bars': 'bars', 'fa-arrow-up': 'arrow-up',
   'fa-arrow-down': 'arrow-down', 'fa-face-smile': 'emoji', 'fa-tag': 'tag',
   'fa-up-right-from-square': 'external', 'fa-mobile-screen': 'phone', 'fa-chart-column': 'poll',

@@ -2875,6 +2875,7 @@ html[data-haven-theme-api="1"] [data-haven-region="composer"] > textarea:focus-v
   --hb-icon-pin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4h6l-1 5.5 3 3.5H7l3-3.5zM12 13v7'/%3E%3C/svg%3E");
   --hb-icon-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
   --hb-icon-poll: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 19v-6M12 19V5M18 19v-9M4 19h16'/%3E%3C/svg%3E");
+  --hb-icon-popout: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 4.5l5.5 5.5M10 5.5V10H5.5M14 4.5h5.5V10M4.5 14v5.5H9M13 13.5h6.5v6H13z'/%3E%3C/svg%3E");
   --hb-icon-puzzle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h5a2.5 2.5 0 1 1 5 0h4.5v5a2.5 2.5 0 1 1 0 5v4H13a2.5 2.5 0 1 0-5 0H4z'/%3E%3C/svg%3E");
   --hb-icon-refresh: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.5 12a7.5 7.5 0 0 1-13.2 4.9M4.5 12a7.5 7.5 0 0 1 13.2-4.9M17.9 3.5v3.8h-3.8M6.1 20.5v-3.8h3.8'/%3E%3C/svg%3E");
   --hb-icon-reply: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 6 4.5 11l5 5M4.5 11H14a5.5 5.5 0 0 1 5.5 5.5V18'/%3E%3C/svg%3E");
@@ -2963,6 +2964,7 @@ html[data-haven-theme-api="1"] [data-haven-region="composer"] > textarea:focus-v
 .haven-glyph.fa-phone-slash::before,
 .haven-glyph.fa-circle-info::before,
 .haven-glyph.fa-expand::before,
+.haven-glyph.fa-up-right-and-down-left-from-center::before,
 .haven-glyph.fa-compress::before,
 .haven-glyph.fa-bars::before,
 .haven-glyph.fa-arrow-up::before,
@@ -3050,6 +3052,7 @@ html[data-haven-theme-api="1"] [data-haven-region="composer"] > textarea:focus-v
 .haven-glyph.fa-phone-slash::before { --hb-icon: var(--hb-icon-hangup); }
 .haven-glyph.fa-circle-info::before { --hb-icon: var(--hb-icon-info); }
 .haven-glyph.fa-expand::before { --hb-icon: var(--hb-icon-expand); }
+.haven-glyph.fa-up-right-and-down-left-from-center::before { --hb-icon: var(--hb-icon-popout); }
 .haven-glyph.fa-compress::before { --hb-icon: var(--hb-icon-compress); }
 .haven-glyph.fa-bars::before { --hb-icon: var(--hb-icon-bars); }
 .haven-glyph.fa-arrow-up::before { --hb-icon: var(--hb-icon-arrow-up); }

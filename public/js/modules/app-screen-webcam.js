@@ -1042,7 +1042,11 @@ async _doToggleScreenShare() {
         this._showToast(t('voice.screen_share_started_audio'), 'success');
       } else {
         this._handleScreenNoAudio(this.user.id);
-        this._showToast(t('voice.screen_share_started_no_audio'), 'info');
+        // Habitat fork: Safari has no way to capture tab or system sound, so
+        // telling its members to enable it in the picker sent them looking
+        // for a switch that is not there.
+        const safari = /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
+        this._showToast(t(safari ? 'voice.screen_share_started_no_audio_safari' : 'voice.screen_share_started_no_audio'), 'info');
       }
     } else {
       this._showToast(t('voice.screen_share_cancelled'), 'error');

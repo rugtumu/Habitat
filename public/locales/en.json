@@ -691,6 +691,7 @@
     "screen_share_stopped": "Stopped screen sharing",
     "screen_share_started_audio": "Screen sharing started with audio",
     "screen_share_started_no_audio": "Screen sharing started (no audio, enable it in the browser picker)",
+    "screen_share_started_no_audio_safari": "Screen sharing started without sound. Safari cannot share audio: use Chrome or Edge for that.",
     "screen_share_cancelled": "Screen share cancelled or not supported",
     "camera_stopped": "Camera stopped",
     "camera_started": "Camera started",
