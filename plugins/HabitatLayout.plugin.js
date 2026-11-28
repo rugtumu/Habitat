@@ -1273,9 +1273,16 @@ class HabitatLayout {
         if (event.pointerType === 'touch' || tileFullscreen()) return;
         if (!stage.hasAttribute('data-habitat-controls-awake')) stage.setAttribute('data-habitat-controls-awake', '');
         clearTimeout(idleTimer);
+        // A pointer resting on the dock is about to click it: never fade under it.
+        if (event.target.closest?.('[data-habitat-stage-controls]')) { idleTimer = null; return; }
         idleTimer = setTimeout(restControls, 2500);
         idleTimer?.unref?.();
       });
+      // A mouse press wakes the dock too, so a click after a still pause lands on it.
+      this._on(stage, 'pointerdown', event => {
+        if (event.pointerType === 'touch' || tileFullscreen()) return;
+        if (!stage.hasAttribute('data-habitat-controls-awake')) stage.setAttribute('data-habitat-controls-awake', '');
+      }, true);
       this._on(stage, 'pointerleave', event => { if (event.pointerType !== 'touch') restControls(); });
       this._on(stage, 'pointerup', event => {
         if (event.pointerType !== 'touch' || event.target !== stage) return;
@@ -3877,7 +3884,7 @@ html[data-habitat-layout="compact"] [data-habitat-call-stage]:is(:fullscreen, :-
 }
 /* Mouse clicks also focus buttons. Only keyboard focus should hold the dock
    after the pointer stops, including after a click on Full screen. */
-[data-habitat-call-stage]:is(:has(:focus-visible), [data-habitat-controls-awake], [data-habitat-settings-open], :has([data-habitat-call-more][aria-expanded="true"])) {
+[data-habitat-call-stage]:is(:has(:focus-visible), :has([data-habitat-stage-controls]:hover), [data-habitat-controls-awake], [data-habitat-settings-open], :has([data-habitat-call-more][aria-expanded="true"])) {
   --hb-dock-opacity: 1; --hb-dock-pointer: auto;
 }
 [data-habitat-stage-controls] {

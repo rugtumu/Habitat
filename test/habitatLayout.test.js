@@ -1705,7 +1705,17 @@ test('the desktop dock wakes on movement, rests after 2.5 seconds, and cancels i
     FakeMutationObserver.notify(settings, [{ type: 'attributes', target: settings }]);
     assert.equal(stage.hasAttribute('data-habitat-settings-open'), display === 'block');
   }
-  assert.match(HabitatLayout.CSS, /:has\(:focus-visible\), \[data-habitat-controls-awake\], \[data-habitat-settings-open\], :has\(\[data-habitat-call-more\]\[aria-expanded="true"\]\)/);
+  assert.match(HabitatLayout.CSS, /:has\(:focus-visible\), :has\(\[data-habitat-stage-controls\]:hover\), \[data-habitat-controls-awake\], \[data-habitat-settings-open\], :has\(\[data-habitat-call-more\]\[aria-expanded="true"\]\)/);
+  // A pointer resting on the dock never lets it fade, and a still mouse press wakes it.
+  stage.removeAttribute(awake);
+  const dock = doc.querySelector('[data-habitat-stage-controls]');
+  stage.fire('pointermove', { pointerType: 'mouse', target: dock.firstElementChild || dock });
+  t.mock.timers.tick(5000);
+  assert.ok(stage.hasAttribute(awake), 'resting on the dock');
+  stage.fire('pointerleave', { pointerType: 'mouse' });
+  assert.ok(!stage.hasAttribute(awake));
+  stage.fire('pointerdown', { pointerType: 'mouse' });
+  assert.ok(stage.hasAttribute(awake), 'a press wakes the dock');
   const toggle = doc.querySelector('[data-habitat-call-view]');
   for (const close of [() => toggle.click(), () => layout._disengage()]) {
     move();
