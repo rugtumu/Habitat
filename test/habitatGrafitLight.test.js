@@ -125,7 +125,7 @@ test('mentions, reactions, hover, selection and search hits keep their contrast 
   const selection = fraction(base, /::selection\s*\{([^}]+)/);
   for (const bg of surfaces.slice(0, 4)) check(color('text-primary'), mix(accent, selection, color(bg)), 4.5, 'selection on ' + bg);
   assert.match(base, /#channel-list \.channel-voice-user\.talking\s*\{[^}]*background: transparent/);
-  assert.match(base, /\.channel-voice-user\.talking \[data-habitat-face\] \{\s*box-shadow: 0 0 0 \.125rem var\(--led-on\)/);
+  assert.match(base, /\.channel-voice-user\.talking \[data-habitat-face\]::before \{\s*box-shadow: 0 0 0 \.125rem var\(--led-on\)/);
   pair('led-on', 'bg-secondary', 3);
   const [r, g, b, alpha] = color('accent-glow').match(/^rgba\((\d+), (\d+), (\d+), ([.\d]+)\)$/).slice(1).map(Number);
   for (const bg of ['bg-primary', 'bg-secondary']) {

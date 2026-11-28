@@ -205,18 +205,32 @@ _showMentionDropdown() {
     const suffix = (login && display.toLowerCase() !== login.toLowerCase())
       ? ` <span class="mention-item-handle">@${this._escapeHtml(login)}</span>`
       : '';
-    return `<div class="mention-item${isFirstMember ? ' active' : ''}" data-username="${this._escapeHtml(login)}">${this._escapeHtml(display)}${suffix}</div>`;
+    // Habitat fork: member suggestions show live presence beside the name. Roles keep their colour swatch.
+    return `<div class="mention-item${isFirstMember ? ' active' : ''}" data-username="${this._escapeHtml(login)}"><span data-mention-presence="${this._escapeHtml(String(m.id))}" role="img"></span>${this._escapeHtml(display)}${suffix}</div>`;
   }).join('');
 
   dropdown.innerHTML = everyoneItems + roleItems + memberItems;
 
   dropdown.style.display = 'block';
+  this._refreshMentionPresence();
 
   dropdown.querySelectorAll('.mention-item').forEach(item => {
     item.addEventListener('click', () => {
       this._insertMention(item.dataset.username);
     });
   });
+},
+
+// Habitat fork: update only the badges so a roster reply preserves the highlighted suggestion.
+_refreshMentionPresence() {
+  const dropdown = document.getElementById('mention-dropdown');
+  if (!dropdown || dropdown.style.display !== 'block') return;
+  for (const dot of dropdown.querySelectorAll('[data-mention-presence]')) {
+    const state = this._statusDotClass(this._channelPresence(dot.dataset.mentionPresence, this.currentChannel));
+    dot.className = 'mention-presence-dot ' + state;
+    dot.title = t(`app.profile.${state}`);
+    dot.setAttribute('aria-label', dot.title);
+  }
 },
 
 _hideMentionDropdown() {

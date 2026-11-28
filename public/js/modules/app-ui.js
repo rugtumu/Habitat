@@ -14,6 +14,8 @@ function bindSidebarResize(handleId, storageKey, defaultSide) {
   if (Number.isFinite(saved) && saved > 0) panel.style.width = saved + 'px';
 
   handle.addEventListener('pointerdown', (start) => {
+    // Habitat fork: only the native layout accepts a resize on the Members edge.
+    if (panel.hasAttribute('data-habitat-fixed-members')) return;
     if (start.button !== 0 || !start.isPrimary || start.pointerType === 'touch') return;
     start.preventDefault();
     const rect = panel.getBoundingClientRect();
@@ -312,6 +314,8 @@ _bindEscapeShortcuts() {
     ['#pins-pip-panel', () => this._closePinsPiP({ restoreFocus: true })],
     ['#pinned-panel', () => document.getElementById('pinned-close')?.click()],
     ['#search-container, #search-panel', () => this._searchClose()],
+    // Habitat fork: Escape dismisses the open Members drawer before acting on the conversation behind it.
+    ['.mobile-right-open [data-habitat-fixed-members="compact"]', () => this._closeMobilePanels()],
   ];
   const consume = e => { e.preventDefault(); e.stopImmediatePropagation(); };
   const dismissModal = (modal, e) => {

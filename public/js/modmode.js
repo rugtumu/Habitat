@@ -201,6 +201,8 @@ class ModMode {
     Object.keys(this.panelDefs).forEach(key => {
       const panel = document.querySelector(this.panelDefs[key].selector);
       if (!panel) return;
+      // Habitat fork: the selected layout keeps Members fixed while Settings edits other panels.
+      if (panel.hasAttribute('data-habitat-fixed-members')) return;
       panel.classList.add('mod-panel-target');
       let handle = panel.querySelector('.mod-panel-handle');
       if (!handle) {

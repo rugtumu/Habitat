@@ -14,10 +14,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const SOURCE = fs.readFileSync(
-  path.join(__dirname, '..', 'public/js/modules/app-status.js'),
-  'utf8'
-);
+const readModule = name => fs.readFileSync(path.join(__dirname, '..', 'public/js/modules/app-' + name + '.js'), 'utf8');
 
 function makeClassList(initial = []) {
   const values = new Set(initial);
@@ -117,7 +114,7 @@ class FakeElement {
   select() { this._selected = true; }
 }
 
-function load() {
+function load(clock = {}) {
   const userNames = new FakeElement('div');
   userNames.className = 'user-names';
   const currentUser = new FakeElement('span');
@@ -195,23 +192,70 @@ function load() {
     console,
     setTimeout,
     clearTimeout,
+    ...clock,
     Object, Array, String, Math, JSON, Error, Promise, RegExp,
   };
   const context = vm.createContext(sandbox);
-  vm.runInContext(
-    SOURCE.replace(/^\uFEFF/, '').replace(/^export default/m, 'module.exports ='),
-    context,
-    { filename: 'app-status.js' }
-  );
-  const app = Object.create(context.module.exports);
+  const app = {};
+  for (const name of ['users', 'status']) {
+    vm.runInContext(readModule(name).replace(/^\uFEFF/, '').replace(/^export default/m, 'module.exports ='),
+      context, { filename: 'app-' + name + '.js' });
+    Object.assign(app, context.module.exports);
+  }
+  app.user = { id: 1 };
   app.userStatus = 'online';
   app.userStatusText = '';
-  app.socket = { connected: true, emit() {} };
+  const listeners = new Map();
+  app.socket = { connected: true, emit() {}, on: (event, fn) => listeners.set(event, fn) };
   app._userPrefs = {};
   app._showToast = () => {};
   app._syncStatusPickerActivity = context.module.exports._syncStatusPickerActivity;
-  return { app, document, userBar, userNames, byId };
+  return { app, document, userBar, userNames, byId, listeners };
 }
+
+test('the account button announces the chosen status and switches to Offline through a disconnect', () => {
+  const { app, document, listeners } = load();
+  app._setupStatusPicker();
+  const dot = document.getElementById('user-status-dot');
+  const button = document.getElementById('user-status-btn');
+  const line = document.getElementById('user-bar-status-text');
+  const expect = state => {
+    assert.equal(dot.className, 'user-dot status-picker-dot ' + state);
+    assert.equal(button.getAttribute('aria-label'), 'app.profile.set_status · app.profile.' + state);
+    assert.equal(line.dataset.presenceLabel, 'app.profile.' + state);
+  };
+  for (const state of ['online', 'away', 'dnd', 'invisible']) {
+    app.userStatus = state;
+    app._updateStatusPickerUI();
+    expect(state);
+    app.socket.connected = false;
+    listeners.get('disconnect')();
+    expect('offline');
+    app.socket.connected = true;
+    listeners.get('connect')();
+    expect(state);
+  }
+});
+
+test('idle and activity update the account dot through the live status picker', () => {
+  const timers = new Map();
+  const { app, document } = load({
+    setTimeout(fn, ms) { timers.set(ms, fn); return ms; },
+    clearTimeout(ms) { timers.delete(ms); },
+  });
+  app.serverSettings = {};
+  const sent = [];
+  app.socket.emit = (type, record) => sent.push([type, record.status]);
+  app._setupStatusPicker();
+  app._setupIdleDetection();
+  timers.get(5 * 60000)();
+  const button = document.getElementById('user-status-btn');
+  assert.match(button.getAttribute('aria-label'), /app\.profile\.away$/);
+  app._resetIdle();
+  timers.get(300)();
+  assert.match(button.getAttribute('aria-label'), /app\.profile\.online$/);
+  assert.deepEqual(sent, [['set-status', 'away'], ['set-status', 'online']]);
+});
 
 test('user bar shows Set status and a Set status picker entry', () => {
   const { app, document } = load();

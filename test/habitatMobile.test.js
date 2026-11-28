@@ -154,8 +154,10 @@ test('the header call button takes its accessible name from the label updated fo
   assert.match(read('public/js/modules/app-calls.js'), /querySelector\('#voice-join-btn span'\)[\s\S]*?label.textContent = ch\?\.is_dm/);
 });
 
-test('at tablet width the Members drawer has a close button and the header owns voice join', () => {
-  assert.match(media(layout, '(min-width: 769px) and (max-width: 900px)'), /#mobile-right-close \{ display: flex;/);
+test('the compact Members drawer has room for the header toggle and the tablet header owns voice join', () => {
+  assert.match(layout, /\[data-habitat-fixed-members="compact"\] > \[data-habitat-room-members\] \{[^}]*min-height: 2\.5rem;/);
+  const escape = read('public/js/modules/app-ui.js');
+  assert.match(escape, /const panels = \[[\s\S]*?\['\.mobile-right-open \[data-habitat-fixed-members="compact"\]', \(\) => this\._closeMobilePanels\(\)\],/);
   assert.match(media(layout, '(min-width: 769px)'), /#voice-join-mobile \{ display: none;/);
 });
 
@@ -172,6 +174,7 @@ test('Haven already fixes the full reaction panel to both phone viewport edges',
 
 test('rotating from phone to tablet dismisses only a drawer that becomes permanent', async () => {
   const doc = makeDocument();
+  doc.documentElement = doc.createElement('html');
   const body = doc.createElement('div');
   body.id = 'app-body';
   doc.body.appendChild(body);
@@ -208,6 +211,10 @@ test('rotating from phone to tablet dismisses only a drawer that becomes permane
   assert.equal(overlay.classList.contains('active'), false);
   swipe(4, 140);
   assert.equal(overlay.classList.contains('active'), false);
+  doc.documentElement.setAttribute('data-habitat-layout', 'compact');
+  swipe(797, 620);
+  assert.equal(body.classList.contains('mobile-right-open'), false, 'only the Habitat header opens Members');
+  doc.documentElement.removeAttribute('data-habitat-layout');
   swipe(797, 620);
   assert.ok(body.classList.contains('mobile-right-open'));
   assert.ok(overlay.classList.contains('active'));

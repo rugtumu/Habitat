@@ -307,43 +307,48 @@ _renderOnlineOverlay() {
   if (!list) return;
 
   // Habitat fork: display the same presence as the roster without editing the cached snapshot.
-  const users = (this._lastOnlineUsers || []).map(u => u.status === 'invisible' ? { ...u, online: false } : u);
+  const users = this._lastOnlineUsers || [];
   if (users.length === 0) {
     list.innerHTML = `<p class="muted-text" style="padding:8px">${t('context.no_users')}</p>`;
     return;
   }
 
-  const online = users.filter(u => u.online !== false);
-  const offline = users.filter(u => u.online === false);
+  const online = [];
+  const offline = [];
+  for (const u of users) {
+    const presence = this._statusDotClass(u);
+    (presence === 'offline' || presence === 'invisible' ? offline : online).push(this._renderOverlayUserItem(u, presence));
+  }
 
   let html = '';
   if (online.length > 0) {
     html += `<div class="online-overlay-group">${t('users.online_count', { count: online.length })}</div>`;
-    html += online.map(u => this._renderOverlayUserItem(u)).join('');
+    html += online.join('');
   }
   if (offline.length > 0) {
     html += `<div class="online-overlay-group offline">${t('users.offline_count', { count: offline.length })}</div>`;
-    html += offline.map(u => this._renderOverlayUserItem(u)).join('');
+    html += offline.join('');
   }
   list.innerHTML = html;
 },
 
-_renderOverlayUserItem(u) {
+_renderOverlayUserItem(u, presence) {
   const initial = this._escapeHtml((u.username || '?')[0].toUpperCase());
   // Member list entries carry their role as `role`; roleColor is the flat
   // shape some older callers used.
   const role = u.role || (u.roleColor ? u : null);
   const roleColor = role ? (role.color !== undefined ? role.color : role.roleColor) : null;
   const color = this._safeColor(roleColor || u.avatarColor, '#7c5cfc');
-  const statusClass = u.online !== false ? 'online' : 'offline';
+  // Habitat fork: the overlay announces the same state as the member's avatar.
+  const label = this._escapeHtml(t(`app.profile.${presence}`));
   const avatar = u.avatarUrl
     ? `<img src="${this._escapeHtml(u.avatarUrl)}" class="online-overlay-avatar-img" alt="">`
     : `<div class="online-overlay-avatar" style="background:${color}">${initial}</div>`;
   const nameColor = this._safeColor(roleColor) ? ` style="color:${this._safeColor(roleColor)}"` : '';
-  return `<div class="online-overlay-user ${statusClass}">
+  return `<div class="online-overlay-user ${presence}">
     ${avatar}
     <span class="online-overlay-username"${nameColor}>${this._roleNameHtml(role, this._getNickname(u.id, u.username))}</span>
-    <span class="online-overlay-status-dot ${statusClass}"></span>
+    <span class="online-overlay-status-dot ${presence}" role="img" aria-label="${label}" title="${label}"></span>
   </div>`;
 },
 

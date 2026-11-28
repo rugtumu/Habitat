@@ -567,14 +567,8 @@ _refreshDMPipHeader(ch, partnerName) {
   const avatarWrap = document.getElementById('dm-pip-avatar-wrap');
   if (avatarWrap) {
     const partnerId = ch.dm_target && ch.dm_target.id;
-    // The DM's own list first: the list for the channel on screen only has
-    // the partner in it when they happen to share that channel (#5574).
-    const dmList = this._onlineByChannel && this._onlineByChannel.get(ch.code);
-    const onlinePartner = partnerId
-      ? ((dmList && dmList.find(u => u.id === partnerId))
-        || (this._lastOnlineUsers ? this._lastOnlineUsers.find(u => u.id === partnerId) : null)
-        || null)
-      : null;
+    // Habitat fork: use the same DM roster and visibility rules as the sidebar.
+    const onlinePartner = this._dmPartnerPresence(ch);
     const avatarUrl = (onlinePartner && onlinePartner.avatar) || (ch.dm_target && ch.dm_target.avatar);
     const rawShape = (onlinePartner && onlinePartner.avatarShape)
       || (ch.dm_target && ch.dm_target.avatarShape);
@@ -582,39 +576,23 @@ _refreshDMPipHeader(ch, partnerName) {
     // The shape goes on the picture, not the wrap: the hexagon and diamond
     // are cut with clip-path, which would cut the status dot off too.
     avatarWrap.className = 'dm-pip-avatar-wrap';
+    // Habitat fork: expose the status label while the picture and decorative initial stay silent.
+    if (ch.is_group) avatarWrap.setAttribute('aria-hidden', 'true');
+    else avatarWrap.removeAttribute('aria-hidden');
     // Habitat fork: the default avatar follows the account across views and renames.
     if (!ch.is_group && partnerId) avatarWrap.dataset.habitatAvatarId = partnerId;
     else delete avatarWrap.dataset.habitatAvatarId;
     avatarWrap.style.backgroundColor = '';
-    // Determine status: 'online' / 'away' / 'dnd' / 'invisible' / 'offline'
-    // (matches the sidebar `.user-status-dot` modifier classes: empty
-    // class = online green; 'away'/'dnd'/'invisible' for explicit states;
-    // offline users are treated as 'away' visually like the sidebar does
-    // so a self-DM (always us) doesn't render a meaningless gray dot.)
-    let statusClass = '';
-    if (ch.is_self_dm) {
-      statusClass = '';
-    } else if (onlinePartner) {
-      const s = onlinePartner.status;
-      statusClass = s === 'dnd' ? 'dnd'
-        : s === 'away' ? 'away'
-        : s === 'invisible' ? 'invisible'
-        : (onlinePartner.online === false ? 'offline' : '');
-    } else {
-      statusClass = 'offline'; // partner not in online list
-    }
-    const statusLabel = statusClass === 'dnd' ? t('app.profile.dnd')
-      : (statusClass === 'away' || statusClass === 'offline') ? t('dm_runtime.offline_away')
-      : statusClass === 'invisible' ? t('app.profile.invisible')
-      : t('app.profile.online');
+    const statusClass = this._statusDotClass(onlinePartner);
+    const statusLabel = this._escapeHtml(t(`app.profile.${statusClass}`));
     // A group has no single partner whose status the dot could show.
-    const statusDot = ch.is_group ? '' : `<span class="dm-pip-status-dot${statusClass ? ' ' + statusClass : ''}" title="${this._escapeHtml(statusLabel)}"></span>`;
+    const statusDot = ch.is_group ? '' : `<span class="dm-pip-status-dot ${statusClass}" role="img" aria-label="${statusLabel}" title="${statusLabel}"></span>`;
     if (avatarUrl) {
-      avatarWrap.innerHTML = `<span class="dm-pip-avatar-face avatar-${shape}"><img src="${this._escapeHtml(avatarUrl)}" alt=""></span>${statusDot}`;
+      avatarWrap.innerHTML = `<span class="dm-pip-avatar-face avatar-${shape}" aria-hidden="true"><img src="${this._escapeHtml(avatarUrl)}" alt=""></span>${statusDot}`;
     } else {
       const initial = (partnerName || '?').charAt(0).toUpperCase();
       const color = this._getUserColor(partnerName || '');
-      avatarWrap.innerHTML = `<span class="dm-pip-avatar-face avatar-${shape}" style="background-color:${this._escapeHtml(color)}"><span class="dm-pip-avatar-initial">${this._escapeHtml(initial)}</span></span>${statusDot}`;
+      avatarWrap.innerHTML = `<span class="dm-pip-avatar-face avatar-${shape}" aria-hidden="true" style="background-color:${this._escapeHtml(color)}"><span class="dm-pip-avatar-initial">${this._escapeHtml(initial)}</span></span>${statusDot}`;
     }
   }
 },

@@ -49,6 +49,7 @@ class HabitatLayout {
       HavenApi.DOM.addStyle('HabitatLayout', HabitatLayout.CSS);
       this._listen(document, 'haven:layout-editing', (event) => {
         this._suspended = event.detail?.active === true;
+        this._editingMembers = this._suspended && event.detail?.owner === 'HabitatLayout';
         if (!this._suspended && event.detail?.owner && event.detail.owner !== 'HabitatLayout') {
           this._restoreDesktop();
           this._syncComposer();
@@ -138,6 +139,8 @@ class HabitatLayout {
       this._restoreDesktop();
       if (want) this._applyDesktop(want);
     }
+    // Settings can still edit the other panels while Habitat owns Members.
+    if (this._engaged && this._editingMembers) this._fixMemberPanel();
     this._syncComposer();
   }
 
@@ -210,6 +213,7 @@ class HabitatLayout {
       this._buildNavigation(mode);
       this._buildVoiceRooms();
       this._buildChannelTools();
+      this._fixMemberPanel();
       this._buildMemberToggle();
       this._buildConversationIntro();
       this._buildHistoryControls();
@@ -329,36 +333,64 @@ class HabitatLayout {
   _watchDmAvatars() {
     const list = document.getElementById('dm-list');
     if (!list) return;
-    const paint = () => {
-      const partners = new Map((window.app?.channels || [])
-        .filter(channel => channel.is_dm && !channel.is_group && channel.dm_target)
-        .map(channel => [channel.code, channel.dm_target]));
-      for (const row of list.querySelectorAll('.dm-item')) {
-        const partner = partners.get(row.dataset.code);
-        if (!partner || row.querySelector('[data-habitat-dm-avatar]')) continue;
-        const name = row.querySelector('.channel-name')?.textContent.trim() || partner.username;
-        // A newly opened DM can arrive with only the partner's ID and name.
-        const member = window.app._memberById?.(partner.id);
-        const face = this._memberFace({ ...member, ...partner }, name);
-        face.setAttribute('data-habitat-dm-avatar', '');
-        row.prepend(face);
+    const paint = event => {
+      const code = event?.detail?.channelCode;
+      const userId = event?.detail?.userId;
+      const rows = code && code !== HavenApi.currentChannel
+        ? list.querySelectorAll(`.dm-item[data-code="${CSS.escape(code)}"]`) : list.querySelectorAll('.dm-item');
+      if (!rows.length) return;
+      const channels = new Map((window.app.channels || [])
+        .filter(channel => channel.is_dm && !channel.is_group && channel.dm_target && (userId == null || channel.dm_target.id === userId))
+        .map(channel => [channel.code, channel]));
+      for (const row of rows) {
+        const channel = channels.get(row.dataset.code);
+        if (!channel) continue;
+        const presence = window.app._dmPartnerPresence(channel);
+        let face = row.querySelector('[data-habitat-dm-avatar]');
+        if (!face) {
+          const partner = channel.dm_target;
+          const name = row.querySelector('.channel-name')?.textContent.trim() || partner.username;
+          const member = presence || window.app._memberById?.(partner.id);
+          face = this._memberFace({ ...partner, ...member }, name);
+          face.setAttribute('data-habitat-dm-avatar', '');
+          row.prepend(face);
+        }
+        this._paintPresence(face, presence);
       }
     };
     // Haven replaces the list's children when a name, pin or tag changes.
     this._dmAvatarObserver = new MutationObserver(paint);
     this._dmAvatarObserver.observe(list, { childList: true });
+    this._on(document, 'haven:presence-change', paint);
+    this._on(document, 'haven:localechange', paint);
     paint();
+  }
+
+  _paintPresence(face, member) {
+    const state = window.app._statusDotClass(member);
+    const label = window.t(`app.profile.${state}`);
+    const dot = face.querySelector('.habitat-presence-dot') || this._make('span', { role: 'img' }, face);
+    if (dot.getAttribute('class') !== 'habitat-presence-dot ' + state) dot.setAttribute('class', 'habitat-presence-dot ' + state);
+    if (dot.getAttribute('aria-label') !== label) {
+      dot.setAttribute('aria-label', label);
+      dot.setAttribute('title', label);
+    }
+    return dot;
+  }
+
+  _avatarArt(face, shape, id) {
+    // Grafit's generated artwork is keyed by the digits of an account ID.
+    if (/^\d+$/.test(id)) face.setAttribute('data-habitat-avatar-id', id);
+    const cut = ['rounded', 'squircle', 'hex', 'diamond', 'square'].includes(shape) ? shape : 'circle';
+    return this._make('span', { 'data-habitat-face-art': '', class: 'avatar-' + cut, 'aria-hidden': 'true' }, face);
   }
 
   _memberFace(person, name) {
     const face = document.createElement('span');
     face.setAttribute('data-habitat-face', '');
-    face.setAttribute('data-habitat-avatar-id', person.id);
-    face.setAttribute('aria-hidden', 'true');
-    if (['rounded', 'squircle', 'hex', 'diamond', 'square'].includes(person.avatarShape)) {
-      face.classList.add('avatar-' + person.avatarShape);
-    }
-    face.textContent = Array.from(name || '?')[0].toLocaleUpperCase();
+    face.setAttribute('data-habitat-portrait', '');
+    const art = this._avatarArt(face, person.avatarShape, person.id);
+    art.textContent = Array.from(name || '?')[0].toLocaleUpperCase();
     face.style.setProperty('--habitat-avatar-color', window.app._getUserColor(person.username || name || ''));
     if (person.avatar?.startsWith('/uploads/')) {
       const image = document.createElement('img');
@@ -368,7 +400,7 @@ class HabitatLayout {
       image.addEventListener('error', () => image.remove(), { once: true });
       image.src = person.avatar;
       image.draggable = false;
-      face.appendChild(image);
+      art.appendChild(image);
     }
     if (person.border?.startsWith('/uploads/')) {
       const frame = document.createElement('span');
@@ -381,6 +413,20 @@ class HabitatLayout {
     return face;
   }
 
+  _fixMemberPanel() {
+    const panel = document.getElementById('right-sidebar');
+    if (!panel) return;
+    const shape = this._media.matches ? 'desktop' : 'compact';
+    if (!panel.hasAttribute('data-habitat-fixed-members')) {
+      // Haven restores the saved width inline. A previously floated panel can also have a height.
+      for (const property of ['width', 'height']) {
+        this._inlineRestores.push([panel, property, panel.style.getPropertyValue(property), panel.style.getPropertyPriority(property)]);
+        panel.style.removeProperty(property);
+      }
+      this._setAttr(panel, 'data-habitat-fixed-members', shape);
+    } else panel.setAttribute('data-habitat-fixed-members', shape);
+  }
+
   _buildMemberToggle() {
     const mobile = document.getElementById('mobile-users-btn');
     const toggle = document.getElementById('sidebar-toggle-btn');
@@ -389,24 +435,33 @@ class HabitatLayout {
     if (!mobile || !toggle || !sidebar || !body) return;
     const button = this._make('button', { type: 'button', 'data-habitat-room-members': '', 'aria-controls': 'right-sidebar' });
     mobile.parentNode.insertBefore(button, mobile);
+    this._setAttr(mobile, 'data-habitat-replaced', '');
     this._make('span', { 'data-habitat-mark': 'members', 'aria-hidden': 'true' }, button).textContent = '👥';
     // Haven's phone button is called "All Members", which is the name of the
     // members window on the server menu; this one only shows or hides the list.
-    const labelButton = () => {
-      const label = this._text(sidebarOpen() ? 'hideMemberList' : 'showMemberList');
-      button.setAttribute('title', label);
-      button.setAttribute('aria-label', label);
-    };
     const results = document.getElementById('search-panel');
     const sidebarOpen = () => this._media.matches
       ? !sidebar.classList.contains('collapsed')
       : body.classList.contains('mobile-right-open');
-    labelButton();
-    this._on(document, 'haven:localechange', labelButton);
     const syncPressed = () => {
-      button.setAttribute('aria-pressed', String(sidebarOpen() && results?.style.display !== 'flex'));
-      labelButton();
+      const open = sidebarOpen();
+      const showingMembers = open && results?.style.display !== 'flex';
+      const label = this._text(showingMembers ? 'hideMemberList' : 'showMemberList');
+      button.setAttribute('aria-pressed', String(showingMembers));
+      button.setAttribute('title', label);
+      button.setAttribute('aria-label', label);
+      // The drawer covers the header. Keep its one toggle in reach on either side of opening it.
+      if (!this._media.matches) {
+        const parent = open ? sidebar : mobile.parentNode;
+        if (button.parentNode !== parent) {
+          const focused = document.activeElement === button ||
+            (button.parentNode === sidebar && sidebar.contains(document.activeElement));
+          parent.insertBefore(button, parent === sidebar ? sidebar.firstElementChild : mobile);
+          if (focused) button.focus();
+        }
+      }
     };
+    this._on(document, 'haven:localechange', syncPressed);
     this._drawerObserver = new MutationObserver(syncPressed);
     this._drawerObserver.observe(this._media.matches ? sidebar : body, { attributes: true, attributeFilter: ['class'] });
     if (results) this._drawerObserver.observe(results, { attributes: true, attributeFilter: ['style'] });
@@ -615,7 +670,9 @@ class HabitatLayout {
         // Rows are only moved from the voice directory, where the drop targets are.
         if (Number(id) !== app.user?.id && row.dataset.isBot !== 'true' && row.closest('[data-habitat-rooms]') &&
             app.channels?.some(ch => ch.code === code && ch.canMoveVoiceMembers)) row.draggable = true;
-        row.prepend(this._memberFace(member, row.dataset.username));
+        const face = this._memberFace(member, row.dataset.username);
+        row.prepend(face);
+        this._paintPresence(face, app._channelPresence(id, code));
         this._make('span', { 'data-habitat-speaking': '' }, row).textContent = this._text('speaking');
       }
       this._voiceFaces?.takeRecords?.();
@@ -625,6 +682,18 @@ class HabitatLayout {
       else if (records.some(record => record.type === 'attributes')) rooms.syncVoiceMarks();
     });
     this._voiceFaces.observe(list, { childList: true, subtree: true });
+    const refreshPresence = event => {
+      const changedChannel = event.detail?.channelCode;
+      for (const { row, home } of known?.values() || []) {
+        const code = home.previousElementSibling?.dataset.code;
+        if (changedChannel && changedChannel !== code && changedChannel !== HavenApi.currentChannel) continue;
+        const face = row.querySelector('[data-habitat-face]');
+        if (face) this._paintPresence(face, window.app._channelPresence(row.dataset.userId, code));
+      }
+      this._syncJoin?.();
+    };
+    this._on(document, 'haven:presence-change', refreshPresence);
+    this._on(document, 'haven:localechange', refreshPresence);
     // Haven broadcasts to peers. Our own camera and share update their buttons locally.
     for (const id of ['voice-cam-btn', 'screen-share-btn']) {
       const button = document.getElementById(id);
@@ -755,7 +824,7 @@ class HabitatLayout {
     const title = this._make('h2', {}, intro);
     const hint = this._make('p', {}, intro);
     // Who is already in the room, so joining is not a step into the dark.
-    const preview = this._make('div', { 'data-habitat-room-faces': '', 'aria-hidden': 'true' }, intro);
+    const preview = this._make('div', { 'data-habitat-room-faces': '', role: 'img' }, intro);
     this._on(preview, 'error', event => {
       if (event.target.matches('img')) event.target.remove();
     }, true);
@@ -826,12 +895,18 @@ class HabitatLayout {
       // Keep each person's preview through roster redraws, including mute changes.
       const portraits = new Map([...preview.children].map(face => [face.dataset.habitatAvatarId, face]));
       const faces = [];
+      const names = [];
       for (const person of rows.slice(0, 6)) {
         const source = person.querySelector('[data-habitat-face]');
         if (!source) continue;
         const portrait = portraits.get(person.dataset.userId);
         faces.push(portrait?.isEqualNode(source) ? portrait : source.cloneNode(true));
+        const label = source.querySelector('.habitat-presence-dot')?.getAttribute('aria-label');
+        names.push([person.dataset.username, label].filter(Boolean).join(', '));
       }
+      // The picture strip exposes the same names and states without interrupting the live room count.
+      preview.setAttribute('aria-label', names.join(' · '));
+      if (!faces.length) preview.hidden = true;
       if (count > 6) {
         const extra = '+' + (count - 6);
         if (overflow.textContent !== extra) overflow.textContent = extra;
@@ -1100,8 +1175,7 @@ class HabitatLayout {
   // boxes dissolve and every tile is given a cell, so a camera fills its
   // owner's tile and a screen share takes the large spot with the rest in a
   // row beneath. Haven's own tiles are placed, never rebuilt: their buttons,
-  // menus and handlers keep working. The roster's placeholder also keeps the
-  // drawer close button in reach on a phone.
+  // menus and handlers keep working. The placeholder marks the roster's original position.
   _buildCallStage(mode) {
     const indicator = document.getElementById('voice-active-indicator');
     const area = this._region('message-area');
@@ -1116,12 +1190,6 @@ class HabitatLayout {
     });
     indicator.parentNode.insertBefore(button, indicator);
     button.appendChild(this._icon('M3 4h8v7H3zM14 4h7v7h-7zM3 14h8v6H3zM14 14h7v6h-7z'));
-    // The members drawer on a phone is closed with a button that lives in the
-    // voice roster's header. The roster itself is not shown in the drawer in
-    // this layout (the people in a call are under the room and on the stage),
-    // so the button moves to the placeholder for as long as the layout is on.
-    const close = mode === 'compact' ? document.getElementById('mobile-right-close') : null;
-    if (close) this._move(close, anchor, null);
     const users = document.getElementById('voice-users');
     const stage = this._make('div', { 'data-habitat-call-stage': '' });
     const media = [this._region('webcams'), this._region('screen-shares')].filter(box => box?.parentNode === area);
@@ -1330,30 +1398,47 @@ class HabitatLayout {
         const id = row.dataset.userId;
         const member = members.get(id);
         const photo = member?.querySelector('img.user-item-avatar');
+        // The roster may be showing a frozen frame of this person's animated picture.
+        const photoUrl = photo?.dataset.animatedSrc || photo?.src;
         const frame = member?.querySelector('.pfp-border');
+        const presence = window.app._channelPresence(id, window.app._lastVoiceUsersChannel ?? HavenApi.currentChannel);
+        const shape = presence?.avatarShape || 'circle';
         // The member list can arrive after the call does: a face drawn without
         // the picture or frame it now has is drawn again.
         const initial = photo ? '' : Array.from(row.querySelector('.user-item-name')?.textContent || '?')[0];
-        const drawn = JSON.stringify([initial, photo?.src, frame?.dataset.border, frame?.dataset.bt, frame?.dataset.animate, photo?.dataset.animate]);
+        const drawn = JSON.stringify([initial, shape, photoUrl, frame?.dataset.border, frame?.dataset.bt, frame?.dataset.animate, photo?.dataset.animate]);
         const old = row.querySelector('[data-habitat-call-avatar]') || cast?.get('person-' + id)?.row?.querySelector('[data-habitat-call-avatar]');
         if (old?.getAttribute('data-habitat-call-avatar') === drawn) {
           // Haven can replace the row while the same participant and picture are still here.
           if (old.parentNode !== row) row.insertBefore(old, row.firstChild);
+          this._paintPresence(old, presence);
           continue;
         }
         old?.remove();
-        const face = this._make('span', { 'data-habitat-call-avatar': drawn, 'aria-hidden': 'true' }, row);
-        if (photo) this._make('img', { src: photo.src, alt: '', 'data-habitat-call-photo': '', 'data-animate': photo.dataset.animate || 'trigger' }, face);
-        else face.textContent = initial;
+        const face = this._make('span', { 'data-habitat-call-avatar': drawn, 'data-habitat-portrait': '' }, row);
+        const art = this._avatarArt(face, shape, id);
+        if (photo) this._make('img', { src: photoUrl, alt: '', 'data-habitat-call-photo': '', 'data-animate': photo.dataset.animate || 'trigger' }, art);
+        else art.textContent = initial;
         // The member's own picture frame comes along, as drawn in the member list.
         if (frame) {
           const marker = frame.cloneNode(false);
           delete marker.dataset.pfpDone;
           face.appendChild(marker);
         }
+        this._paintPresence(face, presence).setAttribute('id', 'habitat-call-presence-' + id);
         row.insertBefore(face, row.firstChild);
       }
     };
+    const refreshStagePresence = event => {
+      const code = window.app._lastVoiceUsersChannel ?? HavenApi.currentChannel;
+      if (!stage.parentNode || (event.detail?.channelCode && event.detail.channelCode !== code)) return;
+      for (const row of users?.querySelectorAll('.voice-user-item') || []) {
+        const face = row.querySelector('[data-habitat-call-avatar]');
+        if (face) this._paintPresence(face, window.app._channelPresence(row.dataset.userId, code));
+      }
+    };
+    this._on(document, 'haven:presence-change', refreshStagePresence);
+    this._on(document, 'haven:localechange', refreshStagePresence);
     const flag = (part, name, on) => {
       if (on) part.setAttribute(name, ''); else part.removeAttribute(name);
     };
@@ -1519,7 +1604,7 @@ class HabitatLayout {
             .map(name => [name, part.style.getPropertyValue(name), part.style.getPropertyPriority(name)]));
           // The camera and its name plate form one tile. Only its picture takes a tab stop.
           if (part === slot.parts[0]) {
-            if (!tileAttrs.has(part)) tileAttrs.set(part, ['tabindex', 'role', 'aria-label', 'aria-pressed']
+            if (!tileAttrs.has(part)) tileAttrs.set(part, ['tabindex', 'role', 'aria-label', 'aria-pressed', 'aria-describedby']
               .map(name => [name, part.getAttribute(name)]));
             const name = slot.row?.querySelector('.user-item-name')?.textContent
               || part.querySelector('.webcam-tile-label, .screen-share-tile-label')?.textContent || this._text('participant');
@@ -1529,6 +1614,8 @@ class HabitatLayout {
             part.setAttribute('tabindex', '0');
             if (canEnlarge) part.setAttribute('aria-pressed', String(!cell)); else part.removeAttribute('aria-pressed');
             part.setAttribute('aria-label', canEnlarge ? this._text(key, { name }) : name);
+            // A named enlargement button needs an explicit reference to its avatar's live status.
+            if (part === slot.row) part.setAttribute('aria-describedby', 'habitat-call-presence-' + part.dataset.userId);
           } else restoreTile(part);
           if (cell) part.style.setProperty('grid-area', cell); else part.style.removeProperty('grid-area');
           for (const side of ['left', 'top', 'width', 'height']) {
@@ -2513,6 +2600,14 @@ class HabitatLayout {
   _buildAccountMenu(account) {
     const avatar = document.getElementById('user-bar-avatar');
     if (!avatar) return;
+    const status = document.getElementById('user-status-btn');
+    if (status && status.parentNode === account) {
+      // The two buttons share the avatar's bounds but keep separate actions.
+      const portrait = this._make('span', { 'data-habitat-account-portrait': '' });
+      account.insertBefore(portrait, avatar);
+      this._move(avatar, portrait);
+      this._move(status, portrait);
+    }
     const menu = this._newMenu(account, 'account');
     // applyDOM may run again while the layout owns the avatar.
     for (const attr of ['data-i18n-title', 'data-i18n-aria-label']) {
@@ -3570,9 +3665,10 @@ html[data-habitat-layout] [data-haven-region="sidebar-footer"] > [data-haven-reg
 /* The bar's 0.25rem gap is sized for its row of small buttons. A profile
    border is drawn up to a quarter larger than the avatar it frames, so with
    one on, that gap was used up and the picture touched the name. */
-html[data-habitat-layout] [data-haven-region="sidebar-footer"] > [data-haven-region="account"] > #user-bar-avatar {
+html[data-habitat-layout] [data-haven-region="account"] > :is(#user-bar-avatar, [data-habitat-account-portrait]) {
   margin-inline-end: 0.5rem;
 }
+[data-habitat-account-portrait] { display: inline-flex; align-items: center; gap: .25rem; }
 html[data-habitat-layout] [data-habitat-tools] {
   display: flex;
   align-items: center;
@@ -3767,8 +3863,16 @@ html[data-habitat-layout] [data-haven-region="context-sidebar"] > [data-haven-re
   border: 0; border-radius: var(--radius-sm); color: var(--text-secondary); background: transparent; cursor: pointer;
 }
 [data-habitat-call-view][aria-pressed="true"] { background: var(--bg-active); color: var(--accent); }
-html[data-habitat-layout="compact"] [data-habitat-roster-home]:not(:empty) { display: block; position: relative; min-height: 2.5rem; }
-[data-habitat-roster-home]:not(:empty) #mobile-right-close { margin-inline-start: auto; }
+[data-habitat-fixed-members] > #right-sidebar-resize-handle,
+[data-habitat-fixed-members] > .mod-panel-handle,
+html[data-habitat-layout] :is(#sidebar-toggle-btn, #mobile-right-close) { display: none; }
+[data-habitat-fixed-members="desktop"] { min-width: 15rem; max-width: 15rem; }
+[data-habitat-fixed-members="compact"] > [data-habitat-room-members] {
+  align-self: flex-end; min-width: 2.5rem; min-height: 2.5rem; margin-inline-end: .5rem;
+}
+[data-habitat-fixed-members="compact"] > [data-habitat-room-members] ~ #search-panel {
+  inset-block-start: 2.5rem;
+}
 [data-habitat-call-stage] {
   --hb-stage-top: var(--hb-stage-pad);
   --hb-stage-bottom: var(--hb-stage-pad);
@@ -3963,7 +4067,7 @@ html[data-habitat-layout] #channel-list .channel-voice-user { cursor: pointer; }
 [data-habitat-voice-tools] button[aria-pressed="true"] { border-color: transparent; color: var(--danger-text); background: var(--danger); }
 [data-habitat-call-avatar] {
   display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%;
-  position: relative; color: var(--accent-text); background: var(--accent); font: 700 1.25rem/1 var(--font-main);
+  position: relative; color: var(--accent-text); font: 700 1.25rem/1 var(--font-main);
 }
 [data-habitat-rooms]:not(:empty) + [data-habitat-no-rooms],
 [data-habitat-rooms][hidden] + [data-habitat-no-rooms],
@@ -3974,7 +4078,7 @@ html[data-habitat-layout] #channel-list .channel-voice-user { cursor: pointer; }
 /* The picture is pinned to the face rather than sized as a grid item: there a
    percentage height has nothing definite to measure against, and a photo that
    is not square kept its own shape and hung out of the circle as an oval. */
-[data-habitat-call-avatar] > [data-habitat-call-photo] {
+[data-habitat-face-art] > img {
   position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover;
 }
 [data-habitat-call-stage] .user-item-name { flex: none; max-width: 100%; font-weight: 600; }
@@ -4017,23 +4121,34 @@ body.is-guest [data-habitat-inbox] { display: none; }
 [data-habitat-room-members]:is(:hover, [aria-pressed="true"]) { color: var(--text-primary); background: var(--bg-hover); }
 [data-habitat-room-members][hidden] { display: none; }
 /* Haven forces its mobile button visible even when the roster already has a trigger. */
-[data-habitat-room-members]:not([hidden]) + #mobile-users-btn { display: none !important; }
+#mobile-users-btn[data-habitat-replaced] { display: none !important; }
 [data-habitat-reading-tools], [data-habitat-header-search] { display: flex; align-items: center; }
 [data-habitat-reading-tools]:empty,
 .channel-header:has(#header-actions-box[style*="none"]) [data-habitat-reading-tools] { display: none; }
 [data-habitat-face] {
   position: relative; display: inline-grid; place-items: center; flex: none;
-  width: 1.875rem; height: 1.875rem; overflow: hidden; border-radius: 50%;
-  background: color-mix(in srgb, var(--habitat-avatar-color) 45%, var(--bg-tertiary));
+  width: 1.875rem; height: 1.875rem; border-radius: 50%;
   color: var(--text-primary); font: 700 .9375rem/1 var(--font-main);
 }
-[data-habitat-face]:has(> .pfp-border) { overflow: visible; }
-[data-habitat-face] > img { border-radius: inherit; }
+[data-habitat-face-art] {
+  position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: inherit;
+  background: color-mix(in srgb, var(--habitat-avatar-color, var(--accent)) 45%, var(--bg-tertiary));
+}
+:where([data-habitat-portrait]) > .habitat-presence-dot {
+  position: absolute; left: var(--hb-presence-center, 85.3553%); top: var(--hb-presence-center, 85.3553%); translate: -50% -50%; z-index: 1;
+  width: clamp(.4375rem, 25%, 1.5rem); height: clamp(.4375rem, 25%, 1.5rem); box-sizing: content-box;
+  border: .125rem solid var(--bg-secondary); border-radius: 50%; background: var(--success); pointer-events: none;
+}
+:where([data-habitat-face-art]:not(.avatar-circle)) ~ .habitat-presence-dot { --hb-presence-center: 100%; }
+:where([data-habitat-portrait]) > .habitat-presence-dot.away { background: var(--warning); }
+:where([data-habitat-portrait]) > .habitat-presence-dot.dnd { background: var(--danger); }
+:where([data-habitat-portrait]) > .habitat-presence-dot:is(.offline, .invisible) {
+  background: radial-gradient(circle, var(--bg-secondary) 30%, var(--text-muted) 36%);
+}
 [data-habitat-move-member] { grid-column: 1 / -1; width: 100%; min-height: 2.5rem; }
 
 [data-habitat-rooms] .channel-voice-user[draggable="true"] { cursor: grab; }
 [data-habitat-rooms] .channel-item[data-habitat-drop] { outline: .125rem solid var(--accent); outline-offset: -.125rem; }
-[data-habitat-face] > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .dm-item > [data-habitat-dm-avatar] + .channel-hash { display: none; }
 [data-habitat-count]:not(:empty) {
   position: absolute; inset: auto 0 0 auto; border-radius: var(--hb-radius-pill); font-size: var(--hb-text-xs); line-height: 1;
@@ -4153,9 +4268,6 @@ html[data-habitat-layout] .channel-header:has(#e2e-dropdown[style*="display: blo
 @media (min-width: 769px) {
   /* Above the phone breakpoint Haven supplies the join action in the header. */
   html[data-habitat-layout] #voice-join-mobile { display: none; }
-}
-@media (min-width: 769px) and (max-width: 900px) {
-  html[data-habitat-layout="compact"] #mobile-right-close { display: flex; }
 }
 /* A voice room has nothing to search, and on a phone its name needs the
    room, so the search button is only brought back for text channels. */

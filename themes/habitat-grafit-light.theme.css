@@ -190,10 +190,6 @@
 .stream-no-audio-badge, .stream-audio-badge,
 #image-lightbox .lightbox-error { color: var(--hb-on-media); }
 
-.dm-pip-status-dot:not(.away, .dnd, .offline, .invisible), .online-overlay-status-dot.online { background: var(--success); }
-.dm-pip-status-dot.dnd { background: var(--danger); }
-.dm-pip-status-dot.offline, .online-overlay-status-dot.offline { background: var(--text-muted); }
-.user-status-dot.away, .aml-status-dot.aml-away, .dm-pip-status-dot.away { background: var(--warning); }
 /* The core away dot forces its own background. */
 .user-dot.away { background-color: var(--warning) !important; box-shadow: none; }
 

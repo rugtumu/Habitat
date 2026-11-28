@@ -172,8 +172,11 @@ _filterAllMembers() {
   const sevenDays = 7 * 24 * 60 * 60 * 1000;
 
   let filtered = this._allMembersData;
-  if (filter === 'online') filtered = filtered.filter(m => m.online && !m.banned);
-  else if (filter === 'offline') filtered = filtered.filter(m => !m.online && !m.banned);
+  // Habitat fork: the filters must agree with the presence shown beside each member.
+  if (filter === 'online' || filter === 'offline') filtered = filtered.filter(m => {
+    const offline = ['invisible', 'offline'].includes(this._statusDotClass(m));
+    return !m.banned && offline === (filter === 'offline');
+  });
   else if (filter === 'new') filtered = filtered.filter(m => m.createdAt && (now - new Date(m.createdAt).getTime()) < sevenDays);
   else if (filter === 'banned') filtered = filtered.filter(m => m.banned);
   // "Most storage used" answers a different question from the other filters:
@@ -389,14 +392,9 @@ _renderAllMembers(members) {
     ).join('');
     const adminBadge = m.isAdmin ? `<span class="aml-admin-badge">${t('settings.admin.badge_admin')}</span>` : '';
     const bannedBadge = m.banned ? `<span class="aml-banned-badge">${t('settings.admin.badge_banned')}</span>` : '';
-    // Same colours as the member list: away and do not disturb show as such.
-    // Staff are sent invisible members as they are (socketHandlers/admin.js,
-    // get-all-members), and see them with a hollow dot. Keep this.
-    const presence = m.online && !m.banned
-      ? (['away', 'dnd', 'invisible'].includes(m.status) ? m.status : 'online')
-      : 'offline';
-    const onlineDot = 'aml-' + presence;
-    const presenceLabel = presence === 'invisible' ? t('app.profile.invisible') : '';
+    // Habitat fork: staff receive the real status, but only the member sees their own Invisible label.
+    const presence = m.banned ? 'offline' : this._statusDotClass(m);
+    const presenceLabel = this._escapeHtml(t(`app.profile.${presence}`));
     const created = m.createdAt ? new Date(m.createdAt.endsWith('Z') ? m.createdAt : m.createdAt + 'Z') : null;
     const joinedStr = created ? this._fmtDate(created) : '';
     const isNew = created && (Date.now() - created.getTime()) < 7 * 24 * 60 * 60 * 1000;
@@ -417,10 +415,11 @@ _renderAllMembers(members) {
     }
 
     const avatarUrl = m.avatar ? m.avatar : '';
-    const avatarShape = m.avatarShape === 'square' ? 'border-radius:4px' : 'border-radius:50%';
+    // Habitat fork: use the same face shape and badge anchor as the channel member list.
+    const avatarShape = 'avatar-' + this._escapeHtml(m.avatarShape || 'circle');
     const avatarHtml = avatarUrl
-      ? `<img src="${this._escapeHtml(avatarUrl)}" class="aml-avatar" style="${avatarShape}" alt="">`
-      : `<div class="aml-avatar aml-avatar-default" style="${avatarShape}">${this._escapeHtml(m.displayName.charAt(0).toUpperCase())}</div>`;
+      ? `<img src="${this._escapeHtml(avatarUrl)}" class="aml-avatar ${avatarShape}" alt="">`
+      : `<div class="aml-avatar aml-avatar-default ${avatarShape}">${this._escapeHtml(m.displayName.charAt(0).toUpperCase())}</div>`;
 
     // Build action buttons based on caller permissions (never show for self)
     let actionsHtml = '';
@@ -455,7 +454,7 @@ _renderAllMembers(members) {
       <div class="aml-member-left">
         <div class="aml-avatar-wrap">
           ${avatarHtml}
-          <span class="aml-status-dot ${onlineDot}"${presenceLabel ? ` title="${this._escapeHtml(presenceLabel)}"` : ''}></span>
+          <span class="aml-status-dot aml-${presence}" role="img" aria-label="${presenceLabel}" title="${presenceLabel}"></span>
         </div>
         <div class="aml-member-info">
           <div class="aml-member-name"><span class="aml-name-text" title="${this._escapeHtml(this._getNickname(m.id, m.displayName))}">

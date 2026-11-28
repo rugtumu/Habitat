@@ -644,7 +644,8 @@ function menuKey(control, key, extra = {}) {
 test('the status picker keeps a native Tab stop for each choice, the custom field and both switches', () => {
   const doc = page();
   doc.body.innerHTML = '<div class="user-bar"><div class="user-names"></div></div>';
-  const app = load(doc, ['status', 'channel-context'], { window: { innerWidth: 800, innerHeight: 600 } });
+  const app = load(doc, ['users', 'status', 'channel-context'], { window: { innerWidth: 800, innerHeight: 600 } });
+  app.socket = { connected: true, on() {} };
   app._setupStatusPicker();
   const opener = doc.getElementById('user-status-btn');
   opener.getBoundingClientRect = () => ({ left: 20, top: 550, bottom: 580 });
@@ -1348,6 +1349,116 @@ test('a member profile shows assigned badges even when the server also supplies 
   assert.equal(card.querySelector('.profile-badge').getAttribute('aria-label'), 'Founder');
   assert.equal(card.querySelector('.user-score-badge'), null);
   assert.doesNotMatch(card.textContent, /4321|🚢/);
+});
+
+test('member rows, opening and live profile cards, and DM pop-outs agree on visible presence', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="online-users"></div><span id="dm-pip-avatar-wrap" aria-hidden="true"></span>';
+  const app = load(doc, ['users', 'utilities', 'birthdays', 'badges', 'pip-panels', 'status', 'socket-channels'], {
+    localStorage: { getItem: () => null }, clearInterval() {},
+  });
+  const handlers = new Map();
+  Object.assign(app, { user: { id: 1 }, _nicknames: {}, serverSettings: {}, currentChannel: 'main',
+    _onlineByChannel: new Map(), socket: { connected: true, on: (event, fn) => handlers.set(event, fn) },
+    _hasPerm: () => false, _canModerate: () => false, _pfpBorderMarker: () => '',
+    _applyProfileTheme: card => card.classList.add('has-profile-theme'),
+  });
+  const expectDot = (selector, state) => {
+    const dot = doc.querySelector(selector);
+    assert.equal(dot.className.split(/\s+/).at(-1), state, selector);
+    assert.equal(dot.getAttribute('role'), 'img', selector);
+    assert.equal(dot.getAttribute('aria-label'), t('app.profile.' + state), selector);
+    assert.equal(dot.title, dot.getAttribute('aria-label'), selector);
+    assert.equal(dot.closest('[aria-hidden="true"]'), null, selector);
+  };
+  const dm = { code: 'dm', dm_target: { id: 2, username: 'Kim' } };
+  const cardDot = '.profile-popup-status-dot';
+  const pipDot = '.dm-pip-status-dot';
+  app._listenPresenceAndVoice();
+  for (const [status, online, state, id = 2] of [
+    ['online', true, 'online'], ['away', true, 'away'], ['dnd', true, 'dnd'],
+    ['invisible', true, 'offline'], ['invisible', true, 'invisible', 1],
+    ['online', false, 'offline'], ['away', false, 'offline'], ['dnd', false, 'offline'],
+    ['invisible', false, 'offline', 1], ['offline', false, 'offline'],
+  ]) {
+    const member = { id, username: 'Kim', displayName: 'Kim', status, online };
+    app.userStatus = status;
+    app.socket.connected = online;
+    app._renderOnlineUsers([member]);
+    expectDot('.user-status-dot', state);
+    assert.equal(doc.querySelector('.user-item').getAttribute('aria-label'), 'Kim, ' + t('app.profile.' + state));
+    app._showProfilePopup(member);
+    expectDot(cardDot, state);
+    app._refreshOpenProfileCard({ ...member, online: true, status: 'online' });
+    app._refreshOpenProfileCard(member);
+    expectDot(cardDot, state);
+    app._onlineByChannel.set('dm', [member]);
+    app._refreshDMPipHeader({ ...dm, is_self_dm: id === 1 }, 'Kim');
+    expectDot(pipDot, state);
+  }
+  const member = { id: 2, username: 'Kim', displayName: 'Kim', online: true, status: 'away' };
+  app._showProfilePopup(member);
+  const broadcast = users => handlers.get('online-users')({ users, channelCode: 'dm', visibilityMode: 'online' });
+  broadcast([member]);
+  expectDot(cardDot, 'away');
+  handlers.get('online-users-delta')({ remove: [2], channelCode: 'dm', visibilityMode: 'online' });
+  expectDot(cardDot, 'offline');
+  app._lastOnlineUsers = [member];
+  app._refreshDMPipHeader(dm, 'Kim');
+  expectDot(pipDot, 'offline');
+  app._refreshDMPipHeader({ ...dm, is_group: true }, 'Group');
+  assert.equal(doc.querySelector(pipDot), null);
+  app.userStatus = 'dnd';
+  app.socket.connected = true;
+  app._showProfilePopup({ ...member, id: 1, status: 'dnd', statusText: 'At work' });
+  app._updateStatusPickerUI();
+  expectDot(cardDot, 'dnd');
+  app.socket.connected = false;
+  app._updateStatusPickerUI();
+  expectDot(cardDot, 'offline');
+  assert.equal(doc.querySelector('.profile-popup-status-text').textContent, 'At work');
+});
+
+test('avatar shape, animated photos and fitted frames leave the member dot outside the artwork', async () => {
+  const doc = page();
+  const app = load(doc, ['users', 'avatar-editor', 'appearance', 'utilities'], { localStorage: { getItem: () => null } });
+  Object.assign(app, { user: { id: 1 }, _nicknames: {}, serverSettings: {}, _hasPerm: () => false,
+    _canModerate: () => false, _birthdayMarkHtml: () => '', _getNickname: (_, name) => name,
+    _viewerAnimPref: () => 'hover', _frozenFrame: async () => 'data:image/png;base64,AA==' });
+  for (const avatarShape of ['circle', 'rounded', 'squircle', 'hex', 'diamond', 'square']) {
+    for (const avatar of [null, '/uploads/still.jpg', '/uploads/animated.gif']) {
+      for (const border of [null, '/uploads/frame.gif']) {
+        const user = { id: 9, username: 'Kim', avatarShape, avatar, border, animateProfile: 'trigger',
+          borderTransform: [{ type: 'rotate', deg: 20 }] };
+        doc.body.innerHTML = app._renderUserItem(user);
+        const wrapper = doc.querySelector('.user-avatar-wrapper');
+        const dot = wrapper.querySelector('.user-status-dot');
+        assert.equal(dot.parentElement, wrapper);
+        assert.equal(wrapper.children.at(-1), dot);
+        assert.equal(wrapper.classList.contains('avatar-' + avatarShape), false);
+        assert.ok(wrapper.querySelector('.user-item-avatar').classList.contains('avatar-' + avatarShape));
+        if (avatar) {
+          const photo = wrapper.querySelector('img');
+          assert.equal(photo.dataset.animate, 'trigger');
+          if (avatar.endsWith('.gif')) {
+            app._freezePfpImg(photo);
+            await Promise.resolve();
+            assert.match(photo.src, /^data:image\/png/);
+            assert.equal(photo.parentElement, wrapper);
+            assert.equal(dot.parentElement, wrapper);
+          }
+        }
+        const frame = wrapper.querySelector('.pfp-border');
+        assert.equal(Boolean(frame), Boolean(border));
+        if (frame) {
+          app._foldPfpBorder(frame);
+          assert.equal(frame.parentElement, wrapper);
+          assert.equal(frame.querySelector('.pfp-border-img').dataset.animate, 'trigger');
+          assert.equal(frame.querySelector('.user-status-dot'), null);
+        }
+      }
+    }
+  }
 });
 
 test('the roster groups visible channel roles by level and counts only matching members', () => {

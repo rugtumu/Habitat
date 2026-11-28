@@ -40,12 +40,6 @@ _renderOnlineUsers(users) {
     return;
   }
 
-  // Habitat fork: the server hides an invisible member from everyone else
-  // but sends that member their own real entry, so after choosing Invisible
-  // you still found yourself under Online and could not tell it had worked.
-  // Your own row now sits where everyone else sees it: under Offline.
-  users = users.map(u => (u.status === 'invisible' && u.online !== false ? { ...u, online: false } : u));
-
   // Habitat fork: presence supplies the highest visible role in this channel.
   // Its level can vary by assignment, while its id still identifies one group.
   const roles = new Map();
@@ -53,7 +47,9 @@ _renderOnlineUsers(users) {
   const offline = { name: t('app.profile.offline'), members: [] };
   for (const member of users) {
     const user = member.role?.transparent ? { ...member, role: null } : member;
-    let group = user.online === false ? offline : online;
+    // Habitat fork: Invisible belongs in Offline while its own dot keeps the member's chosen label.
+    const state = this._statusDotClass(user);
+    let group = state === 'offline' || state === 'invisible' ? offline : online;
     if (group === online && user.role) {
       const { id, name, level = 0 } = user.role;
       const key = id ?? name;
@@ -110,14 +106,10 @@ _renderOnlineUsers(users) {
 },
 
 _renderUserItem(u) {
-  const onlineClass = u.online === false ? ' offline' : '';
-  // Status dot color
-  const statusClass = u.status === 'dnd' ? 'dnd' : u.status === 'away' ? 'away'
-    : u.status === 'invisible' ? 'invisible' : (u.online === false ? 'away' : '');
-
-  // Habitat fork: announce presence along with the member's name when the row takes focus.
-  const invisibleSelf = u.id === this.user?.id && u.status === 'invisible';
-  const statusKey = 'app.profile.' + (invisibleSelf ? 'invisible' : u.online === false ? 'offline' : statusClass || 'online');
+  // Habitat fork: the row and its dot announce the same connection state.
+  const statusClass = this._statusDotClass(u);
+  const statusLabel = this._escapeHtml(t(`app.profile.${statusClass}`));
+  const onlineClass = statusClass === 'offline' || statusClass === 'invisible' ? ' offline' : '';
   const statusTextHtml = u.statusText
     ? `<span class="user-status-text" title="${this._escapeHtml(u.statusText)}">${this._escapeHtml(u.statusText)}</span>`
     : '';
@@ -135,7 +127,7 @@ _renderUserItem(u) {
     : `<div class="user-item-avatar ${shapeClass}" style="background-color:${color}">${initial}</div>`;
 
   // Wrap avatar + status dot together (Discord-style overlay)
-  const avatarHtml = `<div class="user-avatar-wrapper">${avatarImg}${this._pfpBorderMarker(u.border, u.borderTransform, u.animateProfile)}<span class="user-status-dot${statusClass ? ' ' + statusClass : ''}"></span></div>`;
+  const avatarHtml = `<div class="user-avatar-wrapper">${avatarImg}${this._pfpBorderMarker(u.border, u.borderTransform, u.animateProfile)}<span class="user-status-dot ${statusClass}" role="img" aria-label="${statusLabel}" title="${statusLabel}"></span></div>`;
 
   // Role: color dot to the left of name + tooltip on hover
   // Role display mode
@@ -208,7 +200,7 @@ _renderUserItem(u) {
 
   // Habitat fork: keep the birthday beside the profile button so its accessible name stays intact.
   return `
-    <div class="user-item${onlineClass}${subLineHtml ? ' has-sub' : ''}" data-user-id="${u.id}" role="listitem" aria-label="${this._escapeHtml(nameText)}, ${t(statusKey)}">
+    <div class="user-item${onlineClass}${subLineHtml ? ' has-sub' : ''}" data-user-id="${u.id}" role="listitem" aria-label="${this._escapeHtml(nameText)}, ${statusLabel}">
       ${avatarHtml}
       <div class="user-item-text">
         <div class="user-item-line">
@@ -607,17 +599,34 @@ _activityProgressHtml(act) {
     </span>`;
 },
 
-/** Presence dot class (shared by the sidebar and the profile card). */
+// Habitat fork: a disconnected account can retain its last chosen status in the database.
 _statusDotClass(u) {
-  return u.status === 'dnd' ? 'dnd' : u.status === 'away' ? 'away'
-    : u.status === 'invisible' ? 'invisible' : (u.online === false ? 'away' : '');
+  if (!u || u.online === false || u.status === 'offline') return 'offline';
+  if (u.status === 'invisible') return u.id != null && String(u.id) === String(this.user?.id) ? 'invisible' : 'offline';
+  return u.status === 'away' || u.status === 'dnd' ? u.status : 'online';
 },
 
-/** Human label for the presence dot's tooltip. */
-_statusLabel(u) {
-  return u.status === 'dnd' ? t('app.profile.dnd') : u.status === 'away' ? t('app.profile.away')
-    : u.status === 'invisible' ? t('app.profile.invisible')
-    : (u.online === false ? t('app.profile.offline') : t('app.profile.online'));
+// Habitat fork: the account bar and Notes to Self share the tab's live connection state.
+_ownPresence() {
+  return { ...this.user, status: this.userStatus, online: !!this.socket?.connected };
+},
+
+// Habitat fork: a channel's own roster also tells us when someone leaves it.
+// An identity-only entry in the autocomplete directory says nothing about presence.
+_channelPresence(userId, code) {
+  if (userId == null) return null;
+  const id = String(userId);
+  if (id === String(this.user?.id)) return this._ownPresence();
+  const roster = this._onlineByChannel?.get(code);
+  if (roster) return roster.find(u => String(u.id) === id) ?? null;
+  const member = this._memberById(userId);
+  return typeof member?.online === 'boolean' ? member : null;
+},
+
+// Habitat fork: Notes to Self follows the signed-in member, even before its first roster arrives.
+_dmPartnerPresence(ch) {
+  if (ch.is_self_dm) return this._ownPresence();
+  return this._channelPresence(ch.dm_target?.id, ch.code);
 },
 
 /** Custom-status line for the profile card (empty when there's none). */
@@ -631,7 +640,7 @@ _profileStatusTextHtml(text) {
  * clear) all update live without reopening it. Driven by the online-users
  * broadcasts the client already receives, so no new traffic.
  */
-_refreshOpenProfileCard() {
+_refreshOpenProfileCard(record, statusOnly = false) {
   if (this._openProfileUserId == null) return;
   const popup = document.getElementById('profile-popup');
   if (!popup) return;
@@ -639,15 +648,19 @@ _refreshOpenProfileCard() {
   // filtered, so absence does NOT reliably mean offline; the user may just be
   // in another channel. Only refresh from a record we actually have; otherwise
   // leave the card as-is rather than wrongly flipping it to offline.
-  const u = (this._lastOnlineUsers || []).find(u => u.id === this._openProfileUserId);
+  // Habitat fork: a DM can update an open card while another channel is on screen.
+  const u = record || this._lastOnlineUsers?.find(u => u.id === this._openProfileUserId);
   if (!u) return;
 
   const dot = popup.querySelector('.profile-popup-status-dot');
   if (dot) {
     const cls = this._statusDotClass(u);
-    dot.className = 'profile-popup-status-dot' + (cls ? ' ' + cls : '');
-    dot.title = this._statusLabel(u);
+    dot.className = 'profile-popup-status-dot ' + cls;
+    dot.title = t(`app.profile.${cls}`);
+    dot.setAttribute('aria-label', dot.title);
   }
+  // Habitat fork: a socket transition only changes the dot; the last profile fields still apply.
+  if (statusOnly) return;
 
   // online-users fires on every join, leave, status change and activity poll,
   // not only when this user changed, so compare before writing. Rewriting the
@@ -820,9 +833,9 @@ _showProfilePopup(profile) {
     ? `<img class="profile-popup-avatar ${shapeClass}"${this._animAttr(profile.animateProfile)} src="${this._escapeHtml(profile.avatar)}" alt="${initial}">`
     : `<div class="profile-popup-avatar profile-popup-avatar-fallback ${shapeClass}" style="background-color:${color}">${initial}</div>`;
 
-  // Status dot (shared logic so the live refresh stays in sync)
+  // Habitat fork: opening the card and refreshing it use the same visible state.
   const statusClass = this._statusDotClass(profile);
-  const statusLabel = this._statusLabel(profile);
+  const statusLabel = this._escapeHtml(t(`app.profile.${statusClass}`));
 
   // Roles
   const rolesHtml = (profile.roles && profile.roles.length > 0)
@@ -878,7 +891,7 @@ _showProfilePopup(profile) {
     <div class="profile-popup-avatar-wrapper">
       ${avatarHtml}
       ${this._pfpBorderMarker(profile.border, profile.borderTransform, profile.animateProfile)}
-      <span class="profile-popup-status-dot ${statusClass}" title="${statusLabel}"></span>
+      <span class="profile-popup-status-dot ${statusClass}" role="img" aria-label="${statusLabel}" title="${statusLabel}"></span>
     </div>
     <div class="profile-popup-body">
       <div class="profile-popup-names">

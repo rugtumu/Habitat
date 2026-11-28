@@ -675,6 +675,9 @@ _listenPresenceAndVoice() {
     // belongs to), so a DM PiP can read its own partner's presence instead
     // of the list for whatever channel is on screen (#5574).
     if (!this._onlineByChannel) this._onlineByChannel = new Map();
+    // Habitat fork: an online-only roster drops the entry when the card's subject disconnects.
+    const profileId = this._openProfileUserId;
+    const previous = profileId != null && this._onlineByChannel.get(data.channelCode)?.find(u => u.id === profileId);
     this._onlineByChannel.set(data.channelCode, data.users || []);
     if (this._activeDMPip && data.channelCode === this._activeDMPip) this._refreshDMPipHeader?.();
     if (data.channelCode === this.currentChannel) {
@@ -688,7 +691,18 @@ _listenPresenceAndVoice() {
       if (overlay && overlay.style.display !== 'none') {
         this._renderOnlineOverlay();
       }
+      // Habitat fork: keep the visible suggestions and current keyboard selection in place.
+      this._refreshMentionPresence?.();
     }
+    // Habitat fork: keep an open profile and the layout's avatar dots current across rooms.
+    if (profileId != null) {
+      const member = data.users?.find(u => u.id === profileId);
+      if (member && data.channelCode !== this.currentChannel) this._refreshOpenProfileCard(member);
+      else if (!member && previous && data.visibilityMode === 'online') {
+        this._refreshOpenProfileCard({ ...previous, online: false, activity: null });
+      }
+    }
+    document.dispatchEvent?.(new CustomEvent('haven:presence-change', { detail: { channelCode: data.channelCode } }));
   };
 
   this.socket.on('voice-users-update', (data) => {

@@ -49,6 +49,10 @@
   box-sizing: border-box;
 }
 
+/* Habitat fork: these views share the member list's distinction between a saved status and a live connection. */
+.profile-popup-status-dot.offline,
+.status-picker-dot.offline { background: var(--text-muted); }
+
 .user-status-text {
   font-size: 0.6875rem;
   color: var(--text-muted);

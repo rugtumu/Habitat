@@ -78,7 +78,9 @@ _setupMobile() {
       appBody.classList.add('mobile-sidebar-open');
       appBody.classList.remove('mobile-right-open');
       overlay.classList.add('active');
-    } else if (dx < 0 && touchStartX > window.innerWidth - 40 && rightDrawer.matches) {
+    } else if (dx < 0 && touchStartX > window.innerWidth - 40 && rightDrawer.matches &&
+               !document.documentElement.hasAttribute('data-habitat-layout')) {
+      // Habitat fork: its header button is the single entry to the Members drawer.
       // Swipe left from right edge → open right sidebar
       appBody.classList.add('mobile-right-open');
       appBody.classList.remove('mobile-sidebar-open');

@@ -31,6 +31,42 @@ const lightRules = declarations(light.replace(/^@import[^;]+;/m, ''));
 const layoutRules = declarations(layout);
 const sources = [['Grafit', grafitRules], ['layout', layoutRules], ['Grafit light', lightRules]];
 
+test('presence size, cutout and centre follow the avatar box across sizes and shapes', () => {
+  const artwork = grafitRules.find(r => r.property === 'background-image' && r.value === 'var(--hb-face)');
+  assert.ok(artwork.selector.includes('[data-habitat-avatar-id] > [data-habitat-face-art]:not(:has(> img))'),
+    'a call participant without account artwork keeps a visible initial');
+  const value = property => grafitRules.find(r => r.selector === ':root' && r.property === property)?.value;
+  function atWidth(token, width) {
+    const parts = value(token)?.match(/^clamp\(([.\d]+)rem, ([.\d]+)cqi, ([.\d]+)rem\)$/);
+    assert.ok(parts, token + ' scales against the avatar container');
+    return Math.max(Number(parts[1]) * 16, Math.min(width * Number(parts[2]) / 100, Number(parts[3]) * 16));
+  }
+  for (const [width, size, ring] of [[24, 7, 1.5], [28, 7, 1.75], [32, 8, 2], [40, 10, 2.5],
+    [72, 18, 4], [80, 20, 4], [120, 24, 4]]) {
+    assert.equal(atWidth('--hb-presence-size', width), size);
+    assert.equal(atWidth('--hb-presence-ring', width), ring);
+  }
+  const rounded = grafitRules.find(r => r.property === '--hb-presence-center' && r.value !== '100%');
+  assert.ok(Math.abs(parseFloat(rounded.value) / 100 - (1 + Math.SQRT1_2) / 2) < .00001);
+  for (const surface of ['.user-avatar-wrapper', '.profile-popup-avatar-wrapper', '.dm-pip-avatar-wrap',
+    '.aml-avatar-wrap', '[data-habitat-account-portrait]', '[data-habitat-portrait]']) {
+    assert.ok(rounded.selector.includes(surface));
+  }
+  for (const [property, v] of [['overflow', 'visible'], ['container-type', 'inline-size'], ['isolation', 'isolate']]) {
+    assert.ok(grafitRules.some(r => r.selector === rounded.selector && r.property === property && r.value === v));
+  }
+  const corners = grafitRules.find(r => r.property === '--hb-presence-center' && r.value === '100%');
+  for (const shape of ['rounded', 'squircle', 'hex', 'diamond', 'square']) assert.ok(corners.selector.includes('.avatar-' + shape));
+  const cutout = grafitRules.find(r => r.property === '--cutout-radius');
+  assert.equal(cutout.value, 'calc(var(--hb-presence-size) / 2 + var(--hb-presence-ring))');
+  for (const layer of ['.pfp-border', '.profile-popup-avatar', '.user-item-avatar', '.dm-pip-avatar-face',
+    '.aml-avatar', '[data-habitat-face-art]', '#user-bar-face']) assert.ok(cutout.selector.includes(layer));
+  assert.ok(grafitRules.some(r => r.selector === cutout.selector && r.property === 'mask-image' && /transparent var\(--cutout-radius\)/.test(r.value)));
+  const positioned = grafitRules.find(r => r.property === 'inset' && r.value.includes('var(--hb-presence-center)'));
+  assert.ok(grafitRules.some(r => r.selector === positioned.selector && r.property === 'z-index' && Number(r.value) > 0));
+  assert.ok(grafitRules.some(r => r.selector === positioned.selector && r.property === 'translate' && r.value === '-50% -50%'));
+});
+
 const textSizes = {
   '--hb-text-xs': '.75rem', '--hb-text-sm': '.875rem', '--hb-text-md': '1rem',
   '--hb-text-lg': '1.125rem', '--hb-text-xl': '1.5rem', '--hb-text-2xl': '2rem',
@@ -72,7 +108,7 @@ const shadows = new Set(['none', 'var(--hb-elev-raised)', 'var(--hb-elev-popover
 // These outlines convey a state or cut one avatar out of the surface behind it.
 const rings = new Map([
   ['[data-haven-page="app"] .channel-voice-user.talking::before', '0 0 0 .1875rem color-mix(in srgb, var(--success) 28%, transparent)'],
-  ['html[data-habitat-layout] #channel-list .channel-voice-user.talking [data-habitat-face]', '0 0 0 .125rem var(--led-on)'],
+  ['html[data-habitat-layout] #channel-list .channel-voice-user.talking [data-habitat-face]::before', '0 0 0 .125rem var(--led-on)'],
   ['[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-avatar:is(.avatar-circle, .avatar-rounded, .avatar-squircle):not(:has(~ .pfp-border))', '0 0 0 .3125rem var(--bg-card)'],
 ]);
 

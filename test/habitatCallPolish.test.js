@@ -116,14 +116,13 @@ test('the Call tooltip does not repeat the telephone emoji', () => {
 test('your own invisible row is grouped where everyone else sees it', () => {
   const users = read('public/js/modules/app-users.js');
   const render = users.slice(users.indexOf('_renderOnlineUsers(users) {'), users.indexOf('_renderUserItem(u) {'));
-  assert.match(render, /users = users\.map\(u => \(u\.status === 'invisible' && u\.online !== false \? \{ \.\.\.u, online: false \} : u\)\);/);
-  // The cached roster keeps the server's entry; only the drawing changes.
-  assert.ok(render.indexOf('this._lastOnlineUsers = users;') < render.indexOf('users = users.map('));
+  assert.match(render, /let group = state === 'offline' \|\| state === 'invisible' \? offline : online/);
+  assert.doesNotMatch(render, /online: false/, 'grouping must preserve the real connection state');
 });
 
 test('a picture frame keeps to the avatar everywhere, so every face is the same size', () => {
   const theme = read('themes/habitat-grafit.theme.css');
-  assert.match(theme, /\[data-haven-page="app"\] \.avatar-circle ~ \.pfp-border,\n\[data-haven-page="app"\] :is\(\[data-habitat-call-avatar\], \[data-habitat-face\]\) > \.pfp-border \{ clip-path: circle\(50%\); \}/);
+  assert.match(theme, /\[data-haven-page="app"\] \.avatar-circle ~ \.pfp-border \{ clip-path: circle\(50%\); \}/);
   assert.doesNotMatch(theme, /circle\(62\.5%\)|inset\(-12\.5%/);
   assert.match(theme, /\.avatar-squircle ~ \.pfp-border \{ clip-path: inset\(0 round 28%\); \}/);
 });

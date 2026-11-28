@@ -25,6 +25,8 @@ _setupStatusPicker() {
   const statusDot = document.createElement('span');
   statusDot.id = 'user-status-dot';
   statusDot.className = 'user-dot status-picker-dot';
+  // Habitat fork: the button announces the state together with its action.
+  statusDot.setAttribute('aria-hidden', 'true');
   statusBtn.appendChild(statusDot);
   statusBtn.addEventListener('click', (e) => { e.stopPropagation(); this._toggleStatusPicker(); });
 
@@ -158,6 +160,8 @@ _setupStatusPicker() {
     }
   });
 
+  // Habitat fork: losing the connection changes the dot without changing the saved status.
+  for (const event of ['connect', 'disconnect']) this.socket.on(event, () => this._updateStatusPickerUI());
   this._updateStatusPickerUI();
 },
 
@@ -260,12 +264,24 @@ _syncStatusPickerActivity() {
 },
 
 _updateStatusPickerUI() {
+  // Habitat fork: include the visible state in the status button's accessible name.
+  const state = this._statusDotClass(this._ownPresence());
+  const label = t(`app.profile.${state}`);
   const dot = document.getElementById('user-status-dot');
-  if (dot) {
-    dot.className = 'user-dot status-picker-dot';
-    if (this.userStatus === 'away') dot.classList.add('away');
-    else if (this.userStatus === 'dnd') dot.classList.add('dnd');
-    else if (this.userStatus === 'invisible') dot.classList.add('invisible');
+  if (dot) dot.className = 'user-dot status-picker-dot ' + state;
+  const button = document.getElementById('user-status-btn');
+  if (button) {
+    button.title = t('app.profile.set_status') + ' · ' + label;
+    button.setAttribute('aria-label', button.title);
+  }
+  if (state !== this._displayedOwnPresence) {
+    this._displayedOwnPresence = state;
+    if (this.user?.id != null && this._openProfileUserId === this.user.id) {
+      this._refreshOpenProfileCard(this._ownPresence(), true);
+    }
+    if (this._activeDMPip) this._refreshDMPipHeader();
+    this._refreshMentionPresence?.();
+    document.dispatchEvent?.(new CustomEvent('haven:presence-change', { detail: { userId: this.user?.id } }));
   }
   const line = document.getElementById('user-bar-status-text');
   if (line) {
@@ -276,8 +292,7 @@ _updateStatusPickerUI() {
       line.classList.remove('is-empty');
     } else {
       // Habitat fork: the account bar shows presence in the same slot as a custom status.
-      const presenceKey = { away: 'app.profile.away', dnd: 'app.profile.dnd', invisible: 'app.profile.invisible' };
-      line.dataset.presenceLabel = t(presenceKey[this.userStatus] || 'app.profile.online');
+      line.dataset.presenceLabel = label;
       line.textContent = t('app.profile.set_status');
       line.title = t('app.profile.set_status');
       line.classList.add('is-empty');

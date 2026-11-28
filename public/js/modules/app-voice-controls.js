@@ -88,7 +88,8 @@ _bindVoiceControls() {
     e.stopPropagation();
     // On mobile, open the RIGHT sidebar so the user can access voice controls
     const appBody = document.getElementById('app-body');
-    if (window.innerWidth <= 900 && appBody) {
+    // Habitat fork: the call stage has the voice controls, and only the Members toggle opens its drawer.
+    if (window.innerWidth <= 900 && appBody && !document.documentElement.hasAttribute('data-habitat-layout')) {
       appBody.classList.add('mobile-right-open');
       // Activate the mobile-overlay backdrop too, so tap-outside-to-close
       // works the same way as it does for the Members button. Without this

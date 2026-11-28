@@ -83,6 +83,10 @@
   --hb-channel-mark: 1.25rem;
   --hb-channel-end: .5rem;
   --hb-member-height: 2.75rem;
+  /* The avatar box supplies the query width, including on a resizing call tile. */
+  --hb-presence-size: clamp(.4375rem, 25cqi, 1.5rem);
+  --hb-presence-ring: clamp(.09375rem, 6.25cqi, .25rem);
+  --hb-presence-offline: var(--text-muted);
   --hb-search-height: 2.25rem;
   --hb-rail:       #14171a;
   --hb-raise:      #31373b;
@@ -680,8 +684,7 @@ html[data-text-size]:not([data-text-size="100"]) #messages .code-block pre {
   [data-habitat-avatar-id] .profile-popup-avatar-fallback,
   #user-bar-face[data-habitat-avatar-id]:not(:has(img)),
   [data-habitat-avatar-id] .dm-pip-avatar-face:has(.dm-pip-avatar-initial),
-  [data-habitat-face]:not(:has(> img)),
-  [data-user-id] [data-habitat-call-avatar]:not(:has(> img))
+  [data-habitat-avatar-id] > [data-habitat-face-art]:not(:has(> img))
 ) {
   background-color: var(--hb-face-bg, var(--accent)) !important;
   background-image: var(--hb-face);
@@ -700,10 +703,72 @@ html[data-text-size]:not([data-text-size="100"]) #messages .code-block pre {
 /* Every face keeps to its own outline. A frame may reach a quarter past the
    avatar, and a photo saved as a frame then made one member's picture larger
    than everyone else's, in lists and on the profile card alike. */
-[data-haven-page="app"] .avatar-circle ~ .pfp-border,
-[data-haven-page="app"] :is([data-habitat-call-avatar], [data-habitat-face]) > .pfp-border { clip-path: circle(50%); }
+[data-haven-page="app"] .avatar-circle ~ .pfp-border { clip-path: circle(50%); }
 [data-haven-page="app"] .avatar-squircle ~ .pfp-border { clip-path: inset(0 round 28%); }
 [data-haven-page="app"] .avatar-rounded ~ .pfp-border { clip-path: inset(0 round .5rem); }
+[data-haven-page="app"] :is(.user-item-avatar, .profile-popup-avatar, .dm-pip-avatar-face, .aml-avatar,
+    [data-habitat-face-art], #user-bar-face).avatar-square { border-radius: var(--radius-sm); }
+
+/* The lower-right point on a circle's edge is at (1 + 1/√2) / 2.
+   On other shapes the centre of the mark sits on the box corner. */
+[data-haven-page="app"] :is(.user-avatar-wrapper, .profile-popup-avatar-wrapper, .dm-pip-avatar-wrap,
+    .aml-avatar-wrap, [data-habitat-account-portrait], [data-habitat-portrait]) {
+  container-type: inline-size;
+  isolation: isolate;
+  overflow: visible;
+  --hb-presence-center: 85.3553%;
+}
+[data-haven-page="app"] :is(.user-avatar-wrapper, .profile-popup-avatar-wrapper, .dm-pip-avatar-wrap,
+    .aml-avatar-wrap, [data-habitat-portrait]):has(> :is(.avatar-rounded, .avatar-square, .avatar-squircle,
+      .avatar-hex, .avatar-hexagon, .avatar-diamond, .avatar-shield)),
+[data-habitat-account-portrait]:has(#user-bar-face:not(.avatar-circle)) { --hb-presence-center: 100%; }
+[data-haven-page="app"] .dm-pip-avatar-wrap { flex-basis: 1.75rem; }
+
+/* The same transparent hole in the picture and its frame reveals the actual
+   surface, including hover colours and custom profile gradients. The enlarged
+   mask leaves room for a projecting frame or a shadow around the photo. */
+[data-haven-page="app"] :is(.user-avatar-wrapper, .profile-popup-avatar-wrapper, .aml-avatar-wrap,
+    .dm-pip-avatar-wrap:has(> .dm-pip-status-dot), [data-habitat-portrait]:has(> .habitat-presence-dot))
+    > :is(.user-item-avatar, .profile-popup-avatar, .dm-pip-avatar-face, .aml-avatar, [data-habitat-face-art], .pfp-border),
+.channel-voice-user.talking [data-habitat-portrait]::before,
+[data-habitat-account-portrait] #user-bar-avatar > :is(#user-bar-face, .pfp-border) {
+  --cutout-center: calc(25% + var(--hb-presence-center) / 2);
+  --cutout-radius: calc(var(--hb-presence-size) / 2 + var(--hb-presence-ring));
+  mask-image: radial-gradient(circle at var(--cutout-center) var(--cutout-center),
+    transparent var(--cutout-radius), currentColor calc(var(--cutout-radius) + .03rem));
+  mask-size: 200% 200%;
+  mask-position: center;
+  mask-clip: no-clip;
+  mask-repeat: no-repeat;
+}
+
+[data-haven-page="app"] :is(.user-avatar-wrapper, .profile-popup-avatar-wrapper, .dm-pip-avatar-wrap,
+    .aml-avatar-wrap, [data-habitat-portrait]) > :is(.user-status-dot, .profile-popup-status-dot, .dm-pip-status-dot,
+      .aml-status-dot, .habitat-presence-dot),
+[data-habitat-account-portrait] > #user-status-btn {
+  position: absolute;
+  inset: var(--hb-presence-center) auto auto var(--hb-presence-center);
+  translate: -50% -50%;
+  width: var(--hb-presence-size); height: var(--hb-presence-size);
+  z-index: 2;
+}
+
+/* The state has one colour in both palettes. The hole also distinguishes
+   Offline and Invisible wherever the surrounding surface shows through. */
+[data-haven-page="app"] :is(.user-status-dot, .profile-popup-status-dot, .dm-pip-status-dot, .aml-status-dot,
+    .habitat-presence-dot, #user-status-dot) {
+  box-sizing: border-box; border: 0; border-radius: 50%; box-shadow: none;
+  background: linear-gradient(var(--hb-presence-ink, var(--success)) 0 0);
+}
+[data-haven-page="app"] :is(.user-status-dot, .profile-popup-status-dot, .dm-pip-status-dot, .aml-status-dot,
+    .habitat-presence-dot, #user-status-dot):is(.away, .aml-away) { --hb-presence-ink: var(--warning); }
+[data-haven-page="app"] :is(.user-status-dot, .profile-popup-status-dot, .dm-pip-status-dot, .aml-status-dot,
+    .habitat-presence-dot, #user-status-dot):is(.dnd, .aml-dnd) { --hb-presence-ink: var(--danger); }
+[data-haven-page="app"] :is(.user-status-dot, .profile-popup-status-dot, .dm-pip-status-dot, .aml-status-dot,
+    .habitat-presence-dot, #user-status-dot):is(.offline, .invisible, .aml-offline, .aml-invisible) {
+  --hb-presence-ink: var(--hb-presence-offline);
+  mask-image: radial-gradient(circle, transparent 30%, currentColor 36%);
+}
 
 [data-haven-page="app"] [data-haven-region="member-list"] .user-group-label {
   margin-block: 1.5rem .25rem;
@@ -846,23 +911,10 @@ html[data-text-size]:not([data-text-size="100"]) #messages .code-block pre {
   background-color: var(--hb-profile-banner);
 }
 
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-status-dot {
-  border-color: var(--bg-card);
-}
-
 [data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-avatar:is(.avatar-circle, .avatar-rounded, .avatar-squircle):not(:has(~ .pfp-border)) {
   box-shadow: 0 0 0 .3125rem var(--bg-card);
 }
 
-/* The status cutout belongs to the member's card. Center a larger mask on
-   the frame so the cutout stays over the dot and the frame can overhang. */
-[data-haven-page="app"] .has-profile-theme .profile-popup-avatar-wrapper > .pfp-border {
-  --dot-center: calc(75% - var(--status-dot-inset) - var(--status-dot-size) / 2);
-  mask-size: 200% 200%;
-  mask-position: center;
-  mask-clip: no-clip;
-  mask-repeat: no-repeat;
-}
 [data-haven-page="app"] .profile-popup-avatar-wrapper:has(> .pfp-border) {
   margin-block-end: .75rem;
 }
@@ -1147,11 +1199,14 @@ html[data-habitat-layout] [data-haven-region="account"] > .user-names > #login-n
 html[data-habitat-layout] [data-haven-region="account"] > .user-names > :is(#current-user, #user-bar-status-text) {
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start;
 }
-html[data-habitat-layout] [data-haven-region="account"] > #user-status-btn {
-  position: absolute; inset: auto auto .625rem 1.75rem; z-index: 2; width: 1.125rem; height: 1.125rem; padding: 0;
-  border: .1875rem solid var(--bg-tertiary); border-radius: 50%; background: var(--bg-tertiary);
+html[data-habitat-layout] [data-habitat-account-portrait] {
+  position: relative; display: block; flex: none; width: 2rem; height: 2rem;
 }
-html[data-habitat-layout] [data-haven-region="account"] > #user-status-btn > .status-picker-dot { width: .75rem; height: .75rem; }
+[data-habitat-account-portrait] > #user-status-btn {
+  width: 1.125rem; height: 1.125rem; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; transform: none;
+}
+[data-habitat-account-portrait] .status-picker-dot { width: var(--hb-presence-size); height: var(--hb-presence-size); }
 html[data-habitat-layout] [data-haven-region="account"] [data-habitat-tools] { gap: 0; }
 
 /* "Muted" and "Deafened" go on a line of their own under the status. Beside
@@ -2525,8 +2580,9 @@ html[data-habitat-layout] #channel-list .channel-voice-user [data-habitat-face] 
 html[data-habitat-layout] #channel-list .channel-voice-user.talking {
   font-weight: 400; color: var(--text-secondary); background: transparent;
 }
-html[data-habitat-layout] #channel-list .channel-voice-user.talking [data-habitat-face] {
+html[data-habitat-layout] #channel-list .channel-voice-user.talking [data-habitat-face]::before {
   box-shadow: 0 0 0 .125rem var(--led-on);
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
 }
 html[data-habitat-layout] #channel-list .channel-voice-user .cvu-mic { animation: none; }
 
@@ -3294,13 +3350,6 @@ html:not([data-compact-composer]) #message-input-area:has(> #emoji-btn) > .input
 [data-haven-page="app"] #online-users { gap: 0; }
 #online-users .user-item-text { gap: 0; }
 #online-users .user-item-sub :is(.user-status-text, .user-activity) { font-size: var(--hb-text-xs); opacity: 1; }
-#online-users .user-status-dot {
-  bottom: 0; right: 0; width: .75rem; height: .75rem; border-color: var(--bg-secondary);
-}
-#online-users :is(.offline .user-status-dot, .user-status-dot.invisible) {
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--bg-secondary) 32%, var(--text-muted) 36%);
-}
 @media (hover: hover) and (pointer: fine) {
   #online-users .user-item:is(:hover, :focus-within) .user-admin-actions { display: flex; }
 }

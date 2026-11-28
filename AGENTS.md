@@ -76,10 +76,9 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   phone’s server switcher. The server name and chevron open server actions. The
   avatar and name in the account bar open Edit profile and Log out. Status
   and Settings have their own buttons there.
-- The header’s Members icon reflects whether the list is open. The right sidebar is Members only, in both shapes. Invite Users lives in the
+- The header’s Members icon shows or hides the list. Members stays fixed to the right at 15rem on desktop. On tablets and phones the same button follows the open drawer and returns to the header on dismissal. Invite Users lives in the
   server menu when Haven allows it. The voice roster stays available on the
-  stage and each room lists its participants on the left. In compact the
-  roster's home holds the drawer close button. On phones the way into a text
+  stage and each room lists its participants on the left. On phones the way into a text
   channel's call (`#voice-join-mobile`) follows pins, files and threads in
   the channel menu. Tablets use the header call button. Topic editing lives
   in the channel menu above code and move actions.

@@ -657,7 +657,8 @@ test('full and delta presence agree across the status count, Users overlay and o
     assert.equal(nodes['status-online-count'].textContent, '1');
     assert.match(nodes['online-overlay-list'].innerHTML, /online_count 1[\s\S]+Other[\s\S]+offline_count 1[\s\S]+Self/);
   }
-  assert.match(app._renderUserItem({ ...self, online: false }), /aria-label="Self, app.profile.invisible"/);
+  assert.match(app._renderUserItem(self), /aria-label="Self, app.profile.invisible"/);
+  assert.match(app._renderUserItem({ ...self, online: false }), /aria-label="Self, app.profile.offline"/);
   handlers.get('online-users-delta')({ channelCode: 'room', upsert: [{ ...self, status: 'online' }] });
   assert.equal(nodes['status-online-count'].textContent, '2');
   assert.match(nodes['online-overlay-list'].innerHTML, /online_count 2/);

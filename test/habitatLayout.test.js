@@ -10,6 +10,11 @@ const ROOT = path.join(__dirname, '..');
 const FILE = 'HabitatLayout.plugin.js';
 const source = fs.readFileSync(path.join(ROOT, 'plugins', FILE), 'utf8');
 const HabitatLayout = require('../plugins/HabitatLayout.plugin.js');
+let presence, utilities;
+test.before(async () => {
+  presence = (await import('../public/js/modules/app-users.js')).default;
+  utilities = (await import('../public/js/modules/app-utilities.js')).default;
+});
 
 // ── A DOM just large enough for the plugin ─────────────────
 class FakeTarget {
@@ -41,6 +46,8 @@ class FakeStyle {
   getPropertyPriority(property) { return this.values.get(property)?.priority || ''; }
   get display() { return this.getPropertyValue('display'); }
   set display(value) { this.setProperty('display', value); }
+  get width() { return this.getPropertyValue('width'); }
+  set width(value) { this.setProperty('width', value); }
 }
 
 // Records what the plugin watches, and lets a test deliver a change by hand.
@@ -348,8 +355,14 @@ function buildApp({ desktop = true, phone = false, lang = 'en', layoutOn = '1', 
   globalThis.document = doc;
   globalThis.window = {
     innerWidth: phone ? 375 : 1440, innerHeight: 900,
+    t: key => key,
     matchMedia(query) { return /max-width:\s*768px/.test(query) ? phoneMedia : media; },
-    app: { _applyComposerButtons() { composerRefreshes.push(doc.documentElement.hasAttribute('data-compact-composer')); } }
+    app: {
+      _statusDotClass: presence._statusDotClass, _channelPresence: presence._channelPresence,
+      _dmPartnerPresence: presence._dmPartnerPresence, _ownPresence: presence._ownPresence,
+      _memberById: utilities._memberById,
+      _applyComposerButtons() { composerRefreshes.push(doc.documentElement.hasAttribute('data-compact-composer')); }
+    }
   };
   globalThis.HavenApi = api;
   globalThis.MutationObserver = FakeMutationObserver;
@@ -673,6 +686,72 @@ test('Mod Mode gets the native layout while it edits', () => {
   app.doc.fire('haven:layout-editing', { detail: { active: false, owner: 'HabitatLayout' } });
   assert.equal(app.account.parentNode, app.footer);
   plugin.stop();
+});
+
+test('Members ignores the native saved width, floating size and move handles until Habitat disengages', async t => {
+  const { doc, context, media } = buildApp();
+  const navigation = doc.querySelector('[data-haven-region="navigation-sidebar"]');
+  const handle = el(doc, 'div', { id: 'right-sidebar-resize-handle' });
+  const leftHandle = el(doc, 'div', { id: 'sidebar-resize-handle' });
+  context.prepend(handle);
+  navigation.prepend(leftHandle);
+  context.setAttribute('id', 'right-sidebar');
+  context.setAttribute('data-panel-pos', 'center');
+  context.setAttribute('class', 'right-sidebar mod-float collapsed');
+  context.style.setProperty('height', '26rem');
+  const storage = new Map([['haven_right_sidebar_width', 375], ['haven_sidebar_width', 320]]);
+  globalThis.localStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
+  t.after(() => { delete globalThis.localStorage; });
+  const methods = (await import('../public/js/modules/app-ui.js')).default;
+  methods._setupResizableSidebars();
+  assert.equal(context.style.width, '375px');
+  const before = snapshot(doc.body);
+  const layout = new HabitatLayout();
+  layout.start();
+  const fixed = () => context.getAttribute('data-habitat-fixed-members');
+  assert.equal(fixed(), 'desktop');
+  assert.equal(context.style.width, '');
+  assert.equal(context.style.getPropertyValue('height'), '');
+  assert.equal(navigation.style.width, '320px');
+  assert.equal(handle.fire('pointerdown', { button: 0, isPrimary: true, pointerType: 'mouse' }).defaultPrevented, undefined);
+  assert.equal(handle.listeners.has('pointermove'), false);
+  assert.match(HabitatLayout.CSS, /\[data-habitat-fixed-members="desktop"\] \{ min-width: 15rem; max-width: 15rem;/);
+  assert.match(HabitatLayout.CSS, /\[data-habitat-fixed-members\] > #right-sidebar-resize-handle,[^{}]+#sidebar-toggle-btn, #mobile-right-close\) \{ display: none;/);
+  const nativeCss = fs.readFileSync(path.join(ROOT, 'public/css/style-roles-layout-polls.css'), 'utf8');
+  for (const selector of ['.right-sidebar[data-panel-pos="left"]', '.mod-float', '.right-sidebar.mod-float']) {
+    assert.ok(nativeCss.includes(selector + ':where(:not([data-habitat-fixed-members])) {'), selector);
+  }
+  media.set(false);
+  assert.equal(fixed(), 'compact');
+  assert.equal(context.style.width, '');
+  const collapsed = fs.readFileSync(path.join(ROOT, 'public/css/style-messages.css'), 'utf8');
+  assert.match(collapsed, /\.right-sidebar\.collapsed:where\(:not\(\[data-habitat-fixed-members="compact"\]\)\) \{\s*width: 0 !important/);
+
+  doc.documentElement.setAttribute('data-haven-layout-editing', '1');
+  doc.fire('haven:layout-editing', { detail: { active: true, owner: 'HabitatLayout' } });
+  const ModMode = require('../public/js/modmode.js');
+  const editor = new ModMode();
+  editor.panelDefs = { 'right-sidebar': editor.panelDefs['right-sidebar'] };
+  editor._enablePanelMode();
+  assert.equal(fixed(), 'compact');
+  assert.equal(editor.panelHandles.size, 0, 'Settings offers no drag or keyboard target for Members');
+  doc.documentElement.removeAttribute('data-haven-layout-editing');
+  doc.fire('haven:layout-editing', { detail: { active: false, owner: 'HabitatLayout' } });
+  layout._disengage();
+  assert.equal(snapshot(doc.body), before);
+  assert.equal(context.style.width, '375px');
+  assert.equal(context.style.getPropertyValue('height'), '26rem');
+  assert.equal(storage.get('haven_right_sidebar_width'), 375);
+  context.getBoundingClientRect = () => ({ width: 375 });
+  handle.setPointerCapture = () => {};
+  handle.hasPointerCapture = () => false;
+  handle.classList = { add() {}, remove() {} };
+  window.addEventListener = window.removeEventListener = () => {};
+  handle.fire('pointerdown', { pointerId: 1, clientX: 80, button: 0, isPrimary: true, pointerType: 'mouse' });
+  handle.fire('pointerup', { pointerId: 1, clientX: 65 });
+  assert.equal(context.style.width, '390px', 'the original handle resizes the native panel');
+  assert.equal(storage.get('haven_right_sidebar_width'), 390);
+  layout.stop();
 });
 
 test('another layout plugin that owns the layout is not disturbed', () => {
@@ -1181,7 +1260,6 @@ test('the members sidebar gives the roster no space, in or out of the stage', ()
   assert.ok(doc.querySelector('[data-habitat-menu]').contains(invite));
   const css = HabitatLayout.CSS;
   assert.match(css, /html\[data-habitat-layout\] \[data-haven-region="context-sidebar"\] > \[data-haven-region="voice-roster"\],[^{}]*\[data-habitat-roster-home\][^{}]*\{ display: none;/);
-  assert.match(css, /html\[data-habitat-layout="compact"\] \[data-habitat-roster-home\]:not\(:empty\) \{ display: block;/);
   doc.querySelector('[data-habitat-call-view]').fire('click');
   assert.equal(roster.parentNode, doc.querySelector('[data-habitat-call-stage]'));
   assert.equal(close.parentNode, roster);
@@ -1189,12 +1267,12 @@ test('the members sidebar gives the roster no space, in or out of the stage', ()
   media.set(false);
   assert.ok(doc.querySelector('[data-habitat-menu="server"]').contains(invite));
   doc.querySelector('[data-habitat-call-view]').fire('click');
-  assert.equal(close.parentNode, context.querySelector('[data-habitat-roster-home]'));
+  assert.equal(close.parentNode, roster, 'the unused native close button stays with its roster');
   layout.stop();
   assert.equal(snapshot(doc.documentElement), before);
 });
 
-test('the call view returns the live roster and the drawer close button on leave or layout change', () => {
+test('the call view restores the live roster with its native close button on leave or layout change', () => {
   const { doc, context } = buildApp({ desktop: false, phone: true });
   const area = region(doc, 'message-area');
   const indicator = el(doc, 'div', { id: 'voice-active-indicator' });
@@ -1215,12 +1293,11 @@ test('the call view returns the live roster and the drawer close button on leave
   const stage = doc.querySelector('[data-habitat-call-stage]');
   assert.equal(stage.parentNode, area);
   assert.equal(roster.parentNode, stage);
-  assert.ok(context.contains(close));
+  assert.ok(roster.contains(close));
   indicator.style.display = 'none';
   FakeMutationObserver.notify(indicator);
   assert.equal(roster.parentNode, context);
-  assert.equal(close.parentNode, doc.querySelector('[data-habitat-roster-home]'),
-    'on a phone the drawer\'s close button waits in the placeholder for as long as the layout is on');
+  assert.equal(close.parentNode, roster);
   assert.equal(doc.querySelector('[data-habitat-call-stage]'), null, 'the empty stage leaves the page');
   indicator.style.display = 'flex';
   FakeMutationObserver.notify(indicator);
@@ -1249,7 +1326,7 @@ test('on a phone the way into a text channel\'s call moves from the hidden roste
 });
 
 // A call with a roster, Haven's camera and stream panels, and a stage of a known size.
-function buildCall({ people = 2, width = 1000, height = 600, desktop = true, open = true } = {}) {
+function buildCall({ people = 2, width = 1000, height = 600, desktop = true, open = true, prepare } = {}) {
   const app = buildApp({ desktop, phone: !desktop });
   const { doc } = app;
   const tile = (id, name) => el(doc, 'div', { id, class: name }, [el(doc, 'video')]);
@@ -1268,6 +1345,7 @@ function buildCall({ people = 2, width = 1000, height = 600, desktop = true, ope
   roster.appendChild(users);
   doc.body.appendChild(area);
   doc.body.appendChild(indicator);
+  prepare?.(app);
   globalThis.getComputedStyle = () => ({ columnGap: desktop ? '8px' : '6px', paddingLeft: '0px', paddingRight: '0px', paddingTop: '0px', paddingBottom: '0px', fontSize: '16px' });
   const before = snapshot(doc.body);
   const layout = new HabitatLayout();
@@ -1282,6 +1360,52 @@ function buildCall({ people = 2, width = 1000, height = 600, desktop = true, ope
   const cell = (node) => node.style.getPropertyValue('grid-area');
   return { ...app, layout, area, stage, users, cameras, shares, webcams, streams, person, tile, settle, cell, before };
 }
+
+test('DM, voice directory and call avatars update every presence state in place', () => {
+  const { doc, layout } = buildCall({ people: 1, prepare({ doc, api }) {
+    api.currentChannel = 'voice';
+    const partner = { id: 1, username: 'Mel', avatarShape: 'diamond' };
+    const list = doc.getElementById('channel-list');
+    list.appendChild(el(doc, 'div', { class: 'channel-item', 'data-code': 'voice' }));
+    list.appendChild(el(doc, 'div', { class: 'channel-voice-users' }, [
+      el(doc, 'div', { class: 'channel-voice-user', 'data-user-id': '1', 'data-username': 'Mel' })
+    ]));
+    for (const code of ['dm', 'group']) {
+      doc.getElementById('dm-list').appendChild(el(doc, 'div', { class: 'dm-item', 'data-code': code }));
+    }
+    window.t = key => require('../public/locales/en.json').app.profile[key.slice('app.profile.'.length)] || key;
+    Object.assign(window.app, {
+      _renderChannels() {}, _getUserColor: () => '#abc', _onlineByChannel: new Map(),
+      channels: [{ code: 'dm', is_dm: true, dm_target: partner }, { code: 'group', is_dm: true, is_group: true, dm_target: partner }]
+    });
+  } });
+  try {
+    assert.equal(doc.querySelector('.dm-item[data-code="group"] .habitat-presence-dot'), null);
+    const faces = ['[data-habitat-dm-avatar]', '.channel-voice-user [data-habitat-face]', '[data-habitat-call-avatar]']
+      .map(selector => doc.querySelector(selector));
+    const dots = faces.map(face => face.querySelector('.habitat-presence-dot'));
+    assert.equal(doc.getElementById(faces[2].parentNode.getAttribute('aria-describedby')), dots[2]);
+    for (const [status, online, self, expected] of [
+      ['online', true, false, 'online'], ['away', true, false, 'away'], ['dnd', true, false, 'dnd'],
+      ['away', false, false, 'offline'], ['invisible', true, false, 'offline'], ['invisible', true, true, 'invisible']
+    ]) {
+      const app = window.app;
+      app.user = { id: self ? 1 : 7 };
+      app.socket = { connected: true };
+      app.userStatus = status;
+      for (const code of ['dm', 'voice']) {
+        app._onlineByChannel.set(code, [{ id: 1, online, status, avatarShape: 'diamond' }]);
+        doc.fire('haven:presence-change', { detail: { channelCode: code } });
+      }
+      for (const [i, dot] of dots.entries()) {
+        assert.equal(faces[i].querySelector('.habitat-presence-dot'), dot);
+        assert.equal(dot.getAttribute('class'), 'habitat-presence-dot ' + expected);
+        assert.equal(dot.getAttribute('role'), 'img');
+        assert.equal(dot.getAttribute('aria-label'), require('../public/locales/en.json').app.profile[expected]);
+      }
+    }
+  } finally { layout.stop(); }
+});
 
 test('the stage grid picks the largest tiles that fit everyone on one screen', () => {
   const grid = (count, width, height) => HabitatLayout.stageGrid(count, width, height, width < 480 ? 6 : 8, 0, width < 480 ? 4 / 3 : 16 / 9);
@@ -1628,17 +1752,19 @@ test('alone in a voice room the stage says so, and stops saying it when someone 
 test('a profile picture of any shape fills the stage face instead of hanging out of it', () => {
   // A grid item's percentage height has nothing definite to measure against,
   // so a tall photo kept its own height and showed as an oval over the name.
-  const rule = HabitatLayout.CSS.match(/\[data-habitat-call-avatar\] > \[data-habitat-call-photo\]\s*\{[^}]*\}/)?.[0] || '';
+  const rule = HabitatLayout.CSS.match(/\[data-habitat-face-art\] > img\s*\{[^}]*\}/)?.[0] || '';
   assert.match(rule, /position:\s*absolute/);
   assert.match(rule, /inset:\s*0/);
   assert.match(rule, /object-fit:\s*cover/);
-  assert.match(HabitatLayout.CSS, /\[data-habitat-call-avatar\]\s*\{[^}]*position:\s*relative/, 'the face is what the picture is pinned to');
+  assert.match(HabitatLayout.CSS, /\[data-habitat-face-art\]\s*\{[^}]*position:\s*absolute; inset: 0/, 'the shaped artwork fills the avatar');
+  assert.match(HabitatLayout.CSS, /\[data-habitat-call-avatar\]\s*\{[^}]*position:\s*relative/, 'the avatar is the positioning context');
 });
 
 test('a replacement roster row keeps its participant’s drawn face until the picture or initial changes', () => {
   const { users, person, settle, layout } = buildCall();
   const first = users.children[0];
   const face = first.querySelector('[data-habitat-call-avatar]');
+  assert.equal(face.dataset.habitatAvatarId, first.dataset.userId);
   const replacement = person(first.dataset.userId);
   first.remove();
   users.prepend(replacement);
@@ -1646,7 +1772,13 @@ test('a replacement roster row keeps its participant’s drawn face until the pi
   assert.equal(replacement.querySelector('[data-habitat-call-avatar]'), face);
   replacement.querySelector('.user-item-name').textContent = 'Zeynep';
   settle();
-  assert.equal(replacement.querySelector('[data-habitat-call-avatar]').textContent, 'Z');
+  assert.equal(replacement.querySelector('[data-habitat-face-art]').textContent, 'Z');
+  const guest = person('guest');
+  guest.querySelector('.user-item-name').textContent = 'Leyla';
+  users.appendChild(guest);
+  settle();
+  assert.equal(guest.querySelector('[data-habitat-call-avatar]').hasAttribute('data-habitat-avatar-id'), false);
+  assert.equal(guest.querySelector('[data-habitat-face-art]').textContent, 'L');
   layout.stop();
 });
 
@@ -2266,9 +2398,14 @@ test('the header keeps native controls in tab order across desktop, tablet and p
     assert.equal(members.title, members.getAttribute('aria-label'));
     assert.equal(members.getAttribute('aria-label').startsWith('Hide'), members.getAttribute('aria-pressed') === 'true');
     assert.equal(members.getAttribute('aria-pressed'), String(desktop));
+    members.focus();
     members.click();
+    assert.equal(members.parentNode, desktop ? voices : context, 'the toggle stays above the open drawer');
+    assert.equal(doc.activeElement, members);
     assert.equal(members.getAttribute('aria-pressed'), String(!desktop));
-    (desktop ? toggle : mobile).click();
+    members.click();
+    assert.equal(members.parentNode, voices, 'closing returns the same focused toggle to the header');
+    assert.equal(doc.activeElement, members);
     assert.equal(members.getAttribute('aria-pressed'), String(desktop));
     if (desktop) {
       results.style.display = 'flex';
@@ -2358,8 +2495,11 @@ test('a pre-join preview keeps six faces by member ID, counts overflow and yield
   const rows = el(doc, 'div', { class: 'channel-voice-users' });
   channels.appendChild(el(doc, 'div', { class: 'channel-item', 'data-code': 'lobi' }));
   channels.appendChild(rows);
-  const person = (id, photo = id) => el(doc, 'div', { class: 'channel-voice-user', 'data-user-id': id }, [
-    el(doc, 'span', { 'data-habitat-face': '', 'data-habitat-avatar-id': id }, [el(doc, 'img', { src: '/uploads/' + photo })])
+  const states = ['Offline', 'Away', 'Do Not Disturb', 'Online', 'Invisible', 'Offline'];
+  const person = (id, photo = id) => el(doc, 'div', { class: 'channel-voice-user', 'data-user-id': id, 'data-username': 'Member ' + id }, [
+    el(doc, 'span', { 'data-habitat-face': '', 'data-habitat-avatar-id': id }, [
+      el(doc, 'img', { src: '/uploads/' + photo }), el(doc, 'span', { class: 'habitat-presence-dot', 'aria-label': states[id - 1] || 'Online' })
+    ])
   ]);
   for (let id = 1; id <= 8; id++) rows.appendChild(person(id));
   const leaving = person(9);
@@ -2377,7 +2517,8 @@ test('a pre-join preview keeps six faces by member ID, counts overflow and yield
   const people = doc.querySelector('[data-habitat-room-people]');
   const faces = () => preview.querySelectorAll('[data-habitat-face]');
   const originals = faces();
-  assert.equal(preview.getAttribute('aria-hidden'), 'true');
+  assert.equal(preview.getAttribute('role'), 'img');
+  assert.equal(preview.getAttribute('aria-label'), states.map((state, i) => `Member ${i + 1}, ${state}`).join(' · '));
   assert.equal(people.getAttribute('role'), 'status');
   assert.equal(people.textContent, '8 people are here');
   assert.deepEqual(originals.map(face => face.dataset.habitatAvatarId), ['1', '2', '3', '4', '5', '6']);
@@ -2615,7 +2756,7 @@ test('the layout keeps to public regions and named buttons, and ships no remote 
   assert.match(forced[2], /\[data-habitat-call-stage\] :is\(\.webcam-popped-out, \.stream-popped-out\)\s*\{\s*height: auto !important/);
   assert.match(forced[3], /\[data-habitat-call-stage\] :is\(\.webcam-tile, \.screen-share-tile\)\s*\{\s*max-width: none !important/);
   assert.match(forced[4], /\[data-habitat-call-stage\] :is\(\.webcam-tile, \.screen-share-tile\) > video\s*\{[^}]*max-height: none !important/);
-  assert.match(forced[5], /\[data-habitat-room-members\]:not\(\[hidden\]\) \+ #mobile-users-btn/);
+  assert.match(forced[5], /#mobile-users-btn\[data-habitat-replaced\]/);
   assert.match(forced[6], /#header-actions-box\[style\*="display: flex"\]/);
   assert.match(forced[7], /#copy-code-btn\[style\*="inline-flex"\]/);
   for (const name of ['navigation-sidebar', 'account', 'sidebar-footer', 'sidebar-actions', 'channels',
@@ -2674,6 +2815,8 @@ test('the account identity and server header open distinct actions and respect s
   const layout = new HabitatLayout();
   layout.start();
   const accountMenu = doc.getElementById(avatar.getAttribute('aria-controls'));
+  const portrait = account.querySelector('[data-habitat-account-portrait]');
+  assert.deepEqual(portrait.children, [avatar, doc.getElementById('user-status-btn')], 'both controls share the face box');
   account.querySelector('.user-names').fire('click', { target: doc.getElementById('current-user') });
   assert.equal(avatar.getAttribute('aria-expanded'), 'true');
   assert.equal(profileOpens, 0);
