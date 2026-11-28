@@ -1940,7 +1940,12 @@ test('the header keeps native controls in tab order across desktop, tablet and p
     }
     assert.equal(call.title, 'Join Voice');
   }
+  // Tabbing through the header leaves search closed; a key typed into it opens it.
   input.fire('focus');
+  assert.equal(search.style.display, 'none');
+  input.fire('keydown', { key: 'Tab' });
+  assert.equal(search.style.display, 'none');
+  input.fire('keydown', { key: 'h' });
   assert.equal(search.style.display, 'flex');
   assert.equal(doc.activeElement, input);
   callLabel.textContent = 'Start Call';

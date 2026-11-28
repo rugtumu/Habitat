@@ -1812,6 +1812,11 @@ class VoiceManager {
       if (this.isMuted) {
         try { this.socket.emit('voice-mute-state', { code: channelCode, muted: true }); } catch (err) { console.warn('[Voice] could not send mute state', err); }
       }
+      // Habitat fork: the account bar can deafen before joining; say so too,
+      // or the room shows a deafened member as only muted.
+      if (this.isDeafened) {
+        try { this.socket.emit('voice-deafen-state', { code: channelCode, deafened: true }); } catch (err) { console.warn('[Voice] could not send deafen state', err); }
+      }
 
       // Start local talk indicator (use raw stream for accurate detection).
       // Skip in listener-only mode; there's no mic to detect.

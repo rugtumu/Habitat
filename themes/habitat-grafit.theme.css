@@ -2950,9 +2950,16 @@ html[data-habitat-layout] [data-habitat-header] > [data-habitat-menu-button] {
 }
 [data-habitat-row-action="plus"] { margin-inline-start: auto; }
 [data-habitat-row-action]:hover { background: var(--bg-active); color: var(--text-primary); }
-[data-haven-page="app"] #channels-toggle:not(:hover, :focus-within) [data-habitat-add-button],
-[data-haven-page="app"] [data-habitat-room-heading]:not(:hover, :focus-within) button:not([aria-controls]) {
-  opacity: 0; pointer-events: none;
+/* Only where there is a pointer to wait for: on touch these were invisible
+   and a tap fell through to the heading and collapsed the list. */
+@media (hover: hover) {
+  [data-haven-page="app"] #channels-toggle:not(:hover, :focus-within) [data-habitat-add-button],
+  [data-haven-page="app"] [data-habitat-room-heading]:not(:hover, :focus-within) button:not([aria-controls]) {
+    opacity: 0; pointer-events: none;
+  }
+}
+@media (hover: none) {
+  [data-habitat-row-action] { position: static; opacity: 1; pointer-events: auto; }
 }
 html[data-habitat-layout] [data-haven-region="sidebar-footer"] > [data-haven-region="account"] {
   min-height: 3.25rem; height: 3.25rem; background: var(--hb-rail);

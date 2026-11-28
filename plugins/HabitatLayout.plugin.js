@@ -634,9 +634,16 @@ class HabitatLayout {
       this._move(searchButton, slot);
       const input = document.getElementById('search-input');
       // The idle desktop input shares Haven's open, close and per-channel search state.
-      if (input) this._on(input, 'focus', () => {
-        if (search.style.display === 'none') searchButton.click();
-      });
+      // It opens on a click or on the first key typed into it, not on focus:
+      // tabbing through the header must not open results and filters.
+      const open = () => { if (search.style.display === 'none') searchButton.click(); };
+      if (input) {
+        this._on(input, 'pointerdown', open);
+        this._on(input, 'keydown', event => {
+          if (event.key === 'Tab' || event.key === 'Escape' || event.key === 'Shift' || event.ctrlKey || event.metaKey || event.altKey) return;
+          open();
+        });
+      }
     }
     const call = document.getElementById('voice-join-btn');
     const callLabel = document.getElementById('voice-join-label');
