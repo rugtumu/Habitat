@@ -245,8 +245,8 @@ test('an expanded topic shares the channel title baseline and the voice title ha
   hasRule('#channel-header-name[data-habitat-voice-title]::after', ['align-self: baseline']);
 });
 
-test('header tools and search share 32px boxes with centred 20px drawings in both palettes', () => {
-  hasRule('[data-haven-region="channel-header"]', ['--hb-header-gap: .5rem', 'gap: var(--hb-header-gap)', '--hb-header-control: 2rem']);
+test('header tools and search share 32px boxes with centred 24px drawings in both palettes', () => {
+  hasRule('[data-haven-region="channel-header"]', ['--hb-header-gap: .5rem', 'gap: var(--hb-header-gap)', '--hb-header-control: 2rem', '--hb-header-mark: 1.5rem']);
   hasRule('[data-large-targets="on"] [data-haven-region="channel-header"]', ['--hb-header-control: 2.75rem']);
   hasRule(':is(.voice-controls, .header-actions-box, [data-habitat-reading-tools])', ['gap: var(--hb-header-gap)', 'align-items: center']);
   for (const control of ['.voice-controls > button', '[data-habitat-reading-tools] > button', '[data-habitat-channel-tools] > summary',
@@ -255,8 +255,9 @@ test('header tools and search share 32px boxes with centred 20px drawings in bot
     hasRule(control, ['width: var(--hb-header-control)', 'height: var(--hb-header-control)', 'min-width: 0', 'min-height: 0',
       'gap: 0', 'padding: 0', 'align-items: center', 'justify-content: center']);
   }
-  hasRule('> :is(svg, [data-habitat-mark])', ['width: 1.25rem', 'height: 1.25rem']);
-  hasRule('.channel-info .channel-topic-toggle)::before', ['width: 1.25rem', 'height: 1.25rem', 'mask: var(--hb-header-icon)']);
+  hasRule('> :is(svg, [data-habitat-mark])', ['width: var(--hb-header-mark)', 'height: var(--hb-header-mark)']);
+  hasRule('.channel-header #search-container', ['--hb-header-mark: var(--hb-control-mark)']);
+  hasRule('.channel-info .channel-topic-toggle)::before', ['width: var(--hb-header-mark)', 'height: var(--hb-header-mark)', 'mask: var(--hb-header-icon)']);
   hasRule('[data-habitat-header-search]', ['align-self: center']);
   hasRule('[data-habitat-header-search] #search-container', ['height: var(--hb-header-control)', 'min-width: 0']);
   assert.match(read('themes/habitat-grafit-light.theme.css'), /@import [^;]*habitat-grafit\.theme\.css/);

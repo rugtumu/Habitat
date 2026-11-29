@@ -286,8 +286,9 @@
           <img id="server-banner-img" class="server-banner-img" src="" data-i18n-alt="media.server_banner_alt" alt="Server banner">
         </div>
         <header class="channel-header" data-haven-region="channel-header">
+          <!-- Habitat fork: Grafit draws icons with 2-unit strokes, so the menu bars match their neighbours. -->
           <button id="mobile-menu-btn" class="mobile-menu-btn" data-i18n-title="header.mobile_menu" data-i18n-aria-label="header.mobile_menu" title="Menu" aria-label="Menu">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <line x1="3" y1="6" x2="21" y2="6"/>
               <line x1="3" y1="12" x2="21" y2="12"/>
               <line x1="3" y1="18" x2="21" y2="18"/>
@@ -329,7 +330,7 @@
           <div class="search-container" id="search-container" style="display:none">
             <input type="text" id="search-input" class="search-input" data-i18n-placeholder="header.search_placeholder" placeholder="Search... from:user in:#channel has:image" maxlength="200">
             <button id="search-filter-btn" class="icon-btn small" data-i18n-title="header.filter_toggle" title="Filters" data-i18n-aria-label="header.filter_toggle" aria-label="Filters">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+              <!-- Habitat fork: a filled, softly rounded funnel in Grafit's icon style. --><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16a1 1 0 0 1 .78 1.63L14 14v5.4a1 1 0 0 1-.55.9l-2 1A1 1 0 0 1 10 20.4V14L3.22 5.63A1 1 0 0 1 4 4z"/></svg>
             </button>
             <button id="search-close-btn" class="icon-btn small" data-i18n-title="header.search_close" title="Close search" data-i18n-aria-label="header.search_close" aria-label="Close search">&times;</button>
             <!-- Filter picker popover: appears with the search box, appends
@@ -526,8 +527,9 @@
               <button type="button" id="history-retry" class="btn-sm" data-i18n="history.retry">Retry</button>
             </span>
           </div>
+          <!-- Habitat fork: the chevron uses Grafit's 2-unit stroke. -->
           <button id="jump-to-bottom" class="jump-to-bottom" data-i18n-title="app.actions.jump_to_bottom" title="Jump to bottom">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="6 9 12 15 18 9"/>
             </svg>
           </button>
@@ -544,7 +546,7 @@
             <span class="tag-queue-label" id="tag-queue-label" data-i18n="tags.attachment_tags">Tags</span>
             <div id="tag-queue-chips" class="tag-queue-chips"></div>
             <button id="tag-add-btn" class="tag-add-btn" type="button" data-i18n-title="tags.add_tag" title="Add tag">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+              <!-- Habitat fork: a filled tag with its hole cut out; the hairline dot vanished at this size. --><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M3 5a2 2 0 0 1 2-2h6.2a2 2 0 0 1 1.4.6l8.2 8.2a2 2 0 0 1 0 2.8l-6.2 6.2a2 2 0 0 1-2.8 0L3.6 12.6A2 2 0 0 1 3 11.2zM8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>
               <span data-i18n="tags.add_tag">Add tag</span>
             </button>
             <div id="tag-popup" class="tag-popup" style="display:none">
@@ -775,12 +777,10 @@
         <!-- Invite users button pinned under user list -->
         <div class="panel sidebar-invite-panel" id="sidebar-invite-panel" style="display:none">
           <button class="panel btn-invite-popout" id="right-btn-invite-popout" data-i18n-title="app.actions.invite" title="Invite Users">
-            <svg width="16" height="16" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <circle cx="14" cy="11" r="6"/>
-              <path d="M5,26c0-4.971,4.029-9,9-9 c1.864,0,3.596,0.567,5.032,1.537"/>
-              <circle cx="24" cy="24" r="7"/>
-              <line x1="24" y1="28" x2="24" y2="20"/>
-              <line x1="20" y1="24" x2="28" y2="24"/>
+            <!-- Habitat fork: a filled person with a plus badge; the 32-unit drawing drew 1.5-unit lines on Grafit's 24-unit grid. -->
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd">
+              <path d="M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM2 20c0-3.9 3.1-7 7-7 1.3 0 2.5.35 3.5.95A6.5 6.5 0 0 0 11.5 20z"/>
+              <path d="M18 12.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11zM17.1 15h1.8v2.1H21v1.8h-2.1V21h-1.8v-2.1H15v-1.8h2.1z"/>
             </svg>
             <span data-i18n="app.actions.invite">Invite Users</span>
           </button>
@@ -801,10 +801,10 @@
         </div>
         <!-- Settings button pinned at bottom -->
         <div class="panel sidebar-settings-panel">
+          <!-- Habitat fork: a filled cog with its hub cut out, like Discord's settings gear. -->
           <button class="btn-settings-popout" id="open-settings-btn" data-i18n-title="app.actions.settings" title="Settings">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd">
+              <path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
             </svg>
             <span data-i18n="app.actions.settings">Settings</span>
           </button>
@@ -932,8 +932,9 @@
       <button id="dm-pip-gif-btn" class="pip-input-emoji-btn pip-input-gif-btn" data-i18n-title="app.input_bar.gif_btn" title="Search GIFs" data-i18n-aria-label="app.input_bar.gif_btn" aria-label="Search GIFs"><span data-i18n="app.input_bar.gif_label">GIF</span></button>
       <textarea dir="auto" id="dm-pip-input" class="dm-pip-input" data-i18n-placeholder="dm_runtime.reply_placeholder" placeholder="Reply…" rows="1"></textarea>
       <button id="dm-pip-send" class="dm-pip-send" data-i18n-title="dm_runtime.send" title="Send" data-i18n-aria-label="dm_runtime.send" aria-label="Send">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <path d="M22 2L11 13"/><path d="M22 2L15 22L11 13L2 9L22 2Z"/>
+        <!-- Habitat fork: a filled send arrow, the same weight as the composer's. -->
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M3.4 3.6l17.5 7.5a1 1 0 0 1 0 1.8L3.4 20.4a1 1 0 0 1-1.35-1.25L4.6 12 2.05 4.85A1 1 0 0 1 3.4 3.6z"/>
         </svg>
       </button>
     </div>
@@ -966,7 +967,7 @@
     <div class="thread-jump-wrap">
       <button id="thread-jump-latest" class="jump-to-bottom thread-jump-latest" type="button" data-i18n-title="thread_runtime.jump_latest" title="Jump to the latest reply">
         <span class="thread-jump-count" id="thread-jump-count"></span>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        <!-- Habitat fork: Grafit's 2-unit stroke. --><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
       </button>
     </div>
     <div class="thread-reply-bar" id="thread-reply-bar" style="display:none">
@@ -982,8 +983,9 @@
       <textarea dir="auto" id="thread-input" class="thread-input" data-i18n-placeholder="thread_runtime.reply_placeholder" placeholder="Reply in thread..." rows="1"></textarea>
       <button id="thread-gif-btn" class="pip-input-emoji-btn pip-input-gif-btn" data-i18n-title="app.input_bar.gif_btn" title="Search GIFs"><span data-i18n="app.input_bar.gif_label">GIF</span></button>
       <button id="thread-send-btn" class="thread-send-btn" data-i18n-title="dm_runtime.send" title="Send">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <path d="M22 2L11 13"/><path d="M22 2L15 22L11 13L2 9L22 2Z"/>
+        <!-- Habitat fork: a filled send arrow, the same weight as the composer's. -->
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M3.4 3.6l17.5 7.5a1 1 0 0 1 0 1.8L3.4 20.4a1 1 0 0 1-1.35-1.25L4.6 12 2.05 4.85A1 1 0 0 1 3.4 3.6z"/>
         </svg>
       </button>
     </div>
@@ -5311,7 +5313,8 @@
     <div class="modal sd-modal" role="dialog" aria-modal="true" data-i18n-aria-label="modals.self_destruct.title" aria-label="Self-destructing message">
       <button type="button" class="modal-close sd-close" id="sd-close" data-i18n-aria-label="modals.common.close" aria-label="Close">&times;</button>
       <div class="sd-flame" aria-hidden="true">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Habitat fork: the flame is a filled silhouette in Grafit's icon style. -->
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor">
           <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>
         </svg>
       </div>
@@ -5328,7 +5331,8 @@
       <div class="modal-actions">
         <button type="button" class="btn-sm" id="sd-cancel" data-i18n="modals.common.cancel">Cancel</button>
         <button type="button" class="btn-sm btn-accent sd-send" id="sd-send">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <!-- Habitat fork: filled, as the flame above. -->
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>
           </svg>
           <span data-i18n="modals.self_destruct.send">Send</span>
@@ -5580,9 +5584,10 @@
 
   <!-- Image Lightbox Overlay -->
   <!-- Habitat fork: the toolbar filename names the image dialog. -->
+  <!-- Habitat fork: the lightbox arrows and zoom marks use Grafit's 2-unit stroke. -->
   <div id="image-lightbox" role="dialog" aria-modal="true" aria-labelledby="image-lightbox-name" class="image-lightbox" style="display:none">
     <button id="lightbox-prev" class="lightbox-nav lightbox-prev" data-i18n-aria-label="media_gallery.previous_image" aria-label="Previous image">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
     </button>
     <div class="lightbox-status" role="status" hidden>
       <span class="lightbox-loading" data-i18n="media_gallery.loading">Loading…</span>
@@ -5590,15 +5595,15 @@
     </div>
     <img id="lightbox-img" class="lightbox-img" src="" alt="">
     <button id="lightbox-next" class="lightbox-nav lightbox-next" data-i18n-aria-label="media_gallery.next_image" aria-label="Next image">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
     </button>
     <div class="lightbox-zoom" role="toolbar" data-i18n-aria-label="media_gallery.zoom_controls" aria-label="Zoom">
       <button type="button" id="lightbox-zoom-out" class="lightbox-zoom-btn" data-i18n-title="media_gallery.zoom_out" title="Zoom out (-)" data-i18n-aria-label="media_gallery.zoom_out" aria-label="Zoom out (-)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
       </button>
       <button type="button" id="lightbox-zoom-reset" class="lightbox-zoom-level" data-i18n-title="media_gallery.zoom_reset" title="Fit to screen (0)" data-i18n-aria-label="media_gallery.zoom_reset" aria-label="Fit to screen (0)">100%</button>
       <button type="button" id="lightbox-zoom-in" class="lightbox-zoom-btn" data-i18n-title="media_gallery.zoom_in" title="Zoom in (+)" data-i18n-aria-label="media_gallery.zoom_in" aria-label="Zoom in (+)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       </button>
     </div>
   </div>

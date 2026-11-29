@@ -193,7 +193,7 @@ test('the coarse pointer minimum covers both axes of the phone controls', () => 
   assert.match(touch, /\.mobile-servers-row:not\(\.collapsed\) \{\s*max-height: none;/);
 });
 
-test('the phone header centres 20px drawings in 44px targets, including native search and drawer controls', () => {
+test('the phone header centres 24px drawings and 20px search-field drawings in 44px targets', () => {
   const phone = media(theme, '(max-width: 768px)');
   const targets = phone.match(/([^{}]+)\{\s*min-width: 2\.75rem; min-height: 2\.75rem; padding: 0; gap: 0;/)[1];
   for (const name of ['#mobile-menu-btn', '[data-habitat-room-members]', '[data-habitat-channel-tools] > summary',
@@ -201,8 +201,9 @@ test('the phone header centres 20px drawings in 44px targets, including native s
     assert.ok(targets.includes(name), name);
   }
   const drawings = phone.match(/([^{}]+#search-close-btn::before) \{\s*width: 1\.25rem; height: 1\.25rem;/)[1];
-  for (const name of ['#mobile-menu-btn', '[data-habitat-room-members]', '[data-habitat-show-results]',
-    '[data-habitat-clear-search]', '#search-filter-btn']) assert.ok(drawings.includes(name), name);
+  for (const name of ['[data-habitat-show-results]', '[data-habitat-clear-search]', '#search-filter-btn']) assert.ok(drawings.includes(name), name);
+  const header = phone.match(/([^{}]+) \{\s*width: var\(--hb-header-mark\); height: var\(--hb-header-mark\);/)[1];
+  for (const name of ['#mobile-menu-btn', '#mobile-users-btn', '[data-habitat-room-members]']) assert.ok(header.includes(name), name);
   assert.match(phone, /#search-close-btn::before \{[^}]*mask: var\(--hb-icon-close\)/);
   assert.match(phone, /#search-close-btn > :is\(\.haven-glyph, \.glyph-icon\) \{ display: none;/);
 });
@@ -214,7 +215,7 @@ test('phone drawer tabs align wrapped labels below a 24px icon and anchor both M
   assert.match(button, /align-content: start; gap: 0; margin: 0; padding: \.5rem 0 \.25rem/);
   assert.match(phone, /#mentions-btn::before, \[data-habitat-tabs\] \[data-habitat-mark\],[^{}]*#user-bar-face[^{}]*\{ grid-area: 1 \/ 1;/);
   assert.match(phone, /\[data-habitat-tabs\] button > \[data-i18n\] \{\s*grid-area: 2 \/ 1; margin-top: \.25rem;/);
-  assert.match(phone, /\[data-habitat-inbox\] > svg \{\s*width: 1\.75rem; height: 1\.75rem;/);
+  assert.match(phone, /\[data-habitat-inbox\] > svg \{\s*width: 1\.5rem; height: 1\.5rem;/);
   assert.match(phone, /\[data-habitat-tabs\] \{[^}]*--hb-phone-badge-center-y: 1\.25rem/);
   assert.match(phone, /min-width: 1\.25rem; height: 1\.25rem; padding: 0 \.25rem;/);
   assert.match(phone, /:is\(\[data-habitat-tabs\], \[data-habitat-inbox\]\) :is\(#mentions-btn-count, \[data-habitat-count\]:not\(:empty\)\) \{[^}]*inset: calc\(var\(--hb-phone-badge-center-y, 50%\) - \.75rem\) auto auto calc\(50% \+ \.75rem\);\s*translate: -50% -25%/);

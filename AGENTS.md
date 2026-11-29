@@ -139,7 +139,7 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   should happen once per person (the join and leave effects, the avatars on
   the stage) is keyed by who is there, never by which element is new.
 - Muted and deafened are one pair everywhere: `mic-off` and `headphones-off`,
-  drawn at the regular 1.75 stroke with a cut channel beside the slash. Room
+  drawn as filled silhouettes with a clear gap beside the two-unit slash. Room
   rows show them at 1rem in quiet grey, stage name plates on their plate, and
   the account bar in the danger colour. Mentions, mute, deafen and settings in
   the account bar are four equal 2rem buttons with 1.25rem drawings.

@@ -499,8 +499,9 @@ class HabitatLayout {
       type: 'button', class: 'server-icon', 'data-habitat-inbox': '', 'aria-controls': dms.id,
       'aria-label': label, title: label
     });
-    // The Habitat mark (a house-shaped speech bubble) stands where Discord puts its logo.
-    inbox.appendChild(this._icon('M11.1 3.7a1.4 1.4 0 0 1 1.8 0L20 9.8a1.5 1.5 0 0 1 .5 1.1v5.6a1.5 1.5 0 0 1-1.5 1.5h-8.5L6 21v-3H5a1.5 1.5 0 0 1-1.5-1.5v-5.6a1.5 1.5 0 0 1 .5-1.1zM8.25 13.5h.01M12 13.5h.01M15.75 13.5h.01'));
+    // Messages is a rounded speech bubble with a short tail, like Discord's; the
+    // house-shaped bubble is Habitat's logo and no longer stands for Messages.
+    inbox.appendChild(this._icon('M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-6.5L6 21.5V18H7a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z'));
     this._make('span', { class: 'server-bubble-face', 'aria-hidden': 'true' }, inbox);
     const placeInbox = () => {
       if ((mode === 'desktop' || this._phone.matches) && rail && home?.parentNode === rail) rail.insertBefore(inbox, home);
@@ -7925,7 +7926,8 @@ html[data-habitat-layout] #message-input-area #gif-btn { display: none; }
 [data-habitat-call-stage] .user-item-name { flex: none; max-width: 100%; font-weight: 600; }
 body.is-guest [data-habitat-inbox] { display: none; }
 [data-habitat-inbox] { color: var(--text-primary); border: 0; }
-[data-habitat-inbox] svg { width: 1.75rem; height: 1.75rem; }
+/* Messages draws a 24px bubble in its 48px circle, as Discord does; the general 20px icon rule would otherwise win. */
+html[data-habitat-layout] [data-habitat-inbox] > svg { width: 1.5rem; height: 1.5rem; }
 [data-habitat-nav] > [data-habitat-inbox] { width: 2.75rem; height: 2.75rem; }
 [data-habitat-nav]:has(> [data-habitat-inbox]) { display: flex; align-items: center; }
 [data-haven-page="app"] [data-habitat-inbox][aria-pressed="true"] {
