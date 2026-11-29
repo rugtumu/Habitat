@@ -53,6 +53,9 @@ module.exports = function register(socket, ctx) {
 
     let playUrl = stripYouTubePlaylistParam(data.url);
     let resolvedFrom = null;
+    // Habitat fork: retain available metadata for the compact queue rows.
+    let artist = trimMusicText(data.artist, 100);
+    let duration = trimMusicText(data.duration, 12);
     let title = trimMusicText(data.title, 200);
 
     const isSpotify = !serverFile && /open\.spotify\.com\/(track|album|playlist|episode|show)\/[a-zA-Z0-9]+/.test(data.url);
@@ -69,6 +72,7 @@ module.exports = function register(socket, ctx) {
       const resolved = await resolveSpotifyToYouTube(data.url);
       if (resolved?.url) {
         playUrl = resolved.url;
+        duration = resolved.duration || duration;
         resolvedFrom = 'spotify';
         if (!title) title = trimMusicText(resolved.title, 200);
       } else {
@@ -78,13 +82,14 @@ module.exports = function register(socket, ctx) {
 
     if (!title && !serverFile) {
       const resolvedMeta = await resolveMusicMetadata(playUrl);
+      artist = resolvedMeta.artist || artist;
       title = trimMusicText(resolvedMeta.title, 200);
     }
 
     const entry = sanitizeQueueEntry({
       id: crypto.randomBytes(12).toString('hex'),
       url: playUrl,
-      title: title || 'Shared track',
+      title: title || 'Shared track', artist, duration,
       userId: socket.user.id,
       username: socket.user.displayName,
       resolvedFrom
@@ -130,11 +135,11 @@ module.exports = function register(socket, ctx) {
         // findOnYouTube never throws: a failed search comes back as null.
         const found = await Promise.all(batch.map(t =>
           findOnYouTube(t.artist ? `${t.title} - ${t.artist}` : t.title)));
-        for (const hit of found) {
+        for (const [index, hit] of found.entries()) {
           if (!hit) continue;
           const entry = sanitizeQueueEntry({
             id: crypto.randomBytes(12).toString('hex'),
-            url: hit.url,
+            url: hit.url, artist: batch[index].artist, duration: hit.duration,
             title: trimMusicText(hit.title, 200) || 'Untitled track',
             userId: socket.user.id,
             username: socket.user.displayName,
@@ -196,7 +201,7 @@ module.exports = function register(socket, ctx) {
       const entry = sanitizeQueueEntry({
         id: crypto.randomBytes(12).toString('hex'),
         url,
-        title: trimMusicText(track.title, 200) || 'Untitled track',
+        title: trimMusicText(track.title, 200) || 'Untitled track', artist: track.artist, duration: track.duration,
         userId: socket.user.id,
         username: socket.user.displayName,
         resolvedFrom: null

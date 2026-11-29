@@ -601,7 +601,10 @@
       "replyDesc": "Someone replies to your message.",
       "joinDesc": "Someone joins the channel you are viewing.",
       "leaveDesc": "Someone leaves the channel you are viewing."
-    }
+    },
+    "queueNext": "Up next",
+    "queueAdd": "Add",
+    "rejoinListeningRoom": "Rejoin Listen Together · {{name}}"
   },
   "admin_reauth": {
     "title": "Подтвердите, что это вы",

@@ -6,6 +6,37 @@ export default {
 
 // ── Music Streaming ───────────────────────────────
 
+// Habitat fork: a full reload ends voice. Keep a way back for the five minutes the empty room retains music.
+_rememberListeningRoom(code) {
+  if (!this._musicActive || this._listeningLeft || !this.user?.id) return;
+  const room = this.channels.find(ch => ch.code === code);
+  if (!room) return;
+  try {
+    sessionStorage.setItem('habitat_listening_room', JSON.stringify({ user: this.user.id, room: room.id, at: Date.now() }));
+  } catch { /* Storage is optional. */ }
+},
+
+_restoreListeningRoom() {
+  const button = document.getElementById('music-rejoin-room');
+  if (!button) return;
+  let saved;
+  try {
+    saved = JSON.parse(sessionStorage.getItem('habitat_listening_room'));
+    sessionStorage.removeItem('habitat_listening_room');
+  } catch { return; }
+  if (!saved || performance.getEntriesByType('navigation')[0]?.type !== 'reload' ||
+      saved.user !== this.user?.id || Date.now() - saved.at > 300000 || this.voice?.inVoice) return;
+  const room = this.channels.find(ch => ch.id === saved.room && ch.voice_enabled !== 0);
+  if (!room) return;
+  button.textContent = t('habitat.rejoinListeningRoom', { name: room.name });
+  button.hidden = false;
+  button.onclick = () => {
+    const current = this.channels.find(ch => ch.id === saved.room);
+    if (!current) { button.hidden = true; return; }
+    this._joinVoice(current.code);
+  };
+},
+
 // Habitat fork: local listening membership follows the call's current track without sending a room command.
 _syncMusicMembership() {
   const button = document.getElementById('music-membership');
@@ -174,7 +205,7 @@ _showMusicSearchResults(data) {
     </div>
     <div class="music-search-picker-list">
       ${results.map((r, i) => `
-        <div class="music-search-picker-item" data-video-id="${this._escapeHtml(r.videoId)}" data-title="${this._escapeHtml(r.title || t('voice_runtime.result', { number: offset + i + 1 }))}">
+        <div class="music-search-picker-item" data-video-id="${this._escapeHtml(r.videoId)}" data-artist="${this._escapeHtml(r.channel || '')}" data-duration="${this._escapeHtml(r.duration || '')}" data-title="${this._escapeHtml(r.title || t('voice_runtime.result', { number: offset + i + 1 }))}">
           <div class="music-search-picker-thumb">
             ${r.thumbnail ? `<img src="${this._escapeHtml(r.thumbnail)}" alt="" loading="lazy">` : '<span>🎵</span>'}
           </div>
@@ -182,7 +213,7 @@ _showMusicSearchResults(data) {
             <div class="music-search-picker-title">${this._escapeHtml(r.title || t('voice_runtime.result', { number: offset + i + 1 }))}</div>
             <div class="music-search-picker-meta">${this._escapeHtml(r.channel)}</div>
           </div>
-          <button class="music-search-picker-play" data-video-id="${this._escapeHtml(r.videoId)}" data-title="${this._escapeHtml(r.title || t('voice_runtime.result', { number: offset + i + 1 }))}" title="${t('voice_runtime.play_this')}">▶</button>
+          <button class="music-search-picker-play" data-video-id="${this._escapeHtml(r.videoId)}" data-artist="${this._escapeHtml(r.channel || '')}" data-duration="${this._escapeHtml(r.duration || '')}" data-title="${this._escapeHtml(r.title || t('voice_runtime.result', { number: offset + i + 1 }))}" title="${t('voice_runtime.play_this')}">▶</button>
         </div>
       `).join('')}
     </div>
@@ -214,7 +245,7 @@ _showMusicSearchResults(data) {
       this.socket.emit('music-share', {
         code: this.voice.currentChannel,
         url,
-        title: btn.dataset.title || ''
+        title: btn.dataset.title || '', artist: btn.dataset.artist, duration: btn.dataset.duration
       });
       this._closeMusicSearchPicker();
     });
@@ -229,7 +260,7 @@ _showMusicSearchResults(data) {
       this.socket.emit('music-share', {
         code: this.voice.currentChannel,
         url,
-        title: item.dataset.title || ''
+        title: item.dataset.title || '', artist: item.dataset.artist, duration: item.dataset.duration
       });
       this._closeMusicSearchPicker();
     });
@@ -242,10 +273,15 @@ _closeMusicSearchPicker() {
 },
 
 _handleMusicShared(data, rejoining = false) {
-  //Switch to active voice channel if reconnecting and music is shared so playback will resume
-  if (!this.currentChannel && this.voice && this.voice.currentChannel) {
-    this.switchChannel(this.voice.currentChannel);
+  // Habitat fork: music follows the joined call, including while reading another conversation.
+  if (!this.voice?.inVoice || data.channelCode !== this.voice.currentChannel) return;
+  if (data.snapshot && this._musicActive && data.trackId && data.trackId === this._musicTrackId &&
+      (document.getElementById('music-iframe') || document.getElementById('music-audio'))) {
+    this._listeningTrack = data;
+    this._applyMusicSyncState(data.syncState);
+    return;
   }
+  rejoining ||= !!data.snapshot;
   const embedUrl = this._getMusicEmbed(data.url);
   if (!embedUrl) return;
   if (this._listeningTrack?.channelCode !== data.channelCode) this._listeningLeft = false;
@@ -256,10 +292,16 @@ _handleMusicShared(data, rejoining = false) {
   const panel = document.getElementById('music-panel');
   const container = document.getElementById('music-embed-container');
   const label = document.getElementById('music-panel-label');
-  if (this.voice && this.voice.inVoice) this._updateVoiceButtons(true);
+  // Habitat fork: keep the already-playing YouTube frame across queue advances in a background tab.
+  const video = embedUrl.match(/^https:\/\/www\.youtube-nocookie\.com\/embed\/([\w-]{11})\?/);
+  const youtube = video && !this._musicPip && this._musicYTReady && this._musicYTPlayer?.loadVideoById ? this._musicYTPlayer : null;
+  if (!youtube && this._musicPip) {
+    this._musicPip.remove();
+    this._musicPip = null;
+  }
 
   // Clean up previous player references
-  this._musicYTPlayer = null;
+  this._musicYTPlayer = youtube;
   this._musicSCWidget = null;
   this._stopMusicFilePlayer();
   this._musicPlatform = platform ? platform.name : null;
@@ -272,7 +314,7 @@ _handleMusicShared(data, rejoining = false) {
   this._musicRequestorName = data.username || '';
   this._musicPausedAt = 0;
   this._setMusicActivityHint('');
-  this._pendingMusicSyncState = data.syncState || null;
+  this._pendingMusicSyncState = data.syncState || { isPlaying: true };
   this._musicSuppressBroadcastUntil = 0;
   if (rejoining) this._suppressMusicBroadcasts();
   this._musicLastTrackedPosition = null;
@@ -298,9 +340,9 @@ _handleMusicShared(data, rejoining = false) {
   // default (same-origin since 3.41.0) sends no referrer cross-origin, which
   // YouTube reports as "Error 153" and other providers can reject too. The
   // origin alone is enough for them and carries no invite code.
-  container.innerHTML = this._isMusicFileUrl(data.url)
+  if (!youtube) container.innerHTML = this._isMusicFileUrl(data.url)
     ? this._musicFileEmbedHtml(data.url, data.title)
-    : `<div class="music-embed-wrapper"><iframe id="music-iframe" src="${embedUrl}" width="100%" height="${iframeH}" frameborder="0" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>${needsOverlay ? '<div class="music-embed-overlay"></div>' : ''}</div>`;
+    : `<div class="music-embed-wrapper"><iframe id="music-iframe" src="${embedUrl}" width="100%" height="${iframeH}" frameborder="0" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="eager"></iframe>${needsOverlay ? '<div class="music-embed-overlay"></div>' : ''}</div>`;
   const labelText = data.resolvedFrom === 'spotify'
     ? t('voice.music_shared_spotify', { user: data.username || t('voice.someone') })
     : t('voice.music_shared', {
@@ -312,7 +354,6 @@ _handleMusicShared(data, rejoining = false) {
   label.title = labelText;
   const cover = panel.querySelector('.music-cover');
   cover.querySelector('img')?.remove();
-  const video = embedUrl.match(/^https:\/\/www\.youtube-nocookie\.com\/embed\/([\w-]{11})\?/);
   if (video) {
     const image = document.createElement('img');
     image.alt = '';
@@ -366,7 +407,14 @@ _handleMusicShared(data, rejoining = false) {
   // Initialize platform-specific APIs for volume & sync control
   const iframe = document.getElementById('music-iframe');
   if (this._isMusicFileUrl(data.url)) this._initMusicFilePlayer(document.getElementById('music-audio'), savedVol);
-  if (iframe) {
+  if (youtube) {
+    this._suppressMusicBroadcasts();
+    const state = this._getEffectiveMusicSyncState(data.syncState);
+    const options = { videoId: video[1], startSeconds: state?.positionSeconds || 0 };
+    this._pendingMusicSyncState = null;
+    if (state?.isPlaying === false) youtube.cueVideoById(options);
+    else youtube.loadVideoById(options);
+  } else if (iframe) {
     if (data.url.includes('youtube.com') || data.url.includes('youtu.be') || data.url.includes('music.youtube.com')) {
       this._initYouTubePlayer(iframe, savedVol);
     } else if (data.url.includes('soundcloud.com')) {
@@ -427,6 +475,9 @@ _applyMusicControlPermissions() {
 },
 
 _updateMusicQueueState(payload) {
+  // Habitat fork: a stop missed during disconnect is part of the room snapshot too.
+  if (payload?.channelCode && payload.channelCode !== this.voice?.currentChannel) return;
+  if (payload?.activeTrackId === null && this._listeningTrack) this._hideMusicPanel();
   const queue = Array.isArray(payload?.queue) ? payload.queue : [];
   this._musicQueue = queue;
   this._musicUpNext = payload?.upNext || queue[0] || null;
@@ -471,7 +522,15 @@ _truncateMusicQueueTitle(title, max = 54) {
 
 _openMusicQueueModal(opener) {
   this._renderMusicQueueModal();
-  this._openSurfaceDialog(document.getElementById('music-queue-modal'), opener);
+  const modal = document.getElementById('music-queue-modal');
+  this._openSurfaceDialog(modal, opener);
+  // Habitat fork: anchor the desktop queue to its launcher, including the popped-out player.
+  const anchor = opener?.getBoundingClientRect();
+  if (anchor) {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    modal.style.setProperty('--queue-left', anchor.left / rem + 'rem');
+    modal.style.setProperty('--queue-top', anchor.bottom / rem + .25 + 'rem');
+  }
   document.getElementById('music-queue-modal-heading')?.focus();
 },
 
@@ -490,27 +549,27 @@ _renderMusicQueueModal() {
   table.classList.toggle('music-queue-readonly', !canManage);
   const shuffleBtn = document.getElementById('shuffle-music-queue-btn');
   if (shuffleBtn) shuffleBtn.style.display = (canManage && queue.length >= 2) ? '' : 'none';
-  summary.textContent = queue.length
-    ? t(queue.length === 1 ? 'voice_runtime.queued_one' : 'voice_runtime.queued_other', { count: queue.length })
-    : t('media.music_queue_empty_summary');
+  summary.textContent = String(queue.length);
   if (!queue.length) {
     body.innerHTML = `<tr><td colspan="5" class="music-queue-empty">${t('media.music_queue_is_empty')}</td></tr>`;
     return;
   }
   const focusedGrip = document.activeElement?.closest('.music-queue-drag-handle')?.closest('.music-queue-row')?.dataset.entryId;
-  body.innerHTML = queue.map((item, idx) => `
+  body.innerHTML = queue.map((item, idx) => {
+    const video = item.url?.match(/(?:[?&]v=|youtu\.be\/|shorts\/)([\w-]{11})(?:[&#?]|$)/);
+    return `
     <tr class="music-queue-row" data-entry-id="${this._escapeHtml(item.id)}" draggable="${canManage ? 'true' : 'false'}">
       <td class="music-queue-col-handle">${canManage ? `<span class="music-queue-drag-handle" role="slider" tabindex="0" aria-label="${this._escapeHtml(item.title || t('voice_runtime.untitled_track'))}" aria-valuemin="1" aria-valuemax="${queue.length}" aria-valuenow="${idx + 1}" aria-valuetext="${t('habitat.queuePosition', { current: idx + 1, total: queue.length })}" aria-orientation="vertical" title="${t('habitat.queueMove')}"><span data-habitat-mark="grip" aria-hidden="true">⋮⋮</span></span>` : ''}</td>
-      <td class="music-queue-col-pos"><span class="music-queue-pos">${idx + 1}</span></td>
-      <td class="music-queue-col-requested-by">
-        <span class="music-queue-requestor" title="${this._escapeHtml(item.username || t('app.messages.unknown_user'))}">${this._escapeHtml(this._truncateMusicQueueTitle(item.username || t('app.messages.unknown_user'), 24))}</span>
-      </td>
+      <td class="music-queue-art"><span>${video ? `<img src="https://i.ytimg.com/vi/${video[1]}/default.jpg" alt="" loading="lazy">` : '♪'}</span></td>
       <td class="music-queue-title-cell">
         <div class="music-queue-title" title="${this._escapeHtml(item.title || t('voice_runtime.untitled_track'))}">${this._escapeHtml(this._truncateMusicQueueTitle(item.title || t('voice_runtime.untitled_track'), 80))}</div>
+        <small class="music-queue-requestor">${this._escapeHtml(item.artist || item.username || '')}</small>
       </td>
+      <td class="music-queue-duration">${this._escapeHtml(item.duration || '—')}</td>
       <td class="music-queue-col-actions">${canManage ? `<button class="music-queue-remove-btn" title="${t('voice_runtime.remove_queue')}" aria-label="${t('voice_runtime.remove_queue')}"><span data-habitat-mark="close" aria-hidden="true">✕</span></button>` : ''}</td>
     </tr>
-  `).join('');
+    `;
+  }).join('');
 
   body.querySelectorAll('.music-queue-remove-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -690,11 +749,13 @@ _restoreMusicSyncStateAfterMove(syncState) {
   if (!syncState) return;
   this._pendingMusicSyncState = syncState;
   this._suppressMusicBroadcasts(2500);
-  const apply = () => this._applyMusicSyncState(syncState);
+  const track = this._musicTrackId;
+  const apply = () => { if (this._musicActive && this._musicTrackId === track) this._applyMusicSyncState(syncState); };
   /* The embed iframe is moved in the DOM during pop-out/pop-in, which can briefly interrupt the YT/SC player API.
   Cascade three attempts at increasing delays to catch whichever moment the player finishes re-stabilizing. Should probably
    convert this to a triggered event from the pop-out later by adding a trigger.*/
-  requestAnimationFrame(() => setTimeout(apply, 0));
+  // Habitat fork: restoring playback also runs when the tab cannot paint.
+  apply();
   setTimeout(apply, 150);
   setTimeout(apply, 500);
 },
@@ -751,8 +812,9 @@ _seekMusicToSeconds(seconds) {
 _applyMusicSyncState(syncState) {
   if (!syncState) return;
   const effectiveState = this._getEffectiveMusicSyncState(syncState);
-  if (!this._musicApiPlayer() && !this._musicSCWidget) {
-    this._pendingMusicSyncState = effectiveState;
+  // Habitat fork: wait for YouTube readiness so a snapshot arriving during startup is applied once.
+  if ((!this._musicApiPlayer() && !this._musicSCWidget) || (this._musicYTPlayer && !this._musicYTReady)) {
+    this._pendingMusicSyncState = syncState;
     return;
   }
   this._pendingMusicSyncState = null;
@@ -774,32 +836,32 @@ _flushPendingMusicSyncState() {
 },
 
 _initYouTubePlayer(iframe, volume) {
-  // YouTube IFrame API: load the API script once, then create a player
-  if (!window.YT || !window.YT.Player) {
-    if (!document.getElementById('yt-iframe-api')) {
-      const tag = document.createElement('script');
-      tag.id = 'yt-iframe-api';
-      tag.src = 'https://www.youtube.com/iframe_api';
-      document.head.appendChild(tag);
-    }
-    // Wait for API to load, then retry
-    const check = setInterval(() => {
-      if (window.YT && window.YT.Player) {
-        clearInterval(check);
-        this._createYTPlayer(iframe, volume);
-      }
-    }, 200);
-    setTimeout(() => clearInterval(check), 10000); // give up after 10s
-  } else {
-    this._createYTPlayer(iframe, volume);
-  }
+  // Habitat fork: background timer throttling could expire the poll before the API was ready.
+  if (window.YT?.Player) return this._createYTPlayer(iframe, volume);
+  this._waitingYouTubeFrame = iframe;
+  if (document.getElementById('yt-iframe-api')) return;
+  const tag = document.createElement('script');
+  tag.id = 'yt-iframe-api';
+  tag.src = 'https://www.youtube.com/iframe_api';
+  const previous = window.onYouTubeIframeAPIReady;
+  window.onYouTubeIframeAPIReady = () => {
+    previous?.();
+    const frame = this._waitingYouTubeFrame;
+    if (frame?.isConnected) this._createYTPlayer(frame, Number(document.getElementById('music-volume-slider').value));
+    this._waitingYouTubeFrame = null;
+  };
+  tag.onerror = () => { tag.remove(); window.onYouTubeIframeAPIReady = previous; };
+  document.head.appendChild(tag);
 },
 
 _createYTPlayer(iframe, volume) {
   try {
+    this._musicYTReady = false;
     this._musicYTPlayer = new YT.Player(iframe, {
       events: {
         onReady: (e) => {
+          if (this._musicYTPlayer !== e.target) return;
+          this._musicYTReady = true;
           e.target.setVolume(volume);
           this._startMusicTimeTracking();
           this._flushPendingMusicSyncState();
@@ -812,6 +874,7 @@ _createYTPlayer(iframe, volume) {
           this._showToast(t(key), 'error');
         },
         onStateChange: (e) => {
+          if (this._musicYTPlayer !== e.target) return;
           // Sync Haven's play/pause state when user interacts with YT's native controls
           if (e.data === YT.PlayerState.PLAYING) {
             this._setMusicPlayingUi(true);
@@ -839,13 +902,10 @@ _initSoundCloudWidget(iframe, volume) {
       tag.src = 'https://w.soundcloud.com/player/api.js';
       document.head.appendChild(tag);
     }
-    const check = setInterval(() => {
-      if (window.SC && window.SC.Widget) {
-        clearInterval(check);
-        this._createSCWidget(iframe, volume);
-      }
-    }, 200);
-    setTimeout(() => clearInterval(check), 10000);
+    const script = document.getElementById('sc-widget-api');
+    script.addEventListener('load', () => {
+      if (iframe.isConnected && window.SC?.Widget) this._createSCWidget(iframe, volume);
+    }, { once: true });
   } else {
     this._createSCWidget(iframe, volume);
   }
@@ -853,11 +913,12 @@ _initSoundCloudWidget(iframe, volume) {
 
 _createSCWidget(iframe, volume) {
   try {
-    this._musicSCWidget = SC.Widget(iframe);
+    const widget = this._musicSCWidget = SC.Widget(iframe);
     this._musicSCShuffle = false;
     this._musicSCTrackCount = 0;
     this._musicSCCurrentIndex = 0;
-    this._musicSCWidget.bind(SC.Widget.Events.READY, () => {
+    widget.bind(SC.Widget.Events.READY, () => {
+      if (widget !== this._musicSCWidget) return;
       this._musicSCWidget.setVolume(volume);
       this._startMusicTimeTracking();
       this._flushPendingMusicSyncState();
@@ -867,7 +928,8 @@ _createSCWidget(iframe, volume) {
       });
     });
     // Auto-advance on track finish (supports shuffle)
-    this._musicSCWidget.bind(SC.Widget.Events.FINISH, () => {
+    widget.bind(SC.Widget.Events.FINISH, () => {
+      if (widget !== this._musicSCWidget) return;
       if (this._musicSCShuffle && this._musicSCTrackCount > 1) {
         // Pick a random track that isn't the current one
         let next = (this._musicSCCurrentIndex + 1) % this._musicSCTrackCount;
@@ -883,12 +945,14 @@ _createSCWidget(iframe, volume) {
       }
     });
     // Track current index for shuffle
-    this._musicSCWidget.bind(SC.Widget.Events.PLAY, () => {
+    widget.bind(SC.Widget.Events.PLAY, () => {
+      if (widget !== this._musicSCWidget) return;
       this._setMusicPlayingUi(true);
       if (!this._shouldSuppressMusicBroadcasts()) this._emitMusicControl('play');
       this._musicSCWidget.getCurrentSoundIndex((idx) => { this._musicSCCurrentIndex = idx; });
     });
-    this._musicSCWidget.bind(SC.Widget.Events.PAUSE, () => {
+    widget.bind(SC.Widget.Events.PAUSE, () => {
+      if (widget !== this._musicSCWidget) return;
       this._setMusicPlayingUi(false);
       if (!this._shouldSuppressMusicBroadcasts()) this._emitMusicControl('pause');
     });
@@ -896,6 +960,8 @@ _createSCWidget(iframe, volume) {
 },
 
 _handleMusicStopped(data) {
+  // Habitat fork: ignore delayed commands from the call just left.
+  if (data?.channelCode && data.channelCode !== this.voice?.currentChannel) return;
   this._stopMusicTimeTracking();
   this._musicYTPlayer = null;
   this._musicSCWidget = null;
@@ -911,6 +977,8 @@ _handleMusicStopped(data) {
 },
 
 _handleMusicControl(data) {
+  // Habitat fork: ignore delayed commands from the call just left.
+  if (data?.channelCode && data.channelCode !== this.voice?.currentChannel) return;
   if (data.syncState && this._listeningTrack) this._listeningTrack.syncState = data.syncState;
   if (this._listeningLeft) return;
   if (data.action === 'pause') {
@@ -937,6 +1005,8 @@ _handleMusicControl(data) {
 },
 
 _handleMusicSeek(data) {
+  // Habitat fork: ignore delayed commands from the call just left.
+  if (data?.channelCode && data.channelCode !== this.voice?.currentChannel) return;
   if (!data) return;
   if (data.syncState && this._listeningTrack) this._listeningTrack.syncState = data.syncState;
   if (this._listeningLeft) return;
@@ -1348,9 +1418,10 @@ _initPipDrag(pip, handle) {
   },
 
 // Habitat fork: shows a minimized player again. Returns false when nothing is
-// playing or the player is already in view, docked or popped out.
+// playing or the docked player is already in view.
 _revealMusicPlayer() {
-  if (!this._musicActive || this._musicPip) return false;
+  if (!this._musicActive) return false;
+  if (this._musicPip) { this._popInMusicPlayer(); return true; }
   const panel = document.getElementById('music-panel');
   if (!panel || panel.style.display !== 'none') return false;
   panel.style.display = 'flex';
@@ -1408,6 +1479,7 @@ _seekMusic(pct) {
 
 _startMusicTimeTracking() {
   this._stopMusicTimeTracking();
+  this._applyMusicDeafen?.(); // Habitat fork: every player calls this when ready; a deafened member hears no new track.
   const seekSlider = document.getElementById('music-seek-slider');
   const curEl = document.getElementById('music-time-current');
   const durEl = document.getElementById('music-time-duration');

@@ -249,8 +249,13 @@ function appendYouTubePlaylistTracks(tracks, items, maxTracks) {
   for (const item of items) {
     const v = item?.playlistVideoRenderer;
     const l = item?.lockupViewModel;
-    if (v?.videoId) tracks.push({ videoId: v.videoId, title: v.title?.runs?.[0]?.text || '' });
-    else if (l?.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO' && l.contentId) {
+    // Habitat fork: playlist rows already include the artist and duration.
+    if (v?.videoId) {
+      const track = { videoId: v.videoId, title: v.title?.runs?.[0]?.text || '' };
+      if (v.shortBylineText?.runs?.[0]?.text) track.artist = v.shortBylineText.runs[0].text;
+      if (v.lengthText?.simpleText) track.duration = v.lengthText.simpleText;
+      tracks.push(track);
+    } else if (l?.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO' && l.contentId) {
       tracks.push({ videoId: l.contentId, title: l.metadata?.lockupMetadataViewModel?.title?.content || '' });
     } else continue;
     if (tracks.length >= maxTracks) break;
@@ -314,7 +319,8 @@ async function resolveMusicMetadata(url) {
       );
       if (res.ok) {
         const data = await res.json();
-        return { title: data.title || '', duration: '' };
+        // Habitat fork: oEmbed supplies the creator alongside the title.
+        return { title: data.title || '', artist: data.author_name || '', duration: '' };
       }
     }
     if (url.includes('soundcloud.com/') || url.includes('spotify.com/')) {
@@ -324,7 +330,8 @@ async function resolveMusicMetadata(url) {
       );
       if (res.ok) {
         const data = await res.json();
-        return { title: data.title || '', duration: '' };
+        // Habitat fork: oEmbed supplies the creator alongside the title.
+        return { title: data.title || '', artist: data.author_name || '', duration: '' };
       }
     }
   } catch { /* metadata is optional: a slow or offline lookup just leaves the title blank */ }

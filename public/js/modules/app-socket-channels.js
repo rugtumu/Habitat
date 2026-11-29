@@ -157,6 +157,8 @@ _listenChannelsAndMessages() {
     // Habitat fork: an invite or link owns this visit, even if it fails or a later list arrives after URL cleanup.
     if (firstList) {
       firstList = false;
+      // Habitat fork: offer the previous listening room after checking current channel access.
+      this._restoreListeningRoom?.();
       if (!inviteCode && !linkChannel && !this.currentChannel) this._restoreConversation();
     }
 

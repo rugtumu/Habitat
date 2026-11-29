@@ -17,6 +17,25 @@ module.exports = function register(socket, ctx) {
   // own slot is compared against it; older clients send nothing.
   const voiceTabOf = (data) => (typeof data.tab === 'string' && /^[a-z0-9]{1,32}$/i.test(data.tab) ? data.tab : null);
 
+  // Habitat fork: every successful rebind can follow missed playback events.
+  function sendRoomMusic(code) {
+    const music = activeMusic.get(code);
+    if (music) {
+      socket.emit('music-shared', {
+        snapshot: true,
+        userId: music.userId,
+        username: music.username,
+        url: music.url,
+        title: music.title,
+        trackId: music.id,
+        channelCode: code,
+        resolvedFrom: music.resolvedFrom,
+        syncState: getActiveMusicSyncState(music)
+      });
+    }
+    socket.emit('music-queue-update', { ...getMusicQueuePayload(code), activeTrackId: music?.id || null });
+  }
+
   // Direct (peer to peer) or through the voice relay. Settled by whoever
   // starts the call and kept until it empties (see src/voiceRelay).
   function callKind(code, occupied = true) {
@@ -311,20 +330,7 @@ module.exports = function register(socket, ctx) {
     broadcastStreamInfo(code);
 
     // Send active music state to late joiner
-    const music = activeMusic.get(code);
-    if (music) {
-      socket.emit('music-shared', {
-        userId: music.userId,
-        username: music.username,
-        url: music.url,
-        title: music.title,
-        trackId: music.id,
-        channelCode: code,
-        resolvedFrom: music.resolvedFrom,
-        syncState: getActiveMusicSyncState(music)
-      });
-    }
-    socket.emit('music-queue-update', getMusicQueuePayload(code));
+    sendRoomMusic(code);
     sendCurrentBotAudio(code);
 
     // Send active screen share info: tell screen sharers to renegotiate
@@ -855,6 +861,7 @@ module.exports = function register(socket, ctx) {
             broadcastVoiceUsers(code);
             broadcastStreamInfo(code);
             emitActiveScreenSnapshot(code);
+            sendRoomMusic(code);
             // Re-fetch the room so the response below includes us.
             const healedRoom = voiceUsers.get(code);
             const healedUsers = healedRoom
@@ -868,6 +875,8 @@ module.exports = function register(socket, ctx) {
         console.warn(`[VoiceDiag] PROACTIVE HEAL failed:`, e && e.message);
       }
     }
+    // Habitat fork: a member returning to their call may have missed its initial player.
+    if (data.musicState && room?.get(socket.user.id)?.socketId === socket.id) sendRoomMusic(code);
     socket.emit('voice-users-update', { channelCode: code, users });
   });
 
@@ -1028,6 +1037,7 @@ module.exports = function register(socket, ctx) {
         broadcastVoiceUsers(code);
         broadcastStreamInfo(code);
         emitActiveScreenSnapshot(code);
+        if (data.musicState) sendRoomMusic(code);
         sendCurrentBotAudio(code);
         return;
       }
@@ -1067,6 +1077,7 @@ module.exports = function register(socket, ctx) {
       broadcastVoiceUsers(code);
       broadcastStreamInfo(code);
       emitActiveScreenSnapshot(code);
+      if (data.musicState) sendRoomMusic(code);
       sendCurrentBotAudio(code);
       return;
     }
@@ -1154,20 +1165,7 @@ module.exports = function register(socket, ctx) {
     broadcastVoiceUsers(code);
     broadcastStreamInfo(code);
 
-    const music = activeMusic.get(code);
-    if (music) {
-      socket.emit('music-shared', {
-        userId: music.userId,
-        username: music.username,
-        url: music.url,
-        title: music.title,
-        trackId: music.id,
-        channelCode: code,
-        resolvedFrom: music.resolvedFrom,
-        syncState: getActiveMusicSyncState(music)
-      });
-    }
-    socket.emit('music-queue-update', getMusicQueuePayload(code));
+    sendRoomMusic(code);
     sendCurrentBotAudio(code);
 
     const sharers = activeScreenSharers.get(code);

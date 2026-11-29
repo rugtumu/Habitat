@@ -52,6 +52,13 @@ class NotificationManager {
     return Math.max(0, Math.min(1, this.volume * m));
   }
 
+  // Habitat fork: deafened hears nothing, as in Discord. Only the cues for your
+  // own mute and deafen still sound, so the action is confirmed. A DM's
+  // incoming ring plays through app-calls.js and still rings.
+  _deafened() {
+    return !!(typeof window !== 'undefined' && window.app?.voice?.isDeafened);
+  }
+
   setMasterVolume(val) {
     this.master = Math.max(0, Math.min(1, val));
     this._savePref('haven_notif_master_volume', this.master);
@@ -140,6 +147,7 @@ class NotificationManager {
     // TTS is sender-initiated (someone deliberately ran /tts), so don't
     // gate it behind the listener's master notification toggle. Volume
     // still applies via utter.volume below; setting volume to 0 mutes it.
+    if (this._deafened()) return; // Habitat fork: deafened, no speech either.
     try {
       // Cancel any ongoing speech first to prevent overlap/queuing
       speechSynthesis.cancel();
@@ -163,6 +171,7 @@ class NotificationManager {
   // ── Public API ──────────────────────────────────────────
 
   play(event, opts) {
+    if (this._deafened()) return; // Habitat fork: see _deafened.
     if (event !== 'sent' && window.app?.userStatus === 'dnd' && !(opts && opts.preview)) return;
     // Per-type opt-in: mentions, replies, DMs bypass master toggle if their own toggle is on
     if (opts && opts.isMention && this.mentionsEnabled) { /* allowed */ }
@@ -219,7 +228,9 @@ class NotificationManager {
   /** Play a named tone directly (bypasses event→sound mapping). Used for UI cues. */
   playDirect(toneName) {
     if (this._level() <= 0) return;
-    if (/^(mute|deafen)_(on|off)$/.test(toneName) && !this.voiceActionCuesEnabled) return;
+    const ownCue = /^(mute|deafen)_(on|off)$/.test(toneName);
+    if (ownCue && !this.voiceActionCuesEnabled) return;
+    if (!ownCue && this._deafened()) return; // Habitat fork: see _deafened.
     if (typeof this[toneName] === 'function') this[toneName]();
   }
 

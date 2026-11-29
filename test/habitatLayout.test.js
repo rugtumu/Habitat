@@ -2789,6 +2789,12 @@ test('leaving a video call for chat or a DM shows one return bar at every layout
         phoneMedia.set(width <= 768);
         const area = doc.querySelector('[data-haven-region="message-area"]');
         area.appendChild(el(doc, 'div', { id: 'reply-bar' }));
+        const player = el(doc, 'div', { id: 'music-panel' }, [el(doc, 'iframe')]);
+        player.style.display = 'flex';
+        area.appendChild(player);
+        const listen = el(doc, 'button', { id: 'voice-listen-together-btn' });
+        listen.addEventListener('click', () => { player.style.display = 'flex'; });
+        doc.body.appendChild(listen);
         for (const [regionName, tileClass] of [['webcams', 'webcam-tile'], ['screen-shares', 'screen-share-tile']]) {
           area.querySelector(`[data-haven-region="${regionName}"]`).appendChild(el(doc, 'div', { class: tileClass }));
         }
@@ -2801,6 +2807,8 @@ test('leaving a video call for chat or a DM shows one return bar at every layout
     });
     const pill = area.querySelector('[data-habitat-phone-call]');
     Object.defineProperty(pill, 'isConnected', { get() { return doc.body.contains(pill); } });
+    const player = doc.getElementById('music-panel');
+    const frame = player.firstChild;
     for (const destination of ['text', 'dm']) {
       window.app.currentChannel = destination;
       layout._syncStage();
@@ -2808,12 +2816,18 @@ test('leaving a video call for chat or a DM shows one return bar at every layout
       assert.equal(webcams.parentNode, area);
       assert.equal(streams.parentNode, area);
       assert.equal(pill.hidden, false);
+      assert.equal(player.style.display, 'flex');
+      assert.equal(player.firstChild, frame);
+      player.style.display = 'none';
+      pill.querySelector('[data-habitat-listen]').click();
+      assert.equal(player.style.display, 'flex');
       pill.children[0].click();
       await new Promise(setImmediate);
       assert.equal(window.app.currentChannel, 'room');
       const stage = area.querySelector('[data-habitat-call-stage]');
       assert.ok(stage.contains(webcams) && stage.contains(streams));
       assert.equal(pill.hidden, true);
+      assert.equal(player.firstChild, frame);
     }
     layout.stop();
     assert.equal(snapshot(doc.body), before);

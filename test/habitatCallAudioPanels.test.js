@@ -179,15 +179,19 @@ test('leaving listening preserves the latest room track and sync updates for a l
 test('queue position keys reuse the permission-gated room reorder event', () => {
   const { app, append } = harness('music');
   const body = append('music-queue-body');
-  append('music-queue-summary');
+  const summary = append('music-queue-summary');
   const table = append('table');
   const wrap = append('wrap');
   body.closest = () => table;
   table.closest = () => wrap;
   const sent = [];
-  Object.assign(app, { _musicQueue: ['a', 'b', 'c'].map(id => ({ id, title: id })), _escapeHtml: s => s,
+  Object.assign(app, { _musicQueue: ['a', 'b', 'c'].map(id => ({ id, title: id, artist: 'Quartet', duration: '3:45', url: 'https://youtu.be/abcdefghijk' })), _escapeHtml: s => s,
     user: { isAdmin: true }, voice: { currentChannel: 'room' }, socket: { emit: (...args) => sent.push(args) } });
   app._renderMusicQueueModal();
+  assert.equal(summary.textContent, '3');
+  assert.equal(body.querySelector('.music-queue-art').querySelector('img').getAttribute('src'), 'https://i.ytimg.com/vi/abcdefghijk/default.jpg');
+  assert.equal(body.querySelector('.music-queue-requestor').textContent, 'Quartet');
+  assert.equal(body.querySelector('.music-queue-duration').textContent, '3:45');
   const grip = body.querySelector('[role="slider"]');
   assert.equal(grip.getAttribute('aria-valuetext'), 'Position 1 of 3');
   grip.dispatch('keydown', { key: 'ArrowUp' });

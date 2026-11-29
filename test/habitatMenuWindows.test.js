@@ -184,7 +184,7 @@ test('large type can reflow the reviewed rows without a fixed-width text column'
   assert.match(css, /#rename-modal :is\(\.avatar-upload-row[^}]+flex-wrap: wrap/);
   assert.match(css, /#search-panel :is\(\.search-panel-header[^}]+flex-wrap: wrap/);
   assert.match(css, /#dm-pip-title, #pins-pip-title \{[^}]*text-overflow: ellipsis/);
-  assert.match(css, /#music-queue-modal \.music-queue-col-requested-by \{ width: 30%/);
+  assert.match(css, /#music-queue-modal > \.music-queue-modal \{[^}]*width: min\(20rem, 100%\)/);
 });
 
 test('Grafit shows the theme name on the card and the server invite in jade at rest', () => {

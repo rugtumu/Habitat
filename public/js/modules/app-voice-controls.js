@@ -54,6 +54,22 @@ _bindVoiceControls() {
     this._minimizeMusicPanel();
   });
   document.getElementById('music-queue-btn')?.addEventListener('click', e => this._openMusicQueueModal(e.currentTarget));
+  // Habitat fork: add to the joined room without leaving the queue or clearing a rejected link.
+  document.getElementById('music-queue-add')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const input = document.getElementById('music-queue-link');
+    const url = this._musicLocalPath(input.value.trim());
+    if (!this.voice?.inVoice) return;
+    if (document.getElementById('voice-listen-together-btn')?.disabled) return this._showToast(t('voice.music_disabled'), 'error');
+    const playlist = this._getYouTubePlaylistInfo(url);
+    if (playlist?.isPlaylistOnly) {
+      this.socket.emit('music-share-playlist', { code: this.voice.currentChannel, playlistId: playlist.playlistId });
+    } else {
+      if (!this._getMusicEmbed(url)) return this._showToast(t('toasts.unsupported_music_link'), 'error');
+      this.socket.emit('music-share', { code: this.voice.currentChannel, url });
+    }
+    input.value = '';
+  });
   document.getElementById('close-music-queue-btn')?.addEventListener('click', () => this._closeMusicQueueModal());
   document.getElementById('shuffle-music-queue-btn')?.addEventListener('click', () => this._shuffleMusicQueue());
   document.getElementById('music-queue-modal')?.addEventListener('click', (e) => {

@@ -887,6 +887,7 @@ _playSoundFile(url, localPreview = false) {
     // Fallback: play locally only
     const audio = new Audio(url);
     audio.volume = vol;
+    audio.muted = !!this.voice?.isDeafened; // Habitat fork: deafened hears no clip, a preview included.
     let started = false;
     audio.onplaying = () => { if (!started) playing(1, audio.duration); started = true; };
     audio.onended = () => { if (started) playing(-1); started = false; };

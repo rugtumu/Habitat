@@ -601,7 +601,10 @@
       "replyDesc": "Biri mesajına yanıt verdiğinde.",
       "joinDesc": "Baktığın kanala biri katıldığında.",
       "leaveDesc": "Baktığın kanaldan biri ayrıldığında."
-    }
+    },
+    "queueNext": "Sıradaki",
+    "queueAdd": "Ekle",
+    "rejoinListeningRoom": "Birlikte dinlemeye yeniden katıl · {{name}}"
   },
   "_comment_surface": "Habitat sürümünde profil düzenleme ekranında ve sık kullanılan diğer ekranlarda gösterilen durum mesajları. Henüz onaylanmamış medya değişiklikleri de buraya dahildir.",
   "surface": {

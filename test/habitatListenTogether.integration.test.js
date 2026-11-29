@@ -29,12 +29,20 @@ test('a track shared by someone alone in a call is still there when they rejoin'
   A.emit('music-share', { code: room.code, url: 'https://www.youtube.com/watch?v=jfKfPfyJRdk', title: 'Long mix' });
   assert.equal((await shared)?.title, 'Long mix');
 
+  const queued = h.next(A, 'music-queue-update', d => d?.queue?.length === 1);
+  A.emit('music-share', { code: room.code, url: '/uploads/next.mp3', title: 'Next track' });
+  assert.equal((await queued)?.queue[0].title, 'Next track');
+
   A.emit('voice-leave', { code: room.code });
   await wait(500);
-  const back = h.next(A, 'music-shared', d => d && d.channelCode === room.code);
-  A.emit('voice-join', { code: room.code });
+  A.disconnect();
+  const B = await h.connect(admin.token);
+  const back = h.next(B, 'music-shared', d => d && d.channelCode === room.code);
+  const queue = h.next(B, 'music-queue-update', d => d?.channelCode === room.code);
+  B.emit('voice-join', { code: room.code, musicState: true });
   const again = await back;
   assert.equal(again?.title, 'Long mix', 'the rejoining member gets the track back');
   assert.ok(again.syncState, 'with a position to resume from');
-  A.disconnect();
+  assert.equal((await queue)?.queue[0].title, 'Next track');
+  B.disconnect();
 });

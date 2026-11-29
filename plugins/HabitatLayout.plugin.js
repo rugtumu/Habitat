@@ -5119,13 +5119,20 @@ class HabitatLayout {
         setOpen(true);
         button.focus();
       });
+      const listen = this._make('button', { type: 'button', 'data-habitat-listen': '' }, pill);
+      this._make('span', { 'data-habitat-mark': 'music', 'aria-hidden': 'true' }, listen).textContent = '♪';
+      this._on(listen, 'click', () => document.getElementById('voice-listen-together-btn')?.click());
       syncPill = () => {
         const app = window.app;
         if (!pill.parentNode) area.insertBefore(pill, reply);
         pill.hidden = !app?.voice?.inVoice || roster.hasAttribute('data-habitat-stage');
         if (pill.hidden) return;
         const name = (app._getVoiceChannelLabel?.() || app.voice.currentChannel || '').replace(/^(?:[#@]|👥) /u, '');
-        roomName.textContent = name;
+        const source = document.getElementById('voice-listen-together-btn');
+        listen.hidden = !source;
+        listen.disabled = !!source?.disabled;
+        listen.setAttribute('aria-label', this._text('listenTogether'));
+        if (roomName.textContent !== name) roomName.textContent = name;
         room.setAttribute('aria-label', this._text('returnToCall', { name }));
         const muted = !!app.voice.isMuted;
         // Your own microphone has its own label: "mute" is muting someone else for you.
@@ -6641,7 +6648,7 @@ class HabitatLayout {
   }
 
   // ── Bookkeeping ────────────────────────────────────────────
-  // Listen Together shows a video in a strip 200px tall under the stage.
+  // Listen Together shares the available height with the stage.
   // The bar above the player lets each member choose how much room it
   // takes; the choice is kept in this browser.
   _buildMusicResize() {

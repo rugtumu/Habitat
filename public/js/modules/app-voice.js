@@ -155,7 +155,8 @@ _toggleMute() {
   // what comes back on release (app-push-to-mute.js).
   if (this._pushToMuteTakesToggle?.()) return;
   const wasMuted = this.voice.isMuted;
-  if (wasMuted && this._mutedByDeafen) {
+  // Habitat fork: as in Discord, unmuting while deafened also undeafens.
+  if (wasMuted && (this._mutedByDeafen || this.voice.isDeafened)) {
     // Mute was auto-applied by deafen, so clear both together
     if (this.voice.isMuted) this.voice.toggleMute();
     if (this.voice.isDeafened) this.voice.toggleDeafen();
@@ -248,12 +249,13 @@ _reconcileVoiceUi() {
   const joinVisible = !!joinBtn && joinBtn.style.display !== 'none';
   // Hidden on purpose (welcome screen, voice off, no permission) is not a
   // desync, so compare against what the channel allows (#5598).
-  const joinExpected = this._voiceJoinAvailable();
+  // Habitat fork: browsing another room intentionally offers Join while the call stays connected.
+  const joinExpected = (!sessionInVoice || this.currentChannel !== this.voice.currentChannel) && this._voiceJoinAvailable();
   const bar = document.getElementById('voice-bar');
   const barShowsVoice = !!bar && bar.style.display !== 'none' && bar.style.display !== '';
 
   // Already consistent.
-  if (!repaired && sessionInVoice && !joinVisible && barShowsVoice) return;
+  if (!repaired && sessionInVoice && joinVisible === joinExpected && barShowsVoice) return;
   if (!repaired && !sessionInVoice && joinVisible === joinExpected && !barShowsVoice) return;
 
   // Only repair UPWARD when media is live. Never tear UI down on a flaky
@@ -311,6 +313,7 @@ _syncMuteDeafenButtons() {
   const isDeafened = !!this.voice?.isDeafened;
   // Deafened means hearing nothing, the settings mic test included.
   this._syncCallSettingsPlayback?.();
+  this._applyMusicDeafen();
   const ptmHeld = !!this._pushToMuteHeld?.();
   ['voice-mute-btn', 'voice-mute-btn-header'].forEach(id => {
     const btn = document.getElementById(id);
@@ -332,6 +335,38 @@ _syncMuteDeafenButtons() {
     btn.classList.toggle('muted', isDeafened);
   });
   this._syncFullscreenCallControls?.();
+},
+
+// Habitat fork: the one hook between deafen and Listen Together. Every deafen
+// change reaches it through _syncMuteDeafenButtons, and the music player calls
+// it once a player is ready, so a track that starts while deafened is silent.
+// It touches only each player's own mute: YouTube's mute(), the file
+// <audio>'s muted, and SoundCloud's volume (it has no mute), whose setVolume
+// is wrapped so the volume slider cannot undo deafen. Undeafen unmutes only
+// what it muted. Spotify's embed offers no control and cannot be silenced.
+_applyMusicDeafen() {
+  const deafened = !!this.voice?.isDeafened;
+  const yt = this._musicYTPlayer;
+  try {
+    if (yt?.mute && deafened && !yt._habitatDeafened && !yt.isMuted?.()) { yt.mute(); yt._habitatDeafened = true; }
+    else if (yt?.unMute && !deafened && yt._habitatDeafened) { yt.unMute(); yt._habitatDeafened = false; }
+  } catch { /* the player is being replaced */ }
+  const file = this._musicFileAudio;
+  if (file && deafened && !file.muted) { file.muted = true; file._habitatDeafened = true; }
+  else if (file && !deafened && file._habitatDeafened) { file.muted = false; file._habitatDeafened = false; }
+  const sc = this._musicSCWidget;
+  if (sc?.setVolume) {
+    try {
+      if (!sc._habitatSetVolume) {
+        const setVolume = sc.setVolume.bind(sc);
+        const level = parseInt(document.getElementById('music-volume-slider')?.value ?? '80', 10);
+        sc._habitatVolume = Number.isFinite(level) ? level : 80;
+        sc._habitatSetVolume = (v) => { sc._habitatVolume = v; setVolume(this.voice?.isDeafened ? 0 : v); };
+        sc.setVolume = sc._habitatSetVolume;
+      }
+      sc.setVolume(sc._habitatVolume);
+    } catch { /* the widget is being replaced */ }
+  }
 },
 
 // Whether "Join Voice" makes sense right now: a channel is open, voice is
@@ -369,11 +404,13 @@ _applyVoiceRoomLimits() {
 },
 
 _updateVoiceButtons(inVoice) {
-  const showJoin = !inVoice && this._voiceJoinAvailable();
+  // Habitat fork: all reconciliations use the same viewed-room rule as channel navigation.
+  const viewingCall = inVoice && this.currentChannel === this.voice?.currentChannel;
+  const showJoin = !viewingCall && this._voiceJoinAvailable();
   document.getElementById('voice-join-btn').style.display = showJoin ? 'inline-flex' : 'none';
   // Show/hide the header voice-active indicator (not a button, just a label)
   const indicator = document.getElementById('voice-active-indicator');
-  if (indicator) indicator.style.display = inVoice ? 'inline-flex' : 'none';
+  if (indicator) indicator.style.display = viewingCall ? 'inline-flex' : 'none';
 
   // Show/hide the sidebar voice controls panel (pinned at bottom)
   const voicePanel = document.getElementById('voice-panel');
@@ -403,7 +440,12 @@ _updateVoiceButtons(inVoice) {
     else mobileJoin.style.setProperty('display', 'none', 'important');
   }
 
-  if (inVoice) this._applyVoiceRoomLimits();
+  if (inVoice) {
+    // Habitat fork: a new call replaces the room offered after reload.
+    const rejoin = document.getElementById('music-rejoin-room');
+    if (rejoin) rejoin.hidden = true;
+    this._applyVoiceRoomLimits();
+  }
 
   if (!inVoice) {
     // Habitat fork: the account controls can set the mute and deafen state before joining.
@@ -494,7 +536,7 @@ _updateVoiceBar() {
     else if (this.voice.isMuted) badges.push(`<span class="voice-bar-badge">${t('voice.status_muted')}</span>`);
     if (this.voice.isDeafened) badges.push(`<span class="voice-bar-badge">${t('voice.status_deafened')}</span>`);
     const channelName = this._getVoiceChannelLabel();
-    bar.innerHTML = `
+    const markup = `
       <div class="voice-bar-top">
         <div class="voice-bar-status">
           <span class="voice-bar-icon" aria-hidden="true">🔊</span>
@@ -509,7 +551,11 @@ _updateVoiceBar() {
         </div>
       </div>
     `;
-    bar.style.display = 'flex';
+    if (bar.style.display !== 'flex') bar.style.display = 'flex';
+    // Habitat fork: identical roster snapshots used to replace even the focused bar controls.
+    if (bar.firstElementChild && this._voiceBarMarkup === markup) return;
+    this._voiceBarMarkup = markup;
+    bar.innerHTML = markup;
     document.getElementById('voice-bar-leave-btn').addEventListener('click', () => this._leaveVoice());
   } else {
     bar.innerHTML = '';

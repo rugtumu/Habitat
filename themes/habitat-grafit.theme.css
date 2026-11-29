@@ -8730,15 +8730,35 @@ html[data-habitat-layout] #status-picker .status-text-row[hidden] { display: non
   display: inline-flex; align-items: center; justify-content: center; gap: 0;
 }
 
+[data-haven-page="app"] #music-queue-modal > .music-queue-modal {
+  display: flex; flex-direction: column; gap: .5rem; width: min(20rem, 100%); max-height: min(22rem, 90dvh);
+  padding: .75rem; overflow: hidden; box-sizing: border-box;
+}
+#music-rejoin-room[hidden] { display: none; }
+@media (min-width: 769px) {
+  #music-queue-modal[style*="--queue-left"] > .music-queue-modal {
+    position: fixed; margin: 0; left: clamp(.5rem, var(--queue-left), 100vw - 20.5rem);
+    top: clamp(.5rem, var(--queue-top), 100dvh - 22.5rem);
+  }
+}
+#music-queue-modal-heading { position: sticky; top: 0; margin: 0; background: var(--hb-popover-surface); }
+#music-queue-summary, .music-queue-duration, .music-queue-requestor { color: var(--text-muted); font-size: var(--hb-text-xs); }
+#music-queue-add { display: flex; gap: .5rem; }
+#music-queue-add input { min-width: 0; flex: 1; }
+#music-queue-modal .music-queue-table-wrap { min-height: 0; overflow: auto; }
 #music-queue-modal .music-queue-table { font-size: var(--hb-text-sm); }
-#music-queue-modal .music-queue-table :is(td, th) { padding: .5rem .25rem; }
-#music-queue-modal .music-queue-table th { font-size: var(--hb-text-xs); white-space: normal; }
+#music-queue-modal .music-queue-table td { padding: .25rem .125rem; }
 #music-queue-modal .music-queue-col-handle { width: 1.5rem; }
-#music-queue-modal .music-queue-col-pos { width: 2.25rem; }
-#music-queue-modal .music-queue-col-requested-by { width: 30%; }
-#music-queue-modal :is(.music-queue-col-title, .music-queue-title-cell) { width: auto; }
-#music-queue-modal .music-queue-col-actions { width: 2.5rem; }
+#music-queue-modal .music-queue-title-cell { width: auto; }
+#music-queue-modal .music-queue-art { width: 2.75rem; }
+.music-queue-art span, .music-queue-art img { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; object-fit: cover; border-radius: var(--radius); background: var(--bg-tertiary); }
+#music-queue-modal .music-queue-duration { width: 3rem; text-align: end; }
+#music-queue-modal .music-queue-col-actions { width: 2rem; }
 #music-queue-modal .music-queue-remove-btn { width: 2rem; min-height: 2rem; padding: 0; }
+@media (max-width: 768px) {
+  [data-haven-page="app"] #music-queue-modal > .music-queue-modal { width: 100%; padding-bottom: calc(.75rem + env(safe-area-inset-bottom)); }
+}
+
 #music-modal .music-platforms-hint { flex-wrap: wrap; }
 #music-modal .platform-badge { background: var(--bg-tertiary); color: var(--text-secondary); }
 :is(#pins-pip-panel, #dm-pip-panel) { min-width: min(16rem, 92vw); max-width: 96vw; max-height: 96dvh; }

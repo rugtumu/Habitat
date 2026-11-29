@@ -25,7 +25,9 @@ class VoiceManager {
     this.localStream = null;        // Processed stream (sent to peers)
     this.rawStream = null;          // Raw mic stream (for local talk detection)
     // Habitat fork: a discarded or history-cached page must not bring its call back on restore.
-    if (typeof window !== 'undefined') window.addEventListener?.('pagehide', () => {
+    if (typeof window !== 'undefined') window.addEventListener?.('pagehide', event => {
+      // Habitat fork: remember the listening room before leave releases this page's call.
+      if (!event.persisted && this.inVoice) window.app?._rememberListeningRoom?.(this.currentChannel);
       if (this.inVoice || this._joinInFlight || this._softLeftChannel) this.leave();
       else this._releaseMic();
     });
@@ -637,6 +639,8 @@ class VoiceManager {
       relay: typeof window !== 'undefined' && typeof window.HavenRelaySession === 'function' ? 1 : 0,
       // Habitat fork: names this tab, so the server can tell a rejoin from a
       // client another device has since replaced (src/socketHandlers/voice.js).
+      // Habitat fork: request playback even when rejoining without renegotiating peers.
+      musicState: true,
       tab: this._voiceTab,
     };
   }
@@ -2072,7 +2076,8 @@ class VoiceManager {
       vcGain.connect(this._vcDest);
       // Also play locally for the user's own preview
       const localGain = this.audioCtx.createGain();
-      localGain.gain.value = localVolume;
+      // Habitat fork: deafened hears nothing, its own clip included; the call still hears it.
+      localGain.gain.value = this.isDeafened ? 0 : localVolume;
       bufferSource.connect(localGain);
       localGain.connect(this.audioCtx.destination);
       // Habitat fork: report the decoded clip's actual lifetime to the soundboard tile.
@@ -2099,6 +2104,7 @@ class VoiceManager {
     this._botAudio = playback;
     audio.preload = 'auto';
     audio.volume = this.isDeafened ? 0 : 1;
+    this._gateIncomingElement(audio);
     const savedOutput = localStorage.getItem('haven_output_device');
     const sinkReady = savedOutput && typeof audio.setSinkId === 'function'
       ? audio.setSinkId(savedOutput).catch((err) => { console.warn('[Voice] saved output device unavailable, using the default', err); })
@@ -2168,26 +2174,40 @@ class VoiceManager {
 
   toggleDeafen() {
     this.isDeafened = !this.isDeafened;
-    // Mute/unmute all incoming audio (voice)
-    for (const [userId, gainNode] of this.gainNodes) {
-      gainNode.gain.value = this.isDeafened ? 0 : this._getSavedVolume(userId);
-    }
-    // Mute/unmute screen share audio
-    for (const [userId, gainNode] of this.screenGainNodes) {
-      gainNode.gain.value = this.isDeafened ? 0 : this._getSavedStreamVolume(userId);
-    }
-    // Also mute all audio elements as fallback
-    document.querySelectorAll('#audio-container audio').forEach(el => {
-      if (el.muted) return; // Habitat fork: its gain node already handles deafen.
-      if (this.isDeafened) {
-        el.dataset.prevVolume = el.volume;
-        el.volume = 0;
-      } else {
-        el.volume = parseFloat(el.dataset.prevVolume || 1);
-      }
-    });
-    if (this._botAudio) this._botAudio.audio.volume = this.isDeafened ? 0 : 1;
+    this._applyDeafenGate();
     return this.isDeafened;
+  }
+
+  // Habitat fork: one deafen gate for every sound a call plays (voices, screen
+  // audio, the bot), applied here on a toggle and by each path that starts a
+  // new output, so a late joiner or a new track is silent too. A mixer goes to
+  // 0 and remembers its level; an element is muted, because iOS ignores
+  // `volume`, and keeps its own volume. Only what the gate muted is unmuted.
+  _applyDeafenGate() {
+    for (const [userId, gainNode] of this.gainNodes) {
+      gainNode.gain.value = this.isDeafened ? 0 : (gainNode._habitatLevel ?? this._getSavedVolume(userId));
+    }
+    for (const [userId, gainNode] of this.screenGainNodes) {
+      gainNode.gain.value = this.isDeafened ? 0 : (gainNode._habitatLevel ?? this._getSavedStreamVolume(userId));
+    }
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('#audio-container audio').forEach(el => this._gateIncomingElement(el));
+    }
+    if (this._botAudio) {
+      this._botAudio.audio.volume = this.isDeafened ? 0 : 1;
+      this._gateIncomingElement(this._botAudio.audio);
+    }
+    this.onDeafenChange?.(this.isDeafened);
+  }
+
+  _gateIncomingElement(el) {
+    if (!el) return;
+    if (this.isDeafened) {
+      if (!el.muted) { el.muted = true; el._habitatDeafened = true; }
+    } else if (el._habitatDeafened) {
+      el._habitatDeafened = false;
+      el.muted = false;
+    }
   }
 
   _getAppliedIncomingVolume(volume) {
@@ -4148,13 +4168,15 @@ class VoiceManager {
     const gain = this.gainNodes.get(userId) || this.gainNodes.get(Number(userId)) || this.gainNodes.get(String(userId));
     const level = Math.max(0, Math.min(2, volume));
     if (gain) {
+      // Habitat fork: remember the level so undeafen restores this slider, not the saved default.
+      gain._habitatLevel = level;
       gain.gain.value = this._getAppliedIncomingVolume(level);
     } else {
       const el = document.getElementById(`voice-audio-${userId}`);
       if (!el) return;
-      const nativeLevel = Math.min(1, level * this._voiceMasterLevel());
-      if (this.isDeafened) el.dataset.prevVolume = String(nativeLevel);
-      else el.volume = nativeLevel;
+      // Habitat fork: the deafen gate mutes the element, so its volume can follow the slider.
+      el.volume = Math.min(1, level * this._voiceMasterLevel());
+      this._gateIncomingElement(el);
     }
   }
 
@@ -4245,7 +4267,7 @@ class VoiceManager {
     const v = Math.max(0, Math.min(2, level));
     try { localStorage.setItem('haven_voice_master_volume', String(v)); } catch (err) { console.warn('[Voice] could not save the voice volume', err); }
     if (this._voiceMaster) this._voiceMaster.gain.value = v;
-    if (this.isDeafened) return;
+    // Habitat fork: deafened elements are muted, not zeroed, so their volume may follow the master.
     // People played straight from their <audio> element (iOS, or no Web Audio).
     document.querySelectorAll('#audio-container audio[id^="voice-audio-"]').forEach((el) => {
       if (el.id.startsWith('voice-audio-screen-')) return;
@@ -4500,6 +4522,7 @@ class VoiceManager {
     }
     // Habitat fork: a reused element may still be muted from the previous share's mixer.
     audioEl.muted = false;
+    audioEl._habitatDeafened = false;
     audioEl.srcObject = stream;
 
     // If a gain node already exists but the stream changed, tear it down
@@ -4527,13 +4550,9 @@ class VoiceManager {
     let _useWebAudioScreen = false;
     try { _useWebAudioScreen = localStorage.getItem('screen_audio_webaudio') === '1'; } catch { /* storage blocked (private mode): keep the default */ }
     if (_IS_IOS_WEBKIT || !_useWebAudioScreen) {
-      const savedVolume = Math.min(1, this._getSavedStreamVolume(userId));
-      if (this.isDeafened) {
-        audioEl.dataset.prevVolume = String(savedVolume);
-        audioEl.volume = 0;
-      } else {
-        audioEl.volume = savedVolume;
-      }
+      // Habitat fork: the deafen gate silences a share that starts while deafened.
+      audioEl.volume = Math.min(1, this._getSavedStreamVolume(userId));
+      this._gateIncomingElement(audioEl);
       audioEl.play().catch(() => { /* autoplay blocked until the next click; nothing to recover */ });
       // Native playout is now the default path, so still announce that this
       // share has audio. This is what reveals the 🔊 badge and the per-stream
@@ -4546,7 +4565,8 @@ class VoiceManager {
       this._ensureAudioCtx();
       const source = this.audioCtx.createMediaStreamSource(stream);
       const gainNode = this.audioCtx.createGain();
-      gainNode.gain.value = this._getAppliedIncomingVolume(this._getSavedStreamVolume(userId));
+      gainNode._habitatLevel = this._getSavedStreamVolume(userId);
+      gainNode.gain.value = this._getAppliedIncomingVolume(gainNode._habitatLevel);
       source.connect(gainNode);
       gainNode.connect(this.audioCtx.destination);
       this.screenGainNodes.set(userId, gainNode);
@@ -4554,13 +4574,8 @@ class VoiceManager {
       audioEl.muted = true;
       audioEl.volume = 0;
     } catch {
-      const savedVolume = Math.min(1, this._getSavedStreamVolume(userId));
-      if (this.isDeafened) {
-        audioEl.dataset.prevVolume = String(savedVolume);
-        audioEl.volume = 0;
-      } else {
-        audioEl.volume = savedVolume;
-      }
+      audioEl.volume = Math.min(1, this._getSavedStreamVolume(userId));
+      this._gateIncomingElement(audioEl);
     }
     if (this.onScreenAudio) this.onScreenAudio(userId);
   }
@@ -4612,12 +4627,15 @@ class VoiceManager {
       // the element at once, which is the "screen audio duplicates" report. The
       // old "belt-and-suspenders" element sync was the cause, not a safety net.
       // (#5426)
-      gainNode.gain.value = clampedGain;
+      // Habitat fork: a slider, a tile's mute or reopening a tile must not undo deafen.
+      gainNode._habitatLevel = clampedGain;
+      gainNode.gain.value = this._getAppliedIncomingVolume(clampedGain);
       if (audioEl) audioEl.volume = 0;
     } else if (audioEl) {
       // No gain node (iOS / Web-Audio fallback path): the element itself is
       // the output, so volume rides on the element.
       audioEl.volume = clampedVol;
+      this._gateIncomingElement(audioEl);
     }
   }
 
@@ -5139,13 +5157,9 @@ class VoiceManager {
     // audio actually plays, which is the whole point. Local mic talk
     // detection still works because that's getUserMedia-side, not PC-side.
     if (_IS_IOS_WEBKIT) {
-      const savedVolume = Math.min(1, this._getSavedVolume(userId) * this._voiceMasterLevel());
-      if (this.isDeafened) {
-        audioEl.dataset.prevVolume = String(savedVolume);
-        audioEl.volume = 0;
-      } else {
-        audioEl.volume = savedVolume;
-      }
+      // Habitat fork: iOS ignores volume, so deafen holds through the gate's mute.
+      audioEl.volume = Math.min(1, this._getSavedVolume(userId) * this._voiceMasterLevel());
+      this._gateIncomingElement(audioEl);
       // iOS also blocks play() outside a user gesture; ontrack fires after
       // the join-voice tap so we should be fine, but kick play() anyway
       // for safety; a refusal here is not an error.
@@ -5171,7 +5185,8 @@ class VoiceManager {
 
       // Gain branch (source → gain → destination)
       const gainNode = this.audioCtx.createGain();
-      gainNode.gain.value = this._getAppliedIncomingVolume(this._getSavedVolume(userId));
+      gainNode._habitatLevel = this._getSavedVolume(userId);
+      gainNode.gain.value = this._getAppliedIncomingVolume(gainNode._habitatLevel);
       source.connect(gainNode);
       gainNode.connect(this._voiceOut());
       this.gainNodes.set(userId, gainNode);
@@ -5181,13 +5196,8 @@ class VoiceManager {
       audioEl.volume = 0;
     } catch {
       // Fallback: use element volume directly (no boost beyond 100%)
-      const savedVolume = Math.min(1, this._getSavedVolume(userId) * this._voiceMasterLevel());
-      if (this.isDeafened) {
-        audioEl.dataset.prevVolume = String(savedVolume);
-        audioEl.volume = 0;
-      } else {
-        audioEl.volume = savedVolume;
-      }
+      audioEl.volume = Math.min(1, this._getSavedVolume(userId) * this._voiceMasterLevel());
+      this._gateIncomingElement(audioEl);
     }
   }
 }

@@ -384,6 +384,8 @@ function setupSocketHandlers(io, db, opts = {}) {
     return {
       id: trimMusicText(entry.id, 64),
       url: trimMusicText(entry.url, 500),
+      // Habitat fork: preserve optional queue metadata across snapshots.
+      artist: trimMusicText(entry.artist, 100), duration: trimMusicText(entry.duration, 12),
       title: trimMusicText(entry.title, 200) || 'Untitled track',
       userId: Number(entry.userId) || 0,
       username: trimMusicText(entry.username, 80) || 'Unknown',

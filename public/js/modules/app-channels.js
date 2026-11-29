@@ -248,20 +248,8 @@ async switchChannel(code, { focusComposer = true } = {}) {
   this._labelCallButton?.();
   // Update voice button state: persist controls if in voice anywhere
   if (this.voice && this.voice.inVoice) {
+    // Habitat fork: the shared voice controls distinguish the viewed channel from the joined room.
     this._updateVoiceButtons(true);
-    // If viewing a different channel from the one we're in voice in, show "Join Voice" instead of "Voice Active"
-    if (this.voice.currentChannel !== code) {
-      const indic = document.getElementById('voice-active-indicator');
-      if (indic) indic.style.display = 'none';
-      const _showJoin = this._voiceJoinAvailable();
-      const _scJoinBtn = document.getElementById('voice-join-btn');
-      if (_scJoinBtn) _scJoinBtn.style.display = _showJoin ? 'inline-flex' : 'none';
-      const mobileJoin = document.getElementById('voice-join-mobile');
-      if (mobileJoin) {
-        if (_showJoin) mobileJoin.style.removeProperty('display');
-        else mobileJoin.style.setProperty('display', 'none', 'important');
-      }
-    }
   } else {
     // Show just the join button (not the indicator), but hide it for text-only channels or users without voice permission
     const _showJoin = this._voiceJoinAvailable();
@@ -420,6 +408,8 @@ async switchChannel(code, { focusComposer = true } = {}) {
   this._waitForRoster?.(true, code);
   this.socket.emit('request-voice-users', {
     code,
+    // Habitat fork: ask for missing playback when navigating back to the joined room.
+    musicState: !!(this.voice?.inVoice && this.voice.currentChannel === code && !this._listeningTrack),
     iAmInVoice: !!(this.voice && this.voice.inVoice && this.voice.currentChannel === code)
   });
   this._clearReply();
