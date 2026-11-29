@@ -135,10 +135,18 @@ test('message actions have one drawn mark and quick reactions keep a centred fiv
   hasRule('#message-context-menu[data-habitat-sheet] ' + marks, ['flex-basis: 1.25rem', 'width: 1.25rem', 'height: 1.25rem']);
   hasRule('#message-context-menu .ctx-icon', ['font-size: 0', 'mask: var(--hb-message-mark']);
   hasRule('#message-context-menu .ctx-icon > *', ['display: none']);
+  hasRule('#message-context-menu [data-habitat-quick-react]', ['border-block-end: .0625rem solid var(--hb-popover-edge)']);
   const strip = '#message-context-menu [data-habitat-quick-react] button';
   hasRule(strip, ['place-content: center', 'gap: 0', 'padding: 0', 'min-height: 2rem']);
   hasRule(strip, ['min-height: 2.75rem']);
   assert.match(read('plugins/HabitatLayout.plugin.js'), /\[data-habitat-quick-react\] \{\s*display: grid; grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+});
+
+test('composer and toolbar settings use compact lists with a hairline between adjacent rows', () => {
+  hasRule('#settings-modal :is(#composer-buttons-list, #toolbar-order-list)', ['gap: 0']);
+  hasRule('#settings-modal .toolbar-order-list > .toolbar-order-item', ['border: 0', 'border-radius: 0', 'background: transparent']);
+  hasRule('#settings-modal .toolbar-order-item + .toolbar-order-item', ['border-block-start: .0625rem solid var(--border)']);
+  hasRule('#settings-modal .toolbar-order-move', ['width: 2.75rem', 'height: 2.75rem']);
 });
 
 test('both media viewers use one toolbar, scrim and set of target sizes', () => {

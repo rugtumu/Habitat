@@ -1,15 +1,15 @@
 // Habitat fork: five member pages and four admin pages keep related settings together.
 // The map orders jump links. The sections themselves follow their order in app.html.
-// Account comes last so opening Settings does not fetch sessions, two-factor state and recovery codes.
+// Habitat fork: start with the member’s identity and keep preferences together below it.
 const SETTINGS_PAGES = {
   user: [
+    ['profile', '👤', 'settings.pages.account', 'Profile & account', ['section-activity', 'section-password', 'section-2fa', 'section-recovery', 'section-sessions', 'section-e2e-passphrase', 'section-delete-account']],
     // The two desktop sections are hidden in a browser and simply do not show.
-    ['look', '🎨', 'settings.pages.interface', 'Interface & accessibility', ['section-appearance', 'section-layout', 'section-toolbar-icons', 'section-banner-display', 'section-role-display', 'section-zoom', 'section-toggle-style', 'section-language', 'section-desktop-shortcuts', 'section-desktop-app', 'section-debug']],
+    ['look', '🎨', 'settings.pages.interface', 'Interface & accessibility', ['section-appearance', 'section-layout', 'section-toolbar-icons', 'section-banner-display', 'section-role-display', 'section-zoom', 'section-language', 'section-desktop-shortcuts', 'section-desktop-app', 'section-debug']],
     // Habitat fork: content filters remain in Chat & media after retiring score badges.
     ['chat', '💬', 'settings.pages.chat', 'Chat & media', ['section-chat-behavior', 'section-image-display', 'section-embed-size', 'section-reaction-size', 'section-content-privacy']],
     ['voice', '🎧', 'settings.pages.voice', 'Voice & video', ['section-call-settings']],
     ['alerts', '🔔', 'settings.pages.alerts', 'Notifications', ['section-sounds', 'section-push', 'section-whats-new']],
-    ['profile', '👤', 'settings.pages.account', 'Profile & account', ['section-activity', 'section-password', 'section-2fa', 'section-recovery', 'section-sessions', 'section-e2e-passphrase', 'section-delete-account']]
   ],
   admin: [
     ['server', '🏠', 'settings.pages.server_channels', 'Server & channels', ['section-branding', 'section-channel-types', 'section-presence', 'section-custom-tos', 'section-modmode']],
@@ -17,7 +17,7 @@ const SETTINGS_PAGES = {
     ['people', '👥', 'settings.pages.people_safety', 'People & safety', ['section-members', 'section-roles', 'section-badges', 'section-moderation', 'section-security', 'section-automod', 'section-whitelist', 'section-invite', 'section-guests', 'section-audit-log', 'section-people-danger']],
     ['content', '😎', 'settings.pages.content_integrations', 'Content & integrations', ['section-emojis', 'section-stickers', 'section-gifs', 'section-sounds-admin', 'section-uploads', 'section-tags-admin', 'section-bots', 'section-ferry', 'section-import']],
     // Habitat fork: release preferences stay on Operations for delegated managers.
-    ['network', '🛠️', 'settings.pages.operations', 'Operations', ['section-update', 'section-update-preferences', 'section-extension-updates', 'section-plugins', 'section-connectivity', 'section-privacy', 'section-large-server', 'section-tunnel', 'section-backup', 'section-template', 'section-cleanup', 'section-operations-danger']]
+    ['network', '', 'settings.pages.operations', 'Operations', ['section-update', 'section-update-preferences', 'section-extension-updates', 'section-plugins', 'section-connectivity', 'section-privacy', 'section-large-server', 'section-tunnel', 'section-backup', 'section-template', 'section-cleanup', 'section-operations-danger']]
   ]
 };
 // Habitat fork: the fields that wait for the admin Save button (_saveAdminSettings).
@@ -40,11 +40,15 @@ _setupSettingsPages() {
   const nav = document.getElementById('settings-nav'), modal = document.getElementById('settings-modal');
   if (!nav || !modal || this._spReady) return;
   this._spReady = true;
+  // Habitat fork: retire the member style picker, including a box choice restored on this device.
+  document.documentElement.dataset.toggleStyle = 'switch';
+  document.getElementById('section-toggle-style')?.remove();
+  nav.querySelector('[data-target="section-toggle-style"]')?.remove();
   // Habitat fork: show the values that Haven's effects and gate sliders have no readout for.
   this._spRangeReadouts(modal);
   // Habitat fork: keyboard selection follows the same handlers as a pointer on the choice cards.
   modal.querySelectorAll('.density-picker, .channel-scroll-picker, .font-size-picker').forEach(group => this._spChoiceCards(group));
-  this._spPage = { user: 'look', admin: 'server' };
+  this._spPage = { user: 'profile', admin: 'server' };
   const tr = (k, f) => { const s = typeof t === 'function' ? t(k) : ''; return s && s !== k ? s : f; };
   // Habitat fork: explain the four management dialogs on their existing Settings buttons.
   this._spMemberActions(tr);
@@ -117,6 +121,14 @@ _setupSettingsPages() {
       item.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), choose(id)));
       list.append(item);
     });
+    // Habitat fork: the last member row uses the same sign-out path as the account menu.
+    if (side === 'user') {
+      const logout = Object.assign(document.createElement('button'), { type: 'button', className: 'sp-logout',
+        textContent: tr('habitat.settingsLogOut', 'Log out') });
+      logout.dataset.i18n = 'habitat.settingsLogOut';
+      logout.addEventListener('click', () => document.getElementById('logout-btn')?.click());
+      list.append(logout);
+    }
     s.nav.prepend(list);
     s.list = list;
     s.body.classList.add('sp-body');
@@ -162,7 +174,7 @@ _setupSettingsPages() {
     }
   });
   document.querySelectorAll('#settings-tab-bar .settings-tab').forEach(tab => tab.addEventListener('click', () => setTimeout(() => this._showSettingsPage(tab.dataset.tab === 'admin' ? 'admin' : 'user'), 0)));
-  document.getElementById('open-settings-btn')?.addEventListener('click', () => setTimeout(() => { this._showSettingsPage('user'); this._showSettingsPage('admin'); }, 0));
+  document.getElementById('open-settings-btn')?.addEventListener('click', () => setTimeout(() => this._showSettingsPage('admin'), 0));
   // Habitat fork: ownership can transfer while Advanced is open. Reapply Settings permissions on that transition.
   this.socket?.on('session-info', ({ isAdmin }) => {
     const advanced = document.getElementById('section-plugins');
@@ -172,7 +184,6 @@ _setupSettingsPages() {
     this._switchSettingsTab(side);
     this._showSettingsPage(side);
   });
-  this._showSettingsPage('user');
 },
 _spMemberActions(tr) {
   for (const [action, key, fallback] of [

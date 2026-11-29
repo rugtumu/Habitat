@@ -619,7 +619,11 @@ _markAllRead() {
     // Habitat fork: dismiss the opening count only when the bulk read succeeds.
     document.getElementById('messages')?.removeAttribute('data-opening-unread');
     const codes = new Set([...Object.keys(this.unreadCounts || {}), ...(this.channels || []).map(c => c.code)]);
-    codes.forEach(code => { this.unreadCounts[code] = 0; });
+    // Habitat fork: include manual reminders in the acknowledged bulk read.
+    codes.forEach(code => {
+      this._setManualUnread?.(code, null);
+      this.unreadCounts[code] = 0;
+    });
     // Habitat fork: clear the three mention indicators only after the server acknowledges the read.
     this._channelMentionIds = Object.create(null);
     this._acknowledgeMentions();
@@ -658,6 +662,8 @@ _initDmContextMenu() {
     const code = this._dmCtxMenuCode;
     if (!code) return;
     this._closeDmCtxMenu();
+    // Habitat fork: an explicit read also dismisses a local message reminder.
+    this._setManualUnread?.(code, null);
     this.unreadCounts[code] = 0;
     this._updateBadge(code);
     this.socket.emit('mark-read-channel', { code });
@@ -840,6 +846,11 @@ _focusContextMenu(menu, opener, focusFirst = true) {
   if ((menu.id === 'message-context-menu' || menu.id === 'channel-ctx-menu') &&
       document.documentElement?.hasAttribute?.('data-habitat-layout')) {
     menu.dispatchEvent(new CustomEvent('habitat:context-menu', { bubbles: true }));
+    // Habitat fork: a touch sheet shows each reaction's name to assistive
+    // technology only. A title opened a detached tooltip on first focus.
+    if (globalThis.matchMedia?.('(max-width: 768px) and (pointer: coarse)')?.matches) {
+      for (const button of menu.querySelectorAll('[data-habitat-quick-react] button[aria-label][title]')) button.removeAttribute('title');
+    }
   }
   menu.setAttribute('role', 'menu');
   // Habitat fork: server destinations remain real links, including browser modifier shortcuts.

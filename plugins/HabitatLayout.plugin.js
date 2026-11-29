@@ -233,15 +233,20 @@ class HabitatLayout {
           save(button, 'aria-checked');
           button.setAttribute('aria-checked', button.getAttribute('aria-pressed') || String(button.matches('.active')));
         }
-        for (const attr of ['role', 'tabindex', 'aria-label', 'aria-description']) save(button, attr);
+        for (const attr of ['role', 'tabindex', 'aria-label', 'title', 'aria-describedby']) save(button, attr);
         button.setAttribute('aria-label', label);
+        // A labelled menu row needs no tooltip; the title would open Haven's hint over the next row.
+        button.removeAttribute('title');
         const caption = this._make('span', { 'data-habitat-tool-caption': '', 'aria-hidden': 'true' }, button);
         caption.textContent = label;
-        if (hint !== label) {
-          this._make('small', {}, caption).textContent = hint;
-          button.setAttribute('aria-description', hint);
-        }
         restore.push(() => caption.remove());
+        if (hint !== label) {
+          const note = this._make('span', { id: 'habitat-tool-hint-' + key, hidden: '' }, button);
+          note.textContent = hint;
+          const ids = (button.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+          button.setAttribute('aria-describedby', [...ids, note.id].join(' '));
+          restore.push(() => note.remove());
+        }
       }
       window.app._focusContextMenu(menu, plus);
       this._clearComposerMenu = () => {
@@ -382,6 +387,9 @@ class HabitatLayout {
       // dock sits at the bottom, so a notice rises above the call buttons.
       const stand = !top && dock?.getBoundingClientRect();
       if (stand?.height && stand.top < edge) edge = stand.top;
+      // Alone in a room, the invite card stands above that dock; a notice must not cover it.
+      const card = !top && this._stageAlone && !this._stageAlone.hidden && this._stageAlone.getBoundingClientRect();
+      if (card?.height && card.top < edge) edge = card.top;
       // In a DM the compact dock is above history. In a voice room it takes the bottom edge.
       if (this._phone.matches && !top && bar?.height) edge = Math.min(edge, bar.top);
       const clearance = window.innerHeight - edge + (this._phone.matches ? 0 : bar?.height || 0);
@@ -576,15 +584,15 @@ class HabitatLayout {
     const tabs = this._make('nav', { 'data-habitat-tabs': '', 'aria-label': label });
     // Only Servers and Messages select panels. The two account actions open other surfaces.
     const lists = this._make('div', { role: 'tablist', 'aria-label': label }, tabs);
-    const listTab = (name, region, key, icon, glyph) => {
+    const listTab = (name, region, key, icon) => {
       const tab = this._make('button', { type: 'button', role: 'tab', 'aria-controls': region.id }, lists);
-      this._make('span', { 'data-habitat-mark': icon, 'aria-hidden': 'true' }, tab).textContent = glyph;
+      this._make('span', { 'data-habitat-mark': icon, 'aria-hidden': 'true' }, tab);
       this._make('span', { 'data-i18n': 'habitat.' + key }, tab).textContent = this._text(key);
       this._on(tab, 'click', () => select(name));
       return tab;
     };
-    const servers = listTab('channels', channels, 'tabServers', 'home', '⌂');
-    const messages = listTab('messages', dms, 'messages', 'envelope', '✉');
+    const servers = listTab('channels', channels, 'tabServers', 'home');
+    const messages = listTab('messages', dms, 'messages', 'envelope');
     const badge = this._make('span', { 'data-habitat-count': '', 'aria-hidden': 'true' }, messages);
     this._updateDrawerTabs = current => {
       for (const [name, tab] of [['channels', servers], ['messages', messages]]) {
@@ -600,11 +608,12 @@ class HabitatLayout {
       next.click();
       next.focus();
     });
-    const mentionsLabel = this._make('span', { 'data-habitat-tab-label': '', 'data-i18n': 'habitat.tabMentions' });
+    const mentionsLabel = this._make('span', { id: 'habitat-tab-mentions-label', 'data-habitat-tab-label': '', 'data-i18n': 'habitat.tabMentions' });
     mentionsLabel.textContent = this._text('tabMentions');
     const you = this._make('span', { 'data-habitat-tab-label': '', 'data-i18n': 'habitat.tabYou' });
     you.textContent = this._text('tabYou');
     const placements = [];
+    const originalLabelledBy = mentions.getAttribute('aria-labelledby');
     const originalDescription = mentions.getAttribute('aria-describedby');
     let mentionCount = '';
     const describeMentions = inDrawer => {
@@ -646,6 +655,8 @@ class HabitatLayout {
       menu.hidden = true;
       avatar.setAttribute('aria-expanded', 'false');
       avatar.setAttribute('aria-label', this._text('accountMenu'));
+      if (originalLabelledBy === null) mentions.removeAttribute('aria-labelledby');
+      else mentions.setAttribute('aria-labelledby', originalLabelledBy);
       describeMentions(false);
       for (const [row, role] of phoneRoles) {
         if (role === null) row.removeAttribute('role');
@@ -684,6 +695,7 @@ class HabitatLayout {
       this._move(mentions, tabs, null, placements);
       this._move(avatar, tabs, null, placements);
       mentions.appendChild(mentionsLabel);
+      mentions.setAttribute('aria-labelledby', mentionsLabel.id);
       avatar.appendChild(you);
       labelTabs();
       describeMentions(true);
@@ -1266,6 +1278,8 @@ class HabitatLayout {
       const showingMembers = open && results?.style.display !== 'flex';
       const person = partner();
       const id = showingMembers && person ? person.id : null;
+      // Hiding the profile drops its focus to the page, so note it first for the toggle below.
+      const focusedInside = sidebar.contains(document.activeElement);
       panel.hidden = !id;
       if (current !== id) {
         current = id;
@@ -1291,8 +1305,7 @@ class HabitatLayout {
         const inHeading = showingMembers && !person && heading;
         const parent = open ? (inHeading || sidebar) : mobile.parentNode;
         if (button.parentNode !== parent) {
-          const focused = document.activeElement === button ||
-            (!open && sidebar.contains(document.activeElement));
+          const focused = document.activeElement === button || (!open && focusedInside);
           parent.insertBefore(button, open ? (parent === sidebar ? sidebar.firstElementChild : null) : mobile);
           if (focused) {
             // The phone drawer observer releases the destination's inert state after this move.
@@ -1430,13 +1443,27 @@ class HabitatLayout {
         // focus a row in the visible list, and fall back to its close button.
         const list = current === 'right' ? region.querySelector('#online-users')
           : region.querySelector(this._list === 'messages' ? '#dm-list' : '#channel-list');
-        const row = [...list?.querySelectorAll('[role="listitem"].active, [role="listitem"][tabindex="0"]') || []]
-          .find(el => el.getClientRects().length);
-        const fallback = current === 'right' ? membersButton
-          : (list?.getClientRects().length && list) || region.querySelector('[data-habitat-jump]') || region.querySelector('#mobile-sidebar-close');
+        const shown = el => el.getClientRects().length;
+        const rows = selector => [...list?.querySelectorAll(selector) || []].filter(shown);
+        // The list's roving stop is the row it can focus. Haven's active row
+        // carries no tabindex, so focus() on it did nothing and left focus on
+        // the body behind an inert page. Lend it -1 until it loses focus.
+        const row = rows('[role="listitem"][tabindex="0"]')[0] || rows('[role="listitem"].active')[0];
+        if (row && !row.hasAttribute('tabindex')) {
+          row.tabIndex = -1;
+          row.addEventListener('blur', () => { if (row.getAttribute('tabindex') === '-1') row.removeAttribute('tabindex'); }, { once: true });
+        }
         const results = current === 'right' && region.querySelector('#search-panel');
         const searchClose = results?.getClientRects?.().length && results.querySelector('#search-panel-close');
-        (searchClose || row || fallback)?.focus({ preventScroll: true });
+        const focusable = el => el && !el.disabled && shown(el) && el.matches('button, a[href], input, select, textarea, [tabindex]');
+        const candidates = current === 'right' ? [searchClose, row, membersButton]
+          : [row, list?.getAttribute('tabindex') != null && list, region.querySelector('[data-habitat-jump]'), region.querySelector('#mobile-sidebar-close'),
+            [...region.querySelectorAll('button, a[href], input, [tabindex="0"]')].find(el => focusable(el))];
+        for (const target of candidates) {
+          if (!focusable(target)) continue;
+          target.focus({ preventScroll: true });
+          if (document.activeElement === target) break;
+        }
       } else if (!current && previous && (!active || active === document.body ||
           nav?.contains(active) || rail?.contains(active) || members?.contains(active))) {
         opener?.focus({ preventScroll: true });
@@ -2132,6 +2159,11 @@ class HabitatLayout {
       // Muting a channel can replace the opener or remove its row from the sidebar.
       const row = code && [...document.querySelectorAll('.channel-item[data-code]')].find(el => el.dataset.code === code);
       const target = opener?.isConnected && opener.getClientRects().length ? opener : row || document.querySelector('[data-habitat-menu-button]');
+      // A pointer-opened channel row is not focusable on its own, so focus would fall to the page.
+      if (target && target.tabIndex < 0 && !target.hasAttribute('tabindex')) {
+        target.tabIndex = -1;
+        target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+      }
       target?.focus({ preventScroll: true });
     };
     this._closeNotifications = close;
@@ -2990,7 +3022,7 @@ class HabitatLayout {
     if (topLayer) scrim.setAttribute('popover', 'manual');
     const area = this._region('message-area');
     const composer = this._region('composer');
-    const permanent = '.input-actions-box, #composer-overflow, [data-habitat-menu], [data-habitat-channel-menu], #status-picker, #emoji-picker, #gif-picker, #channel-ctx-menu, #dm-ctx-menu';
+    const permanent = '.input-actions-box, #composer-overflow, [data-habitat-menu], [data-habitat-channel-menu], #status-picker, #emoji-picker, #gif-picker, #channel-ctx-menu, #dm-ctx-menu, #pinned-panel';
     const floating = '.channel-ctx-menu, .user-context-menu, .image-context-menu, .voice-user-menu, .profile-popup, .reaction-picker, .reaction-full-picker, .emoji-skin-menu';
     const candidates = new Set(document.querySelectorAll(permanent));
     const listeners = [];
@@ -3045,7 +3077,7 @@ class HabitatLayout {
       activeState.observe(sheet, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
       activeState.observe(sheet.parentNode, { childList: true });
       if (!sheet.contains(document.activeElement)) {
-        const first = [...sheet.querySelectorAll('button, a[href], [tabindex]')].find(node => !node.disabled && node.getClientRects().length);
+        const first = [...sheet.querySelectorAll('button, summary, a[href], [tabindex]')].find(node => !node.disabled && node.getClientRects().length);
         (first || sheet).focus({ preventScroll: true });
       }
       cleanup = () => {
@@ -3127,7 +3159,7 @@ class HabitatLayout {
       if (!sheet) return;
       if (plainEscape(event)) { schedule(); return; }
       if (event.key !== 'Tab') return;
-      const rows = [...sheet.querySelectorAll('button, input, textarea, select, a[href], [tabindex]')]
+      const rows = [...sheet.querySelectorAll('button, summary, input, textarea, select, a[href], [tabindex]')]
         .filter(node => !node.disabled && !node.hidden && node.getClientRects().length);
       const tabbable = rows.filter(node => node.tabIndex >= 0);
       // In a roving menu every item can have tabindex=-1. Keep its focused
@@ -3306,7 +3338,17 @@ class HabitatLayout {
         else app._copyTextFallback(value);
       });
     }
-    const leading = [react, action('reply'), action('edit'), thread, copy, action('copy-link')].filter(Boolean);
+    let unread;
+    if (code && msgId > 0 && !app._isForumFeed?.() && !app._isForumChannel?.(code)) {
+      unread = this._make('button', { type: 'button', tabindex: '-1', class: 'channel-ctx-item', 'data-habitat-unread-from': '' }, menu);
+      this._make('span', { 'data-habitat-mark': 'envelope', 'aria-hidden': 'true' }, unread);
+      this._make('span', {}, unread).textContent = this._text('markUnread');
+      unread.addEventListener('click', () => {
+        close();
+        if (row.isConnected && app.currentChannel === code) app._markMessageUnread(row);
+      });
+    }
+    const leading = [react, action('reply'), action('edit'), thread, copy, unread, action('copy-link')].filter(Boolean);
     for (const button of leading.reverse()) menu.prepend(button);
     if (react && app._channelAllowsReactions(code)) {
       const quick = this._make('div', { 'data-habitat-quick-react': '', 'data-user-content': '' }, menu);
@@ -3314,6 +3356,10 @@ class HabitatLayout {
       const candidates = [...app._reactionUsage(), ...app._getQuickEmojis(), ...(app.emojis || []).slice(0, 8)];
       const shown = new Set();
       const owns = value => [...row.querySelectorAll('.reaction-badge.own')].some(badge => badge.dataset.emoji === value);
+      const reactionLabels = {
+        '👍': 'reactionThumbsUp', '👎': 'reactionThumbsDown', '😂': 'reactionJoy', '❤': 'reactionHeart',
+        '🔥': 'reactionFire', '💯': 'reactionHundred', '😮': 'reactionSurprise', '😢': 'reactionSad',
+      };
       for (const emoji of candidates) {
         if (typeof emoji !== 'string' || !emoji) continue;
         const custom = /^:([a-zA-Z0-9_-]+):$/.exec(emoji);
@@ -3324,7 +3370,8 @@ class HabitatLayout {
         shown.add(value);
         // Search synonyms can start with the same word for two different reactions.
         const base = emoji.replace(/\p{Emoji_Modifier}/gu, '');
-        const name = custom ? custom[1] : app._unicodeEmojiNames?.[base] || ({ '👍': 'thumbs up', '👎': 'thumbs down', '😂': 'face with tears of joy', '❤️': 'red heart' })[base] || value;
+        const key = reactionLabels[base.replace(/\uFE0F/g, '')];
+        const name = custom ? custom[1] : key ? this._text(key) : app._unicodeEmojiNames?.[base] || value;
         const button = this._make('button', { type: 'button', tabindex: '-1', 'aria-checked': String(owns(value)),
           'aria-label': name, title: name, 'data-habitat-quick-emoji': '' }, quick);
         if (url) this._make('img', { src: url, alt: '' }, button);
@@ -3395,13 +3442,10 @@ class HabitatLayout {
       this._on(button, 'click', activate);
     };
     // Follow the panel's own close path before returning keyboard focus to the feed.
-    for (const [list, close] of [['pinned-list', 'pinned-close'], ['pins-pip-list', 'pins-pip-close'],
-      ['threads-list-body', 'threads-list-close'], ['media-gallery-body', 'media-gallery-close']]) {
-      attach(list, 'viewMessages', () => {
-        document.getElementById(close)?.click();
-        document.getElementById('messages')?.focus();
-      });
-    }
+    attach('media-gallery-body', 'viewMessages', () => {
+      document.getElementById('media-gallery-close')?.click();
+      document.getElementById('messages')?.focus();
+    });
     attach('online-users', 'invite', event => {
       const permission = document.getElementById('sidebar-invite-panel');
       if (permission?.style.display !== 'block') return;
@@ -3597,8 +3641,16 @@ class HabitatLayout {
       const channel = HavenApi.currentChannel;
       const connected = app?.voice?.inVoice && app.voice.currentChannel === channel;
       const voiceRoom = header.hasAttribute('data-habitat-voice-title');
+      const wasConnected = intro.hidden;
       intro.hidden = voiceRoom && !!connected;
       join.hidden = !voiceRoom || !app?._canUseVoice?.() || intro.hidden;
+      // Leaving removes the stage that held focus. The stage closes after this
+      // sync, so check once it has and hand focus to the room's Join.
+      if (wasConnected && !join.hidden) queueMicrotask(() => {
+        const active = document.activeElement;
+        const lost = !active || active === document.body || active.isConnected === false;
+        if (lost && !join.hidden && !intro.hidden) join.focus({ preventScroll: true });
+      });
       // The header's copy of Join stands aside for the room's own button (see the CSS).
       const owns = !join.hidden && intro.getAttribute('data-habitat-intro') === 'voice';
       if (document.documentElement.hasAttribute(joinFlag) !== owns) {
@@ -3766,12 +3818,13 @@ class HabitatLayout {
     const bar = this._make('div', { 'data-habitat-unread-bar': '' }, banner);
     const count = this._make('span', { id: 'habitat-opening-unread-count' }, bar);
     const read = this._make('button', { type: 'button', 'aria-describedby': count.id }, bar);
+    const manual = () => window.app?._manualUnreadPositions?.()[window.app.currentChannel];
     const sync = () => {
       const n = Number(messages.getAttribute('data-opening-unread'));
-      // History that fits without scrolling has been seen whole.
+      // Short history fits on screen, but an explicit reminder still needs a dismissal.
       const hidden = !(n > 0 && ['start', 'ready'].includes(messages.getAttribute('data-history')))
         || messages.matches('.forum-view, .forum-gallery, .forum-feed')
-        || messages.scrollHeight <= messages.clientHeight + 1;
+        || (messages.scrollHeight <= messages.clientHeight + 1 && !manual());
       if (hidden && banner.contains(document.activeElement)) messages.focus({ preventScroll: true });
       banner.hidden = hidden;
       if (!banner.hidden) {
@@ -3785,14 +3838,27 @@ class HabitatLayout {
     for (const event of ['wheel', 'pointerdown', 'keydown']) this._on(messages, event, browsing, { passive: true });
     this._on(messages, 'scroll', () => {
       if (!browsingView || browsingView !== window.app?._openingView || banner.hidden || window.app?._noMoreFuture === false) return;
-      if (messages.scrollHeight - messages.clientHeight - messages.scrollTop > 1) return;
+      if (messages.scrollHeight - messages.clientHeight - messages.scrollTop > 1 || manual()) return;
       browsingView = null;
       messages.removeAttribute('data-opening-unread');
     }, { passive: true });
     // The channel was marked read when it opened; the bar only says what was
     // new. Like Discord's, its button dismisses it for this channel and never
     // touches other conversations.
-    const dismiss = () => { browsingView = null; messages.removeAttribute('data-opening-unread'); };
+    const dismiss = () => {
+      browsingView = null;
+      messages.removeAttribute('data-opening-unread');
+      const app = window.app;
+      if (manual()) {
+        const code = app.currentChannel;
+        app._setManualUnread(code, null);
+        app.unreadCounts[code] = 0;
+        app._updateBadge(code);
+        // Messages that arrived on top of the reminder were never acknowledged; this read is for the server too.
+        const latest = app.channels?.find(ch => ch.code === code)?.latestMessageId || app._newestMsgId;
+        if (latest) app.socket?.emit('mark-read', { code, messageId: latest });
+      }
+    };
     this._on(read, 'click', dismiss);
     // Reading by keyboard from the composer counts as browsing too.
     this._on(document, 'keydown', event => {
@@ -4004,6 +4070,7 @@ class HabitatLayout {
     });
     // Alone in a room, the stage says so and offers the way to bring people in.
     const alone = this._make('div', { 'data-habitat-alone': '', hidden: '' }, stage);
+    this._stageAlone = alone;
     this._make('strong', {}, alone).textContent = this._text('aloneTitle');
     this._make('span', {}, alone).textContent = this._text('aloneHint');
     const invite = this._make('button', { type: 'button' }, alone);
@@ -4735,6 +4802,30 @@ class HabitatLayout {
       }
       this._syncToastClearance?.();
     };
+    const sidebar = document.getElementById('right-sidebar');
+    let restoreMembers = false;
+    // Only the automatic collapse is temporary. The header toggle still saves the member's choice.
+    const nativeToggle = document.getElementById('sidebar-toggle-btn');
+    if (nativeToggle) this._on(nativeToggle, 'click', () => { restoreMembers = false; });
+    const restoreStageMembers = () => {
+      if (restoreMembers) window.app?._applySidebarCollapsed?.(false);
+      restoreMembers = false;
+    };
+    const makeRoomForStage = () => {
+      if (document.getElementById('search-panel')?.style.display === 'flex') return;
+      if (mode === 'desktop' && sidebar && !sidebar.classList.contains('collapsed')) {
+        const moveFocus = sidebar.contains(document.activeElement);
+        window.app?._applySidebarCollapsed?.(true);
+        restoreMembers = sidebar.classList.contains('collapsed');
+        if (restoreMembers && moveFocus) button.focus();
+      } else if (mode === 'compact' && document.getElementById('app-body')?.classList.contains('mobile-right-open')) {
+        window.app?._closeMobilePanels?.();
+        // The drawer observer releases the header's inert state after this close.
+        queueMicrotask(() => {
+          if (!button.hidden && !button.closest('[inert]')) button.focus({ preventScroll: true });
+        });
+      }
+    };
     const setOpen = (open) => {
       if (open === roster.hasAttribute('data-habitat-stage')) return;
       if (open) {
@@ -4797,8 +4888,10 @@ class HabitatLayout {
           mirror();
         }
         dockBar(true);
+        if (stage.hasAttribute('data-habitat-voice-room')) makeRoomForStage();
         arrange();
       } else {
+        restoreStageMembers();
         keyboardAction = null;
         restControls();
         stage.removeAttribute('data-habitat-settings-open');
@@ -4963,10 +5056,13 @@ class HabitatLayout {
       if (button.hidden) closedByHand = false;
       const room = !button.hidden && app?._isVoiceOnlyChannel?.(app.currentChannel) ? app.currentChannel : null;
       const dm = !button.hidden && !room && app?.channels?.some(ch => ch.code === app.currentChannel && ch.is_dm) ? app.currentChannel : null;
+      if (!room && stageRoom) restoreStageMembers();
       flag(stage, 'data-habitat-voice-room', !!room);
       flag(stage, 'data-habitat-dm-call', !!dm);
-      if (room && room !== stageRoom) setOpen(true);
-      else if (dm && dm !== stageDm && !closedByHand) setOpen(true);
+      if (room && room !== stageRoom) {
+        if (roster.hasAttribute('data-habitat-stage')) makeRoomForStage();
+        else setOpen(true);
+      } else if (dm && dm !== stageDm && !closedByHand) setOpen(true);
       else if (button.hidden || (!room && stageRoom)) setOpen(false);
       if (room !== stageRoom || dm !== stageDm) arrange();
       stageRoom = room;
@@ -4984,6 +5080,19 @@ class HabitatLayout {
       closedByHand = roster.hasAttribute('data-habitat-stage');
       setOpen(!closedByHand);
     });
+    // Closing search puts back the saved Members state. While the stage's own
+    // collapse is still in effect, keep Members out of the room's way.
+    const searchPanel = document.getElementById('search-panel');
+    if (searchPanel) {
+      let searchShown = searchPanel.style.display === 'flex';
+      this._stageSearchObserver = new MutationObserver(() => {
+        const shown = searchPanel.style.display === 'flex';
+        if (searchShown && !shown && restoreMembers && roster.hasAttribute('data-habitat-stage') &&
+            stage.hasAttribute('data-habitat-voice-room')) makeRoomForStage();
+        searchShown = shown;
+      });
+      this._stageSearchObserver.observe(searchPanel, { attributes: true, attributeFilter: ['style'] });
+    }
     this._indicatorObserver = new MutationObserver(sync);
     this._indicatorObserver.observe(indicator, { attributes: true, attributeFilter: ['style'] });
     const title = document.getElementById('channel-header-name');
@@ -5576,8 +5685,15 @@ class HabitatLayout {
     });
     temporary.setAttribute('id', 'habitat-temp-channel-action');
     temporary.hidden = true;
+    const permissions = this._menuAction(menu, 'permissions', '🛡️', 'shield', () => {
+      if (window.app?._hasPerm?.('manage_roles')) window.app._openPermMatrix();
+    });
+    const managementEnd = this._make('div', { class: 'channel-ctx-sep', role: 'separator' }, menu);
     this._menuAction(menu, 'notifications', '', 'bell', () => this._openNotificationSettings(null, button)).setAttribute('aria-haspopup', 'dialog');
     this._menuAction(menu, 'markServerRead', '', 'check-circle', () => window.app._markAllRead());
+    this._make('div', { class: 'channel-ctx-sep', role: 'separator' }, menu);
+    const profile = document.getElementById('rename-btn');
+    if (profile) this._menuAction(menu, 'editProfile', '', 'user', () => profile.click());
     const list = document.getElementById('channel-list');
     const preference = 'hideMuted_' + (window.app?.user?.id ?? 'guest');
     const hideMuted = this._menuAction(menu, 'hideMuted', '', 'eye-off', () => {
@@ -5598,11 +5714,6 @@ class HabitatLayout {
       this._setAttr(directory, 'aria-label', directory.title);
       this._setAttr(directory, 'data-i18n-aria-label', 'modals.all_members.title');
     }
-    const profile = document.getElementById('rename-btn');
-    if (profile) this._menuAction(menu, 'editProfile', '', 'user', () => profile.click());
-    const permissions = this._menuAction(menu, 'permissions', '🛡️', 'shield', () => {
-      if (window.app?._hasPerm?.('manage_roles')) window.app._openPermMatrix();
-    });
     this._make('div', { class: 'channel-ctx-sep', role: 'separator' }, menu);
     this._move(actions, menu);
     const themes = actions.querySelector('#theme-popup-toggle');
@@ -5630,6 +5741,7 @@ class HabitatLayout {
       create.hidden = !region || region.style.display === 'none';
       const shortcut = nativeTemp();
       temporary.hidden = !shortcut;
+      managementEnd.hidden = ![invite, admin, create, temporary, permissions].some(row => row && !row.hidden && row.getClientRects().length);
       if (shortcut) temporary.setAttribute('aria-label', shortcut.title);
     });
   }
@@ -6555,6 +6667,8 @@ class HabitatLayout {
     this._addTemplateObserver = this._addPermissionObserver = null;
     this._mode = null;
     this._indicatorObserver?.disconnect();
+    this._stageSearchObserver?.disconnect();
+    this._stageSearchObserver = null;
     this._inviteGate?.disconnect();
     this._inviteGate = null;
     this._directoryObserver?.disconnect();
@@ -6563,7 +6677,7 @@ class HabitatLayout {
     this._toastSize = this._syncToastClearance = null;
     this._closeStage?.();
     this._closeStage = null;
-    this._phoneCall = this._stageDock = this._readDmNote = null;
+    this._phoneCall = this._stageDock = this._stageAlone = this._readDmNote = null;
     this._openConnection = this._closeCallConnection = null;
     this._selectList = null;
     this._restorePhoneTabs?.();
@@ -6748,6 +6862,8 @@ HabitatLayout.TEXT = Object.freeze({
     callView: 'Call view', find: 'Find a conversation', messages: 'Messages',
     findOrStart: 'Find or start a conversation', newConversation: 'New direct message', closeConversation: 'Hide conversation',
     silentMessageHint: 'Send without notifications.', burnAfterReadHint: 'Delete after viewing in a DM.', officialMessageHint: 'Post under your role.',
+    markUnread: 'Mark as unread', reactionThumbsUp: 'thumbs up', reactionThumbsDown: 'thumbs down', reactionJoy: 'face with tears of joy', reactionHeart: 'red heart',
+    reactionFire: 'fire', reactionHundred: 'hundred points', reactionSurprise: 'face with open mouth', reactionSad: 'crying face',
     silentMessage: 'Silent message', burnAfterRead: 'Burn after read', officialMessage: 'Official message',
     attachFile: 'Attach a file', addTool: 'Add', expressions: 'Emoji, GIFs and stickers', slowModeOn: 'Slow mode is on',
     emojiMatching: 'Emoji matching :{query}', editShortcuts: 'Escape to cancel • Enter to save',
@@ -6851,7 +6967,7 @@ HabitatLayout.TEXT = Object.freeze({
     needCode: 'Bir kanal kodu gir.', needName: 'Bir kanal adı gir.',
     connectionLost: 'Bağlantı kesildi. Yeniden bağlan, kanalı kontrol et ve tekrar dene.',
     menu: 'Sunucu menüsü', add: 'Kanal ekle', close: 'Kapat', accountMenu: 'Hesap menüsü', editProfile: 'Profili düzenle',
-    markServerRead: 'Tümünü okundu olarak işaretle', hideMuted: 'Sessize alınan kanalları gizle',
+    markServerRead: 'Okundu olarak işaretle', hideMuted: 'Sessize alınan kanalları gizle',
     serverActions: 'Sunucu listesi işlemleri', serverSettings: 'Sunucu ayarları', createChannel: 'Kanal oluştur',
     // Habitat fork: these labels distinguish account notification limits from device preferences.
     notificationLevel: 'Mesaj bildirimleri',
@@ -6878,6 +6994,8 @@ HabitatLayout.TEXT = Object.freeze({
     tabServers: 'Sunucular', tabMentions: 'Etiketler', tabYou: 'Sen', drawerNavigation: 'Gezinme menüsü',
     returnToCall: 'Aramaya dön: {name}',
     silentMessageHint: 'Bildirim göndermeden ilet.', burnAfterReadHint: 'Özel mesaj görülünce silinir.', officialMessageHint: 'Rolün adına gönder.',
+    markUnread: 'Okunmadı olarak işaretle', reactionThumbsUp: 'başparmak yukarı', reactionThumbsDown: 'başparmak aşağı', reactionJoy: 'sevinç gözyaşları döken yüz', reactionHeart: 'kırmızı kalp',
+    reactionFire: 'ateş', reactionHundred: 'yüz puan', reactionSurprise: 'ağzı açık yüz', reactionSad: 'ağlayan yüz',
     silentMessage: 'Sessiz mesaj', burnAfterRead: 'Okunduktan sonra sil', officialMessage: 'Resmî mesaj',
     attachFile: 'Dosya ekle', addTool: 'Ekle', expressions: 'Emoji, GIF ve çıkartmalar', slowModeOn: 'Yavaş mod açık',
     emojiMatching: ':{query} ile eşleşen emojiler', editShortcuts: 'İptal etmek için Esc, kaydetmek için Enter',
@@ -7568,18 +7686,8 @@ html[data-habitat-layout="compact"] [data-habitat-fixed-members] {
 }
 [data-habitat-stage-title] > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-habitat-call-stage]:is(:fullscreen, :-webkit-full-screen) [data-habitat-stage-title] { color: var(--hb-on-media); }
-/* The stage opens only under its own channel's header, which already names
-   the room. The stage repeats it only where that header is too crowded to
-   show it (a narrow pane beside the rail and members) and in fullscreen,
-   where the header is gone. The hidden title keeps its place, so the
-   fullscreen and side-by-side buttons stay at the end of the row. */
-[data-habitat-call-stage] .voice-panel-header { container: hb-stage-head / inline-size; }
-@container hb-stage-head (min-width: 40rem) {
-  [data-habitat-call-stage]:not(:fullscreen, :-webkit-full-screen) [data-habitat-stage-title] { visibility: hidden; }
-}
-@media (max-width: 768px) {
-  html[data-habitat-layout="compact"] [data-habitat-call-stage]:not(:fullscreen, :-webkit-full-screen) [data-habitat-stage-title] { visibility: hidden; }
-}
+/* The channel header names the inline stage. Its hidden title still aligns the stage controls. */
+[data-habitat-call-stage]:not(:fullscreen, :-webkit-full-screen) [data-habitat-stage-title] { visibility: hidden; }
 [data-habitat-call-stage] #voice-users > :not(.voice-user-item) { grid-column: 1 / -1; margin: 0; text-align: center; }
 [data-habitat-call-stage] :is(.voice-user-item, .webcam-tile, .screen-share-tile) {
   position: relative; box-sizing: border-box; width: auto; height: auto; min-width: 0; min-height: 0; margin: 0;

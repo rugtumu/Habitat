@@ -731,3 +731,65 @@ test('thread and forum initials remain legible on every username swatch', () => 
   hasLightStyle('#thread-messages .spoiler', spoiler);
   check(mix(color('text-muted'), .7, color('bg-primary')), color('bg-secondary'), 3, 'concealed thread spoiler');
 });
+
+test('the DM timer and photo controls use ink for their own backing', () => {
+  hasLightStyle('.main:is(.banner-mode-shaded, .banner-mode-minimal) .channel-info [data-habitat-dm-call-line]', 'color: var(--hb-on-media)');
+  const white = color('accent-text');
+  for (const token of ['--hb-scrim', '--hb-media-plate']) {
+    const [r, g, b, alpha] = darkPalette[token].match(/[\d.]+/g).map(Number);
+    check(white, mix([r, g, b], alpha, white), 4.5, token + ' over the brightest picture');
+  }
+  const close = '.profile-popup:not(.has-profile-theme) .profile-popup-banner.has-banner-image .profile-popup-close';
+  hasLightStyle(close, 'background: var(--hb-media-plate)');
+  for (const selector of [close, '.voice-stream-badge[data-habitat-watch-label]']) {
+    hasLightStyle(selector + ':focus-visible', 'outline-color: var(--hb-on-media) !important');
+    hasLightStyle(selector + ':focus-visible', 'outline-offset: -.1875rem !important');
+  }
+  hasLightStyle('#habitat-dm-profile:not(.has-profile-theme) [data-i18n="habitat.fullProfile"]', 'border: .0625rem solid var(--hb-control-edge)');
+  pair('hb-control-edge', 'bg-card', 3);
+  pair('hb-control-edge', 'bg-tertiary', 3);
+});
+
+test('selected reactions and stage controls keep a visible mark on jade', () => {
+  hasLightStyle('[data-habitat-quick-emoji][aria-checked="true"]:is(:hover, :focus-visible)', 'border-color: var(--accent-text)');
+  const header = '#message-area [data-habitat-call-stage]:not(:fullscreen, :-webkit-full-screen) .voice-panel-header button';
+  hasLightStyle(header + ':focus-visible', 'outline-color: var(--accent) !important');
+  pair('accent', 'hb-raise', 3);
+  hasLightStyle(header + '[data-habitat-stage-spread][aria-pressed="true"]:focus-visible', 'outline-color: var(--accent-text) !important');
+  pair('accent-text', 'accent', 3);
+});
+
+test('notification focus and unavailable relay help stay legible in their rows', () => {
+  hasLightStyle('#habitat-notification-settings input:focus-visible', 'outline-offset: .125rem !important');
+  for (const surface of ['bg-primary', 'bg-secondary', 'bg-hover', 'bg-active']) pair('accent', surface, 3);
+  hasLightStyle('#settings-modal .large-server-choice-disabled', 'opacity: 1; border-style: dashed');
+  pair('text-secondary', 'bg-secondary', 4.5);
+});
+
+test('filter focus fits inside the list and autocomplete marks the active row in both directions', () => {
+  hasLightStyle('#search-filter-popover :is(.sfp-item, .sfp-chip, .sfp-recent-item):focus-visible', 'outline-offset: -.125rem !important');
+  const lists = ':is(#mention-dropdown, #channel-dropdown, #emoji-dropdown, #slash-dropdown)';
+  const row = lists + ' :is(.mention-item, .emoji-ac-item, .slash-item).active';
+  hasLightStyle(row, 'background-image: linear-gradient(var(--accent) 0 0)');
+  hasLightStyle(row, 'background-size: 100% .125rem; background-position: bottom');
+  hasLightStyle('#search-filter-popover, #mention-dropdown, #channel-dropdown, #emoji-dropdown, #slash-dropdown', '--hb-elev-popover: 0 .5rem 1.5rem var(--hb-shadow-ink)');
+  pair('accent', 'bg-hover', 3);
+  pair('text-muted', 'bg-hover', 4.5);
+});
+
+test('muted server initials and the bell have a known backing over photos and jade', () => {
+  hasLightStyle('.server-icon.server-muted:not(.server-dragging)', 'opacity: 1');
+  hasLightStyle('.server-icon.server-muted::after', 'mask: none');
+  hasLightStyle('.server-icon.server-muted::after', 'background: var(--bg-card) var(--hb-icon-bell-off-sm)');
+  assert.match(base, /--hb-icon-bell-off-sm:[^;\n]*stroke='black'/);
+  check('#000000', color('bg-card'), 3, 'bell drawing');
+  pair('accent-text', 'accent', 4.5);
+});
+
+test('the DM encryption warning and Reset action use the same danger ink on paper and banners', () => {
+  hasLightStyle('#e2e-menu-btn:is(.e2e-off, .e2e-changed)', 'background: var(--danger); color: var(--danger-text)');
+  hasLightStyle('#e2e-dropdown', 'background: var(--hb-popover-surface)');
+  hasLightStyle('#e2e-dropdown .e2e-dropdown-item', 'transition: none');
+  hasLightStyle('#e2e-dropdown .e2e-danger:is(:hover, :focus-visible)', 'background: var(--hb-menu-danger); color: var(--danger-text)');
+  pair('danger-text', 'danger', 4.5);
+});

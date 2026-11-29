@@ -940,9 +940,12 @@ _bindAdminControls() {
             ? `<span style="color:var(--danger)">${t('settings.admin.invite_links.expired')}</span>`
             : `<span style="color:var(--success)">${t('settings.admin.invite_links.active')}</span>`;
       const link = `${origin}/?invite=${encodeURIComponent(ic.code)}`;
+      // Habitat fork: the link and Copy share a field while the URL stays selectable.
       if (quick) return `<div class="invite-code-card invite-ready" data-id="${ic.id}">
-        <input class="settings-text-input" data-role="invite-link" readonly aria-label="${t('habitat.inviteLink')}" value="${this._escapeHtml(link)}">
-        <button type="button" class="btn-sm btn-accent" data-act="copy">${t('settings.admin.invite_links.copy_link')}</button>
+        <div class="invite-link-field">
+          <input class="settings-text-input" data-role="invite-link" readonly aria-label="${t('habitat.inviteLink')}" value="${this._escapeHtml(link)}">
+          <button type="button" class="btn-sm btn-accent" data-act="copy">${t('settings.admin.invite_links.copy_link')}</button>
+        </div>
         <small>${this._escapeHtml(t('settings.admin.invite_links.card_expires', { date: this._fmtDateTime(ic.expires_at, inviteExpiry) }))}</small>
         <button type="button" class="btn-sm" data-act="edit">${t('msg_toolbar.edit')}</button></div>`;
       const chCount = t(ic.channels.length === 1

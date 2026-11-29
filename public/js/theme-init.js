@@ -22,15 +22,10 @@
     window.visualViewport.addEventListener('resize', resetDocScroll);
     window.visualViewport.addEventListener('scroll', resetDocScroll);
   }
-  // Toggle style (sliders vs classic checkboxes). Applied before first paint
-  // so on/off settings don't render as one shape and then swap to the other.
-  // Sliders are the default, so only an explicit 'box' choice changes it.
-  try {
-    var _ts = localStorage.getItem('haven-toggle-style');
-    document.documentElement.setAttribute('data-toggle-style', _ts === 'box' ? 'box' : 'switch');
-  } catch (e) {
-    document.documentElement.setAttribute('data-toggle-style', 'switch');
-  }
+  // Toggle style, applied before first paint so on/off settings keep one shape.
+  // Habitat fork: the box choice is retired, so an old saved 'box' is ignored
+  // here too (also on the login page, where the settings code never runs).
+  document.documentElement.setAttribute('data-toggle-style', 'switch');
 
   // Public density state is available before first paint. Layout plugins and
   // themes can react without reading Haven's private message geometry values.

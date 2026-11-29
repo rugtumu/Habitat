@@ -182,13 +182,7 @@ const SETTINGS = [
     apply: (v) => pressPicker('animate-chat-picker', 'data-animchat', v),
     show: (v) => t(`settings.image_display.animate_chat.${v}`),
   },
-  {
-    key: 'toggle_style', scope: 'device', dflt: 'switch',
-    label: () => t('settings.toggle_style.title'),
-    read: () => (lsGet('haven-toggle-style') === 'box' ? 'box' : 'switch'),
-    apply: (v) => pressPicker('toggle-style-picker', 'data-togglestyle', v),
-    show: (v) => t(`settings.toggle_style.${v}`),
-  },
+  // Habitat fork: the switch-style picker is retired (app-settings-pages.js), so it is no longer a member default.
   {
     key: 'channel_scroll', scope: 'device', dflt: 'separate',
     label: () => t('settings.layout.channel_scrolling.title'),

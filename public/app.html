@@ -502,12 +502,15 @@
           <!-- Habitat fork: The count redraw and floating pane share these pin controls. -->
           <div id="pinned-panel" class="pinned-panel" data-haven-region="pinned-messages" style="display:none">
             <div class="pinned-panel-header">
-              <span id="pinned-count"><span data-i18n="header.pinned_count">Pinned Messages</span></span>
-              <div class="pinned-panel-actions">
-                <button id="pinned-fullscreen-btn" class="icon-btn small" data-i18n-title="media.open_fullscreen" title="Open fullscreen" data-i18n-aria-label="media.open_fullscreen" aria-label="Open fullscreen"><span data-habitat-mark="expand" aria-hidden="true">⤢</span></button>
-                <button id="pinned-popup-btn" class="icon-btn small" data-i18n-title="media.popout_panel" title="Pop out to floating panel" data-i18n-aria-label="media.popout_panel" aria-label="Pop out to floating panel"><span data-habitat-mark="external" aria-hidden="true">⧉</span></button>
-                <button id="pinned-close" class="icon-btn small" data-i18n-title="modals.common.close" title="Close" data-i18n-aria-label="modals.common.close" aria-label="Close"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
-              </div>
+              <!-- // Habitat fork: the title discloses alternate views without crowding the header. -->
+              <details class="pinned-views">
+                <summary><span id="pinned-count"><span data-i18n="header.pinned_count">Pinned Messages</span></span></summary>
+                <div class="pinned-panel-actions">
+                  <button id="pinned-fullscreen-btn" class="btn-sm"><span data-habitat-mark="expand" aria-hidden="true">⤢</span> <span data-i18n="media.open_fullscreen">Open fullscreen</span></button>
+                  <button id="pinned-popup-btn" class="btn-sm"><span data-habitat-mark="external" aria-hidden="true">⧉</span> <span data-i18n="media.popout_panel">Pop out to floating panel</span></button>
+                </div>
+              </details>
+              <button id="pinned-close" class="icon-btn small" data-i18n-title="modals.common.close" title="Close" data-i18n-aria-label="modals.common.close" aria-label="Close"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
             </div>
             <div id="pinned-list" class="pinned-list"></div>
           </div>
@@ -5658,7 +5661,8 @@
     <div class="modal media-gallery-modal">
       <div class="media-gallery-header">
         <h3 data-i18n="thread_list.title">Threads</h3>
-        <button class="icon-btn small" id="threads-list-close" data-i18n-aria-label="modals.common.close" aria-label="Close">&times;</button>
+        <!-- // Habitat fork: Threads shares the Pins close drawing and accessible name. -->
+        <button class="icon-btn small" id="threads-list-close" data-i18n-aria-label="modals.common.close" aria-label="Close"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
       </div>
       <div class="media-gallery-toolbar">
         <input type="text" id="threads-list-search" class="thread-list-search"

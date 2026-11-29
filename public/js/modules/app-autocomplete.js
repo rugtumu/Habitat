@@ -189,7 +189,8 @@ _showMentionDropdown() {
   }
   // Roles sit behind the same permission, since a role ping fans out the same way. (#5579)
   const roleOptions = canMentionEveryone
-    ? (this._mentionableRoles || []).filter(r => r && r.name && r.name.toLowerCase().includes(query)).slice(0, 5)
+    // Habitat fork: a stock role is also found by its translated name; the real name is still inserted.
+    ? (this._mentionableRoles || []).filter(r => r && r.name && [r.name, r.label || r.name].some(n => n.toLowerCase().includes(query))).slice(0, 5)
     : [];
 
   if (filtered.length === 0 && everyoneOptions.length === 0 && roleOptions.length === 0) {
@@ -210,7 +211,7 @@ _showMentionDropdown() {
   const roleItems = roleOptions.map((r, i) => {
     const active = (i === 0 && everyoneOptions.length === 0) ? ' active' : '';
     const dot = `<span class="mention-role-dot"${r.color ? ` style="background:${this._escapeHtml(r.color)}"` : ''}></span>`;
-    return `<div class="mention-item${active}" data-username="${this._escapeHtml(r.name)}" data-role="1">${dot}<strong>@${this._escapeHtml(r.name)}</strong> <span class="mention-item-handle">${this._escapeHtml(t('settings.admin.mention_role_desc'))}</span></div>`;
+    return `<div class="mention-item${active}" data-username="${this._escapeHtml(r.name)}" data-role="1">${dot}<strong>@${this._escapeHtml(r.label || r.name)}</strong> <span class="mention-item-handle">${this._escapeHtml(t('settings.admin.mention_role_desc'))}</span></div>`;
   }).join('');
 
   const memberItems = filtered.map((m, i) => {

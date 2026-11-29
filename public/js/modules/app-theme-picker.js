@@ -212,7 +212,8 @@ _themeFileCard(entry) {
   }
   const btn = wrap.querySelector('.tp-card, .theme-btn');
   const icon = el('span', 'theme-icon', entry.icon || '🎨');
-  icon.dataset.habitatMark = 'palette';
+  // Habitat fork: distinguish the two Grafit previews with the same sun and moon used elsewhere.
+  icon.dataset.habitatMark = ({ 'habitat-grafit.theme.css': 'moon', 'habitat-grafit-light.theme.css': 'sun' })[entry.file] || 'palette';
   btn.replaceChildren(icon);
   this._dressThemeCard(btn, entry.name, entry.author);
   if (entry.description) btn.title += ' · ' + entry.description;

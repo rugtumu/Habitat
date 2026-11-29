@@ -713,18 +713,21 @@ test('Welcome opens Add and a connection notice follows offline, retry and recov
   assert.equal(FakeMutationObserver.live.size, 0);
 });
 
-test('empty panel actions use the native close controls and return keyboard focus', () => {
+test('only the gallery adds a return-to-messages action to its empty results', () => {
   const { doc } = buildApp();
   const feed = el(doc, 'ul', { id: 'messages' });
   doc.body.appendChild(feed);
-  const list = el(doc, 'div', { id: 'threads-list-body' });
+  const pinLists = ['pinned-list', 'pins-pip-list', 'threads-list-body'].map(id => el(doc, 'div', { id }));
+  for (const panel of pinLists) doc.body.appendChild(panel);
+  const list = el(doc, 'div', { id: 'media-gallery-body' });
   doc.body.appendChild(list);
-  const close = el(doc, 'button', { id: 'threads-list-close' });
+  const close = el(doc, 'button', { id: 'media-gallery-close' });
   let closed = 0;
   close.addEventListener('click', () => closed++);
   doc.body.appendChild(close);
   const plugin = new HabitatLayout();
   plugin.start();
+  for (const panel of pinLists) assert.equal(panel.nextSibling.hasAttribute('data-habitat-empty-action'), false);
   list.nextSibling.click();
   assert.equal(closed, 1);
   assert.equal(doc.activeElement, feed);
@@ -1214,6 +1217,9 @@ test('phone footer tabs share the rail selection and count, and restore every ac
   assert.equal(you, nativeAvatar);
   assert.deepEqual(you.children.slice(0, 2), [face, frame]);
   assert.equal(mentions, doc.getElementById('mentions-btn'));
+  assert.equal(servers.firstElementChild.textContent, '');
+  assert.equal(messages.firstElementChild.textContent, '');
+  assert.equal(doc.getElementById(mentions.getAttribute('aria-labelledby')).textContent, 'Mentions');
   assert.equal(mentions.getAttribute('aria-describedby'), mentionsCount.id);
   mentionsCount.style.display = 'none';
   FakeMutationObserver.notify(mentionsCount);
@@ -1573,18 +1579,19 @@ test('server menu opens on Invite and keeps appearance after the server actions 
   FakeMutationObserver.notify(directory);
   assert.ok(!shortcut.hidden);
   assert.deepEqual(rows.map(row => row.getAttribute('data-habitat-label')), [
-    'Invite people', 'Server settings', 'Create channel', 'Notification settings', 'Mark all as read', 'Hide muted channels', 'Edit profile', 'Roles & permissions', 'Theme', 'All Members'
+    'Invite people', 'Server settings', 'Create channel', 'Roles & permissions', 'Notification settings', 'Mark all as read', 'Edit profile', 'Hide muted channels', 'Theme', 'All Members'
   ]);
   assert.deepEqual(rows.slice(1, 8).map(row => row.firstElementChild.getAttribute('data-habitat-mark')),
-    ['gear', 'plus', 'bell', 'check-circle', 'eye-off', 'user', 'shield']);
+    ['gear', 'plus', 'shield', 'bell', 'check-circle', 'user', 'eye-off']);
   assert.equal(menu.getAttribute('role'), 'menu');
-  assert.equal(rows[5].getAttribute('role'), 'menuitemcheckbox');
+  for (const index of [4, 6]) assert.equal(rows[index].previousElementSibling.getAttribute('role'), 'separator');
+  assert.equal(rows[7].getAttribute('role'), 'menuitemcheckbox');
   let bulkReads = 0;
   window.app._markAllRead = () => bulkReads++;
-  rows[4].click();
-  assert.equal(bulkReads, 1);
   rows[5].click();
-  assert.equal(rows[5].getAttribute('aria-checked'), 'true');
+  assert.equal(bulkReads, 1);
+  rows[7].click();
+  assert.equal(rows[7].getAttribute('aria-checked'), 'true');
   assert.ok(doc.getElementById('channel-list').hasAttribute('data-habitat-hide-muted'));
   assert.equal(actions.previousElementSibling.getAttribute('role'), 'separator');
   menu.fire('keydown', { key: 'ArrowDown' });
@@ -3751,6 +3758,13 @@ test('touch sheets escape their stacking context without moving menus and return
   menu.hidden = true;
   account.appendChild(menu);
   const area = region(doc, 'message-area');
+  const pins = el(doc, 'div', { id: 'pinned-panel' });
+  const summary = el(doc, 'summary', { tabindex: '0' });
+  const closePins = el(doc, 'button', { tabindex: '0' });
+  pins.appendChild(summary);
+  pins.appendChild(closePins);
+  pins.style.display = 'none';
+  area.appendChild(pins);
   const picker = el(doc, 'div', { id: 'emoji-picker' });
   const addMenu = el(doc, 'div', { class: 'input-actions-box' });
   const composer = region(doc, 'composer', [picker, addMenu]);
@@ -3763,6 +3777,17 @@ test('touch sheets escape their stacking context without moving menus and return
   const scrim = doc.querySelector('[data-habitat-sheet-scrim]');
   doc.flushFrames();
   assert.equal(scrim.hidden, true);
+  pins.style.display = 'block';
+  FakeMutationObserver.notify(pins);
+  doc.flushFrames();
+  assert.ok(pins.inTopLayer && scrim.inTopLayer && doc.activeElement === summary);
+  closePins.focus();
+  assert.ok(doc.fire('keydown', { key: 'Tab' }).defaultPrevented);
+  assert.equal(doc.activeElement, summary);
+  pins.style.display = 'none';
+  FakeMutationObserver.notify(pins);
+  doc.flushFrames();
+  assert.ok(scrim.hidden && !pins.hasAttribute('popover') && pins.parentNode === area);
   addMenu.setAttribute('class', 'input-actions-box open');
   FakeMutationObserver.notify(addMenu);
   doc.flushFrames();
@@ -4048,8 +4073,8 @@ test('message menus put four frequent reactions and the permitted everyday actio
     assert.equal(buttons()[0].firstElementChild.getAttribute('src'), '/uploads/emoji/tree.png');
     assert.deepEqual(buttons().map(b => b.getAttribute('aria-checked')), ['false', 'true', 'false', 'false']);
     assert.ok(menu.firstElementChild.hasAttribute('data-user-content'), 'Glyphs must preserve the members’ reaction emoji');
-    assert.deepEqual(menu.children.map(node => node.dataset.action || (node.hasAttribute('data-habitat-quick-react') ? 'quick' : 'copy')),
-      ['quick', 'reply', 'edit', 'thread', 'copy', 'copy-link', 'copy-href', 'quote', 'pin', 'delete']);
+    assert.deepEqual(menu.children.map(node => node.dataset.action || (node.hasAttribute('data-habitat-quick-react') ? 'quick' : node.hasAttribute('data-habitat-unread-from') ? 'unread' : 'copy')),
+      ['quick', 'reply', 'edit', 'thread', 'copy', 'unread', 'copy-link', 'copy-href', 'quote', 'pin', 'delete']);
     assert.equal(action('react'), null);
     assert.equal(action('thread').lastElementChild.textContent, 'Create Thread');
     menu._restoreHabitatActions();
@@ -4062,6 +4087,25 @@ test('message menus put four frequent reactions and the permitted everyday actio
   open();
   assert.deepEqual(buttons().map(button => button.getAttribute('aria-label')),
     ['thumbs up', 'thumbs down', 'face with tears of joy', 'red heart']);
+  menu._restoreHabitatActions();
+  doc.documentElement.lang = 'tr';
+  open();
+  assert.deepEqual(buttons().map(b => [b.title, b.getAttribute('aria-label')]),
+    ['başparmak yukarı', 'başparmak aşağı', 'sevinç gözyaşları döken yüz', 'kırmızı kalp'].map(name => [name, name]));
+  menu._restoreHabitatActions();
+  window.app._reactionUsage = () => ['🔥', '💯', '😮', '😢'];
+  open();
+  assert.deepEqual(buttons().map(b => b.getAttribute('aria-label')), ['ateş', 'yüz puan', 'ağzı açık yüz', 'ağlayan yüz']);
+  const unread = menu.querySelector('[data-habitat-unread-from]');
+  assert.equal(unread.children[1].textContent, 'Okunmadı olarak işaretle');
+  const marked = [];
+  window.app._markMessageUnread = item => marked.push(item);
+  unread.click();
+  window.app.currentChannel = 'elsewhere';
+  unread.click();
+  assert.deepEqual(marked, [row]);
+  window.app.currentChannel = 'home';
+  doc.documentElement.lang = 'en';
   menu._restoreHabitatActions();
   window.app._reactionUsage = usage;
   open();
@@ -4820,7 +4864,7 @@ test('a pre-join preview keeps six faces by member ID, counts overflow and yield
   layout.stop();
 });
 
-test('explicit voice room re-entry settles from the voice bar without another title or indicator change', () => {
+test('explicit voice room re-entry settles from the voice bar without another title or indicator change', async () => {
   const { doc, api, call } = buildApp();
   const voice = { inVoice: false, currentChannel: null };
   const room = 'lobi';
@@ -4867,10 +4911,13 @@ test('explicit voice room re-entry settles from the voice bar without another ti
   call(true);
   assert.ok(join.hidden);
   Object.assign(voice, { inVoice: false, currentChannel: null });
+  doc.body.focus();
   call(false);
   assert.equal(join.hidden, false);
   assert.equal(intro.hidden, false);
   assert.equal(area.querySelector('[data-habitat-call-stage]'), null);
+  await Promise.resolve();
+  assert.equal(doc.activeElement, join, 'leaving the call hands focus to the room\'s Join');
   layout.stop();
   assert.equal(snapshot(doc.body), before);
 });
@@ -5104,6 +5151,15 @@ test('opening unreads and the jump bar follow this scroller, including composer 
   Object.assign(feed, { scrollHeight: 900, clientHeight: 300, scrollTop: 600 });
   feed.fire('scroll');
   assert.equal(feed.getAttribute('data-opening-unread'), '4', 'initial positioning');
+  // A member can explicitly mark even a one-screen conversation for later.
+  const marks = { room: { first: 73, count: 4 } };
+  const sent = [];
+  Object.assign(window.app, { currentChannel: 'room', unreadCounts: { room: 4 }, _manualUnreadPositions: () => marks,
+    _setManualUnread: code => { delete marks[code]; }, _updateBadge() {},
+    channels: [{ code: 'room', latestMessageId: 80 }], socket: { emit: (...args) => sent.push(args) } });
+  Object.assign(feed, { scrollHeight: 300, clientHeight: 300, scrollTop: 0 });
+  FakeMutationObserver.notify(feed);
+  assert.equal(banner.hidden, false);
   // The button dismisses this channel's bar and never marks other conversations read.
   let reads = 0;
   window.app._markAllRead = () => reads++;
@@ -5112,6 +5168,10 @@ test('opening unreads and the jump bar follow this scroller, including composer 
   markRead.focus();
   markRead.fire('click');
   assert.equal(reads, 0);
+  assert.deepEqual(marks, {});
+  assert.equal(window.app.unreadCounts.room, 0);
+  assert.deepEqual(sent, [['mark-read', { code: 'room', messageId: 80 }]], 'dismissing a reminder acknowledges later arrivals');
+  Object.assign(feed, { scrollHeight: 900, clientHeight: 300, scrollTop: 600 });
   assert.equal(feed.getAttribute('data-opening-unread'), null);
   FakeMutationObserver.notify(feed);
   assert.ok(banner.hidden);
@@ -5821,6 +5881,16 @@ test('desktop toasts rise above the stage dock when the call takes the whole con
   input = { top: 0, height: 0 };
   box = { top: 800, height: 56, bottom: 856 };
   check(100);
+  // Alone in the room, the invite card sits above the dock and the notice rises above the card.
+  const alone = doc.querySelector('[data-habitat-alone]');
+  alone.getBoundingClientRect = () => ({ top: 696, height: 76, bottom: 772 });
+  // The stage's own arrangement decides when the card shows; measure the edge directly here.
+  alone.hidden = false;
+  plugin._syncToastClearance();
+  assert.equal(toast.style.getPropertyValue('--hb-toast-clearance'), '204px');
+  alone.hidden = true;
+  plugin._syncToastClearance();
+  assert.equal(toast.style.getPropertyValue('--hb-toast-clearance'), '100px');
   // The stage is closed: its dock has no box.
   box = { top: 0, height: 0, bottom: 0 };
   check(20);
@@ -5966,8 +6036,10 @@ test('Add lends its native buttons a menu caption and returns inline attributes 
   menu.setAttribute('class', 'composer-overflow open');
   composer.fire('habitat:composer-menu', { target: menu });
   assert.equal(silent.getAttribute('aria-label'), 'Silent message');
-  assert.equal(silent.getAttribute('aria-description'), 'Send without notifications.');
-  assert.equal(silent.querySelector('small').textContent, silent.getAttribute('aria-description'));
+  assert.equal(silent.getAttribute('title'), null, 'a labelled menu row opens no tooltip');
+  assert.equal(silent.getAttribute('aria-describedby'), 'habitat-tool-hint-silent');
+  assert.equal(doc.getElementById('habitat-tool-hint-silent').textContent, 'Send without notifications.');
+  assert.equal(silent.querySelector('small'), null, 'the explanation stays available without adding a second line');
   menu.setAttribute('class', 'composer-overflow');
   composer.fire('habitat:composer-menu', { target: menu });
   assert.equal(snapshot(menu), before);
@@ -6687,4 +6759,108 @@ test('phone surfaces track the keyboard and release viewport listeners and prope
   assert.equal(viewport.listenerCount(), 0);
   assert.equal(style.getPropertyValue('--hb-phone-visible-height'), '75vh');
   assert.equal(style.getPropertyValue('--hb-phone-covered-bottom'), '');
+});
+
+test('a room stage borrows the Members space until closed and respects the header toggle', () => {
+  let collapsed = false;
+  const { doc, layout } = buildCall({ open: false, prepare({ doc, context }) {
+    context.setAttribute('id', 'right-sidebar');
+    context.classList = { contains: name => name === 'collapsed' && collapsed };
+    const native = el(doc, 'button', { id: 'sidebar-toggle-btn' });
+    native.addEventListener('click', () => { collapsed = !collapsed; });
+    context.appendChild(native);
+    Object.assign(window.app, {
+      currentChannel: 'room', voice: { inVoice: true, currentChannel: 'room' },
+      _isVoiceOnlyChannel: () => true, _applySidebarCollapsed(value) { collapsed = value; }
+    });
+  } });
+  const stage = doc.querySelector('[data-habitat-call-view]');
+  assert.equal(collapsed, true);
+  stage.click();
+  assert.equal(collapsed, false);
+  stage.click();
+  window.app.channels = [{ code: 'dm', is_dm: true }];
+  window.app.currentChannel = window.app.voice.currentChannel = 'dm';
+  window.app._isVoiceOnlyChannel = code => code === 'room';
+  layout._syncStage();
+  assert.equal(collapsed, false, 'the DM can keep its stage without borrowing the Members space');
+  window.app.currentChannel = window.app.voice.currentChannel = 'room';
+  layout._syncStage();
+  assert.equal(collapsed, true);
+  doc.getElementById('sidebar-toggle-btn').click();
+  layout._syncStage();
+  assert.equal(collapsed, false);
+  doc.getElementById('sidebar-toggle-btn').click();
+  layout.stop();
+  assert.equal(collapsed, true, 'the final manual choice survives teardown');
+});
+
+test('closing search keeps Members collapsed beside an open voice room stage unless the member reopened it', () => {
+  let collapsed = false;
+  let search;
+  const { doc, layout } = buildCall({ open: false, prepare({ doc, context }) {
+    context.setAttribute('id', 'right-sidebar');
+    context.classList = { contains: name => name === 'collapsed' && collapsed };
+    const native = el(doc, 'button', { id: 'sidebar-toggle-btn' });
+    native.addEventListener('click', () => { collapsed = !collapsed; });
+    context.appendChild(native);
+    search = el(doc, 'div', { id: 'search-panel' });
+    search.style.display = 'none';
+    doc.body.appendChild(search);
+    Object.assign(window.app, {
+      currentChannel: 'room', voice: { inVoice: true, currentChannel: 'room' },
+      _isVoiceOnlyChannel: () => true, _applySidebarCollapsed(value) { collapsed = value; }
+    });
+  } });
+  assert.equal(collapsed, true, 'the room stage borrows the Members space');
+  // Search un-collapses the panel it overlays, then restores the saved (expanded) choice on close.
+  search.style.display = 'flex';
+  collapsed = false;
+  FakeMutationObserver.notify(search);
+  assert.equal(collapsed, false, 'search keeps its panel while open');
+  search.style.display = 'none';
+  FakeMutationObserver.notify(search);
+  assert.equal(collapsed, true, 'Members does not reappear beside the stage');
+  // The header toggle is the member's own choice and survives a search.
+  doc.getElementById('sidebar-toggle-btn').click();
+  assert.equal(collapsed, false);
+  search.style.display = 'flex';
+  FakeMutationObserver.notify(search);
+  search.style.display = 'none';
+  FakeMutationObserver.notify(search);
+  assert.equal(collapsed, false);
+  layout.stop();
+});
+
+test('a room stage that closes the Members drawer focuses the call button once the header is usable', async () => {
+  let workspace;
+  const { doc, layout } = buildCall({ desktop: false, open: false, prepare({ doc }) {
+    workspace = doc.getElementById('app');
+    workspace.setAttribute('id', 'app-body');
+    workspace.setAttribute('class', 'mobile-right-open');
+    workspace.classList = { contains: name => (workspace.getAttribute('class') || '').split(' ').includes(name) };
+    window.app._closeMobilePanels = () => {
+      workspace.removeAttribute('class');
+      // As in a browser, the drawer observer runs in a microtask after the close.
+      queueMicrotask(() => FakeMutationObserver.notify(workspace));
+    };
+    Object.assign(window.app, { currentChannel: 'room', voice: { inVoice: false, currentChannel: null }, _isVoiceOnlyChannel: () => true });
+  } });
+  const button = doc.querySelector('[data-habitat-call-view]');
+  const focus = button.focus;
+  // A control inside an inert header cannot take focus.
+  button.focus = function (...args) { if (!this.closest('[inert]')) return focus.apply(this, args); };
+  const header = button.parentNode;
+  header.setAttribute('inert', '');
+  const release = new FakeMutationObserver(() => header.removeAttribute('inert'));
+  release.observe(workspace);
+  Object.assign(window.app.voice, { inVoice: true, currentChannel: 'room' });
+  layout._syncStage();
+  assert.equal(workspace.getAttribute('class'), null, 'the stage closed the drawer');
+  assert.notEqual(doc.activeElement, button, 'focus waits while the header is inert');
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(doc.activeElement, button);
+  release.disconnect();
+  layout.stop();
 });

@@ -498,6 +498,8 @@ _openDMPiP(code) {
   // the in-pane render of the message history will fire its own _markRead
   // for the actual painted message id on top, and the server takes
   // MAX(last_read, incoming) so the two can't fight.
+  // Habitat fork: reading in the pop-out also ends a Mark as unread reminder, or the badge would come back.
+  this._setManualUnread?.(code, null);
   this.unreadCounts[code] = 0;
   this._updateBadge?.(code);
   if (ch.latestMessageId) {

@@ -584,6 +584,12 @@ _showMessageContextMenu(e, msgEl) {
 
 _hideMessageContextMenu() {
   const existing = document.getElementById('message-context-menu');
+  // Habitat fork: an action or Escape removes the menu that holds focus. Give
+  // focus back to the message (or its visible More) before the action runs,
+  // so a confirmation also returns there instead of to the body.
+  const focused = document.activeElement;
+  const opener = existing?._anchorEl;
+  const restore = existing && opener && (existing.contains(focused) || !focused || focused === document.body);
   if (existing) existing.remove();
   if (this._msgCtxCloser) {
     document.removeEventListener('click', this._msgCtxCloser, true);
@@ -591,6 +597,7 @@ _hideMessageContextMenu() {
     document.getElementById('messages')?.removeEventListener('scroll', this._msgCtxCloser, true);
     this._msgCtxCloser = null;
   }
+  if (restore) this._focusMenuOpener?.(opener);
 },
 
 // ── Retroactive tag editor (#tagging phase 3) ───────────────────────────────

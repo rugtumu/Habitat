@@ -134,14 +134,19 @@ _searchClearAll() { this._searchState = Object.create(null); },
 _searchToggle() {
   const key = this._searchContextKey();
   const st = this._searchGetState(key);
-  if (st && st.open) {
+  if (st && st.open && !st.inbox) {
     this._searchClose();
   } else {
+    // Habitat fork: Search over the Inbox starts an empty query; the Inbox reply is dropped.
+    if (st?.inbox) {
+      if (key === '__public__') { this._searchNextToken(); clearTimeout(this._searchTimer); this._searchSetLoading(false); }
+      this._searchClearContext(key);
+    }
     this._searchSetState(key, { open: true });
     const sc = document.getElementById('search-container');
     if (sc) sc.style.display = 'flex';
     const input = document.getElementById('search-input');
-    if (input) { input.value = st?.query || ''; input.focus(); }
+    if (input) { input.value = st?.inbox ? '' : st?.query || ''; input.focus(); }
     this._searchRenderPanel();
     this._sfpSync();
   }
@@ -150,6 +155,7 @@ _searchToggle() {
 // User-initiated close (the only real close).
 _searchClose() {
   const key = this._searchContextKey();
+  const inbox = !!this._searchGetState(key)?.inbox || document.getElementById('search-panel')?.dataset.searchView === 'mentions';
   // Habitat fork: Escape from results also releases the compact drawer and its scrim.
   if (document.getElementById('app-body')?.classList.contains('mobile-right-open')) this._closeMobilePanels?.();
   // Habitat fork: a late public reply must not reopen a dismissed search.
@@ -165,6 +171,12 @@ _searchClose() {
   if (input) input.value = '';
   const pop = document.getElementById('search-filter-popover');
   if (pop) pop.style.display = 'none';
+  // Habitat fork: closing the Inbox returns to the Mentions button that opened it, while it can take focus.
+  const mentions = inbox && this._mentionsOpener;
+  if (mentions?.isConnected && mentions.getClientRects().length && !mentions.closest('[inert]')) {
+    mentions.focus();
+    if (document.activeElement === mentions) return;
+  }
   // Habitat fork: the search header button opens the same field on every layout.
   const toggle = document.getElementById('search-toggle-btn');
   (toggle?.closest?.('details:not([open])') ? document.querySelector('[data-habitat-channel-title]') : toggle)?.focus();
@@ -179,7 +191,8 @@ _searchRun(query, page = 1) {
   if (filters) filters.style.display = 'none';
   const fresh = this._searchGetState(key)?.query !== query;
   const st = this._searchSetState(key, { open: true, query, stale: false });
-  if (fresh) Object.assign(st, { results: [], total: 0, filters: null, page: 1, scrollTop: 0 });
+  // Habitat fork: a new query is a search, not the Inbox (_mentionsOpen marks its own).
+  if (fresh) Object.assign(st, { results: [], total: 0, filters: null, page: 1, scrollTop: 0, inbox: false });
   const ch = (this.channels || []).find(c => c.code === this.currentChannel);
   if (ch && ch.is_dm) {
     this._searchDmCacheLocally(query);
@@ -353,8 +366,9 @@ _searchOnChannelSwitch() {
   const sc = document.getElementById('search-container');
   const input = document.getElementById('search-input');
   if (st && st.open) {
-    if (sc) sc.style.display = 'flex';
-    if (input) input.value = st.query || '';
+    // Habitat fork: the Inbox keeps the header field closed and empty.
+    if (sc) sc.style.display = st.inbox ? 'none' : 'flex';
+    if (input) input.value = st.inbox ? '' : st.query || '';
     this._searchRenderPanel();
   } else {
     document.getElementById('search-panel').style.display = 'none';

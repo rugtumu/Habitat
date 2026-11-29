@@ -515,3 +515,41 @@ test('the phone dialog grid, sheet controls and jump reserve fit the phone layou
   assert.match(block, /height: var\(--hb-picker-height\) !important; --picker-cell: 2\.75rem/);
   assert.match(block, /\.profile-popup\[data-habitat-sheet\]:not\(\.has-profile-theme\) \.profile-dm-btn[^}]*min-height: 2\.75rem/);
 });
+
+test('touch phone search fits its header between cutouts and wraps both parts of a suggestion', () => {
+  const css = media(read('themes/habitat-grafit.theme.css'), '(max-width: 768px) and (pointer: coarse)');
+  assert.match(css, /\[data-habitat-header-search\]:has\(#search-container[^{}]+\) \{\s*left: max\(\.5rem, env\(safe-area-inset-left\)\); right: max\(\.5rem, env\(safe-area-inset-right\)\)/);
+  assert.match(css, /#search-filter-popover \{[^}]*box-sizing: border-box; width: 100%;[^}]*max-height: min\(20rem, calc\(var\(--hb-phone-visible-height[^}]*env\(safe-area-inset-bottom\)/);
+  assert.match(css, /#search-filter-popover :is\(\.sfp-item > span, \.sfp-recent-item\) \{[^}]*white-space: normal; overflow-wrap: anywhere/);
+});
+
+test('phone sheets clear the keyboard and small actions retain a full touch target', () => {
+  const css = media(read('themes/habitat-grafit.theme.css'), '(max-width: 768px) and (pointer: coarse)');
+  assert.match(css, /#habitat-notification-settings\[open\] \{[^}]*--hb-phone-covered-bottom[^}]*--hb-phone-visible-height/);
+  assert.match(css, /#habitat-notification-settings\[open\]::before,[^{]*\.media-gallery-modal::before,[^{]*\.quick-switcher-box::before \{[^}]*--hb-sheet-handle-height/);
+  assert.match(css, /\[data-habitat-sheet\]:where\([^{}]+\) \{[^}]*--hb-phone-covered-bottom[^}]*--hb-phone-visible-height/);
+  for (const selector of ['[data-habitat-header-avatar]', '.dm-pip-header > button', '.settings-close-btn',
+    '.system-action-row > button', '.sp-section-links button', '.quick-switcher-item', '.invite-ready', '#rac-save-btn', '[data-habitat-alone] > button']) {
+    assert.ok(css.split('}').some(rule => rule.slice(0, rule.indexOf('{')).includes(selector) &&
+      rule.includes('min-height: 2.75rem')), selector);
+  }
+});
+
+test('the switcher and Settings each fit the keyboard viewport and retain a scrollable body', () => {
+  const css = media(theme, '(max-width: 768px) and (pointer: coarse)');
+  for (const surface of ['#quick-switcher-overlay', 'html[data-habitat-layout="compact"] #settings-modal']) {
+    const bounds = css.split(surface + ' {').at(-1).split('}')[0];
+    assert.match(bounds, /inset: auto 0 var\(--hb-phone-covered-bottom/);
+    assert.match(bounds, /height: var\(--hb-phone-visible-height/);
+  }
+  assert.match(css, /#quick-switcher-overlay > \.quick-switcher-box \{[^}]*safe-area-inset-right[^}]*safe-area-inset-left[^}]*overflow-y: auto/);
+  assert.match(css, /#settings-modal \.modal-settings \{ min-height: 0; height: 100%; max-height: 100%/);
+});
+
+test('a deselected touch rail bubble recovers its circle and face while keyboard focus keeps its highlight', () => {
+  const css = media(theme, '(max-width: 768px) and (hover: none)');
+  const idle = '.server-icon:is([aria-pressed="false"], .remote:not(.active)):not(:active, :focus-visible, :has(:focus-visible))';
+  assert.ok(css.includes(idle + ':has(> .server-bubble-face) {\n    border-radius: 50%'));
+  assert.ok(css.includes(idle + ' > .server-bubble-face {\n    opacity: 1'));
+  assert.ok(css.includes(idle + ' > :is(svg, .server-icon-text) {\n    color: var(--text-primary)'));
+});

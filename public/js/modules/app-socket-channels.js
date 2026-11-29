@@ -39,7 +39,13 @@ _listenChannelsAndMessages() {
       rotation.oldCode === this.voice?.currentChannel ||
       rotation.oldCode === this.voice?._softLeftChannel
     ) || null;
+    // Habitat fork: a rotated channel keeps its local reading position under its new code.
+    const reminders = this._manualUnreadPositions?.();
     for (const rotation of rotations) {
+      if (reminders?.[rotation.oldCode]) {
+        this._setManualUnread(rotation.newCode, reminders[rotation.oldCode]);
+        this._setManualUnread(rotation.oldCode, null);
+      }
       this._migrateChannelCodeState(rotation.oldCode, rotation.newCode);
     }
 
@@ -81,8 +87,16 @@ _listenChannelsAndMessages() {
         if (!(ch.code in this.unreadCounts)) this.unreadCounts[ch.code] = 0;
         continue;
       }
-      if (!(ch.code in this.unreadCounts) && ch.unreadCount > 0) {
+      const seeding = !(ch.code in this.unreadCounts);
+      if (seeding && ch.unreadCount > 0) {
         this.unreadCounts[ch.code] = ch.unreadCount;
+      }
+      // Habitat fork: restore the local reminder alongside the server count on reload. The server
+      // already counts the marked messages as read, so what it reports arrived later and adds to them.
+      const mark = reminders?.[ch.code];
+      if (mark) {
+        this.unreadCounts[ch.code] = seeding ? (this.unreadCounts[ch.code] || 0) + mark.count
+          : Math.max(this.unreadCounts[ch.code] || 0, mark.count);
       }
     }
     // Habitat fork: merge mention IDs after rotations and unread seeding, before drawing the badges.
@@ -340,7 +354,8 @@ _listenChannelsAndMessages() {
       this._historyBefore = null;
       this._historyAfter = null;
       // _jumpTargetId is already set by _jumpToMessage; _renderMessages reads it
-      this._renderMessages(data.messages);
+      // Habitat fork: the requested id still identifies an unread boundary if the original message was deleted.
+      this._renderMessages(data.messages, undefined, data.around);
     } else {
       // Initial load: replace everything
       this._noMoreFuture = true;
@@ -591,6 +606,8 @@ _listenChannelsAndMessages() {
           // back up on the sidebar and the OS would re-notify the same
           // already-read message.  Server uses MAX so the immediate emit
           // can't ever clobber a newer real id.
+          // Habitat fork: a message read in the pop-out ends a Mark as unread reminder too.
+          this._setManualUnread?.(data.channelCode, null);
           this.unreadCounts[data.channelCode] = 0;
           this._updateBadge(data.channelCode);
           try { this.socket.emit('mark-read', { code: data.channelCode, messageId: data.message.id }); } catch (err) { console.warn('[DM] could not mark the conversation read', err); }

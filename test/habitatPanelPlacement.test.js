@@ -37,11 +37,13 @@ test('Pins may reach over the sidebar to stay under its button', () => {
   }
 });
 
-test('the phone Threads card starts below the header, which grows by Haven’s measured inset', () => {
+test('anchored Threads clears the measured header and the touch phone sheet clears the keyboard', () => {
   const card = body('#threads-list-modal > .media-gallery-modal');
   assert.match(card, /--hb-threads-top: calc\(3\.25rem \+ var\(--safe-top, env\(safe-area-inset-top, 0rem\)\)\);/);
   assert.match(card, /inset-block-start: max\(var\(--hb-threads-top\), calc\(anchor\(bottom, 0rem\) \+ \.25rem\)\);/);
   assert.doesNotMatch(card, /3\.25rem \+ env\(/);
+  const touch = theme.slice(theme.indexOf('/* Use the visible viewport'));
+  assert.match(touch, /#threads-list-modal > \.media-gallery-modal \{[^}]*position: fixed; inset: auto 0 var\(--hb-phone-covered-bottom[^}]*max-height: calc\(var\(--hb-phone-visible-height/);
   // Pins share the header edge because they sit inside the conversation below it.
   const header = theme.slice(theme.indexOf('@media (max-width: 768px) {\n  html[data-habitat-layout] [data-haven-region="channel-header"]'));
   assert.match(header, /min-height: calc\(3rem \+ var\(--safe-top, env\(safe-area-inset-top\)\)\)/);

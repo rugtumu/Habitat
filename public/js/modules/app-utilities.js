@@ -601,11 +601,13 @@ _refreshMentionableRoles() {
   try {
     this.socket.emit('get-roles', null, (res) => {
       const roles = res && Array.isArray(res.roles) ? res.roles : [];
+      // Habitat fork: the same list tells every member which role is the stock auto-assigned one.
+      this._rememberRoleCatalog?.(roles);
       // A role switched off for @mentions (#5822) is neither offered in the
       // @ list nor drawn or counted as a mention.
       this._mentionableRoles = roles
         .filter(r => r && r.name && r.mentionable !== 0)
-        .map(r => ({ id: r.id, name: String(r.name), color: r.color || null, color2: r.color2 || null, color_shimmer: r.color_shimmer || 0, level: r.level }));
+        .map(r => ({ id: r.id, name: String(r.name), label: String(this._roleDisplayName?.(r) ?? r.name), color: r.color || null, color2: r.color2 || null, color_shimmer: r.color_shimmer || 0, level: r.level }));
       // Habitat fork: update mounted mentions if their role arrived after the history page.
       this._refreshFeedMentions();
     });

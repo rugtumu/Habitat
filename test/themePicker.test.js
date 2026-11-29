@@ -297,6 +297,8 @@ test('the picker features the permitted Grafit swatches and keeps search, select
   assert.deepEqual(names(), ['Habitat Grafit', 'Winter', 'Haven']);
   assert.equal(cards()[0].getAttribute('aria-pressed'), 'true', 'restored palette is checked on first draw');
   assert.equal(cards()[0].style['--tp-sw-bg'], '#24282b');
+  assert.equal(cards()[0].querySelector('.theme-icon').dataset.habitatMark, 'moon');
+  assert.equal(cards()[0].querySelector('.tp-check').dataset.habitatMark, 'check');
   assert.equal(publish.hidden, true);
   assert.equal(sections.children[0].dataset.section, 'grafit');
   assert.deepEqual(sections.children[1].querySelectorAll('.tp-section').map(s => s.dataset.section), ['seasonal', 'builtin']);
@@ -324,6 +326,7 @@ test('the picker features the permitted Grafit swatches and keeps search, select
   assert.equal(sections.children[0].querySelector('.tp-grid').hidden, false, 'search reveals a match in a collapsed section');
   app._themeCollapsed.clear();
   assert.equal(cards()[0].style['--tp-sw-bg'], '#ffffff');
+  assert.equal(cards()[0].querySelector('.theme-icon').dataset.habitatMark, 'sun');
   assert.equal(sections.querySelector('.tp-other'), null, 'a Grafit-only search has no spare group heading');
 
   active = 'file:' + dark;

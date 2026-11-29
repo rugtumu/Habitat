@@ -141,13 +141,19 @@ async _mentionsOpen() {
     await this.switchChannel(home.code);
   }
   const token = 'mentions:me';
+  // Habitat fork: the Inbox runs the mentions query itself. The header search
+  // field stays closed and empty, so its query syntax never shows, and Close
+  // returns to this button (_searchClose).
+  this._mentionsOpener = document.getElementById('mentions-btn');
   const sc = document.getElementById('search-container');
-  if (sc) sc.style.display = 'flex';
+  if (sc) sc.style.display = 'none';
   const input = document.getElementById('search-input');
-  if (input) input.value = token;
+  if (input) input.value = '';
   // Habitat fork: open chronological mentions in the same results drawer on tablets and phones.
   this._searchSetState?.('__public__', { sort: 'newest' });
   this._searchRun(token);
+  const st = this._searchGetState?.('__public__');
+  if (st) { st.inbox = true; this._searchRenderPanel?.(); }
   this._sfpSync?.();
   const compact = document.getElementById('right-sidebar')?.dataset.habitatFixedMembers === 'compact';
   if (compact && !document.getElementById('app-body')?.classList.contains('mobile-right-open')) {

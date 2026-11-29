@@ -54,7 +54,13 @@ _setupComposerButtons() {
   const render = () => {
     if (!list) return;
     const { order, folded } = this._composerButtonsCfg();
-    list.innerHTML = order.map((k, i) => `<div class="toolbar-order-item"><span class="toolbar-order-item-label">${t(COMPOSER_BUTTONS[k]).split(/[:(]/)[0].trim()}</span><div class="toolbar-order-item-controls"><input type="checkbox" data-fold="${k}" title="${t('settings.layout.composer.in_bar')}"${folded.includes(k) ? '' : ' checked'}><button type="button" class="toolbar-order-move" data-dir="-1" data-key="${k}"${i === 0 ? ' disabled' : ''} title="${t('media_runtime.move_up')}">▲</button><button type="button" class="toolbar-order-move" data-dir="1" data-key="${k}"${i === order.length - 1 ? ' disabled' : ''} title="${t('media_runtime.move_down')}">▼</button></div></div>`).join('');
+    // Habitat fork: the list names each tool briefly and gives each reorder button a line chevron.
+    const short = { silent: 'habitat.silentMessage', highlight: 'habitat.officialMessage', burn: 'habitat.burnAfterRead' };
+    const move = (key, dir, disabled) => {
+      const up = dir < 0;
+      return `<button type="button" class="toolbar-order-move" data-dir="${dir}" data-key="${key}"${disabled ? ' disabled' : ''} title="${t(up ? 'media_runtime.move_up' : 'media_runtime.move_down')}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="${up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></button>`;
+    };
+    list.innerHTML = order.map((key, i) => `<div class="toolbar-order-item"><span class="toolbar-order-item-label">${t(short[key] || COMPOSER_BUTTONS[key])}</span><div class="toolbar-order-item-controls"><input type="checkbox" data-fold="${key}" title="${t('settings.layout.composer.in_bar')}"${folded.includes(key) ? '' : ' checked'}>${move(key, -1, i === 0)}${move(key, 1, i === order.length - 1)}</div></div>`).join('');
   };
   this._renderComposerButtons = render;
   list?.addEventListener('click', (e) => {
@@ -129,7 +135,9 @@ _bindSettings() {
     }
     // Eagerly fetch data that requires async calls so sections don't
     // sit on "Loading..." indefinitely if the user never clicks the nav item.
-    loadTotpStatus();
+    // Habitat fork: both Settings openers start on Account, whose sections also load two-factor status.
+    if (this._spSides?.user?.pages) this._showSettingsPage('user', 'profile');
+    else loadTotpStatus();
     if (this.user?.isAdmin) this._loadRoles();
     // (#36) Eagerly wire up Desktop-only sections too. Without this the Shortcut
     // record buttons and Desktop App / Debug prefs only get their event handlers

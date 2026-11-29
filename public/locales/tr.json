@@ -126,7 +126,7 @@
     "accountMenu": "Hesap menüsü",
     "editProfile": "Profili düzenle",
     "singleUseInvite": "Bu bağlantı yalnızca bir kişiyi davet eder.",
-    "markServerRead": "Tümünü okundu olarak işaretle",
+    "markServerRead": "Okundu olarak işaretle",
     "hideMuted": "Sessize alınan kanalları gizle",
     "serverActions": "Sunucu listesi işlemleri",
     "serverSettings": "Sunucu ayarları",
@@ -431,7 +431,47 @@
     "searchFilter_mentions": "Etiketler ve yanıtlar",
     "searchFilter_during": "Bu tarihte",
     "searchFilter_before": "Bu tarihten önce",
-    "viewPinnedMessages": "Sabitlenmiş mesajları gör"
+    "viewPinnedMessages": "Sabitlenmiş mesajları gör",
+    "reactionThumbsUp": "başparmak yukarı",
+    "reactionSad": "ağlayan yüz",
+    "reactionHeart": "kırmızı kalp",
+    "reactionSurprise": "ağzı açık yüz",
+    "markUnread": "Okunmadı olarak işaretle",
+    "reactionHundred": "yüz puan",
+    "_messageMenuNote": "// Habitat fork: name the reading action and default reactions in the member's language.",
+    "reactionThumbsDown": "başparmak aşağı",
+    "reactionJoy": "sevinç gözyaşları döken yüz",
+    "reactionFire": "ateş",
+    "settingsLogOut": "Çıkış yap",
+    "extensions": {
+      "AutoModQuarantine": "Bağlantıları iletilmeden önce denetler ve şüpheli olanları moderatör incelemesine alır.",
+      "BraidLayout": "Sunucuları ve kanalları tek kenar çubuğunda toplar, art arda gelen mesajları gruplar.",
+      "ChannelTabsLayout": "Kenar çubuğundaki sekmelerden kanallar ile özel mesajlar arasında geçiş yapabilirsin.",
+      "ChromeLayout": "Kanal işlemlerini üst çubuğa taşır ve sunucu simgesine hızlı ayarları ekler.",
+      "CompactLayout": "Sunucularla kanal listesini bir araya getirir. Hesap ve ses denetimleri alt kısımda yer alır.",
+      "FocusClassicLayout": "Sohbetin yanında seçtiğin listeyi gösterir.",
+      "FocusLayout": "Yanıt bekleyen sohbeti ekranın ortasına getirir.",
+      "HabitatLayout": "Sunucu işlemlerini sunucu adı altında toplar. Hesap ve arama denetimlerini kanal listesinin altına yerleştirir.",
+      "HavenGlyphs": "Arayüzdeki emojileri simgelere dönüştürür. Mesajlardaki emojiler korunur.",
+      "MessageTimestamps": "Her mesajın ne kadar önce gönderildiğini gösterir."
+    },
+    "roles": {
+      "mod": "Moderatör",
+      "channelMod": "Kanal moderatörü",
+      "member": "Üye"
+    },
+    "extensionNames": {
+      "AutoModQuarantine": "AutoMod karantinası (deneysel)",
+      "BraidLayout": "Örgü düzeni",
+      "ChannelTabsLayout": "Kanal sekmeleri düzeni",
+      "ChromeLayout": "Üst çubuk düzeni",
+      "CompactLayout": "Kompakt düzen",
+      "FocusClassicLayout": "Klasik odak düzeni",
+      "FocusLayout": "Odak düzeni",
+      "HabitatLayout": "Habitat düzeni",
+      "HavenGlyphs": "Haven simgeleri",
+      "MessageTimestamps": "Mesaj zamanları"
+    }
   },
   "_comment_surface": "Habitat sürümünde profil düzenleme ekranında ve sık kullanılan diğer ekranlarda gösterilen durum mesajları. Henüz onaylanmamış medya değişiklikleri de buraya dahildir.",
   "surface": {
@@ -5771,5 +5811,6 @@
   "_comment_channel_editor": "// Habitat fork: channel settings pages use the member’s language.",
   "_comment_dm_profile": "// Habitat fork: the DM sheet and profile panel name their actions in the member's language.",
   "_comment_notification_dialogs": "// Habitat fork: server and channel notification choices distinguish account mutes from device controls.",
-  "_comment_system_actions": "// Habitat fork: pin notices open the current conversation’s pinned messages."
+  "_comment_system_actions": "// Habitat fork: pin notices open the current conversation’s pinned messages.",
+  "_comment_extensions": "// Habitat fork: bundled extension descriptions follow the selected language."
 }

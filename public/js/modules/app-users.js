@@ -16,12 +16,33 @@ _waitForRoster(voice, code) {
 
 // ── Users ─────────────────────────────────────────────
 
-// Habitat fork: only the stock Admin role has a server-supplied identity and a translatable original name.
+// Habitat fork: Haven's four stock roles keep their English names in the
+// database. Show a translated name only while a role still has its stock name
+// and the server identifies it: Admin by admin_role_id, Member as the
+// auto-assigned server role, and the two moderator roles by their scope.
+// A renamed or custom role always shows the name it was given.
+_roleDisplayName(role) {
+  const name = role?.name;
+  if (!name) return name;
+  const known = role.id != null && this._roleCatalog?.get?.(Number(role.id));
+  const scope = role.scope || known?.scope;
+  if (name === 'Admin' && role.id > 0 && String(role.id) === this.serverSettings?.admin_role_id) return t('settings.tab.admin');
+  if (name === 'Member' && scope === 'server' && (role.auto_assign ?? known?.auto_assign) && (!known || known.name === name)) return t('habitat.roles.member');
+  if (name === 'Mod' && scope === 'server') return t('habitat.roles.mod');
+  if (name === 'Channel Mod' && scope === 'channel') return t('habitat.roles.channelMod');
+  return name;
+},
+
+// Habitat fork: remember each role's identity from any role list the server sends.
+_rememberRoleCatalog(roles) {
+  if (!Array.isArray(roles)) return;
+  this._roleCatalog = new Map(roles.filter(r => r && r.id != null)
+    .map(r => [Number(r.id), { name: r.name, scope: r.scope, auto_assign: !!r.auto_assign }]));
+},
+
 _memberDisplayRole(role) {
-  if (role?.name === 'Admin' && role.id > 0 && String(role.id) === this.serverSettings?.admin_role_id) {
-    return { ...role, name: t('settings.tab.admin') };
-  }
-  return role;
+  const name = this._roleDisplayName(role);
+  return name === role?.name ? role : { ...role, name };
 },
 
 _renderOnlineUsers(users) {
@@ -921,10 +942,10 @@ _showProfilePopup(profile) {
       ? `${gearBtnHtml}<button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}"><span data-habitat-mark="forum" aria-hidden="true"></span>${this._escapeHtml(t('habitat.messageProfile', { name: profile.username }))}</button>`
       : `<button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}">💬 ${t('users.message_btn')}</button>${gearBtnHtml}`;
 
-  // Habitat fork: member cards show account badges and omit game scores.
+  // Habitat fork: member cards show account badges and name the close control independently of its drawing.
   popup.innerHTML = `
     <div class="profile-popup-banner">
-      <button class="profile-popup-close" title="${t('modals.common.close')}">&times;</button>
+      <button class="profile-popup-close" aria-label="${t('modals.common.close')}" title="${t('modals.common.close')}"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
     </div>
     <div class="profile-popup-avatar-wrapper">
       ${defaultCard ? `<span class="profile-popup-avatar-ring ${shapeClass}" aria-hidden="true"></span>` : ''}

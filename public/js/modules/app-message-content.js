@@ -442,7 +442,8 @@ _formatContent(str, opts) {
   for (const r of (this._mentionableRoles || [])) {
     if (!r || !r.name) continue;
     const low = r.name.toLowerCase();
-    roleByName.set(low, { name: r.name, color: r.color, color2: r.color2, color_shimmer: r.color_shimmer, mine: myRoleIds.has(r.id) });
+    // Habitat fork: the typed @name still pings; a stock role reads in the viewer's language.
+    roleByName.set(low, { name: r.name, label: r.label || r.name, color: r.color, color2: r.color2, color_shimmer: r.color_shimmer, mine: myRoleIds.has(r.id) });
     validNames.add(low);
   }
   const allNames = [...validNames].sort((a, b) => b.length - a.length);
@@ -463,7 +464,7 @@ _formatContent(str, opts) {
     if (role && !nameToUserId.has(lower) && !isSelf) {
       const roleColor = this._safeColor(role.color);
       const style = roleColor ? ` style="--role-color:${roleColor}"` : '';
-      return `<span class="mention mention-role${role.mine ? ' mention-self' : ''}"${style}>${this._roleNameHtml(role, '@' + role.name)}</span>`;
+      return `<span class="mention mention-role${role.mine ? ' mention-self' : ''}"${style}>${this._roleNameHtml(role, '@' + role.label)}</span>`;
     }
     // Prefer the viewer's personal nickname for that user, then the
     // server-side display name, then the raw token. (#5290)

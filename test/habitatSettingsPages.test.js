@@ -2,9 +2,7 @@
 
 // Habitat fork: Settings is five member pages and four admin pages. Every
 // section in the page must be on exactly one of them (a section left out
-// would surface as a "More" page), and the page Settings opens on must not
-// hold the account sections, which ask the server for sessions, two-factor
-// state and recovery codes as soon as they are shown.
+// would surface as a "More" page), except the retired toggle-style picker.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,14 +19,14 @@ const map = source.slice(source.indexOf('const SETTINGS_PAGES'), source.indexOf(
 const pagesOf = (side) => {
   const from = map.indexOf(side + ': [');
   const to = side === 'user' ? map.indexOf('admin: [') : map.length;
-  return [...map.slice(from, to).matchAll(/\['([a-z]+)', '[^']+', '(settings\.pages\.[a-z_]+)', '([^']+)', \[([^\]]*)\]\]/g)]
+  return [...map.slice(from, to).matchAll(/\['([a-z]+)', '[^']*', '(settings\.pages\.[a-z_]+)', '([^']+)', \[([^\]]*)\]\]/g)]
     .map((m) => ({ id: m[1], key: m[2], label: m[3], sections: [...m[4].matchAll(/'(section-[a-z0-9-]+)'/g)].map((s) => s[1]) }));
 };
 const user = pagesOf('user');
 const admin = pagesOf('admin');
 
 test('members see five pages and admins four', () => {
-  assert.deepEqual(user.map((p) => p.label), ['Interface & accessibility', 'Chat & media', 'Voice & video', 'Notifications', 'Profile & account']);
+  assert.deepEqual(user.map((p) => p.label), ['Profile & account', 'Interface & accessibility', 'Chat & media', 'Voice & video', 'Notifications']);
   assert.deepEqual(admin.map((p) => p.label), ['Server & channels', 'People & safety', 'Content & integrations', 'Operations']);
 });
 
@@ -37,11 +35,11 @@ test('every section in the page is on exactly one page', () => {
   for (const [pages, cls] of [[user, 'settings-section'], [admin, 'admin-settings']]) {
     const mapped = pages.flatMap((p) => p.sections);
     assert.equal(new Set(mapped).size, mapped.length, 'no section is listed twice');
-    assert.deepEqual([...mapped].sort(), inPage(cls));
+    assert.deepEqual([...mapped].sort(), inPage(cls).filter(id => id !== 'section-toggle-style'));
   }
 });
 
-test('each page has an English label and Settings opens away from the account sections', () => {
+test('each page has an English label and Settings opens on Account', () => {
   for (const page of [...user, ...admin]) {
     const text = page.key.split('.').reduce((node, part) => node && node[part], en);
     assert.equal(text, page.label, page.key);
@@ -50,7 +48,8 @@ test('each page has an English label and Settings opens away from the account se
   assert.ok(opens, 'the opening pages are set');
   const first = user.find((p) => p.id === opens[1]);
   assert.ok(first, 'the member opening page exists');
-  for (const lazy of ['section-sessions', 'section-2fa', 'section-recovery']) assert.ok(!first.sections.includes(lazy), lazy);
+  assert.equal(first.id, 'profile');
+  assert.match(read('public/js/modules/app-settings.js'), /this\._showSettingsPage\('user', 'profile'\)/);
   assert.ok(admin.some((p) => p.id === opens[2]), 'the admin opening page exists');
 });
 
@@ -198,7 +197,7 @@ test('Settings navigation inherits the selected and hover surfaces used by chann
 
 test('compact Settings aligns its header with the navigation and uses 40px navigation fields', () => {
   const css = read('themes/habitat-grafit.theme.css');
-  const phone = css.match(/@media \(max-width: 42rem\) \{\s*#settings-modal \.settings-header[\s\S]*?\n\}/)[0];
+  const phone = css.match(/@media \(max-width: 42rem\), \(max-width: 768px\) \{\s*#settings-modal \.settings-header[\s\S]*?\n\}/)[0];
   assert.match(css, /#settings-modal \.settings-search \{\s*min-height: 2\.5rem/);
   assert.match(phone, /\.sp-page-picker \{[^}]*min-height: 2\.5rem/);
   for (const selector of ['.settings-header', '.settings-nav.sp-nav']) {
@@ -227,7 +226,7 @@ test('Grafit Settings fills the desktop and keeps its close shortcut beside the 
   assert.match(desktop, /\.settings-close-btn::after \{[^}]*content: "ESC"/);
   assert.match(html, /<button[^>]*id="close-settings-btn"[^>]*aria-keyshortcuts="Escape"/);
   assert.match(read('public/js/modules/app-settings.js'), /getElementById\('close-settings-btn'\)\.addEventListener\('click', \(\) => \{\s*this\._cancelAdminSettings\(\)/);
-  assert.match(css, /@media \(max-width: 42rem\)[\s\S]*?\.sp-nav \.sp-list \{ display: none; \}[\s\S]*?\.sp-page-picker \{\s*display: block/);
+  assert.match(css, /@media \(max-width: 42rem\), \(max-width: 768px\)[\s\S]*?\.sp-nav \.sp-list \{ display: none; \}[\s\S]*?\.sp-page-picker \{\s*display: block/);
 });
 
 test('destructive commands have one home at the end of their permitted admin page', () => {
@@ -312,7 +311,7 @@ test('member Settings uses headings, a phone category list and a single-column d
   const css = read('themes/habitat-grafit.theme.css');
   assert.match(source, /side === 'admin' \? sections : \[\]/);
   assert.match(css, /#settings-tab-bar:has\(\.settings-tab-admin[^}]+display: none/);
-  const phone = css.slice(css.indexOf('@media (max-width: 42rem) {\n  #settings-modal .settings-header')).split('\n}')[0];
+  const phone = css.slice(css.indexOf('@media (max-width: 42rem), (max-width: 768px) {\n  #settings-modal .settings-header')).split('\n}')[0];
   assert.match(phone, /\.settings-nav-user \.sp-page-picker \{ display: none/);
   assert.match(phone, /:not\(\.sp-search, \[data-member-page\]\) \.settings-nav-user \.sp-list \{\s*display: flex/);
   assert.match(phone, /#density-picker \{ grid-template-columns: minmax\(0, 1fr\)/);
@@ -388,9 +387,13 @@ test('opening and closing Settings moves the bound gallery and colour editor tog
     parent.append(element);
     return element;
   };
+  document.documentElement = document.createElement('html');
+  document.documentElement.dataset.toggleStyle = 'box';
   const modal = add('settings-modal');
   modal.style.display = 'none';
-  add('settings-nav', modal);
+  const nav = add('settings-nav', modal);
+  add('old-style-link', nav).setAttribute('data-target', 'section-toggle-style');
+  add('section-toggle-style', modal);
   const appearance = add('section-appearance', modal);
   const popup = add('theme-popup');
   const header = add('popup-header', popup);
@@ -401,6 +404,9 @@ test('opening and closing Settings moves the bound gallery and colour editor tog
   const app = Function('document', 'MutationObserver', source.replace('export default', 'return'))(
     document, class { constructor(callback) { visibilityChanged = callback; } observe() {} });
   app._setupSettingsPages();
+  assert.equal(document.documentElement.dataset.toggleStyle, 'switch');
+  assert.equal(document.getElementById('section-toggle-style'), null);
+  assert.equal(document.getElementById('old-style-link'), null);
   for (let visit = 0; visit < 2; visit++) {
     modal.style.display = 'flex';
     visibilityChanged();
@@ -411,4 +417,75 @@ test('opening and closing Settings moves the bound gallery and colour editor tog
     assert.deepEqual(popup.children, [header, gallery, editor]);
     assert.equal(modal.hasAttribute('data-member-page'), false);
   }
+});
+
+test('Settings uses Grafit disclosure marks, single-choice rings and a full-width shortcut row', () => {
+  const styles = read('themes/habitat-grafit.theme.css').split('/* Settings disclosures, navigation and extension choices */')[1].split('/* Pointer hover')[0];
+  assert.equal((html.match(/<details class="toolbar-order-wrap"/g) || []).length, 3);
+  assert.match(styles, /\.settings-developer\) > summary \{[^}]*display: flex;[^}]*list-style: none;/);
+  assert.match(styles, /summary::-webkit-details-marker/);
+  assert.match(styles, /\[open\] > summary::after \{ mask-image: var\(--hb-icon-chevron-down\)/);
+  assert.match(styles, /input\[type="radio"\] \{\s*appearance: none/);
+  assert.match(styles, /input:checked \{[^}]*var\(--accent\) content-box/);
+  assert.match(styles, /forced-colors: active[^}]*appearance: auto/);
+  assert.match(styles, /shortcutsTitle"\] \{[^}]*width: 100%; min-height: 3rem/);
+  assert.match(styles, /settings-subsection > \.settings-group-label \{[^}]*var\(--hb-caps-font\)/);
+  assert.match(styles, /\.toggle-row, h5, h6\) span\[data-habitat-mark\]:has\(\+ \[data-habitat-prefix\]\) \{ display: none/);
+  assert.match(source, /logout\.addEventListener\('click', \(\) => document\.getElementById\('logout-btn'\)\?\.click\(\)\);\s*list\.append\(logout\)/);
+});
+
+test('each shipped plugin has a localized description for its Operations card', () => {
+  const shipped = fs.readdirSync(path.join(ROOT, 'plugins')).filter(file => file.endsWith('.plugin.js'))
+    .map(file => file.slice(0, -'.plugin.js'.length)).sort();
+  assert.deepEqual(Object.keys(en.habitat.extensions).sort(), shipped);
+  for (const file of fs.readdirSync(path.join(ROOT, 'public/locales'))) {
+    const labels = JSON.parse(read('public/locales/' + file)).habitat.extensions;
+    for (const key of shipped) {
+      assert.ok(labels[key], key);
+      if (file === 'tr.json') assert.notEqual(labels[key], en.habitat.extensions[key]);
+      else assert.equal(labels[key], en.habitat.extensions[key]);
+    }
+  }
+});
+
+test('branding help and the empty field identify the inherited name without saving it', () => {
+  const input = { dataset: {}, value: '', placeholder: 'HAVEN', closest: () => null };
+  const hint = { remove() {} };
+  const document = { getElementById: id => ({ 'server-name-input': input, 'env-hint-server_name': hint })[id] };
+  const admin = Function('document', 't', read('public/js/modules/app-admin.js').replace('export default', 'return'))(
+    document, (key, params) => [key, params.var, params.value].filter(Boolean).join(' '));
+  admin.serverSettings = {};
+  for (const [name, expected] of [['Haven', 'Habitat'], ['North Haven', 'North Haven']]) {
+    admin.serverEnvSettings = { server_name: { var: 'SERVER_NAME', value: name } };
+    admin._applyEnvSettingHints();
+    assert.equal(input.placeholder, expected);
+    assert.equal(hint.textContent, 'settings.admin.env_in_use SERVER_NAME ' + expected);
+    assert.equal(input.value, '');
+    assert.equal(admin.serverEnvSettings.server_name.value, name);
+  }
+  admin.serverSettings.server_name = 'Haven';
+  admin._applyEnvSettingHints();
+  assert.equal(hint.textContent, 'settings.admin.env_overridden SERVER_NAME');
+  assert.equal(input.placeholder, 'Habitat');
+});
+
+test('the retired box switches are ignored before first paint and are not offered as a member default', () => {
+  const init = read('public/js/theme-init.js');
+  assert.doesNotMatch(init, /haven-toggle-style/);
+  assert.match(init, /setAttribute\('data-toggle-style', 'switch'\);/);
+  // Run the first-paint script with an old box choice saved on this device.
+  const attrs = {};
+  const target = { addEventListener() {} };
+  const documentElement = { setAttribute: (name, value) => { attrs[name] = value; }, removeAttribute() {}, classList: { add() {}, remove() {}, toggle() {} },
+    style: { setProperty() {} }, dataset: {} };
+  const document = { documentElement, addEventListener() {}, querySelector: () => null, getElementById: () => null, head: { appendChild() {} },
+    createElement: () => ({ setAttribute() {}, style: {} }), scrollingElement: null };
+  const localStorage = { getItem: key => (key === 'haven-toggle-style' ? 'box' : null), setItem() {}, removeItem() {} };
+  try {
+    Function('window', 'document', 'localStorage', 'navigator', 'matchMedia', init)(
+      Object.assign(target, { matchMedia: () => ({ matches: false, addEventListener() {} }), location: { pathname: '/app' } }),
+      document, localStorage, { userAgent: '' }, () => ({ matches: false, addEventListener() {} }));
+  } catch { /* Later startup work needs a real page; the switch style is set before it. */ }
+  assert.equal(attrs['data-toggle-style'], 'switch');
+  assert.doesNotMatch(read('public/js/modules/app-member-defaults.js'), /key: 'toggle_style'|toggle-style-picker/);
 });

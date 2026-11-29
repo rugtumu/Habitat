@@ -42,13 +42,9 @@ test('the profile Call button keeps one telephone, the mask, in both card styles
   }
 });
 
-test('the call stage leaves the room name to the channel header except in fullscreen or a crowded header', () => {
-  assert.match(layout, /\[data-habitat-call-stage\] \.voice-panel-header \{ container: hb-stage-head \/ inline-size; \}/);
-  const hide = /\[data-habitat-call-stage\]:not\(:fullscreen, :-webkit-full-screen\) \[data-habitat-stage-title\] \{ visibility: hidden; \}/;
-  const wide = layout.slice(layout.indexOf('@container hb-stage-head (min-width: 40rem) {'));
-  assert.match(wide.slice(0, wide.indexOf('\n}')), hide);
-  const phone = layout.slice(layout.indexOf('@media (max-width: 768px) {\n  html[data-habitat-layout="compact"] [data-habitat-call-stage]:not('));
-  assert.match(phone.slice(0, phone.indexOf('\n}')), hide);
+test('the call stage leaves its title to the channel header at every inline width', () => {
+  assert.match(layout, /^\[data-habitat-call-stage\]:not\(:fullscreen, :-webkit-full-screen\) \[data-habitat-stage-title\] \{ visibility: hidden; \}$/m);
+  assert.doesNotMatch(layout, /@container hb-stage-head/);
   // The title is hidden, not removed: the stage's buttons keep their places and the fullscreen colour still applies.
   assert.match(layout, /\[data-habitat-stage-title\] \{\s*display: flex; flex: 1;/);
   assert.match(layout, /\[data-habitat-call-stage\]:is\(:fullscreen, :-webkit-full-screen\) \[data-habitat-stage-title\] \{ color: var\(--hb-on-media\); \}/);

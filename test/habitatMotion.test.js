@@ -111,13 +111,37 @@ test('the rail pill fades in and paints round ends at 8, 20 and 40px', () => {
   for (const [, , body] of rules.slice(1)) assert.match(body, /opacity: 1;/);
   const height = body => Number(body.match(/height: ([\d.]+)rem;/)?.[1] || .5) * 16;
   assert.deepEqual(rules.slice(1).map(([, , body]) => height(body)), [8, 20, 40]);
-  assert.match(theme, /\.server-bubble-face \{[^}]*radial-gradient\(circle 1\.5rem[^}]*transition: opacity var\(--hb-fast\)/);
-  // The face overhangs the jade tile by a pixel, so the tile's antialiased corners never show as brackets at rest.
-  const face = theme.match(/\[data-haven-region="server-rail"\] \.server-bubble-face \{([^}]+)\}/)[1];
-  assert.match(face, /inset: -\.0625rem;/);
-  assert.match(face, /border-radius: var\(--hb-radius-lg\);/);
+  // Both the real tile and the image face must use the resting circle.
+  const tile = theme.match(/\[data-haven-page="app"\] \[data-haven-region="server-rail"\] \.server-icon:has\(> \.server-bubble-face\) \{([^}]+)\}/)[1];
+  assert.match(tile, /border-radius: 50%; transition: opacity var\(--hb-fast\)/);
+  assert.match(theme, /\.server-icon:is\(:hover, :focus-within, \[aria-pressed="true"\], \.active:not\(\[aria-pressed="false"\]\)\):has\(> \.server-bubble-face\) \{\s*border-radius: var\(--hb-radius-lg\)/);
+  assert.match(theme, /\.server-icon > \.server-bubble-face \{\s*inset: 0; border-radius: inherit;/);
   assert.match(theme, /\.server-icon:is\(:hover, :focus-within, \[aria-pressed="true"\][^{}]*> \.server-bubble-face \{\s*opacity: 0/);
   assert.match(theme, /@media \(min-width: 769px\) \{\s*html\[data-habitat-layout\] \[data-haven-region="server-rail"\] \{[^}]*width: 4\.5rem;[^}]*gap: \.5rem;[^}]*\}\s*[^{}]*\.server-icon \{\s*width: 3rem; height: 3rem;/);
   assert.match(theme, /\[data-haven-region="server-list"\] \{[^}]*gap: \.5rem;/);
   assert.match(theme, /\[data-habitat-count\]:not\(:empty\) \{ outline: \.125rem solid var\(--hb-rail\)/);
+});
+
+test('draggable channels keep their pointer until Haven starts the drag and row highlights fade behind the text', () => {
+  assert.match(theme, /#channel-list :is\(\.channel-item, \.sub-channel-item\)\[draggable="true"\]:not\(\.ch-dragging\) \{\s*cursor: pointer;/);
+  assert.match(theme, /#online-users \.user-item\)::after \{[^}]*pointer-events: none;[^}]*opacity: 0;\s*transition: opacity var\(--hb-fast\)/);
+  assert.match(theme, /#online-users \.user-item\):hover::after \{\s*opacity: 1;/);
+});
+
+test('the closed channel dialog and stale desktop Members panel are suppressed at their owning surfaces', () => {
+  assert.match(theme, /\[data-habitat-channel-tools\]:not\(\[open\]\) > #habitat-channel-actions-sheet \{ display: none; \}/);
+  assert.match(theme, /@media \(max-width: 900px\) \{[^{}]*html\[data-habitat-layout="desktop"\] #app-body:not\(\.mobile-right-open\) #right-sidebar\[data-habitat-fixed-members="desktop"\] \{[^}]*visibility: hidden;/);
+  assert.match(theme, /#app-body.mobile-right-open #right-sidebar\[data-habitat-fixed-members\] \{\s*translate: none;/);
+});
+
+test('the full Turkish server menu can extend over chat and Invite paints its accessible name', () => {
+  assert.match(theme, /\[data-haven-region="navigation-sidebar"\]:has\(#habitat-menu-server:not\(\[hidden\], \[data-habitat-sheet\]\)\) \{\s*overflow: visible;/);
+  // One width rule: no later same-specificity rule caps the server menu to 14rem.
+  assert.doesNotMatch(theme, /min\(18rem, calc\(100vw - 1rem\)\)/);
+  assert.doesNotMatch(theme, /#habitat-menu-server:not\(\[data-habitat-sheet\]\) \{ max-width: calc\(100% - 1rem\); \}/);
+  assert.match(theme, /:root \{ --hb-action-menu-width: 15\.5rem; \}/);
+  const last = [...theme.matchAll(/#habitat-menu-server:not\(\[data-habitat-sheet\]\) \{\s*width: ([^;]+);/g)].at(-1);
+  assert.equal(last[1], 'min(max(var(--hb-action-menu-width), 100% - 1rem), calc(100vw - 1rem))');
+  assert.ok(last.index > theme.indexOf('#message-context-menu):not([data-habitat-sheet]),'), 'the server width follows the shared menu rule');
+  assert.match(theme, /#habitat-menu-server #right-btn-invite-popout::after \{ content: attr\(aria-label\);/);
 });

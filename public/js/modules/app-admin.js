@@ -314,6 +314,11 @@ _applyEnvSettingHints() {
     const hintId = `env-hint-${field.key}`;
     let hint = document.getElementById(hintId);
     const info = env[field.key];
+    // Habitat fork: show the inherited default brand in the hint and empty field, preserving custom names.
+    if (field.key === 'server_name' && input.placeholder === 'HAVEN' && input.dataset.envPlaceholder === undefined) {
+      input.placeholder = 'Habitat';
+    }
+    const inherited = field.key === 'server_name' && info?.value === 'Haven' ? 'Habitat' : info?.value;
 
     if (!info) {
       if (hint) hint.remove();
@@ -334,7 +339,7 @@ _applyEnvSettingHints() {
     } else if (info.secret) {
       text = t('settings.admin.env_in_use_secret', { var: info.var });
     } else {
-      text = t('settings.admin.env_in_use', { var: info.var, value: info.value });
+      text = t('settings.admin.env_in_use', { var: info.var, value: inherited });
     }
 
     // Show the environment's value as the placeholder while nothing is stored,
@@ -343,7 +348,7 @@ _applyEnvSettingHints() {
       if (input.dataset.envPlaceholder === undefined) {
         input.dataset.envPlaceholder = input.placeholder || '__none__';
       }
-      input.placeholder = info.value;
+      input.placeholder = inherited;
     } else if (!field.standalone && input.dataset.envPlaceholder !== undefined) {
       input.placeholder = input.dataset.envPlaceholder === '__none__' ? '' : input.dataset.envPlaceholder;
       delete input.dataset.envPlaceholder;

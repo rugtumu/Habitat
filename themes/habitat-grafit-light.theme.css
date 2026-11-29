@@ -227,6 +227,27 @@ html[data-haven-theme-api] #toast-container button:focus-visible {
   --bg-hover: var(--hb-media-plate-hover);
 }
 
+/* A warning lock can sit on paper or directly over the server banner. */
+.channel-header #e2e-menu-btn:is(.e2e-off, .e2e-changed) {
+  background: var(--danger); color: var(--danger-text);
+}
+#e2e-dropdown {
+  background: var(--hb-popover-surface); border-color: var(--hb-popover-edge);
+  box-shadow: var(--hb-elev-popover);
+}
+#e2e-dropdown .e2e-dropdown-item { transition: none; }
+#e2e-dropdown .e2e-danger:is(:hover, :focus-visible) {
+  background: var(--hb-menu-danger); color: var(--danger-text);
+}
+
+/* The call timer replaces the DM status on the same dark banner backing. */
+.main:is(.banner-mode-shaded, .banner-mode-minimal) .channel-info [data-habitat-dm-call-line] {
+  color: var(--hb-on-media);
+}
+#habitat-dm-profile:not(.has-profile-theme) [data-i18n="habitat.fullProfile"] {
+  border: .0625rem solid var(--hb-control-edge);
+}
+
 /* Haven sets each author's colour inline. Mix the glyph ink with graphite
    so badges keep their background and scrolling needs no per-name filter. */
 :is(.message-author, .reply-author, .thread-msg-author, .pinned-item-author, .search-result-author,
@@ -367,6 +388,19 @@ html[data-haven-theme-api] #messages.forum-gallery .forum-topic-body :focus-visi
 }
 #jump-to-bottom[data-habitat-present] { border-block-start: .0625rem solid var(--hb-control-edge); }
 
+/* Keyboard navigation scrolls filter values right up to the clipped list edge. */
+html[data-haven-theme-api] #search-filter-popover :is(.sfp-item, .sfp-chip, .sfp-recent-item):focus-visible {
+  outline-offset: -.125rem !important;
+}
+/* The draft keeps focus while arrows move the active suggestion. */
+:is(#mention-dropdown, #channel-dropdown, #emoji-dropdown, #slash-dropdown) :is(.mention-item, .emoji-ac-item, .slash-item).active {
+  background-image: linear-gradient(var(--accent) 0 0);
+  background-size: 100% .125rem; background-position: bottom; background-repeat: no-repeat;
+}
+[data-haven-page] #message-context-menu [data-habitat-quick-emoji][aria-checked="true"]:is(:hover, :focus-visible) {
+  background: var(--accent); border-color: var(--accent-text);
+}
+
 /* Paper-on-paper selections need a mark while keyboard focus is on the search field. */
 [data-haven-page="auth"] .auth-tabs .auth-tab.active,
 :is(#emoji-picker, #gif-picker) :is(.emoji-section-tab, .emoji-tab, .gif-tab).active,
@@ -387,6 +421,13 @@ html[data-toggle-style="switch"] :where(.modal, [role="dialog"], dialog)
     :is(.toggle-row, .checkbox-row, .status-activity-toggle) > input[type="checkbox"]:not(.backup-include):checked:focus-visible {
   outline-color: var(--accent-text) !important;
 }
+
+/* The notification rows have room for a ring outside either switch or radio. */
+html[data-haven-theme-api] #habitat-notification-settings input:focus-visible {
+  outline-offset: .125rem !important;
+}
+/* Coming-soon help still needs to be readable. The disabled radio keeps its native state. */
+#settings-modal .large-server-choice-disabled { opacity: 1; border-style: dashed; }
 
 /* Settings and role switches put their focus ring outside the track, on paper. */
 :root :is(#settings-modal, #role-modal, #perm-matrix-overlay) input[type="checkbox"]:checked:focus-visible {
@@ -451,6 +492,26 @@ input[type="range"]:not(:where(.stream-audio-controls *, .fullscreen-stream-cell
 }
 .modal:not(.has-profile-theme), .donors-modal-box, .risky-download-modal { box-shadow: var(--hb-elev-dialog); }
 
+/* Popout chrome uses the existing border for its single Light edge. */
+:is(.channel-ctx-menu, .user-context-menu, .image-context-menu, .voice-user-menu, .user-ctx-submenu,
+    #channel-functions-panel, [data-habitat-menu], [data-habitat-channel-menu], .mobile-server-menu,
+    .msg-toolbar-overflow, .thread-msg-overflow, #status-picker, #message-input-area > [role="menu"]) {
+  --hb-elev-popover: 0 .5rem 1.5rem var(--hb-shadow-ink);
+}
+
+/* Give Close its own backing and focus ring over uploaded profile art. */
+.profile-popup:not(.has-profile-theme) .profile-popup-banner.has-banner-image .profile-popup-close {
+  background: var(--hb-media-plate); color: var(--hb-on-media);
+}
+html[data-haven-theme-api] .profile-popup:not(.has-profile-theme) .profile-popup-banner.has-banner-image .profile-popup-close:focus-visible {
+  outline-color: var(--hb-on-media) !important; outline-offset: -.1875rem !important;
+}
+
+/* Filter history and autocomplete already have a border around the scrolling rows. */
+:is(#e2e-dropdown, #search-filter-popover, #mention-dropdown, #channel-dropdown, #emoji-dropdown, #slash-dropdown) {
+  --hb-elev-popover: 0 .5rem 1.5rem var(--hb-shadow-ink);
+}
+
 /* Thread uploads use the same thumbnail control outside the main queue. */
 #thread-image-queue-bar .image-queue-remove {
   background: var(--hb-media-plate); color: var(--hb-on-media);
@@ -505,7 +566,7 @@ html[data-haven-theme-api] .fullscreen-stream-cell-focus:focus-visible {
 [data-habitat-call-stage]:not(:fullscreen, :-webkit-full-screen) .voice-panel-header button[data-habitat-stage-spread][aria-pressed="true"] {
   color: var(--accent-text); background: var(--accent);
 }
-html[data-haven-theme-api] [data-habitat-call-stage]:not(:fullscreen, :-webkit-full-screen) .voice-panel-header button:focus-visible {
+html[data-haven-theme-api] #message-area [data-habitat-call-stage]:not(:fullscreen, :-webkit-full-screen) .voice-panel-header button:focus-visible {
   outline-color: var(--accent) !important;
 }
 /* Grafit's pale panel-button fill outranks the dock plate on More, the one
@@ -530,6 +591,15 @@ html[data-haven-theme-api] [data-habitat-call-stage]:not(:fullscreen, :-webkit-f
 .stream-no-audio-badge, .stream-audio-badge,
 #image-lightbox .lightbox-error { color: var(--hb-on-media); }
 
+/* Keep the focus ring on the watch button's plate, even over a matching video frame. */
+html[data-haven-theme-api] [data-habitat-call-stage] .voice-stream-badge[data-habitat-watch-label]:focus-visible {
+  outline-color: var(--hb-on-media) !important; outline-offset: -.1875rem !important;
+}
+/* The pressed Side by side button has a jade fill even on the paper stage. */
+html[data-haven-theme-api] #message-area [data-habitat-call-stage]:not(:fullscreen, :-webkit-full-screen) .voice-panel-header button[data-habitat-stage-spread][aria-pressed="true"]:focus-visible {
+  outline-color: var(--accent-text) !important;
+}
+
 /* The core away dot forces its own background. */
 .user-dot.away { background-color: var(--hb-presence-away) !important; box-shadow: none; }
 
@@ -541,6 +611,13 @@ html[data-haven-theme-api] [data-habitat-call-stage]:not(:fullscreen, :-webkit-f
 }
 #status-picker .status-option[data-status="online"] > .user-dot { background: var(--led-on); }
 #status-picker .status-option:is(:hover, :focus-visible) > .user-dot { outline: .0625rem solid var(--accent-text); }
+
+/* On a muted server the bell identifies the state. Keep initials and counts at full contrast. */
+[data-haven-region="server-rail"] .server-icon.server-muted:not(.server-dragging) { opacity: 1; }
+[data-haven-region="server-rail"] .server-icon.server-muted::after {
+  z-index: 1; border-radius: 50%; mask: none;
+  background: var(--bg-card) var(--hb-icon-bell-off-sm) center / .875rem no-repeat;
+}
 
 /* The home bubble is filled with the accent, so its letter takes the ink
    meant for accent fills rather than the page's text colour. */

@@ -431,7 +431,47 @@
     "searchFilter_mentions": "Mentions and replies",
     "searchFilter_during": "On date",
     "searchFilter_before": "Before date",
-    "viewPinnedMessages": "View pinned messages"
+    "viewPinnedMessages": "View pinned messages",
+    "reactionThumbsUp": "thumbs up",
+    "reactionSad": "crying face",
+    "reactionHeart": "red heart",
+    "reactionSurprise": "face with open mouth",
+    "markUnread": "Mark as unread",
+    "reactionHundred": "hundred points",
+    "_messageMenuNote": "// Habitat fork: name the reading action and default reactions in the member's language.",
+    "reactionThumbsDown": "thumbs down",
+    "reactionJoy": "face with tears of joy",
+    "reactionFire": "fire",
+    "settingsLogOut": "Log out",
+    "extensions": {
+      "AutoModQuarantine": "Checks links before delivery and holds suspicious links for moderation.",
+      "BraidLayout": "Combines servers and channels in one sidebar and groups consecutive messages.",
+      "ChannelTabsLayout": "Switch between channels and direct messages using sidebar tabs.",
+      "ChromeLayout": "Moves channel actions into the header and adds quick settings to the server icon.",
+      "CompactLayout": "Combines the server rail and channel list, with account and voice controls at the bottom.",
+      "FocusClassicLayout": "Shows one sidebar list at a time beside the conversation.",
+      "FocusLayout": "Moves conversations that need a reply to the centre of the screen.",
+      "HabitatLayout": "Groups server actions under the server name and places account and call controls below the channel list.",
+      "HavenGlyphs": "Replaces interface emoji with icons and preserves emoji in messages.",
+      "MessageTimestamps": "Shows how long ago each message was sent."
+    },
+    "roles": {
+      "mod": "Moderator",
+      "channelMod": "Channel moderator",
+      "member": "Member"
+    },
+    "extensionNames": {
+      "AutoModQuarantine": "AutoMod Quarantine (Experimental)",
+      "BraidLayout": "Braid Layout",
+      "ChannelTabsLayout": "Channel Tabs Layout",
+      "ChromeLayout": "Chrome Layout",
+      "CompactLayout": "Compact Layout",
+      "FocusClassicLayout": "Focus Classic Layout",
+      "FocusLayout": "Focus Layout",
+      "HabitatLayout": "Habitat Layout",
+      "HavenGlyphs": "Haven Glyphs",
+      "MessageTimestamps": "Message Timestamps"
+    }
   },
   "admin_reauth": {
     "title": "Confirma que eres tú",
@@ -5340,5 +5380,6 @@
   "_comment_channel_editor": "// Habitat fork: channel settings pages use the member’s language.",
   "_comment_dm_profile": "// Habitat fork: the DM sheet and profile panel name their actions in the member's language.",
   "_comment_notification_dialogs": "// Habitat fork: server and channel notification choices distinguish account mutes from device controls.",
-  "_comment_system_actions": "// Habitat fork: pin notices open the current conversation’s pinned messages."
+  "_comment_system_actions": "// Habitat fork: pin notices open the current conversation’s pinned messages.",
+  "_comment_extensions": "// Habitat fork: bundled extension descriptions follow the selected language."
 }

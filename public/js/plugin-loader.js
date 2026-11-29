@@ -713,10 +713,18 @@ window.HavenPluginLoader = (function () {
           ? ` • ${escHtml(t('settings.plugins_section.suppressed_safe_mode'))}`
           : '';
         const toggleDisabled = suppressExtensions && !p.enabled;
+        // Habitat fork: translate bundled plugin cards while keeping third-party authors' descriptions.
+        const descriptionKey = bundledPlugins.has(file) ? 'habitat.extensions.' + file.slice(0, -'.plugin.js'.length) : '';
+        const translated = descriptionKey && t(descriptionKey);
+        const description = translated && translated !== descriptionKey ? translated : p.meta.description;
+        // Habitat fork: the card name of a bundled plugin is translated the same way.
+        const nameKey = descriptionKey && descriptionKey.replace('habitat.extensions.', 'habitat.extensionNames.');
+        const translatedName = nameKey && t(nameKey);
+        const name = translatedName && translatedName !== nameKey ? translatedName : p.meta.name;
         card.innerHTML = `
           <div class="plugin-card-info">
-            <div class="plugin-card-name">${escHtml(p.meta.name || file)}</div>
-            <div class="plugin-card-desc">${escHtml(p.meta.description || '')}</div>
+            <div class="plugin-card-name">${escHtml(name || file)}</div>
+            <div class="plugin-card-desc">${escHtml(description || '')}</div>
             <div class="plugin-card-meta">${escHtml(p.meta.author || '')}${p.meta.version ? ' • v' + escHtml(p.meta.version) : ''}${suppressedLabel}</div>
           </div>
           <label class="plugin-toggle">
@@ -724,7 +732,7 @@ window.HavenPluginLoader = (function () {
             <span class="plugin-toggle-slider"></span>
           </label>
         `;
-        const toggle = namedSwitch(card, file, p.meta.name);
+        const toggle = namedSwitch(card, file, name);
         toggle.addEventListener('change', () => {
           if (toggle.checked) enablePlugin(file); else disablePlugin(file);
         });

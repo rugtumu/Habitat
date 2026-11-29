@@ -113,7 +113,7 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - In Messages the shared search field reads “Find or start a conversation”. Mentions and replies and Notes to self precede Direct Messages. The heading’s + opens the recipient picker for a DM or a group. Rows keep a 2rem avatar, room for presence, an optional custom status or group count, and a numeric unread badge beside the edge pill. DM rows and headers use Haven’s DM roster and the same status dots and labels as Members. Closing a row hides the conversation and preserves its history.
   Closing the main DM returns to Messages with nothing selected. Each account remembers the latest message ID at close in this browser. Only newer incoming activity in an unmuted DM brings the row back automatically.
 - A DM header identifies the partner or group in both the main pane and pop-out. The partner’s avatar opens their profile. Pins and Search in the pop-out’s More menu open that DM in the main pane. In a one-to-one DM the profile toggle opens the partner’s card in the right dock or compact drawer. Group DMs keep the participant list.
-- The header’s Members icon reflects the list’s open state.
+- Opening a voice room stage collapses Members. The header toggle can reopen the list, and closing the stage restores an automatically collapsed desktop panel. The header’s Members icon reflects the list’s open state.
 - The connected voice bar, header title and voice indicator trigger a check
   of the live call's channel. Joining the displayed voice room hides its
   introduction and gives the open stage the full conversation area. The

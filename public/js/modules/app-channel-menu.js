@@ -133,6 +133,8 @@ _bindChannelMenu() {
     const code = this._ctxMenuChannel;
     if (!code) return;
     this._closeChannelCtxMenu();
+    // Habitat fork: an explicit read also dismisses a local message reminder.
+    this._setManualUnread?.(code, null);
     this.unreadCounts[code] = 0;
     this._updateBadge(code);
     this.socket.emit('mark-read-channel', { code });

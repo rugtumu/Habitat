@@ -235,7 +235,8 @@ test('the client applies through the pickers and keeps a per-account device reco
   const app = fs.readFileSync(path.join(__dirname, '..', 'public/js/app.js'), 'utf8');
   assert.ok(app.indexOf('this._setupMemberDefaults()') > app.indexOf('this._setupToolbarIconPicker()'),
     'set up after the pickers it presses');
-  // Client keys match the server allowlist.
+  // Client keys match the server allowlist. Habitat retired the switch-style picker in
+  // the client only; the server still accepts an old saved value and nothing offers it.
   const clientKeys = [...src.matchAll(/^\s{4}key: '([a-z_]+)'/gm)].map(m => m[1]).sort();
-  assert.deepEqual(clientKeys, Object.keys(md.SETTINGS).sort());
+  assert.deepEqual(clientKeys, Object.keys(md.SETTINGS).filter(key => key !== 'toggle_style').sort());
 });

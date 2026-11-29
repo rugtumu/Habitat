@@ -111,6 +111,8 @@ _loadRoles(cb) {
   this._roleEmit('get-roles', {}, (res) => {
     if (res.error) return;
     this._allRoles = res.roles || [];
+    // Habitat fork: stock role names are shown translated (_roleDisplayName); the name field keeps the real one.
+    this._rememberRoleCatalog?.(this._allRoles);
     this._renderRolesPreview();
     if (document.getElementById('role-modal').style.display !== 'none') {
       this._renderRoleSidebar();
@@ -130,7 +132,7 @@ _renderRolesPreview() {
   container.innerHTML = this._allRoles.map(r =>
     `<div class="role-preview-item">
       <span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span>
-      <span>${this._escapeHtml(r.name)}${r.auto_assign ? ` <span title="${t('settings.admin.role_form.auto_assign')}" style="font-size:0.625rem;opacity:0.6"><span data-habitat-mark="bolt" aria-hidden="true">⚡</span></span>` : ''}</span>
+      <span>${this._escapeHtml((this._roleDisplayName?.(r) ?? r.name))}${r.auto_assign ? ` <span title="${t('settings.admin.role_form.auto_assign')}" style="font-size:0.625rem;opacity:0.6"><span data-habitat-mark="bolt" aria-hidden="true">⚡</span></span>` : ''}</span>
       <span class="muted-text" style="font-size:0.6875rem;margin-left:auto">Lv.${r.level}</span>
     </div>`
   ).join('');
@@ -186,9 +188,9 @@ _renderRoleSidebar() {
   // leveled roles
   const leveledRoles = this._allRoles.filter(r => r.level > 0);
   html += leveledRoles.map(r =>
-    `<button type="button" class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}" aria-pressed="${this._selectedRoleId === r.id}" title="${this._escapeHtml(r.name)}">
+    `<button type="button" class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}" aria-pressed="${this._selectedRoleId === r.id}" title="${this._escapeHtml((this._roleDisplayName?.(r) ?? r.name))}">
       <span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span>
-      <span class="role-name">${this._escapeHtml(r.name)}</span>
+      <span class="role-name">${this._escapeHtml((this._roleDisplayName?.(r) ?? r.name))}</span>
       <span class="role-sidebar-level">Lv.${r.level}</span>
     </button>`
   ).join('');
@@ -200,9 +202,9 @@ _renderRoleSidebar() {
     html += '<div class="role-sidebar-section-label">' + t('modals.role_management.groups_label') + '</div>';
   }
   html += groups.map(r =>
-    `<button type="button" class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}" aria-pressed="${this._selectedRoleId === r.id}" title="${this._escapeHtml(r.name)}">
+    `<button type="button" class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}" aria-pressed="${this._selectedRoleId === r.id}" title="${this._escapeHtml((this._roleDisplayName?.(r) ?? r.name))}">
       <span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span>
-      <span class="role-name">${this._escapeHtml(r.name)}</span>
+      <span class="role-name">${this._escapeHtml((this._roleDisplayName?.(r) ?? r.name))}</span>
     </button>`
   ).join('');
 
@@ -264,7 +266,7 @@ _renderRoleDetail() {
   // whole sit below them and stay in view.
   panel.innerHTML = `
     <div class="role-sections">
-      <div role="tablist" aria-label="${this._escapeHtml(role.name)}">
+      <div role="tablist" aria-label="${this._escapeHtml((this._roleDisplayName?.(role) ?? role.name))}">
         <button type="button" role="tab" id="role-display-tab" aria-controls="role-display-pane">${t('habitat.roleDisplay')}</button>
         <button type="button" role="tab" id="role-perms-tab" aria-controls="role-perms-pane">${t('settings.admin.role_form.permissions')}</button>
       </div>
@@ -456,6 +458,7 @@ _renderRoleDetail() {
       // Use server-returned roles directly (no re-fetch needed)
       if (res.roles) {
         this._allRoles = res.roles;
+        this._rememberRoleCatalog?.(this._allRoles);
         this._renderRolesPreview();
         if (document.getElementById('role-modal').style.display !== 'none') {
           this._renderRoleSidebar();
@@ -608,7 +611,7 @@ _applyRoleEditGate(panel, role, { actionButtonIds = [], keepEnabledIds = [], for
 _openRoleMembersModal(role) {
   const modal = document.getElementById('role-members-modal');
   if (!modal) return;
-  document.getElementById('role-members-modal-title').textContent = role.name;
+  document.getElementById('role-members-modal-title').textContent = (this._roleDisplayName?.(role) ?? role.name);
   document.getElementById('role-members-search').value = '';
 
   const listEl = document.getElementById('role-members-list');

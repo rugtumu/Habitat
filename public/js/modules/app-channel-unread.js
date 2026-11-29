@@ -307,6 +307,9 @@ _setupDmDragDrop() {
 },
 
 _updateBadge(code) {
+  // Habitat fork: automatic acknowledgements cannot erase an explicit unread reminder.
+  const mark = this._manualUnreadPositions?.()[code];
+  if (mark) this.unreadCounts[code] = Math.max(this.unreadCounts[code] || 0, mark.count);
   const el = document.querySelector(`.channel-item[data-code="${code}"]`);
   // Habitat fork: a read clears personal mentions even when the row is hidden. The thread bell is independent.
   const count = this.unreadCounts[code] || 0;
@@ -581,6 +584,10 @@ _resyncDesktopBadgeOnFocus() {
 _clearSeenUnread() {
   const code = this.currentChannel;
   if (document.hidden || !code || !this._coupledToBottom || !this.unreadCounts?.[code]) return;
+  // Habitat fork: a channel marked for later keeps its reminder. Messages that arrived on top of it
+  // while the window was away are still acknowledged once, so a reload does not count them again.
+  const mark = this._manualUnreadPositions?.()[code];
+  if (mark && this.unreadCounts[code] <= mark.count) return;
   const ch = this.channels?.find(c => c.code === code);
   const latestId = ch?.latestMessageId || this._newestMsgId;
   this.unreadCounts[code] = 0;

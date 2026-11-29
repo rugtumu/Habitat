@@ -4,6 +4,47 @@
 
 export default {
 
+// Habitat fork: Haven only advances read positions. Keep an explicit reminder per account in this tab.
+_manualUnreadPositions() {
+  const key = 'habitat_unread_from_' + this.user?.id;
+  if (this._manualUnreadKey !== key) {
+    this._manualUnreadKey = key;
+    this._manualUnreadMap = Object.create(null);
+    try {
+      for (const [code, mark] of Object.entries(JSON.parse(sessionStorage.getItem(key)) || {})) {
+        if (Number.isSafeInteger(mark?.first) && mark.first > 0 && Number.isSafeInteger(mark.count) && mark.count > 0) {
+          this._manualUnreadMap[code] = mark;
+        }
+      }
+    } catch { /* Ignore a damaged or unavailable session store. */ }
+  }
+  return this._manualUnreadMap;
+},
+
+_setManualUnread(code, mark) {
+  const marks = this._manualUnreadPositions();
+  if (mark) marks[code] = mark;
+  else {
+    if (!marks[code]) return;
+    if (code === this.currentChannel && this._openingManualUnread === marks[code]) this._openingManualUnread = null;
+    delete marks[code];
+  }
+  try { sessionStorage.setItem(this._manualUnreadKey, JSON.stringify(marks)); } catch { /* Keep the reminder in memory. */ }
+},
+
+_markMessageUnread(row) {
+  const list = document.getElementById('messages');
+  if (row.parentNode !== list) return;
+  const first = Number(row.dataset.msgId);
+  const count = [...list.children].filter(item => Number(item.dataset.msgId) >= first).length;
+  this._setManualUnread(this.currentChannel, { first, count });
+  this._openingUnreads = { first, count, complete: true };
+  list.dataset.openingUnread = String(count);
+  this._syncOpeningUnreads(list);
+  this.unreadCounts[this.currentChannel] = count;
+  this._updateBadge(this.currentChannel);
+},
+
 _bindCodeBlockCopy() {
   // Code blocks can appear in messages, threads, search results, and forum
   // content, so handle the copy control once at the document level.

@@ -460,12 +460,12 @@ _restyleMessageAuthors() {
       this._applyRoleName(author, u.role, author.textContent, author.style.color);
     }
     const all = Array.isArray(u.roles) ? u.roles : [];
-    const title = all.length > 1 ? all.map(r => r.name).join('\n') : u.role.name;
+    const title = all.length > 1 ? all.map(r => this._roleDisplayName(r)).join('\n') : this._roleDisplayName(u.role);
     const badge = document.createElement('span');
     badge.className = 'user-role-badge msg-role-badge';
     badge.style.color = this._safeColor(this._roleOwn(u.role).color, 'var(--text-muted)');
     badge.title = title;
-    badge.innerHTML = this._roleNameHtml(this._roleOwn(u.role), u.role.name)
+    badge.innerHTML = this._roleNameHtml(this._roleOwn(u.role), this._roleDisplayName(u.role))
       + (all.length > 1 ? ` <span class="msg-role-extra-count">+${all.length - 1}</span>` : '');
     const time = header.querySelector('.message-time');
     header.insertBefore(badge, time || null);
@@ -536,7 +536,7 @@ _syncOpeningUnreads(container, messages, atStart) {
   return divider;
 },
 
-_renderMessages(messages, lastReadMessageId) {
+_renderMessages(messages, lastReadMessageId, around) {
   // Habitat fork: attachment lookups and local DM searches still use the history page.
   this._lastRenderedMessages = messages;
   // Track persona names seen in this channel so @PersonaName mentions
@@ -580,7 +580,17 @@ _renderMessages(messages, lastReadMessageId) {
   const frag = document.createDocumentFragment();
 
   // Habitat fork: a search jump has no read boundary. A refresh of the opening page keeps the member's original one.
-  if (lastReadMessageId == null || forumFeed) {
+  // Habitat fork: place the divider at the exact selected row, including the member's own messages.
+  if (this._openingManualUnread && !forumFeed && (around === this._openingManualUnread.first ||
+      messages.some(message => message.id === this._openingManualUnread.first))) {
+    const mark = this._openingManualUnread;
+    this._openingManualUnread = null;
+    this._setManualUnread(this.currentChannel, null);
+    this.unreadCounts[this.currentChannel] = 0;
+    this._updateBadge(this.currentChannel);
+    const first = messages.find(message => message.id >= mark.first)?.id;
+    this._openingUnreads = { first, count: mark.count, complete: true };
+  } else if (lastReadMessageId == null || forumFeed) {
     this._openingUnreads = null;
     if (container.dataset.openingUnread !== undefined) container.dataset.openingUnread = '0';
   } else {
@@ -1370,12 +1380,13 @@ _createMessageEl(msg, prevMsg) {
 
   // Multi-role aware: highest role drives the badge color/text, but the
   // tooltip lists every role the user holds in this channel context.
+  // Habitat fork: stock role names read in the viewer's language (_roleDisplayName).
   const _allRoles = (onlineUser && Array.isArray(onlineUser.roles)) ? onlineUser.roles : [];
   const _roleTitle = _allRoles.length > 1
-    ? _allRoles.map(r => r.name).join('\n')
-    : (onlineUser && onlineUser.role ? onlineUser.role.name : '');
+    ? _allRoles.map(r => this._roleDisplayName(r)).join('\n')
+    : (onlineUser && onlineUser.role ? this._roleDisplayName(onlineUser.role) : '');
   const msgRoleBadge = onlineUser && onlineUser.role
-    ? `<span class="user-role-badge msg-role-badge" style="color:${this._safeColor(this._roleOwn(onlineUser.role).color, 'var(--text-muted)')}" title="${this._escapeHtml(_roleTitle)}">${this._roleNameHtml(this._roleOwn(onlineUser.role), onlineUser.role.name)}${_allRoles.length > 1 ? ` <span class="msg-role-extra-count">+${_allRoles.length - 1}</span>` : ''}</span>`
+    ? `<span class="user-role-badge msg-role-badge" style="color:${this._safeColor(this._roleOwn(onlineUser.role).color, 'var(--text-muted)')}" title="${this._escapeHtml(_roleTitle)}">${this._roleNameHtml(this._roleOwn(onlineUser.role), this._roleDisplayName(onlineUser.role))}${_allRoles.length > 1 ? ` <span class="msg-role-extra-count">+${_allRoles.length - 1}</span>` : ''}</span>`
     : '';
 
   // Role icon in chat
@@ -1550,10 +1561,10 @@ _promoteCompactToFull(compactEl) {
   // Multi-role aware (compact-to-full path); mirror of _createMessageEl above.
   const _allRoles2 = (onlineUser && Array.isArray(onlineUser.roles)) ? onlineUser.roles : [];
   const _roleTitle2 = _allRoles2.length > 1
-    ? _allRoles2.map(r => r.name).join('\n')
-    : (onlineUser && onlineUser.role ? onlineUser.role.name : '');
+    ? _allRoles2.map(r => this._roleDisplayName(r)).join('\n')
+    : (onlineUser && onlineUser.role ? this._roleDisplayName(onlineUser.role) : '');
   const msgRoleBadge = onlineUser && onlineUser.role
-    ? `<span class="user-role-badge msg-role-badge" style="color:${this._safeColor(this._roleOwn(onlineUser.role).color, 'var(--text-muted)')}" title="${this._escapeHtml(_roleTitle2)}">${this._roleNameHtml(this._roleOwn(onlineUser.role), onlineUser.role.name)}${_allRoles2.length > 1 ? ` <span class="msg-role-extra-count">+${_allRoles2.length - 1}</span>` : ''}</span>`
+    ? `<span class="user-role-badge msg-role-badge" style="color:${this._safeColor(this._roleOwn(onlineUser.role).color, 'var(--text-muted)')}" title="${this._escapeHtml(_roleTitle2)}">${this._roleNameHtml(this._roleOwn(onlineUser.role), this._roleDisplayName(onlineUser.role))}${_allRoles2.length > 1 ? ` <span class="msg-role-extra-count">+${_allRoles2.length - 1}</span>` : ''}</span>`
     : '';
 
   // Role icon in chat (compact-to-full)

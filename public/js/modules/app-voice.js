@@ -88,7 +88,23 @@ async _joinVoice(roomCode = this.currentChannel) {
     // Don't emit get-voice-counts here; it can race the broadcast and
     // re-seed the sidebar with stale counts on older builds.
     this.socket.emit('request-voice-users', { code: joinedCode });
-    this._showToast(t('voice.joined'), 'success');
+    // Habitat fork: an unavailable microphone still joins the call, so explain the fallback and offer input settings.
+    let listenByChoice = false;
+    if (this.voice.isListenerOnly) {
+      try { listenByChoice = localStorage.getItem('haven_listener_only') === '1'; } catch { /* Voice defaults to requesting the mic. */ }
+    }
+    if (this.voice.isListenerOnly && !listenByChoice) {
+      // Habitat fork: some catalogs end "joined" with a full stop already, so add one only when it is missing.
+      const joined = t('voice.joined');
+      const notice = (/[.!?\u3002\uff01\uff1f]$/u.test(joined) ? joined : joined + '.') + ' ' + t('voice.mic_error');
+      this._showToast(notice, 'warning', {
+        label: t('settings.pages.voice'),
+        onClick: () => {
+          document.getElementById('open-settings-btn')?.click();
+          document.querySelector('.sp-cat[data-sp="voice"]')?.click();
+        }
+      });
+    } else this._showToast(t('voice.joined'), 'success');
   } else {
     this._showToast(t('voice.mic_error'), 'error');
   }

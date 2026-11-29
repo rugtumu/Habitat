@@ -1443,6 +1443,29 @@ test('the history banner counts the incoming messages below its NEW divider', ()
   assert.deepEqual(result(), ['4', 6], 'returning to the boundary restores one divider without double-counting');
   assert.deepEqual(render(undefined, 4), ['0', null], 'a jump to a search result has no read boundary');
   assert.deepEqual(render(11, null), [undefined, 15], 'a dismissed or muted banner stays closed');
+  // The server's read position can be newer than the message explicitly marked for later.
+  const storage = new Map();
+  const sessionStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
+  Object.assign(app, load(doc, ['message-actions', 'channels'], { sessionStorage }), {
+    currentChannel: 'room', unreadCounts: {}, _updateBadge() {},
+  });
+  app._markMessageUnread(feed.querySelector('[data-msg-id="12"]'));
+  assert.deepEqual(result(), ['5', 12], 'include the selected own message and skip the divider');
+  assert.equal(app.unreadCounts.room, 5);
+  const reload = load(doc, ['message-actions'], { sessionStorage });
+  reload.user = { id: 8 };
+  assert.equal(reload._manualUnreadPositions().room, undefined);
+  reload.user = app.user;
+  const mark = reload._manualUnreadPositions().room;
+  assert.deepEqual([mark.first, mark.count], [12, 5]);
+  app._openingManualUnread = mark;
+  const requests = [];
+  app.socket = { emit: (...args) => requests.push(args) };
+  app._requestOpeningHistory('room');
+  assert.deepEqual(JSON.parse(JSON.stringify(requests)), [['get-messages', { code: 'room', around: 12 }]]);
+  assert.deepEqual(render(undefined, 5), ['5', 12]);
+  assert.equal(app.unreadCounts.room, 0);
+  assert.equal(app._manualUnreadPositions().room, undefined);
 });
 
 test('bulk read waits for success then clears and persists all mention indicators', () => {
@@ -2501,6 +2524,30 @@ test('thread list names, previews and groups follow the channel data without rea
   app._renderThreadList('ANSWER');
   assert.deepEqual(body.querySelectorAll('.thread-list-name').map(el => el.textContent), ['An answer']);
   assert.equal(doc.getElementById('threads-list-count').textContent, '1 / 3');
+});
+
+test('choosing a Pins view moves focus and floating restores its regular size after fullscreen', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="pinned-panel"><details class="pinned-views" open><summary>Pins</summary>' +
+    '<button id="pinned-fullscreen-btn"></button><button id="pinned-popup-btn"></button></details></div>' +
+    '<div id="pins-pip-panel"><button id="pins-pip-close"></button></div><input id="search-input">' +
+    ['pinned-toggle-btn', 'pinned-close', 'search-toggle-btn', 'search-close-btn'].map(id => '<button id="' + id + '"></button>').join('');
+  const app = load(doc, ['ui']);
+  const floating = doc.getElementById('pins-pip-panel');
+  const panel = doc.getElementById('pinned-panel');
+  Object.assign(app, { currentChannel: 'room', _searchInit() {}, _requestPins() {},
+    _openPinsPiP() { floating.style.display = 'flex'; } });
+  app._bindSearchAndPins();
+  for (const id of ['pinned-fullscreen-btn', 'pinned-popup-btn']) {
+    doc.getElementById('pinned-toggle-btn').click();
+    assert.equal(panel.querySelector('details').hasAttribute('open'), false);
+    panel.querySelector('details').setAttribute('open', '');
+    doc.getElementById(id).click();
+    assert.equal(panel.style.display, 'none');
+    assert.equal(floating.style.display, 'flex');
+    assert.equal(floating.classList.contains('pins-pip-maximized'), id === 'pinned-fullscreen-btn');
+    assert.equal(doc.activeElement, doc.getElementById('pins-pip-close'));
+  }
 });
 
 test('dismissal returns focus only for open pins, and a message edit gets Escape first', () => {
@@ -4172,4 +4219,31 @@ test('a voice-only channel shows no composer, while read-only and timed-out chan
   assert.match(src, /toggleAttribute\('data-voice-only', !!\(_textOff && _mediaOff && !_isReadOnly && !timedOut\)\)/);
   const theme = require('fs').readFileSync(require('path').join(__dirname, '../themes/habitat-grafit.theme.css'), 'utf8');
   assert.match(theme, /#message-input-area:has\(> #composer-unavailable\[data-voice-only\]\) \{ display: none !important; \}/);
+});
+
+test('Escape folds the open Pins views before it closes the panel, which reopens folded', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="pinned-panel"><details class="pinned-views"><summary>Pins</summary>' +
+    '<button id="pinned-fullscreen-btn"></button></details><button id="pinned-close"></button></div>' +
+    '<input id="search-input">' +
+    ['pinned-toggle-btn', 'search-toggle-btn', 'search-close-btn'].map(id => '<button id="' + id + '"></button>').join('');
+  const app = load(doc, ['ui']);
+  Object.assign(app, { currentChannel: 'room', _searchInit() {}, _requestPins() {}, _focusPinsToggle() {} });
+  app._bindSearchAndPins();
+  app._bindEscapeShortcuts();
+  const panel = doc.getElementById('pinned-panel'), views = panel.querySelector('details');
+  doc.getElementById('pinned-toggle-btn').click();
+  assert.equal(panel.style.display, 'block');
+  views.setAttribute('open', '');
+  doc.getElementById('pinned-fullscreen-btn').focus();
+  pressKey(doc, 'Escape');
+  assert.equal(views.hasAttribute('open'), false);
+  assert.equal(panel.style.display, 'block');
+  assert.equal(doc.activeElement, views.querySelector('summary'));
+  pressKey(doc, 'Escape');
+  assert.equal(panel.style.display, 'none');
+  panel.style.display = 'block';
+  views.setAttribute('open', '');
+  doc.getElementById('pinned-close').click();
+  assert.equal(views.hasAttribute('open'), false);
 });

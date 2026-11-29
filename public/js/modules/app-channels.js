@@ -168,7 +168,9 @@ _requestOpeningHistory(code) {
     this._setHistoryState('failed');
     this._forceFullResync?.('switch-channel-timeout');
   }, 5000);
-  this.socket.emit('get-messages', this._getMessagesParams ? this._getMessagesParams(code) : { code });
+  // Habitat fork: an older reminder can be several pages behind the live end.
+  if (this._openingManualUnread) this.socket.emit('get-messages', { code, around: this._openingManualUnread.first });
+  else this.socket.emit('get-messages', this._getMessagesParams ? this._getMessagesParams(code) : { code });
 },
 
 // Habitat fork: an action that opens a DM's search or pins keeps keyboard focus in that surface.
@@ -336,6 +338,8 @@ async switchChannel(code, { focusComposer = true } = {}) {
   this._selectConversationRow(code);
 
   // Habitat fork: keep the backlog total in case the read marker predates the first page. Muted rooms stay quiet.
+  // Habitat fork: reopening a manually marked conversation requests history around its selected message.
+  this._openingManualUnread = this._manualUnreadPositions?.()[code];
   this._openingUnreads = null;
   messagesEl.dataset.openingUnread = String(this.unreadCounts[code] ?? channel?.unreadCount ?? 0);
   try {

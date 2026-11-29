@@ -87,14 +87,24 @@ function focusRowOpener(opener) {
     else if (d?.code) opener = document.querySelector('.channel-item[data-code="' + CSS.escape(d.code) + '"]');
   }
   if (!opener?.isConnected) return;
-  if (opener.tabIndex < 0 && !opener.hasAttribute('tabindex')) {
-    opener.tabIndex = -1;
-    opener.addEventListener('blur', () => opener.removeAttribute('tabindex'), { once: true });
-  }
-  opener.focus({ preventScroll: true });
+  const lend = el => {
+    if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) {
+      el.tabIndex = -1;
+      el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true });
+    }
+    el.focus({ preventScroll: true });
+  };
+  lend(opener);
+  // Habitat fork: a toolbar button hides once the pointer leaves its message,
+  // and focus() on a hidden control lands on the body. Fall back to its row.
+  const row = document.activeElement !== opener && opener.closest?.('li[data-msg-id], [role="listitem"]');
+  if (row && row !== opener) lend(row);
 }
 
 export default {
+
+// Habitat fork: menus outside this module return focus the same way Escape does.
+_focusMenuOpener(opener) { focusRowOpener(opener); },
 
 _setupUI() {
   // Each area of the page wires its own controls, in this order.
@@ -164,32 +174,29 @@ _bindSearchAndPins() {
     if (panel.style.display === 'block') {
       panel.style.display = 'none';
     } else if (this.currentChannel) {
-      // Habitat fork: show the destination before the receipt arrives.
+      // Habitat fork: reopen on the list and show its destination before the receipt arrives.
+      panel.querySelector('.pinned-views[open]')?.removeAttribute('open');
       panel.style.display = 'block';
       this._requestPins();
     }
   });
   document.getElementById('pinned-close').addEventListener('click', () => {
-    document.getElementById('pinned-panel').style.display = 'none';
+    // Habitat fork: every reopening starts on the list, not on the view choices.
+    const panel = document.getElementById('pinned-panel');
+    panel.querySelector('.pinned-views[open]')?.removeAttribute('open');
+    panel.style.display = 'none';
     this._focusPinsToggle();
   });
 
-  // Open pinned messages in fullscreen (maximized PiP)
-  const pinnedFullscreenBtn = document.getElementById('pinned-fullscreen-btn');
-  if (pinnedFullscreenBtn) pinnedFullscreenBtn.addEventListener('click', () => {
-    document.getElementById('pinned-panel').style.display = 'none';
-    this._openPinsPiP?.(this._lastPins || []);
-    const panel = document.getElementById('pins-pip-panel');
-    if (panel) panel.classList.add('pins-pip-maximized');
-  });
-
-  // Pop pinned messages out to the floating PiP panel
-  const pinnedPopupBtn = document.getElementById('pinned-popup-btn');
-  if (pinnedPopupBtn) pinnedPopupBtn.addEventListener('click', () => {
-    // Hide the sidebar panel first
-    document.getElementById('pinned-panel').style.display = 'none';
-    this._openPinsPiP?.(this._lastPins || []);
-  });
+  // Habitat fork: the Pins title offers both views. Move focus with the list when its launcher disappears.
+  for (const id of ['pinned-fullscreen-btn', 'pinned-popup-btn']) {
+    document.getElementById(id)?.addEventListener('click', () => {
+      document.getElementById('pinned-panel').style.display = 'none';
+      this._openPinsPiP?.(this._lastPins || []);
+      document.getElementById('pins-pip-panel')?.classList.toggle('pins-pip-maximized', id === 'pinned-fullscreen-btn');
+      document.getElementById('pins-pip-close')?.focus();
+    });
+  }
 
   // Pins PiP: close button
   const pinsPipClose = document.getElementById('pins-pip-close');
@@ -353,7 +360,13 @@ _bindEscapeShortcuts() {
   // Habitat fork: an edit field handles Escape before either pins panel or the search behind it.
   const panels = [
     ['#pins-pip-panel', () => this._closePinsPiP({ restoreFocus: true })],
-    ['#pinned-panel', () => document.getElementById('pinned-close')?.click()],
+    // Habitat fork: Escape folds the open view choices before it closes the panel.
+    ['#pinned-panel', el => {
+      const views = el.querySelector('.pinned-views[open]');
+      if (!views) return document.getElementById('pinned-close')?.click();
+      views.removeAttribute('open');
+      views.querySelector('summary')?.focus();
+    }],
     ['#search-container, #search-panel', () => this._searchClose()],
     // Habitat fork: Escape dismisses the open Members drawer before acting on the conversation behind it.
     ['.mobile-right-open [data-habitat-fixed-members="compact"]', () => this._closeMobilePanels()],

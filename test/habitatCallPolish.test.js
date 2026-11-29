@@ -215,7 +215,7 @@ test('the unread bar dismisses only this channel and the reply band skips your o
   assert.ok(dismiss);
   assert.doesNotMatch(dismiss[0], /_markAllRead/);
   assert.match(plugin, /this\._on\(read, 'click', dismiss\);/);
-  assert.match(plugin, /\|\| messages\.scrollHeight <= messages\.clientHeight \+ 1;/);
+  assert.match(plugin, /messages\.scrollHeight <= messages\.clientHeight \+ 1 && !manual\(\)/);
   assert.match(read('public/js/modules/app-message-content.js'), /replyCtx\.user_id === this\.user\.id && authorId !== this\.user\.id/);
   assert.match(read('public/js/modules/app-messages.js'), /this\._renderReplyBanner\(msg\.replyContext, msg\.user_id, el\)/);
 });
@@ -224,4 +224,45 @@ test('the add-reaction button and the composer placeholder hold up outside Grafi
   assert.match(read('public/css/style.css'), /:where\(button\.reaction-add\) \{[^}]*background: transparent;/);
   assert.match(read('public/js/modules/app-channels.js'), /document\.addEventListener\('haven:localechange', \(\) => \{\s*const current/);
   assert.match(read('public/js/modules/app-appearance.js'), /const fallback = document\.documentElement\?\.hasAttribute\('data-habitat-layout'\) \? '' : 'thumbnail';/);
+});
+
+test('Grafit paints the room canvas and anchors the solo invite to the first tile', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  assert.match(theme, /--hb-media-canvas: var\(--bg-tertiary\)/);
+  assert.match(theme, /\[data-habitat-intro="voice"\],\s*[^{}]+> \[data-habitat-call-stage\],\s*[^{}]+:is\(:fullscreen, :-webkit-full-screen\) \{\s*background: var\(--hb-media-canvas\)/);
+  assert.match(theme, /\[aria-pressed="true"\] ~ #voice-active-indicator \{ display: none !important;/);
+  assert.match(theme, /:has\(\[data-habitat-call-view\]\[aria-pressed="true"\]\):has\(\[data-habitat-voice-title\]\) \[data-habitat-room-members\] \{\s*display: inline-flex;/);
+  assert.match(theme, /\[data-habitat-alone\]:not\(\[hidden\]\) \{\s*grid-area: 1 \/ 1 \/ 2 \/ -1; inset: calc\(100% \+ var\(--hb-stage-gap\)\) 0 auto;/);
+});
+
+test('joining without a usable microphone offers voice settings only for an unexpected fallback', async t => {
+  const { _joinVoice } = (await import('../public/js/modules/app-voice.js')).default;
+  let preference, clicks = [], notices = [];
+  const control = name => ({ click() { clicks.push(name); } });
+  for (const [key, value] of Object.entries({
+    t: key => key, localStorage: { getItem: () => preference },
+    document: { getElementById: control, querySelector: control }
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
+  }
+  const app = {
+    channels: [], currentChannel: 'room', user: { id: 1, isAdmin: true }, voiceCounts: {}, voiceChannelUsers: {},
+    voice: { join: async () => true }, socket: { emit() {} }, notifications: { playDirect() {} },
+    _renderVoiceUsers() {}, _updateChannelVoiceIndicators() {}, _updateVoiceButtons() {}, _syncMuteDeafenButtons() {},
+    _updateVoiceStatus() {}, _updateVoiceBar() {}, _showToast(...args) { notices.push(args); }
+  };
+  for (const [listener, choice, warning] of [[false, null, false], [true, '1', false], [true, null, true]]) {
+    app.voice.isListenerOnly = listener;
+    preference = choice;
+    await _joinVoice.call(app);
+    const [message, type, action] = notices.pop();
+    assert.equal(type, warning ? 'warning' : 'success');
+    if (warning) {
+      assert.match(message, /voice\.mic_error/);
+      action.onClick();
+      assert.deepEqual(clicks, ['open-settings-btn', '.sp-cat[data-sp="voice"]']);
+    } else assert.equal(action, undefined);
+  }
 });

@@ -114,3 +114,13 @@ test('the settings list, the overflow menu and the + button are wired up', () =>
   const en = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/locales/en.json'), 'utf8'));
   for (const k of ['buttons', 'buttons_hint', 'in_bar']) assert.ok(en.settings.layout.composer[k], k);
 });
+
+test('the composer order list uses short labels and named line arrows at both ends', () => {
+  const { app, byId } = setup();
+  const list = byId['composer-buttons-list'] = { addEventListener() {} };
+  app._setupComposerButtons();
+  assert.doesNotMatch(list.innerHTML, /[▲▼]|app\.input_bar\.(silent|highlight|burn)_btn/);
+  for (const key of ['silentMessage', 'officialMessage', 'burnAfterRead']) assert.match(list.innerHTML, new RegExp('habitat\\.' + key));
+  assert.match(list.innerHTML, /data-dir="-1" data-key="upload" disabled title="media_runtime.move_up"><svg aria-hidden="true"/);
+  assert.match(list.innerHTML, /data-dir="1" data-key="burn" disabled title="media_runtime.move_down"><svg aria-hidden="true"/);
+});
