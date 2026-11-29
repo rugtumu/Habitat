@@ -4619,7 +4619,7 @@ HabitatLayout.TEXT = Object.freeze({
     showGrid: 'Izgaraya dön', closeCameras: 'Kameraları kapat', closeStreams: 'Yayınları kapat',
     callView: 'Arama görünümü', find: 'Sohbet bul', messages: 'Mesajlar',
     findOrStart: 'Konuşma bul veya başlat', newConversation: 'Yeni özel mesaj', closeConversation: 'Konuşmayı gizle',
-    tabServers: 'Sunucular', tabMentions: 'Bahsedenler', tabYou: 'Sen', drawerNavigation: 'Gezinme menüsü',
+    tabServers: 'Sunucular', tabMentions: 'Etiketler', tabYou: 'Sen', drawerNavigation: 'Gezinme menüsü',
     returnToCall: '{name} aramasına dön',
     attachFile: 'Dosya ekle', addTool: 'Ekle', slowModeOn: 'Yavaş mod açık',
     noteHeading: 'Not', noteHint: 'Bu not yalnızca bu tarayıcıda saklanır (en fazla 500 karakter).',

@@ -155,7 +155,8 @@ test('Safari is told it cannot share sound instead of being sent to a picker swi
 test('channel list add buttons hide only where there is a pointer to wait for', () => {
   const theme = read('themes/habitat-grafit.theme.css');
   assert.match(theme, /@media \(hover: hover\) \{\s*\[data-haven-page="app"\] #channels-toggle:not\(:hover, :focus-within\) \[data-habitat-add-button\]/);
-  assert.match(theme, /@media \(hover: none\) \{\s*\[data-habitat-row-action\] \{ position: static; opacity: 1; pointer-events: auto; \}/);
+  // On touch only the create button stays; Invite and channel functions live in the row's menu.
+  assert.match(theme, /@media \(hover: none\) \{\s*\[data-habitat-row-action="plus"\] \{ position: static; opacity: 1; pointer-events: auto; \}/);
 });
 
 test('joining while deafened tells the room, and group headings drop browser margins', () => {

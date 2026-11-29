@@ -3433,6 +3433,8 @@ body:is(.is-ios, .is-android) #message-input-area { padding-bottom: 0 !important
   padding: calc((2.75rem - 1.375rem) / 2) 0; line-height: 1.375; align-content: center; border: 0; border-radius: 0; background: transparent;
   box-shadow: none; overflow-y: auto;
 }
+/* A long channel name would push the hint onto a hidden second line in the phone pill. */
+#message-input-area > textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html:not([data-compact-composer]) #message-input-area > .input-actions-box {
   grid-column: 4; grid-row: 1; min-width: 0; max-width: 100%; flex-wrap: wrap;
   padding: 0; border: 0; background: transparent;
@@ -3604,6 +3606,8 @@ html[data-habitat-layout] [data-habitat-header] > [data-habitat-menu-button] {
   margin-block: 1rem .25rem; border: 0; color: var(--text-muted);
   text-transform: uppercase !important; letter-spacing: .02em !important;
 }
+/* The first heading sits under the search field, which already separates it. */
+[data-haven-page="app"] #channels-pane > #channels-toggle:first-child { margin-top: .5rem; }
 [data-haven-page="app"] #channel-list .cat-collapse-arrow, [data-haven-page="app"] #channels-toggle-arrow {
   transform: none; transition: rotate var(--hb-fast) var(--hb-ease);
   width: 1rem; height: 1rem; font-size: 0; background: currentColor;
@@ -3631,8 +3635,10 @@ html[data-habitat-layout] [data-habitat-header] > [data-habitat-menu-button] {
     opacity: 0; pointer-events: none;
   }
 }
+/* On touch the row's ⋯ menu already holds Invite and the channel functions;
+   showing both icons on every row cut the names short. */
 @media (hover: none) {
-  [data-habitat-row-action] { position: static; opacity: 1; pointer-events: auto; }
+  [data-habitat-row-action="plus"] { position: static; opacity: 1; pointer-events: auto; }
 }
 html[data-habitat-layout] [data-haven-region="sidebar-footer"] > [data-haven-region="account"] {
   min-height: 3.25rem; height: 3.25rem; background: var(--hb-rail);
@@ -3644,7 +3650,7 @@ html[data-habitat-layout] #user-bar-status-text { font-size: var(--hb-text-xs); 
   html[data-habitat-layout="compact"] [data-haven-region="sidebar-footer"]:has(> [data-habitat-tabs]) > [data-haven-region="account"] {
     display: contents;
   }
-  html[data-habitat-layout="compact"] [data-haven-region="sidebar-footer"]:has(> [data-habitat-tabs]) [data-haven-region="account"] > :is(.user-names, [data-habitat-tools]) { display: none; }
+  html[data-habitat-layout="compact"] [data-haven-region="sidebar-footer"]:has(> [data-habitat-tabs]) [data-haven-region="account"] > :is(.user-names, [data-habitat-tools], [data-habitat-account-portrait]:empty) { display: none; }
   html[data-habitat-layout="compact"] [data-habitat-tabs] {
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
     background: var(--bg-secondary); border-top: 1px solid var(--border);
@@ -4777,7 +4783,6 @@ html[data-habitat-layout] .channel-info h3 {
 html[data-habitat-layout] .channel-info:has(> #channel-topic-bar:not([data-empty-topic]):not([style*="none"])) > h3 {
   flex: none; max-width: 60%;
 }
-html[data-habitat-layout] .channel-header:has(#header-actions-box[style*="flex"]) #channel-header-name::first-letter { color: var(--text-muted); }
 html[data-habitat-layout] .channel-info > #channel-topic-bar {
   flex: 0 1 auto; min-width: 0; min-height: 0; height: 1.5rem; align-items: center;
   gap: .25rem; margin: 0; padding: 0 0 0 .5rem;
