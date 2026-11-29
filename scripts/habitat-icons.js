@@ -4,7 +4,7 @@
  * Habitat fork: the Habitat icon set.
  *
  * The icons are drawn for Habitat on a 24 unit grid: 1.75 stroke, round caps
- * and joins, no fill. Framed icons carry one 45 degree cut corner, taken from
+ * and joins. Small marks use 2.25 strokes and selected controls use silhouettes. Framed icons carry one 45 degree cut corner, taken from
  * the leaf shards in the logo.
  *
  * They reach the interface through the Haven Glyphs plugin. That plugin swaps
@@ -62,6 +62,7 @@ const ICONS = {
   'bell-off': BELL + SLASH,
   pin: 'M9 4h6l-1 5.5 3 3.5H7l3-3.5zM12 13v7',
   members: 'M9 11.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM3.5 19c.4-3 2.6-4.8 5.5-4.8s5.1 1.8 5.5 4.8M15.5 5.4a3.2 3.2 0 0 1 0 6M17 14.6c2 .5 3.2 2.1 3.5 4.4',
+  invite: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 19.5c.5-3.1 2.8-5 6-5s5.5 1.9 6 5M18 8v6M15 11h6',
   user: 'M12 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 19.5c.5-3.3 3.2-5.3 7-5.3s6.5 2 7 5.3',
   search: 'M10.8 17.1a6.3 6.3 0 1 0 0-12.6 6.3 6.3 0 0 0 0 12.6zM15.5 15.5 20 20',
   emoji: RING + 'M8.5 14a4.2 4.2 0 0 0 7 0M9 9.8v.1M15 9.8v.1',
@@ -146,10 +147,47 @@ const ICONS = {
   sun: 'M8 12a4 4 0 1 0 8 0 4 4 0 0 0-8 0zM12 3v2M12 19v2M3 12h2M19 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19',
   water: 'M3 9c2-3 4-3 6 0s4 3 6 0 4-3 6 0M3 15c2-3 4-3 6 0s4 3 6 0 4-3 6 0',
   window: 'M5 20v-9c0-4 4-7 7-8 3 1 7 4 7 8v9zM12 4v16M5 13h14',
+  scales: 'M12 4v15M7 20h10M4 7h16M6 7l-3 7h6zM18 7l-3 7h6z',
+  ferry: 'M7 11V7h10v4M10 7V4h4v3M3 13l9-3 9 3-4 5H7zM4 20h16',
+  mug: 'M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 9h2a3 3 0 0 1 0 6h-2M3 21h15',
+  moon: 'M18 16A8 8 0 0 1 9 5a8 8 0 1 0 10 11z',
+  pizza: 'M4 4c6-1 13 3 16 10L5 20zM4 7c5-1 11 3 13 8M8 11h.2M10 15h.2',
+  dot: 'M12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
+  circle: RING,
+  square: 'M5 5h14v14H5z',
+  coin: RING + 'M12 7.5 15.5 12 12 16.5 8.5 12z',
+  dice: 'M4 7l3-3h13v16H4zM8 8h.25M16 8h.25M12 12h.25M8 16h.25M16 16h.25',
+  pause: 'M8 5v14M16 5v14',
+  next: 'M5 5l10 7-10 7zM19 5v14',
+  undo: 'M4 5v6h6M4.5 10a8 8 0 1 1 2 8',
+  save: 'M4 4h13l3 3v13H4zM8 4v6h8V4M8 20v-6h8v6',
+  wrench: 'M20 5l-4 4-2-2 4-4a5.5 5.5 0 0 0-7 7l-7.5 7.5a2.1 2.1 0 0 0 3 3L14 13a5.5 5.5 0 0 0 6-8z',
+  keyboard: 'M3 8l2-2h16v12H3zM7 10h.1M12 10h.1M17 10h.1M8 14h8',
+  language: 'M3 7h11M8 4v3M12 7c-1 4-4 7-8 9M5 10l5 5M13 20l4-11 4 11M15 16h4',
+  type: 'M3 7h10M8 7v12M16 7l2-2 2 2M18 5v14M16 17l2 2 2-2',
+  repeat: 'M4 12V8h15l-3-3M20 12v4H5l3 3',
+  scissors: 'M9 15 20 4M9 9l11 11M9 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM9 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  grid: 'M4 4h16v16H4zM12 4v16M4 12h16',
+  cells: 'M3 5h18v14H3zM9 5v14M15 5v14M3 12h18',
+  columns: 'M4 5h16v14H4zM12 5v14',
+  calendar: 'M5 6.5h14v13H5zM5 10.5h14M9 4v4M15 4v4',
+  code: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
+  trophy: 'M8 4.5h8v5a4 4 0 0 1-8 0zM8 6H5v1.5a3 3 0 0 0 3 3M16 6h3v1.5a3 3 0 0 1-3 3M12 13.5V19M8.5 19.5h7',
+  boot: 'M5 4h8v7l3 3 4 1v5H4v-6l1-3zM5 17h15M10 8h3M10 11h3',
+  bug: 'M7 11a5 5 0 0 1 10 0v4a5 5 0 0 1-10 0zM9 4l2 2M15 4l-2 2M4 10l3 2M17 12l3-2M4 17l3-2M17 15l3 2M12 10v6',
+  file: 'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h6',
+  swap: 'M3 8h17l-4-4M21 16H4l4 4',
+  ruler: 'M3 15 15 3l6 6L9 21zM8 12l2 2M12 8l2 2',
+  compass: RING + 'M15.5 8.5l-2 5-5 2 2-5z',
+  bulb: 'M9 16c0-3-3-3.5-3-7a6 6 0 0 1 12 0c0 3.5-3 4-3 7zM10 20h4',
+  mouse: 'M6 10a6 6 0 0 1 12 0v5a6 6 0 0 1-12 0zM12 7v3',
+  disc: RING + 'M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  ticket: 'M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM15 9v1M15 14v1',
+  diamond: 'M12 3l9 9-9 9-9-9z',
   signal: 'M5 19v-3M10 19v-7M15 19V8M20 19V4'
 };
 
-// Haven Glyphs class -> Habitat icon. A class left out keeps its Font Awesome glyph.
+// Haven Glyphs class -> Habitat icon. Unmapped decorations use a neutral dot beside their label.
 const GLYPHS = {
   'fa-gear': 'gear', 'fa-magnifying-glass': 'search', 'fa-thumbtack': 'pin',
   'fa-comments': 'thread', 'fa-comment': 'forum', 'fa-image': 'image',
@@ -175,7 +213,37 @@ const GLYPHS = {
   'fa-compress': 'compress', 'fa-bars': 'bars', 'fa-arrow-up': 'arrow-up',
   'fa-arrow-down': 'arrow-down', 'fa-face-smile': 'emoji', 'fa-tag': 'tag',
   'fa-up-right-from-square': 'external', 'fa-mobile-screen': 'phone', 'fa-chart-column': 'poll',
-  'fa-shuffle': 'shuffle', 'fa-volume-low': 'voice-low', 'fa-box': 'box'
+  'fa-shuffle': 'shuffle', 'fa-volume-low': 'voice-low', 'fa-box': 'box',
+  'fa-phone': 'call', 'fa-coins': 'coin', 'fa-dice': 'dice',
+  'fa-hourglass-half': 'clock', 'fa-play': 'play', 'fa-pause': 'pause',
+  'fa-forward-step': 'next', 'fa-stop': 'square', 'fa-arrow-rotate-left': 'undo',
+  'fa-repeat': 'repeat', 'fa-floppy-disk': 'save', 'fa-wrench': 'wrench',
+  'fa-toolbox': 'wrench', 'fa-keyboard': 'keyboard', 'fa-language': 'language',
+  'fa-text-height': 'type', 'fa-puzzle-piece': 'puzzle', 'fa-bug': 'bug',
+  'fa-scissors': 'scissors', 'fa-grip-vertical': 'grip', 'fa-grip-lines-vertical': 'pause',
+  'fa-table-cells': 'cells', 'fa-table-cells-large': 'grid', 'fa-table-columns': 'columns',
+  'fa-circle-half-stroke': 'opacity', 'fa-calendar-days': 'calendar', 'fa-code': 'code',
+  'fa-trophy': 'trophy', 'fa-shoe-prints': 'boot', 'fa-broom': 'broom',
+  'fa-droplet': 'drop', 'fa-bolt': 'bolt', 'fa-ring': 'ring',
+  'fa-water': 'water', 'fa-radiation': 'radiation', 'fa-cross': 'cross',
+  'fa-sun': 'sun', 'fa-cloud': 'cloud', 'fa-crop': 'crop',
+  'fa-paw': 'paw', 'fa-flag': 'flag', 'fa-robot': 'bot',
+  'fa-circle': 'circle', 'fa-square': 'square', 'fa-satellite-dish': 'signal',
+  'fa-laptop': 'screen', 'fa-tv': 'screen', 'fa-file-lines': 'file',
+  'fa-scroll': 'file', 'fa-newspaper': 'file', 'fa-note-sticky': 'sticker',
+  'fa-ruler': 'ruler', 'fa-compass': 'compass', 'fa-icons': 'sliders',
+  'fa-film': 'play', 'fa-clapperboard': 'play', 'fa-lightbulb': 'bulb',
+  'fa-arrow-right-arrow-left': 'swap', 'fa-computer-mouse': 'mouse', 'fa-ear-deaf': 'voice-off',
+  'fa-snowflake': 'snow', 'fa-fire': 'flame', 'fa-icicles': 'ice',
+  'fa-ticket': 'ticket', 'fa-cube': 'box', 'fa-window-maximize': 'window',
+  'fa-gem': 'diamond', 'fa-diamond': 'diamond', 'fa-down-left-and-up-right-to-center': 'compress',
+  'fa-up-down-left-right': 'move', 'fa-arrow-turn-up': 'external', 'fa-panorama': 'image',
+  'fa-user-secret': 'eye-off', 'fa-compact-disc': 'disc', 'fa-handshake': 'members',
+  'fa-plane': 'send',
+  'fa-scale-balanced': 'scales', 'fa-circle-nodes': 'ring', 'fa-masks-theater': 'members',
+  'fa-wand-magic-sparkles': 'star', 'fa-hand': 'user', 'fa-mug-saucer': 'mug',
+  'fa-bed': 'moon', 'fa-moon': 'moon', 'fa-ship': 'ferry', 'fa-rocket': 'send',
+  'fa-champagne-glasses': 'star', 'fa-pizza-slice': 'pizza'
 };
 
 // Profile badges. Haven ships eight built-in badge pictures as round purple
@@ -235,44 +303,115 @@ function encode(markup) {
 }
 
 // Voice status and settings categories also use these masks without the Glyphs plugin.
-const EXTRA = ['hash', 'at', 'signal', 'access', 'puzzle', 'bot', 'call', 'paw', 'apple', 'flag', 'sticker',
+const EXTRA = ['dot', 'hash', 'at', 'invite', 'signal', 'access', 'puzzle', 'bot', 'call', 'paw', 'apple', 'flag', 'sticker',
   'play', 'grip', 'broom', 'bolt', 'candle', 'cloud', 'crop', 'cross', 'distort', 'drop', 'flame', 'ice', 'move', 'opacity', 'radiation', 'rain', 'ring', 'snow', 'sun', 'water', 'window'];
 
-function svg(name) {
+function svg(name, weight = 1.75) {
   const spec = ICONS[name];
   if (!spec) throw new Error(`Unknown Habitat icon: ${name}`);
   const [main, heavy] = Array.isArray(spec) ? spec : [spec];
   const extra = heavy ? `<path d='${heavy}' stroke-width='2.8' stroke-linecap='butt'/>` : '';
   return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' "
-    + "stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'>"
+    + `stroke-width='${weight}' stroke-linecap='round' stroke-linejoin='round'>`
     + `<path d='${main}'/>${extra}</svg>`;
 }
 
-function dataUri(name) {
-  return encode(svg(name));
-}
+// Closed contours keep the filled controls recognisable against either surface.
+const SELECTED = {
+  home: ICONS.home,
+  forum: ICONS.forum,
+  bell: 'M6 15v-4a6 6 0 1 1 12 0v4l2 3H4zM9.5 19h5a2.5 2.5 0 0 1-5 0z',
+  user: 'M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 6.5 0 0 1 15 0z',
+  members: 'M9 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6 0 0 1 13 0zM15 5a3.5 3.5 0 1 1 0 7 5.5 5.5 0 0 0 0-7zM16 14c3 0 5 2 5 6h-3a8 8 0 0 0-2-6z',
+  at: 'M17 20a10 10 0 1 1 5-8c0 5-5 7-8 4-3 3-8 1-8-3 0-5 4-7 8-5l.2-1H17l-.8 6c-.3 3 3 2 3-1a7 7 0 1 0-3.4 5.7zM13.9 11c-1.8-2.6-5 .2-4.5 2.1.6 2.5 4.4 1.6 4.5-2.1z'
+};
 
 function block() {
   const used = [...new Set([...Object.values(GLYPHS), ...EXTRA])].sort();
   const lines = [START, ':root {'];
-  for (const name of used) lines.push(`  --hb-icon-${name}: ${dataUri(name)};`);
+  for (const name of used) {
+    lines.push(`  --hb-icon-${name}: ${encode(svg(name))};`);
+    lines.push(`  --hb-icon-${name}-sm: ${encode(svg(name, 2.25))};`);
+  }
+  for (const [name, drawing] of Object.entries(SELECTED)) {
+    const solid = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='${drawing}'/></svg>`;
+    lines.push(`  --hb-icon-${name}-on: ${encode(solid)};`);
+  }
   lines.push('}');
   // A decorated span owns the mark even if Haven replaces its fallback text with an SVG.
   for (const name of used) lines.push(`[data-habitat-mark="${name}"] { --hb-mark-image: var(--hb-icon-${name}); }`);
-  const classes = Object.keys(GLYPHS).map((cls) => `.haven-glyph.${cls}::before`);
-  lines.push(classes.join(',\n') + ' {');
-  lines.push('  content: "";');
+  // Outrank the plugin's codepoint rule even when it loads after Grafit.
+  lines.push(':root .haven-glyph[class*="fa-"]::before { content: ""; }');
+  lines.push('.haven-glyph[class*="fa-"]::before {');
   lines.push('  display: inline-block;');
   lines.push('  width: 1.15em;');
   lines.push('  height: 1.15em;');
   lines.push('  vertical-align: -0.2em;');
   lines.push('  background: currentColor;');
-  lines.push('  -webkit-mask: var(--hb-icon) center / contain no-repeat;');
-  lines.push('  mask: var(--hb-icon) center / contain no-repeat;');
+  lines.push('  -webkit-mask: var(--hb-icon, var(--hb-icon-dot)) center / contain no-repeat;');
+  lines.push('  mask: var(--hb-icon, var(--hb-icon-dot)) center / contain no-repeat;');
   lines.push('}');
   for (const [cls, name] of Object.entries(GLYPHS)) {
     lines.push(`.haven-glyph.${cls}::before { --hb-icon: var(--hb-icon-${name}); }`);
   }
+  // Resolve the optical weight where the mask is sized. Shared 20px controls keep the regular set.
+  for (const [selector, names] of [
+    [':not(#channel-list *) > .channel-hash', 'lock voice'],
+    ['.voice-bar-channel', 'voice'],
+    ['.thread-mention-badge', 'bell at'],
+    ['.reaction-add', 'plus emoji'],
+    ['[data-habitat-new-dm]', 'plus'],
+    ['.voice-bar-icon', 'signal'],
+    ['.settings-search-wrap', 'search'],
+    ['.cat-collapse-arrow, #channels-toggle-arrow, .channel-info:has([data-habitat-channel-title])::after', 'chevron-down'],
+    ['.channel-item[data-habitat-room-row] .channel-name', 'chevron-right check'],
+    ['#invite-code-create > summary, #sound-modal .sound-section-label', 'chevron-right'],
+    ['.dm-privacy', 'lock unlock warning info chevron-right chevron-down'],
+    ['#dm-private-tag', 'lock'],
+    ['.cvu-mic, .cvu-deafen, .voice-status-icon', 'mic-off voice-off'],
+    ['[data-habitat-camera-mark]', 'camera'],
+    ['.viewer-eye, .sb-hide-btn, .spoiler-media-tag', 'eye eye-off'],
+    ['.file-info > .file-download-link', 'download'],
+    ['.file-attachment', 'music mic camera'],
+    ['#toast-container .toast', 'info check-circle close-circle warning close'],
+    ['#messages > :is(.system-message, .welcome-message)', 'info chevron-right pin shield'],
+    ['[data-habitat-slowmode]', 'stopwatch'],
+    ['.habitat-send-refused', 'shield'],
+    ['.reply-bar-close', 'at'],
+    ['.edit-emoji-btn', 'emoji'],
+    ['.btn-composer-plus', 'plus'],
+    ['.image-queue-remove', 'trash'],
+    ['#channel-dropdown, #mention-dropdown, #slash-dropdown', 'hash at bolt'],
+    ['#pinned-count, #dm-pip-title', 'pin at members edit'],
+    ['#dm-sort-btn, #organize-dms-btn', 'sliders folder'],
+    ['#threads-list-body .thread-list-name', 'thread'],
+    ['#gif-grid .gif-fav-btn', 'star'],
+    ['[data-habitat-row-action]', 'invite gear plus'],
+    ['#channel-ctx-menu:not([data-habitat-sheet]), #message-context-menu:not([data-habitat-sheet])',
+      'check check-circle members link bell bell-off call hangup eye-off edit folder clipboard move arrow-up tag gear crown bot logout trash emoji reply forum thread pin shield eye megaphone more'],
+    ['#habitat-menu-server:not([data-habitat-sheet])', 'invite palette members gear plus link refresh folder user mic sliders shield clock bell']
+  ]) {
+    lines.push(selector + ' {');
+    for (const name of names.split(' ')) lines.push(`  --hb-icon-${name}: var(--hb-icon-${name}-sm);`);
+    lines.push('}');
+  }
+  lines.push('@media (pointer: fine) {', '  :root:not([data-large-targets="on"]) .icon-btn.small > :is(.haven-glyph, [data-habitat-mark]) {');
+  for (const name of used) lines.push(`    --hb-icon-${name}: var(--hb-icon-${name}-sm);`);
+  lines.push('  }', '}');
+  lines.push('html[data-habitat-layout] :is([data-habitat-menu-button], [data-habitat-room-heading] button) > svg, #habitat-menu-server:not([data-habitat-sheet]) button > svg { stroke-width: 2.25; }');
+  lines.push(':is([aria-selected="true"], [aria-pressed="true"]) > .haven-glyph {');
+  for (const name of Object.keys(SELECTED)) lines.push(`  --hb-icon-${name}: var(--hb-icon-${name}-on);`);
+  lines.push('}');
+  for (const name of Object.keys(SELECTED)) {
+    lines.push(`:is([aria-selected="true"], [aria-pressed="true"]) > [data-habitat-mark="${name}"] { --hb-mark-image: var(--hb-icon-${name}-on); }`);
+  }
+  // The drawer has an envelope fallback and the rail has inline SVG. Both represent Messages.
+  lines.push('[data-habitat-tabs] [aria-controls="dm-pane"] > [data-habitat-mark] { --hb-mark-image: var(--hb-icon-forum); }',
+    '[data-habitat-tabs] [aria-controls="dm-pane"][aria-selected="true"] > [data-habitat-mark] { --hb-mark-image: var(--hb-icon-forum-on); }',
+    '[data-habitat-inbox] > svg { background: currentColor; mask: var(--hb-icon-forum) center / contain no-repeat; }',
+    '[data-habitat-inbox] > svg > path { visibility: hidden; }',
+    '[data-habitat-inbox][aria-pressed="true"] > svg { mask-image: var(--hb-icon-forum-on); }',
+    '[data-habitat-tabs] #mentions-btn:is([aria-selected="true"], [aria-pressed="true"]) { --hb-icon-at: var(--hb-icon-at-on); }');
   lines.push(':root {');
   for (const name of Object.keys(BADGES)) lines.push(`  --hb-badge-${name}: ${encode(badgeSvg(name))};`);
   lines.push('}');

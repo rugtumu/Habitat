@@ -29,12 +29,14 @@ class El {
   append(...nodes) { for (const n of nodes) { if (typeof n === 'string') { this.textContent = n; continue; } n.parent = this; this.children.push(n); } }
   prepend(...nodes) { nodes.forEach(n => { n.parent = this; }); this.children.unshift(...nodes); }
   after(node) { const list = this.parent.children; node.parent = this.parent; list.splice(list.indexOf(this) + 1, 0, node); }
+  before(node) { const list = this.parent.children; node.parent = this.parent; list.splice(list.indexOf(this), 0, node); }
+  dispatchEvent(event) { this.fire(event.type); }
   replaceChildren(...nodes) { this.children = []; this.textContent = ''; this.append(...nodes); }
   setAttribute(k, v) { this.attrs[k] = String(v); }
   hasAttribute(k) { return k in this.attrs; }
   toggleAttribute(k, on) { if (on) this.attrs[k] = ''; else delete this.attrs[k]; }
   addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
-  fire(type, target = this) { for (let n = this; n; n = n.parent) (n.listeners[type] || []).forEach(fn => fn({ target })); }
+  fire(type, target = this) { fired.push([type, target]); for (let n = this; n; n = n.parent) (n.listeners[type] || []).forEach(fn => fn({ target })); }
   click() { this.fire('click'); }
   focus() { focused = this; this.fire('focusin'); }
   getClientRects() { return [1]; }
@@ -47,12 +49,13 @@ class El {
     return this.all().filter(n => (sel.startsWith('#') ? n.id === sel.slice(1) : (n.className || '').split(' ').includes(cls)));
   }
 }
-let root, focused;
+let root, focused, fired = [];
 const documentStub = {
   createElement: tag => new El(tag),
   getElementById: id => [root, ...root.all()].find(n => n.id === id) || null,
 };
-const load = () => vm.runInNewContext(pages.replace('export default {', '({').replace(/};\s*$/, '})'), { document: documentStub, MutationObserver: class { observe() {} } });
+const load = () => vm.runInNewContext(pages.replace('export default {', '({').replace(/};\s*$/, '})'),
+  { document: documentStub, MutationObserver: class { observe() {} }, Event: class { constructor(type) { this.type = type; } }, t: key => key });
 const tr = (k, f) => f;
 
 function adminPage() {
@@ -72,7 +75,8 @@ function adminPage() {
   const app = load();
   app._adminSnapshot = { published_themes: '["grafit.css"]' };
   app._spUnsavedBar(root, tr);
-  return { app, bar, name, purge, invite, grafit, note: bar.children[0], reset: bar.children[1] };
+  app._spClearUnsaved();
+  return { app, bar, name, purge, invite, grafit, note: bar.children[0], reset: bar.children[1], live: root.children.find(n => n.className === 'sp-unsaved-live') };
 }
 
 test('every field the admin Save button reads waits behind the unsaved bar, and nothing else does', () => {
@@ -174,4 +178,60 @@ test('published themes saved in another order do not count as an unsaved change'
   assert.equal(app._spUnsaved(), false, 'same themes, different order');
   light.checked = false;
   assert.equal(app._spUnsaved(), true, 'unpublishing one is still a change');
+});
+
+test('an edit without focus first is restored by Reset to the value Settings opened with', () => {
+  const { app, bar, name, reset } = adminPage();
+  name.value = 'Dragged in'; name.fire('input');
+  assert.equal(bar.hasAttribute('data-habitat-unsaved'), true);
+  name.value = 'Habitat'; name.fire('input');
+  assert.equal(app._spUnsaved(), false, 'undoing it counts as clean');
+  name.value = 'Dragged again'; name.fire('input');
+  reset.click();
+  assert.equal(name.value, 'Habitat');
+  assert.equal(bar.hasAttribute('data-habitat-unsaved'), false);
+});
+
+test('Reset announces through a live region outside the hidden bar and refreshes dependent controls', () => {
+  const { bar, name, purge, note, reset, live } = adminPage();
+  assert.ok(live, 'the live region sits beside the bar');
+  assert.equal(live.attrs['aria-live'], 'polite');
+  assert.equal(note.hasAttribute('aria-live'), false, 'the note inside the hidden bar is not the live region');
+  name.focus(); name.value = 'Other'; name.fire('input');
+  assert.equal(live.textContent, 'Careful — you have unsaved changes!');
+  purge.checked = true; purge.fire('change');
+  fired = [];
+  reset.click();
+  for (const field of [name, purge]) {
+    assert.deepEqual(fired.filter(([type, target]) => target === field && type !== 'focusin').map(([type]) => type), ['input', 'change'], field.id);
+  }
+  assert.equal(bar.hasAttribute('data-habitat-unsaved'), false);
+  assert.equal(live.textContent, '');
+});
+
+test('Edit profile asks before closing Settings over unsaved admin edits', async () => {
+  const { app, name } = adminPage();
+  const intro = new El('header');
+  root.children[0].append(intro);
+  const close = new El('button', { id: 'close-settings-btn' });
+  close.addEventListener('click', () => { root.style.display = 'none'; });
+  root.append(close);
+  root.style.display = 'flex';
+  let opened = 0, answer = false;
+  const asked = [];
+  Object.assign(app, { user: { id: 7, username: 'erdem' }, _openRenameModal: () => { opened++; },
+    _showConfirmModal: async (...args) => { asked.push(args); return answer; } });
+  const side = { intro };
+  app._spAccountCard(side, true);
+  const edit = side.card.querySelector('.sp-account-edit');
+  name.focus(); name.value = 'Pending'; name.fire('input');
+  await edit.listeners.click[0]();
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0][2].danger, true, 'Cancel takes focus for a destructive choice');
+  assert.equal(root.style.display, 'flex', 'cancelling keeps Settings and the edit');
+  assert.equal(name.value, 'Pending');
+  answer = true;
+  await edit.listeners.click[0]();
+  assert.equal(root.style.display, 'none');
+  assert.equal(opened, 1);
 });

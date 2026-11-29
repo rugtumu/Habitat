@@ -1060,9 +1060,7 @@ _listenAdminAndPrefs() {
     this._updateTimezoneSummary?.();
   });
 
-  // Server's verdict on the recovery-codes notice (see the connect handler's
-  // get-recovery-notice-state emit). Only shows when the account has no
-  // recovery codes and the user hasn't ticked "never show again".
+  // Habitat fork: only show the notice when the account still needs codes and has not seen it.
   this.socket.on('recovery-notice-state', ({ show } = {}) => {
     if (show) setTimeout(() => this._showRecoveryNotice(), 2500);
   });

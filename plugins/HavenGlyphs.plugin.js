@@ -237,7 +237,7 @@ HavenGlyphs.ICON_MAP = Object.freeze({
   '\u274c': ['fa-circle-xmark'], '\u2715': ['fa-xmark'], '\u00d7': ['fa-xmark'],
   '\ud83d\udd1e': ['fa-ban'], '\ud83d\udd34': ['fa-circle'], '\ud83d\udfe2': ['fa-circle'],
   '\ud83d\ude48': ['fa-eye-slash'], '\ud83d\udd12': ['fa-lock'],
-  '\u23f1\ufe0f': ['fa-stopwatch'], '\u23f3': ['fa-hourglass-half', 'fa-spin'],
+  '\u23f1\ufe0f': ['fa-stopwatch'], '\u23f3': ['fa-hourglass-half'],
   '\ud83d\udc65': ['fa-users'], '\ud83d\udc64': ['fa-user'], '\ud83d\udc51': ['fa-crown'],
   '\ud83e\udd16': ['fa-robot'], '\ud83d\udce1': ['fa-satellite-dish'],
   '\ud83d\udee1\ufe0f': ['fa-shield-halved'], '\ud83d\udde1\ufe0f': ['fa-shield'],
@@ -315,6 +315,8 @@ HavenGlyphs.ICON_MAP = Object.freeze({
   '\ud83c\udfde\ufe0f': ['fa-panorama'], '\ud83d\udd75\ufe0f': ['fa-user-secret'],
   '\ud83d\udcbf': ['fa-compact-disc'], '\u276e': ['fa-chevron-left'], '\u276f': ['fa-chevron-right'],
   '\u2039': ['fa-chevron-left'], '\u203a': ['fa-chevron-right'], '\ud83d\udfe2': ['fa-circle'],
+  // Habitat fork: call buttons and command labels use the same drawings as other controls.
+  '📞': ['fa-phone'], '🪙': ['fa-coins'], '🎲': ['fa-dice'], '🤗': ['fa-face-smile'],
   // Habitat fork: merge channel title and the soundboard volume label.
   '\ud83d\udd00': ['fa-shuffle'], '\ud83d\udd09': ['fa-volume-low']
 });
@@ -375,6 +377,7 @@ HavenGlyphs.ICON_CODEPOINTS = Object.freeze({
   'fa-volume-xmark': 'f6a9',
   'fa-wand-magic-sparkles': 'e2ca', 'fa-water': 'f773', 'fa-window-maximize': 'f2d0',
   'fa-wrench': 'f0ad', 'fa-xmark': 'f00d', 'fa-chevron-left': 'f053', 'fa-chevron-right': 'f054',
+  'fa-phone': 'f095', 'fa-coins': 'f51e', 'fa-dice': 'f522',
   'fa-shuffle': 'f074', 'fa-volume-low': 'f027'
 });
 
@@ -399,8 +402,6 @@ HavenGlyphs.CSS = `@font-face {
 }
 .user-action-btn > .haven-glyph { color: var(--text-secondary); }
 .user-action-btn:hover > .haven-glyph { color: var(--text-primary); }
-.haven-glyph.fa-spin { animation: haven-glyph-spin 2s linear infinite; }
-@keyframes haven-glyph-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 ` + Object.entries(HavenGlyphs.ICON_CODEPOINTS)
   .map(([name, codepoint]) => `.haven-glyph.${name}::before { content: "\\${codepoint}"; }`)
   .join('\n');

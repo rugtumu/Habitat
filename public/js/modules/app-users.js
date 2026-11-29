@@ -1258,7 +1258,8 @@ _renderVoiceUsers(users, channelCode) {
       // The badge is also the way back into a share you dismissed or did not
       // auto-accept, so the tooltip says so (#5636).
       const liveTitle = this._escapeHtml(`${viewerNames ? `${liveLabel}: ${viewerNames}` : liveLabel}. ${t('users.stream_click_to_watch')}`);
-      streamBadge = `<span class="voice-stream-badge live" title="${liveTitle}">🔴${viewerCount ? ' ' + viewerCount : ''}</span>`;
+      // Habitat fork: draw the live dot independently of its viewer count and Watch label.
+      streamBadge = `<span class="voice-stream-badge live" title="${liveTitle}"><span class="voice-live-dot" aria-hidden="true">🔴</span>${viewerCount ? ' ' + viewerCount : ''}</span>`;
     }
     if (hasWebcam) {
       streamBadge += `<span class="voice-stream-badge webcam" title="${t('users.camera_on')}">📹</span>`;
@@ -1266,7 +1267,8 @@ _renderVoiceUsers(users, channelCode) {
     if (isWatching) {
       const watchNames = watchingStreams.map(s => s.sharerName).join(', ');
       const watchCount = watchingStreams.length;
-      streamBadge += `<span class="voice-stream-badge watching" title="${this._escapeHtml(t('users.watching_stream_title', { names: watchNames }))}">👁${watchCount > 1 ? ' ' + watchCount : ''}</span>`;
+      // Habitat fork: the viewer count uses the same eye as the shared screen tile.
+      streamBadge += `<span class="voice-stream-badge watching" title="${this._escapeHtml(t('users.watching_stream_title', { names: watchNames }))}"><span class="viewer-eye" aria-hidden="true">👁</span>${watchCount > 1 ? ' ' + watchCount : ''}</span>`;
     }
 
     // Only render mic/speaker icons when they actually signal something,

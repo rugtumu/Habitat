@@ -110,13 +110,20 @@ test('reopening selects only the saved member conversation, including a DM or vo
   }
 });
 
-test('the opening banner remembers only the selected conversation’s unread count', async () => {
+test('the opening banner retains the selected backlog total and respects a room mute', async () => {
   const c = client();
   c.list([room, voice]);
   Object.assign(c.app.unreadCounts, { [room.code]: 9, [voice.code]: 0 });
   await c.app.switchChannel(room.code);
   assert.equal(c.el('messages').dataset.openingUnread, '9');
   assert.equal(c.app.unreadCounts[room.code], 0);
+  await c.app.switchChannel(voice.code);
+  assert.equal(c.el('messages').dataset.openingUnread, '0');
+  c.localStorage.setItem('haven_muted_channels', JSON.stringify([room.code]));
+  c.app.unreadCounts[room.code] = 3;
+  await c.app.switchChannel(room.code);
+  assert.equal(c.el('messages').dataset.openingUnread, undefined);
+  c.localStorage.setItem('haven_muted_channels', '{');
   await c.app.switchChannel(voice.code);
   assert.equal(c.el('messages').dataset.openingUnread, '0');
 });
@@ -269,12 +276,15 @@ test('slow, empty, full, older and around pages have distinct presentation', asy
   assert.equal(list.dataset.history, 'ready');
   assert.equal(c.app._noMoreHistory, false);
   c.app._historyBefore = 1;
+  let boundary;
+  c.app._syncOpeningUnreads = (feed, rows, atStart) => { boundary = [feed === list, rows.length, atStart]; };
   await c.history([]);
   assert.equal(list.dataset.history, 'start');
+  assert.deepEqual(boundary, [true, 0, true], 'an exactly full first page resolves its boundary on the empty older reply');
   await c.history([], { around: 13 });
   assert.equal(list.dataset.history, 'ready');
   assert.match(layout, /\[data-haven-region="message-list"\]\[data-history="empty"\][^\n]+\+ \[data-habitat-intro\]/);
-  assert.match(layout, /\[data-history="empty"\]:not\(:has\(> :not\(#msg-more-btn, \.dm-safety-notice, \.e2e-notice\)\)\)/);
+  assert.match(layout, /\[data-history="empty"\]:not\(:has\(> :not\(#msg-more-btn, \.dm-privacy, \.e2e-notice\)\)\)/);
   assert.match(css, /\.history-status\s*\{\s*position: absolute/);
 });
 
@@ -324,6 +334,26 @@ test('a DM left during key lookup keeps its read receipt and cannot replace the 
   assert.equal(c.app.unreadCounts[dm.code], 0);
   assert.deepEqual(c.sent.filter(([ev]) => ev === 'get-messages').map(([, d]) => d.code), [room.code]);
   assert.equal(c.app._pendingChannelHistoryCode, room.code);
+});
+
+test('a message that arrives during key lookup is read with the conversation that shows it', async () => {
+  const c = client();
+  const active = { ...dm };
+  c.list([room, active]);
+  let finish;
+  c.app._fetchDMPartnerKey = () => new Promise(resolve => { finish = resolve; });
+  c.app.unreadCounts[active.code] = 3;
+  const opening = c.app.switchChannel(active.code);
+  // The new-message handler advances the snapshot id and counts the message while history is pending.
+  active.latestMessageId = dm.latestMessageId + 1;
+  c.app.unreadCounts[active.code] = 1;
+  finish();
+  await opening;
+  const receipt = c.sent.filter(([event, data]) => event === 'mark-read' && data.code === active.code);
+  assert.deepEqual(receipt.map(([, data]) => data.messageId), [dm.latestMessageId + 1]);
+  assert.equal(c.app.unreadCounts[active.code], 0);
+  const sent = c.sent.map(([event]) => event);
+  assert.ok(sent.indexOf('get-messages') < sent.indexOf('mark-read'), 'history is requested before the read');
 });
 
 test('leaving the main DM clears its private view and saves Welcome or the remaining pop-out', async () => {

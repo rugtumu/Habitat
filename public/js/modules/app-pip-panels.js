@@ -601,6 +601,8 @@ _refreshDMPipHeader(ch, partnerName) {
 
 // The rest of opening a DM PiP: everything after the header and banner.
 _openDMPiPBody(ch, code, panel) {
+  // Habitat fork: the pop-out reuses a composer across direct conversations.
+  this._clearRefusedSend?.('dm-pip-input');
 
   // Restore geometry from localStorage
   this._applyDMPiPGeometry(panel);
@@ -868,6 +870,8 @@ _sendDMPiPMessage() {
   let content = (input.value || '').trim();
   const hasPiPImages = this._pipImageQueue && this._pipImageQueue.length > 0;
   if (!content && !hasPiPImages) return;
+  // Habitat fork: retrying the same draft supersedes its previous refusal.
+  this._clearRefusedSend?.('dm-pip-input');
   const code = this._activeDMPip;
   const replyTo = this._dmPipReplyingTo ? this._dmPipReplyingTo.id : null;
 

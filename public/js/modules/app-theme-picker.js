@@ -2,12 +2,28 @@
 // searchable gallery of preview cards in sections. Members see Haven's own
 // themes and the ones the admin published; admins also see the themes nobody
 // has published yet and can publish or take back any of them from its card.
-// Which themes go where, the search and the arrow-key moves live in
-// public/js/theme-gallery.js; this file draws the cards and wires them up.
+// public/js/theme-gallery.js handles visibility, file categories, search and arrow keys.
+// Habitat fork: this picker gives the two bundled palettes their own section.
 // Picking a theme still goes through theme.js (built-in themes) and
 // plugin-loader.js (theme files), which save it to the account.
 
 const COLLAPSED_KEY = 'haven_theme_picker_collapsed';
+
+// Habitat fork: feature the two bundled palettes after Haven checks which files this viewer can see.
+const GRAFIT_FILES = ['habitat-grafit.theme.css', 'habitat-grafit-light.theme.css'];
+function pickerSections(groups, query) {
+  const files = groups.flatMap(group => group.entries);
+  const palettes = GRAFIT_FILES.map(file => files.find(entry => entry.file === file)).filter(Boolean);
+  const others = groups.map(group => ({
+    ...group,
+    entries: group.entries.filter(entry => !GRAFIT_FILES.includes(entry.file)),
+  }));
+  return [{ key: 'grafit', name: t('habitat.grafitThemes'), entries: palettes }, ...others].map(group => ({
+    ...group,
+    total: group.entries.length,
+    entries: group.entries.filter(entry => window.HavenThemeGallery.matches(entry, query)),
+  })).filter(group => group.entries.length);
+}
 
 function readCollapsed() {
   try {
@@ -72,6 +88,8 @@ _setupThemePicker() {
     const on = !root.classList.contains('tp-publishing');
     root.classList.toggle('tp-publishing', on);
     e.currentTarget.setAttribute('aria-pressed', String(on));
+    // Habitat fork: rebuild the palette groups with just the cards available in this mode.
+    this._renderThemePicker();
   });
 
   const search = document.getElementById('theme-search');
@@ -158,7 +176,7 @@ _themeRecords() {
 _dressThemeCard(btn, name, author) {
   btn.type = 'button';
   btn.classList.add('tp-card');
-  // Habitat fork: keep the full card and author names available after truncation.
+  // Habitat fork: the tooltip also identifies the author on compact cards.
   btn.title = author ? name + ' · ' + author : name;
   const icon = btn.querySelector('.theme-icon');
   btn.replaceChildren(previewNode(icon));
@@ -238,19 +256,25 @@ _renderThemePicker() {
   const query = document.getElementById('theme-search')?.value || '';
   const searching = !!query.trim();
   const activeTheme = this._activeThemeId();
-  const sections = window.HavenThemeGallery.buildSections({
+  const publishMode = document.getElementById('theme-publish-mode');
+  // Habitat fork: keep admin previews out of search and keyboard navigation until Publish opens.
+  const sections = pickerSections(window.HavenThemeGallery.buildSections({
     builtins: this._themePickerBuiltins,
     themes: this._themeRecords(),
-    isAdmin: this._canPublishThemes(),
+    isAdmin: this._canPublishThemes() && publishMode?.getAttribute('aria-pressed') === 'true',
     activeTheme,
-    query,
-  });
+  }), query);
 
-  const publishMode = document.getElementById('theme-publish-mode');
   if (publishMode) publishMode.hidden = !this._canPublishThemes();
 
   const focused = container.contains(document.activeElement) ? document.activeElement : null;
   const fragment = document.createDocumentFragment();
+  // Habitat fork: preserve the original category toggles and publishing hint inside Other themes.
+  const others = el('section', 'tp-other');
+  const otherTitle = el('h5', 'tp-other-title', t('habitat.otherThemes'));
+  otherTitle.id = 'tp-other-title';
+  others.setAttribute('aria-labelledby', otherTitle.id);
+  others.append(otherTitle);
   sections.forEach((section, index) => {
     const block = el('section', 'tp-section');
     block.dataset.section = section.key;
@@ -289,11 +313,17 @@ _renderThemePicker() {
       if (entry.kind === 'file') this._themePublishSwitch(wrap, entry);
       wrap.dataset.overlay = entry.kind === 'file' && entry.overlay ? '1' : '';
       wrap.dataset.pressed = window.HavenThemeGallery.isPressed(entry, activeTheme) ? '1' : '';
+      // Habitat fork: a card created on load or restored by search missed theme.js's active-class update.
+      if (!entry.overlay && !window.HavenPluginLoader?.suppressed) {
+        wrap.querySelector('.tp-card').classList.toggle('active', wrap.dataset.pressed === '1');
+      }
       grid.append(wrap);
     }
     block.append(grid);
-    fragment.append(block);
+    if (section.key === 'grafit') fragment.append(block);
+    else others.append(block);
   });
+  if (others.children.length > 1) fragment.append(others);
   container.replaceChildren(fragment);
 
   const empty = document.getElementById('theme-gallery-empty');

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { makeDocument } = require('./fakeDom');
+const { makeDocument, parseHtml } = require('./fakeDom');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -155,6 +155,24 @@ for (const query of ['', 'kittens']) {
   });
 }
 
+test('a GIF search marks an empty answer only after the active request completes', async () => {
+  const { app, nodes } = surface('gif-picker', 'gif-grid');
+  const grid = nodes['gif-grid'];
+  let finish;
+  app._gifResults = () => new Promise(resolve => { finish = resolve; });
+  const older = app._searchGifs('old');
+  const stale = finish;
+  const current = app._searchGifs('current');
+  stale({ results: [] });
+  await older;
+  assert.equal(grid.firstChild.textContent, 'gifs.searching');
+  assert.equal(grid.firstChild.classList.contains('gif-results-empty'), false);
+  finish({ results: [] });
+  await current;
+  assert.equal(grid.firstChild.textContent, 'gifs.no_results');
+  assert.ok(grid.firstChild.classList.contains('gif-results-empty'));
+});
+
 for (const catalog of ['StandardEmojis', 'CustomEmojis', 'Stickers']) {
   test(catalog + ' clears the picker loading state after a stalled fetch', async () => {
     const { app, nodes, expire } = surface('emoji-stickers', 'emoji-picker');
@@ -281,7 +299,7 @@ test('the preview queue drains after synchronous setup errors and network failur
   assert.equal(timers.size, 0);
 });
 
-test('empty states use the shared muted type and spacing in both palettes', () => {
+test('status lines default to shared muted type and spacing in both palettes', () => {
   const css = read('themes/habitat-grafit.theme.css');
   const body = css.match(/\n\[data-haven-page="app"\] \.surface-state\.surface-state \{([^}]+)\}/)[1];
   for (const declaration of ['color: var(--text-muted)', 'font-size: var(--hb-text-sm)', 'padding: 1.5rem 1rem', 'text-align: center']) {
@@ -289,6 +307,45 @@ test('empty states use the shared muted type and spacing in both palettes', () =
   }
   assert.match(read('public/css/style.css'), /\.surface-state \{[^}]*text-align: center/);
   assert.match(read('themes/habitat-grafit-light.theme.css'), /@import.*habitat-grafit.theme.css/);
+});
+
+test('the empty history skeleton follows boot row geometry and stays outside pagination', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  const skeleton = theme.split('#messages[data-history="loading"]:not(:has(> [data-msg-id]))::before {')[1].split('}')[0];
+  const boot = read('public/css/style-sidebar.css').split('height: 11rem;')[1].split('}')[0];
+  const layers = css => css.match(/background:\s*([\s\S]*?);/)[1].trim().replace(/\s+/g, ' ');
+  assert.equal(layers(skeleton).replaceAll('--hb-loading-', '--boot-').replaceAll('var(--msg-avatar)', '2.5rem')
+    .replaceAll('var(--msg-gutter)', '3.5rem'), layers(boot));
+  assert.match(skeleton, /pointer-events: none/);
+  assert.doesNotMatch(skeleton, /animation|transition/);
+  assert.match(theme, /#messages\[data-history="loading"\] ~ \.history-status \{[^}]*var\(--hb-media-plate\)[^}]*var\(--hb-on-media\)/);
+});
+
+test('history failures and completed empty lists use one decorative mark with a readable label', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  const app = read('public/app.html');
+  const fragment = app.slice(app.indexOf('<ul class="messages"'), app.indexOf('<button id="jump-to-bottom"'));
+  const [list, status] = parseHtml(fragment);
+  assert.equal(list.attrs.id, 'messages');
+  assert.deepEqual(list.children, []);
+  assert.equal(status.attrs.role, 'status');
+  const failure = status.children.find(node => node.attrs.class.includes('history-failed'));
+  assert.ok(failure.attrs.class.split(' ').includes('surface-state'));
+  const [label, retry] = failure.children;
+  assert.equal(label.attrs['data-i18n'], 'history.failed');
+  assert.equal(retry.tag, 'button');
+  assert.equal(retry.attrs.id, 'history-retry');
+  assert.equal(retry.attrs['data-i18n'], 'history.retry');
+  assert.match(theme, /#messages\[data-history="failed"\]:not\(:has\(> \[data-msg-id\]\)\) ~ \.history-status \{ flex: 1/);
+  assert.match(theme, /#history-retry \{[^}]*min-height: 2.75rem/);
+  for (const [selector, icon] of [
+    ['.pinned-list', 'pin'], ['.sfp-empty', 'search'], ['.thread-empty', 'thread'], ['#media-gallery-body', 'image'],
+    ['.gif-results-empty', 'play'], ['.emoji-empty', 'emoji'], ['[data-habitat-dm-empty]', 'envelope'], ['.history-failed', 'warning'],
+  ]) {
+    assert.ok(theme.includes(selector + ' { --hb-empty-mark: var(--hb-icon-' + icon + ')'));
+    assert.ok(theme.includes('--hb-icon-' + icon + ': url('));
+  }
+  assert.match(theme, /\.surface-state\.media-gallery-empty[^{}]*\[data-habitat-dm-empty\] > \[role="status"\]:not\(\[data-surface\]\)[^{}]*\{\s*color: var\(--text-secondary\);\s*&::before \{[^}]*width: 2rem; height: 2rem;[^}]*mask: var\(--hb-empty-mark\)/);
 });
 
 test('short camera tiles hide the overlapping menu and exclude the enlarged camera', () => {

@@ -1,6 +1,12 @@
 // Messages: sending, drawing history and new messages (and forum feeds),
 // building each message's element, and system notices.
 
+// Habitat fork: keep the same source badge when a follow-up becomes the group leader.
+function messageSourceBadge(importedFrom, isWebhook) {
+  if (importedFrom === 'discord') return '<span class="discord-badge">DISCORD</span>';
+  return isWebhook ? '<span class="bot-badge">BOT</span>' : '';
+}
+
 export default {
 
 // ── Messages ──────────────────────────────────────────
@@ -495,6 +501,41 @@ _refreshMessageMentions(row) {
   if (this._isDmContainer(row)) this._enforceDmLinkPolicy(row);
 },
 
+// Habitat fork: older pages can reach the original read boundary after opening the room has marked it read.
+_syncOpeningUnreads(container, messages, atStart) {
+  const opening = this._openingUnreads;
+  if (!opening) return;
+  if (messages && !opening.complete) {
+    const unread = messages.filter(msg => msg.id < opening.oldest && msg.id > opening.marker
+      && String(msg.user_id) !== String(this.user?.id) && msg.type !== 'notice');
+    if (unread.length) opening.first = unread[0].id;
+    opening.count += unread.length;
+    if (messages.length) opening.oldest = Math.min(opening.oldest, messages[0].id);
+    opening.complete = atStart || opening.oldest <= opening.marker;
+    if (container.dataset.openingUnread !== undefined) {
+      const total = opening.complete ? opening.count : Math.max(opening.count, Number(container.dataset.openingUnread));
+      container.dataset.openingUnread = String(total);
+    }
+  }
+  if (!opening.complete || !opening.first) return;
+  const row = container.querySelector(`:scope > [data-msg-id="${opening.first}"]`);
+  let divider = document.getElementById('new-messages-divider');
+  if (!row) { divider?.remove(); return; }
+  if (!divider) {
+    divider = document.createElement('div');
+    divider.className = 'new-messages-divider';
+    divider.id = 'new-messages-divider';
+    // Habitat fork: the short translated badge leaves the full label available to screen readers.
+    divider.setAttribute('role', 'separator');
+    divider.setAttribute('aria-label', t('messages.new_messages'));
+    const label = document.createElement('span');
+    label.textContent = t('settings.admin.badge_new');
+    divider.appendChild(label);
+  }
+  if (row.previousElementSibling !== divider) container.insertBefore(divider, row);
+  return divider;
+},
+
 _renderMessages(messages, lastReadMessageId) {
   // Habitat fork: attachment lookups and local DM searches still use the history page.
   this._lastRenderedMessages = messages;
@@ -538,14 +579,13 @@ _renderMessages(messages, lastReadMessageId) {
   // Use DocumentFragment to batch all DOM inserts into a single reflow
   const frag = document.createDocumentFragment();
 
-  // Determine where to insert the "NEW MESSAGES" divider.
-  // Only show it when there are actually unread messages and the last message
-  // isn't already "read" (i.e. the user isn't fully caught up).
-  let newMsgDividerInserted = false;
-  const showDivider = !forumFeed && lastReadMessageId && messages.length > 0
-    && messages[messages.length - 1].id > lastReadMessageId
-    // Don't show divider if ALL messages are unread (nothing before the line)
-    && messages[start]?.id <= lastReadMessageId;
+  // Habitat fork: a search jump has no read boundary. A refresh of the opening page keeps the member's original one.
+  if (lastReadMessageId == null || forumFeed) {
+    this._openingUnreads = null;
+    if (container.dataset.openingUnread !== undefined) container.dataset.openingUnread = '0';
+  } else {
+    this._openingUnreads ??= { marker: Number(lastReadMessageId), oldest: Infinity, first: null, count: 0, complete: false };
+  }
 
   // Chat feeds render oldest first; a forum feed renders its most recently
   // active topic first.
@@ -557,25 +597,10 @@ _renderMessages(messages, lastReadMessageId) {
   for (const i of order) {
     const prevMsg = (!forumFeed && i > start) ? messages[i - 1] : null;
 
-    // Insert "NEW MESSAGES" divider before the first unread message
-    if (showDivider && !newMsgDividerInserted && messages[i].id > lastReadMessageId
-        && messages[i].user_id !== this.user?.id) {
-      const divider = document.createElement('div');
-      divider.className = 'new-messages-divider';
-      divider.id = 'new-messages-divider';
-      // Habitat fork: the short translated badge leaves the full label available to screen readers.
-      divider.setAttribute('role', 'separator');
-      divider.setAttribute('aria-label', t('messages.new_messages'));
-      const label = document.createElement('span');
-      label.textContent = t('settings.admin.badge_new');
-      divider.appendChild(label);
-      frag.appendChild(divider);
-      newMsgDividerInserted = true;
-    }
-
     frag.appendChild(this._createMessageEl(messages[i], prevMsg));
   }
   container.appendChild(frag);
+  const openingDivider = this._syncOpeningUnreads(container, messages, this._noMoreHistory);
   const jumpId = this._jumpTargetId;
   if (jumpId) {
     // Jump-to-message mode: scroll to target instead of bottom
@@ -592,7 +617,7 @@ _renderMessages(messages, lastReadMessageId) {
     scrollToTarget();
     requestAnimationFrame(scrollToTarget);
     setTimeout(scrollToTarget, 300);
-  } else if (newMsgDividerInserted) {
+  } else if (openingDivider) {
     // Scroll to the "NEW MESSAGES" divider so the user sees where they left off
     this._coupledToBottom = false;
     const scrollToDivider = () => {
@@ -663,6 +688,8 @@ _renderMessages(messages, lastReadMessageId) {
  */
 _prependMessages(messages) {
   const container = document.getElementById('messages');
+  // Habitat fork: trimming a page can change the pagination flags after the reply has reached the read boundary.
+  const atStart = this._noMoreHistory;
 
   // 1. Freeze scroll listeners
   this._suppressCoupleCheck = true;
@@ -755,6 +782,8 @@ _prependMessages(messages) {
     }
   }
 
+  if (this._syncOpeningUnreads(container, messages, atStart)) realign();
+
   // 7. Keep anchor stable while async content (images, embeds, link previews)
   //    loads in the prepended area above the viewport.
   placed = container.scrollTop;
@@ -843,6 +872,8 @@ _appendMessages(messages) {
   // user can scroll up again to reload them.
   if (trimmed) this._noMoreHistory = false;
 
+  // Habitat fork: forward pagination can bring the first unread row back into the DOM.
+  this._syncOpeningUnreads(container);
   this._fetchLinkPreviews(container);
   this._setupVideos(container);
   this._decryptE2EImages(container);
@@ -1153,9 +1184,9 @@ _createMessageEl(msg, prevMsg) {
   const pinnedTag = msg.pinned ? `<span class="pinned-tag" title="${t('app.messages.pinned')}">📌</span>` : '';
   const archivedTag = msg.is_archived ? `<span class="archived-tag" title="${t('app.messages.protected')}">🛡️</span>` : '';
   const ephemeralTag = msg.ephemeral ? `<span class="ephemeral-tag" title="${t('app.messages.only_visible_to_you')}">${t('app.messages.only_visible_to_you')}</span>` : '';
-  const e2eTag = msg._e2e ? `<span class="e2e-tag" title="${t('app.messages.e2e_encrypted')}">🔒</span>` : '';
-  const needsStatusSlot = !!e2eTag || !!(msg.burn_seconds && msg.burn_seconds > 0);
-  const statusSlotHtml = needsStatusSlot ? `<span class="message-inline-status">${e2eTag}</span>` : '';
+  // Habitat fork: encryption has a conversation disclosure. Only a burn indicator needs row space.
+  const needsStatusSlot = !!(msg.burn_seconds && msg.burn_seconds > 0);
+  const statusSlotHtml = needsStatusSlot ? '<span class="message-inline-status"></span>' : '';
 
   // Habitat fork: every button only carries the icon the picker currently shows.
   const icons = this._messageToolbarIcons();
@@ -1346,9 +1377,8 @@ _createMessageEl(msg, prevMsg) {
   const authorHtml = authorRoleStyled ? this._roleNameHtml(onlineUser.role, authorText) : this._escapeHtml(authorText);
   const birthdayMark = msg.persona_id || msg.is_webhook || msg.imported_from ? '' : this._birthdayMarkHtml(onlineUser?.birthday);
 
-  const botBadge = msg.imported_from === 'discord'
-    ? '<span class="discord-badge">DISCORD</span>'
-    : msg.is_webhook ? '<span class="bot-badge">BOT</span>' : '';
+  // Habitat fork: use the same source mark as a promoted message.
+  const botBadge = messageSourceBadge(msg.imported_from, msg.is_webhook);
 
   // Persona badge (#86, #5349), shown when message was sent via a user persona
   const personaBadge = msg.persona_id
@@ -1475,9 +1505,9 @@ _promoteCompactToFull(compactEl) {
   const destructEl = compactEl.querySelector('.msg-self-destruct');
   const destructHtml = destructEl ? destructEl.outerHTML : '';
   const pinnedTag = isPinned ? `<span class="pinned-tag" title="${t('app.messages.pinned')}">📌</span>` : '';
-  const e2eTag = compactEl.dataset.e2e === '1' ? `<span class="e2e-tag" title="${t('app.messages.e2e_encrypted')}">🔒</span>` : '';
-  const needsStatusSlot = !!e2eTag || compactEl.classList.contains('message-burn-pending');
-  const statusSlotHtml = needsStatusSlot ? `<span class="message-inline-status">${e2eTag}</span>` : '';
+  // Habitat fork: encryption has a conversation disclosure. Only a burn indicator needs row space.
+  const needsStatusSlot = compactEl.classList.contains('message-burn-pending');
+  const statusSlotHtml = needsStatusSlot ? '<span class="message-inline-status"></span>' : '';
 
   const color = this._getUserColor(username);
   const initial = this._escapeHtml(username.charAt(0).toUpperCase());
@@ -1522,12 +1552,16 @@ _promoteCompactToFull(compactEl) {
   const authorText2 = this._getNickname(userId, username);
   const authorHtml2 = roleStyled2 ? this._roleNameHtml(onlineUser.role, authorText2) : this._escapeHtml(authorText2);
   const birthdayMark2 = compactEl.dataset.personaId ? '' : this._birthdayMarkHtml(onlineUser?.birthday);
+  // Habitat fork: the grouping metadata identifies webhook and imported authors after their first row disappears.
+  const sourceBadge = messageSourceBadge(compactEl.dataset.importedFrom, compactEl.dataset.webhook === '1');
 
   // Replace the compact element in-place
   const wasAnnouncement = compactEl.classList.contains('announcement');
   compactEl.className = 'message'
     + (needsStatusSlot ? ' message-has-status' : '')
     + (isPinned ? ' pinned' : '')
+    + (compactEl.dataset.webhook === '1' ? ' webhook-message' : '')
+    + (compactEl.dataset.importedFrom ? ' imported-message' : '')
     + (wasAnnouncement ? ' announcement' : '');
   compactEl.dataset.userId = userId;
   compactEl.dataset.time = time;
@@ -1540,7 +1574,7 @@ _promoteCompactToFull(compactEl) {
         <div class="message-header">
           ${msgRoleIconBefore2}${birthdayMark2}
           <span class="message-author" style="color:${authorColor2}"${this._nicknames[userId] ? ` title="${this._escapeHtml(username)}"` : ''}>${authorHtml2}</span>
-          ${msgRoleIconAfter2}
+          ${msgRoleIconAfter2}${sourceBadge}
           ${msgRoleBadge}
           <span class="message-time"${this._timeAttr(time)}>${this._formatTime(time)}</span>
           ${pinnedTag}

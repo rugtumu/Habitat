@@ -485,15 +485,23 @@ _updateNestedIndicators() {
   });
 },
 
+// Habitat fork: closing a DM leaves it unread on the server, as in Discord, but like the
+// Messages badge a closed DM stops lighting the tab and taskbar until a newer message reopens it.
+_closedDmCodes() {
+  const dms = new Set((this.channels || []).filter(c => c.is_dm).map(c => c.code));
+  return new Set((this._getHiddenChannels?.() || []).filter(code => dms.has(code)));
+},
+
 _updateTabTitle() {
   let mutedSet = null;
   try {
     mutedSet = new Set(JSON.parse(localStorage.getItem('haven_muted_channels') || '[]'));
   } catch { mutedSet = new Set(); }
+  const closedDms = this._closedDmCodes();
   // Habitat fork: the rail has its own Messages bubble, so only rooms light the server mark.
   let unreadRooms = false;
   const total = (this.channels || []).reduce((sum, channel) => {
-    const count = mutedSet.has(channel.code) ? 0 : this.unreadCounts[channel.code] || 0;
+    const count = mutedSet.has(channel.code) || closedDms.has(channel.code) ? 0 : this.unreadCounts[channel.code] || 0;
     if (count > 0 && !channel.is_dm) unreadRooms = true;
     return sum + count;
   }, 0);
@@ -520,10 +528,11 @@ _updateDesktopBadge() {
     mutedSet = new Set(JSON.parse(localStorage.getItem('haven_muted_channels') || '[]'));
   } catch { mutedSet = new Set(); }
   const validCodes = new Set((this.channels || []).map(c => c.code));
+  const closedDms = this._closedDmCodes();
   const dmCodes = _serverMute === 'off' ? null : new Set((this.channels || []).filter(c => c.is_dm).map(c => c.code));
   const total = Object.entries(this.unreadCounts).reduce((s, [k, v]) => {
     if (!validCodes.has(k)) return s;
-    if (mutedSet.has(k)) return s;
+    if (mutedSet.has(k) || closedDms.has(k)) return s;
     if (dmCodes && !dmCodes.has(k)) return s;
     return s + v;
   }, 0);

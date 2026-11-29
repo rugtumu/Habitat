@@ -24,9 +24,10 @@ test('Grafit shares the focus, disabled, pending and invalid states across surfa
     '.plugin-toggle-slider', '.forum-state-switch']) assert.ok(controls[1].includes(selector), selector);
   assert.match(controls[2], /outline-offset: -\.125rem !important;/);
   assert.doesNotMatch(controls[2], /outline:/, 'the full shared accent outline supplies the ring');
-  assert.match(inset[2], /outline: \.0625rem solid var\(--hb-field-focus\) !important;/);
+  assert.match(inset[2], /outline: \.125rem solid var\(--hb-field-focus\) !important;/);
   assert.match(inset[2], /outline-offset: -\.125rem !important;/);
-  assert.match(theme, /\[data-haven-region="composer"\]:focus-within \{\s*outline: \.0625rem solid var\(--hb-field-focus\);\s*outline-offset: -\.0625rem;/);
+  assert.doesNotMatch(theme, /\[data-haven-region="composer"\]:focus-within\s*\{/);
+  assert.match(theme, /\[data-haven-region="composer"\] > textarea:focus-visible \{ outline-color: transparent !important/);
   for (const css of [theme, layout]) assert.doesNotMatch(css, /\boutline:\s*(?:0|none)\s*(?:!important\s*)?[;}]/);
   assert.match(theme, /:is\(:disabled, \[aria-disabled="true"\], \.disabled\) \{\s*opacity: var\(--hb-disabled-opacity\) !important;\s*cursor: default/);
   assert.match(theme, /\[aria-invalid="true"\] \{\s*border-color: var\(--hb-invalid-ring\)/);
@@ -362,4 +363,43 @@ test('signing in works without the form helper and never puts an error under a h
   assert.match(auth, /const Form = typeof HabitatForm !== 'undefined' \? HabitatForm/);
   assert.doesNotMatch(auth, /HabitatForm\./);
   assert.match(auth, /invalidField && Form\.invalid && invalidField\.getClientRects\(\)\.length/);
+});
+
+test('Grafit presses buttons and server bubbles at one scale and keeps list rows full width', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  assert.match(theme, /--hb-press: \.96;/);
+  const press = theme.split('scale: var(--hb-press);')[0].split('}').at(-1);
+  for (const selector of ['button', '.server-icon', ':disabled', '[aria-disabled="true"]',
+    '.channel-item', '.dm-item', '.user-item', '[data-habitat-menu] *']) assert.ok(press.includes(selector), selector);
+  assert.match(theme, /:is\(\.channel-item, \.dm-item, \.user-item, \.channel-voice-user\)[^{}]*:active[^{}]*\{\s*background: var\(--bg-active\)/);
+  assert.doesNotMatch(theme, /\.server-icon[^{}]*:active\s*\{[^}]*background(?:-color)?: var\(--bg-active\)/);
+  assert.doesNotMatch(theme + layout, /:active\s*\{\s*(?:opacity: \.75|scale: 0\.94)/);
+});
+
+test('touch release restores hover surfaces while preserving selection and keyboard menu focus', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  const groups = [...theme.matchAll(/@media \(hover: none\) \{([\s\S]*?)\n\}/g)].map(match => match[1]);
+  const touch = groups.find(group => group.includes('.channel-item:not(.active, :active):hover'));
+  assert.ok(touch);
+  assert.match(touch, /\.channel-item:not\(\.active, :active\):hover \{\s*background: transparent/);
+  assert.match(touch, /\.mobile-server-item\):hover:not\(:active, :focus-visible\) \{\s*background: transparent/);
+  assert.match(touch, /\.mobile-server-item\):active:not\(:disabled, \[aria-disabled="true"\], \.cfn-disabled\)[^{}]*\{\s*background: var\(--bg-active\)/);
+  for (const selector of ['.user-item', '.msg-toolbar', '[data-habitat-tools]', '.channel-header']) assert.ok(touch.includes(selector), selector);
+  assert.match(theme, /@media \(hover: hover\) \{\s*html\[data-habitat-layout\] \.channel-header [^{}]*:not\(:disabled, \[aria-disabled="true"\]\)[^{}]*:hover \{\s*color: var\(--text-primary\); background: transparent;/);
+  for (const selector of ['[data-habitat-tools] > button', '[data-habitat-dialog] footer button[type="submit"]']) {
+    assert.ok(layout.includes(selector + ':enabled:not([aria-disabled="true"]):hover'));
+    assert.ok(!layout.includes(selector + ':hover'));
+  }
+  assert.match(theme, /footer button\[type="submit"\]:is\(:disabled, \[aria-disabled="true"\]\) \{\s*background: var\(--accent\)/);
+});
+
+test('selected phone tabs use their silhouette and leave the count as the unread mark', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  assert.match(theme, /\[data-habitat-tabs\] button\[aria-selected="true"\]::after \{ content: none; \}/);
+  for (const [mark, icon] of [['home', 'home'], ['envelope', 'forum']]) {
+    const selector = '[data-habitat-tabs] [aria-selected="true"] > [data-habitat-mark="' + mark + '"]';
+    assert.ok(theme.split(selector + ' {')[1].split('}')[0].includes('var(--hb-icon-' + icon + '-on,'));
+  }
+  assert.match(theme, /\[data-habitat-tabs\] button\[aria-selected="true"\] \{ color: var\(--text-primary\)/);
+  assert.match(theme, /\[data-habitat-count\]:not\(:empty\)/);
 });

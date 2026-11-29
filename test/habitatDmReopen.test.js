@@ -18,7 +18,7 @@ function storage() {
 
 // Each page has its own socket and unread counts. Reloads and account changes
 // share only the local storage, just as two sign-ins on one browser would.
-function page(localStorage, userId = 7) {
+function page(localStorage, userId = 7, { totals = false } = {}) {
   const document = makeDocument();
   for (const id of ['channel-list', 'dm-list', 'dm-unread-badge']) {
     const node = document.createElement('div');
@@ -37,8 +37,8 @@ function page(localStorage, userId = 7) {
     el.querySelector = s => query(s.startsWith('.channel-badge:not(') ? '.channel-badge' : s);
     return el;
   };
-  const globals = { document, localStorage, t: key => key, URLSearchParams,
-    window: { location: { search: '' } }, setTimeout() {}, clearTimeout() {} };
+  const window = { location: { search: '' } };
+  const globals = { document, localStorage, t: key => key, URLSearchParams, window, setTimeout() {}, clearTimeout() {} };
   const app = {};
   for (const file of ['app-channels.js', 'app-channel-context.js', 'app-channel-unread.js', 'app-socket-channels.js']) {
     const source = fs.readFileSync(path.join(__dirname, '../public/js/modules', file), 'utf8');
@@ -56,9 +56,14 @@ function page(localStorage, userId = 7) {
     _updateNestedIndicators() {}, _updateChannelVoiceIndicators() {}, _updateTabTitle() {}, _updateDesktopBadge() {},
     _decryptMessages() {},
   });
+  if (totals) {
+    const unread = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/modules/app-channel-unread.js'), 'utf8')
+      .replace('export default {', '({').replace(/};\s*$/, '})'), globals);
+    Object.assign(app, { _updateTabTitle: unread._updateTabTitle, _updateDesktopBadge: unread._updateDesktopBadge });
+  }
   app._listenChannelsAndMessages();
   return {
-    app,
+    app, document, window,
     snapshot(latestMessageId, unreadCount, isGroup = false, code = 'dm') {
       events.get('channels-list')([{ id: 12, code, is_dm: 1, is_group: Number(isGroup),
         dm_target: isGroup ? null : { id: 5, username: 'Ada' }, latestMessageId, unreadCount }]);
@@ -264,4 +269,32 @@ test('a legacy hidden DM uses the first snapshot as its close boundary and prese
   client.snapshot(41, 4);
   client.expect(true, 4);
   assert.ok(client.app._getHiddenChannels().includes('room'));
+});
+
+test('a closed unread DM leaves the tab title and desktop badge until a newer message reopens it', async () => {
+  const local = storage();
+  let client = page(local, 7, { totals: true });
+  const badge = [];
+  client.window.havenDesktop = { setUnreadBadge: lit => badge.push(lit) };
+  client.snapshot(40, 3);
+  assert.equal(client.document.title, '(3) Habitat');
+  assert.equal(badge.at(-1), true);
+  client.close();
+  assert.equal(client.document.title, 'Habitat', 'closing refreshes the totals');
+  assert.equal(badge.at(-1), false);
+  // The server still counts the DM as unread; the boundary keeps it closed across a reload.
+  client = page(local, 7, { totals: true });
+  client.snapshot(40, 3);
+  assert.equal(client.app.unreadCounts.dm, 3);
+  assert.equal(client.document.title, 'Habitat');
+  await client.deliver(41);
+  client.expect(true, 4);
+  client.app._updateTabTitle();
+  assert.equal(client.document.title, '(4) Habitat', 'a reopened DM counts again');
+});
+
+test('the channel list restore row counts hidden channels only, never closed DMs', () => {
+  // A closed DM comes back through the conversation search, as in Discord, not through a channel-list row.
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../public/js/modules/app-channels.js'), 'utf8');
+  assert.match(src, /\.filter\(code => this\.channels\.some\(c => c\.code === code && !c\.is_dm && code !== this\.currentChannel\)\)/);
 });

@@ -807,9 +807,17 @@ _setupNotifications() {
 
 // ── Push Notifications (Web Push API) ──────────────────
 
+// Habitat fork: a later locale load must translate the current status instead of restoring "Checking…".
+_setPushStatus(key) {
+  const statusEl = document.getElementById('push-notif-status');
+  if (statusEl) {
+    statusEl.dataset.i18n = key;
+    statusEl.textContent = t(key);
+  }
+},
+
 async _setupPushNotifications() {
   const toggle = document.getElementById('push-notif-enabled');
-  const statusEl = document.getElementById('push-notif-status');
 
   // Haven Desktop provides native OS notifications via app-preload.js, so hide the web-push section entirely
   if (window.havenDesktop?.isDesktopApp) {
@@ -818,15 +826,20 @@ async _setupPushNotifications() {
     const navItem = document.querySelector('.settings-nav-item[data-target="section-push"]');
     if (navItem) navItem.style.display = 'none';
     if (toggle) toggle.disabled = true;
-    if (statusEl) statusEl.textContent = t('context.push_native_desktop');
+    this._setPushStatus('context.push_native_desktop');
     return;
   }
 
   // Wire dismiss button for push error modal
   document.getElementById('push-error-dismiss-btn')?.addEventListener('click', () => {
     document.getElementById('push-error-modal').style.display = 'none';
-    localStorage.setItem('haven_push_error_dismissed', 'true');
   });
+
+  // Habitat fork: explain unavailable push in Settings without interrupting sign-in.
+  const unavailable = key => {
+    if (toggle) toggle.disabled = true;
+    this._setPushStatus(key);
+  };
 
   // Detect browser and platform
   const isBrave = navigator.brave && (await navigator.brave.isBrave?.()) || false;
@@ -836,27 +849,13 @@ async _setupPushNotifications() {
 
   // Secure context required (covers HTTPS, localhost, etc.)
   if (!window.isSecureContext) {
-    if (toggle) toggle.disabled = true;
-    if (statusEl) statusEl.textContent = t('context.push_requires_https');
-    this._pushErrorReason = t('context.push_error.secure');
-    if (!localStorage.getItem('haven_push_error_dismissed')) this._showPushError(this._pushErrorReason);
+    unavailable('context.push_error.secure');
     return;
   }
 
   // Check browser support
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    if (toggle) toggle.disabled = true;
-    let reason = t('context.push_error.unsupported');
-    let helpType = '';
-    if (isIOS && !isStandalone) {
-      reason = t('context.push_error.ios_install');
-      helpType = 'ios_install';
-    } else if (isIOS) {
-      reason = t('context.push_error.ios_version');
-    }
-    if (statusEl) statusEl.textContent = t('context.push_not_supported');
-    this._pushErrorReason = reason;
-    if (!localStorage.getItem('haven_push_error_dismissed')) this._showPushError(reason, helpType);
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    unavailable(isIOS ? (isStandalone ? 'context.push_error.ios_version' : 'context.push_error.ios_install') : 'context.push_error.unsupported');
     return;
   }
 
@@ -865,23 +864,14 @@ async _setupPushNotifications() {
     this._swRegistration = await navigator.serviceWorker.register('/sw.js');
   } catch (err) {
     console.error('SW registration failed:', err);
-    if (toggle) toggle.disabled = true;
-    let reason = t('context.push_error.service_worker', { error: err.message });
-    let helpType = '';
-    if (err.name === 'SecurityError' || /SSL|certificate/i.test(err.message || '')) {
+    unavailable(isBrave ? 'context.push_error.brave_setup' : 'habitat.push_unavailable');
+    if (!isBrave && (err.name === 'SecurityError' || /SSL|certificate/i.test(err.message || ''))) {
       const issue = await fetch('/api/public-config').then(r => r.json()).then(d => d.tls_issue).catch(err => {
         console.warn('[push] could not ask the server about its certificate:', err.message);
         return null;
       });
-      reason = t(issue === 'missing_chain' ? 'context.push_error.ssl_chain' : issue === 'untrusted' ? 'context.push_error.ssl_untrusted' : issue === 'expired' ? 'context.push_error.ssl_expired' : 'context.push_error.ssl_required');
+      unavailable(issue === 'missing_chain' ? 'context.push_error.ssl_chain' : issue === 'untrusted' ? 'context.push_error.ssl_untrusted' : issue === 'expired' ? 'context.push_error.ssl_expired' : 'context.push_error.ssl_required');
     }
-    if (isBrave) {
-      reason = t('context.push_error.brave_setup');
-      helpType = 'brave';
-    }
-    if (statusEl) statusEl.textContent = isBrave ? t('context.push_blocked_brave') : t('context.push_registration_failed');
-    this._pushErrorReason = reason;
-    if (!localStorage.getItem('haven_push_error_dismissed')) this._showPushError(reason, helpType);
     return;
   }
 
@@ -904,7 +894,7 @@ async _setupPushNotifications() {
 
   this._pushSubscription = existingSub;
   if (toggle) toggle.checked = !!existingSub;
-  if (statusEl) statusEl.textContent = existingSub ? t('context.push_enabled') : t('context.push_disabled');
+  this._setPushStatus(existingSub ? 'context.push_enabled' : 'context.push_disabled');
 
   // Re-register existing subscription with server on every load
   // (handles server DB resets, reconnects, and subscription refresh)
@@ -917,32 +907,24 @@ async _setupPushNotifications() {
     });
   }
 
-  // If permission was previously denied, show early warning
+  // If permission was previously denied, show how to change it in Settings.
   if (Notification.permission === 'denied') {
-    if (toggle) toggle.disabled = true;
-    if (statusEl) statusEl.textContent = t('context.push_blocked');
-    this._pushErrorReason = 'Notification permission was denied. Check your browser\'s site settings and allow notifications for this site, then reload.';
+    unavailable('context.push_error.permission_denied');
     return;
   }
 
   // Listen for server confirmation
   this.socket.on('push-subscribed', () => {
-    if (statusEl) statusEl.textContent = t('context.push_enabled');
+    this._setPushStatus('context.push_enabled');
   });
   this.socket.on('push-unsubscribed', () => {
-    if (statusEl) statusEl.textContent = t('context.push_disabled');
+    this._setPushStatus('context.push_disabled');
   });
 
   // Toggle handler
   if (toggle) {
     toggle.addEventListener('change', async () => {
       if (toggle.checked) {
-        // If we have a stored error reason, show popup instead of trying
-        if (toggle.disabled && this._pushErrorReason) {
-          toggle.checked = false;
-          this._showPushError(this._pushErrorReason);
-          return;
-        }
         await this._subscribePush();
       } else {
         await this._unsubscribePush();
@@ -951,40 +933,12 @@ async _setupPushNotifications() {
   }
 },
 
-_showPushError(reason, helpType = '') {
+_showPushError(reason) {
   const modal = document.getElementById('push-error-modal');
   const reasonEl = document.getElementById('push-error-reason');
   if (!modal || !reasonEl) return;
 
-  // Build structured content with browser-specific action buttons
-  let html = this._escapeHtml(reason);
-
-  // Detect Brave-specific advice and add a copy button for the settings URL
-  if (helpType === 'brave') {
-    const settingsUrl = 'brave://settings/privacy';
-    html += `<div style="margin-top:12px;padding:10px;background:var(--bg-secondary);border-radius:6px;font-family:monospace;font-size:0.8125rem;display:flex;align-items:center;gap:8px;justify-content:center;">
-      <span style="user-select:all;">${settingsUrl}</span>
-      <button class="btn-accent" id="push-error-copy-settings" style="padding:4px 10px;font-size:0.75rem;min-width:52px;">${t('common.copy')}</button>
-    </div>
-    <p style="color:var(--text-muted);font-size:0.6875rem;margin:8px 0 0;">${t('context.push_error.brave_copy_hint')}</p>`;
-  }
-
-  // Detect permission denied and provide Chrome/Edge settings hints
-  if (helpType === 'permission') {
-    html += `<div style="margin-top:12px;font-size:0.75rem;color:var(--text-secondary);line-height:1.6;">${t('context.push_error.permission_help_html')}</div>`;
-  }
-
-  // iOS standalone hint
-  if (helpType === 'ios_install') {
-    html += `<div style="margin-top:12px;font-size:0.75rem;color:var(--text-secondary);line-height:1.6;">${t('context.push_error.ios_help_html')}</div>`;
-  }
-
-  reasonEl.innerHTML = html;
-  reasonEl.querySelector('#push-error-copy-settings')?.addEventListener('click', async (event) => {
-    await navigator.clipboard.writeText('brave://settings/privacy');
-    event.currentTarget.textContent = t('common.copied');
-    setTimeout(() => { event.currentTarget.textContent = t('common.copy'); }, 1500);
-  });
+  reasonEl.innerHTML = this._escapeHtml(reason) + '<br><br>' + t('context.push_error.permission_help_html');
   modal.style.display = 'flex';
 },
 
@@ -1008,15 +962,14 @@ _escapeHtml(str) {
 },
 
 async _subscribePush() {
-  const statusEl = document.getElementById('push-notif-status');
   const toggle = document.getElementById('push-notif-enabled');
   try {
     // Request notification permission
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') {
       if (toggle) toggle.checked = false;
-      if (statusEl) statusEl.textContent = t('context.push_permission_denied');
-      this._showPushError(t('context.push_error.permission_denied'), 'permission');
+      this._setPushStatus('context.push_permission_denied');
+      this._showPushError(t('context.push_error.permission_denied'));
       return;
     }
 
@@ -1054,28 +1007,25 @@ async _subscribePush() {
       scope: this._pushScope()
     });
 
-    if (statusEl) statusEl.textContent = t('context.push_subscribing');
+    this._setPushStatus('context.push_subscribing');
   } catch (err) {
     console.error('Push subscribe error:', err);
     if (toggle) toggle.checked = false;
 
     const isBrave = navigator.brave && (await navigator.brave.isBrave?.()) || false;
-    let reason = t('context.push_error.subscription_failed', { error: err.message });
-    let helpType = '';
+    // Habitat fork: browser diagnostics belong in the console, including after a manual retry.
+    let reason = 'habitat.push_unavailable';
     if (isBrave) {
-      reason = t('context.push_error.brave_subscription', { error: err.message || t('context.push_error.unknown') });
-      helpType = 'brave';
+      reason = 'context.push_error.brave_setup';
     } else if (err.message?.includes('push service')) {
-      reason = t('context.push_error.browser_service');
+      reason = 'context.push_error.browser_service';
     }
 
-    if (statusEl) statusEl.textContent = t('context.push_registration_failed');
-    this._showPushError(reason, helpType);
+    this._setPushStatus(reason);
   }
 },
 
 async _unsubscribePush() {
-  const statusEl = document.getElementById('push-notif-status');
   try {
     if (this._pushSubscription) {
       const endpoint = this._pushSubscription.endpoint;
@@ -1085,10 +1035,10 @@ async _unsubscribePush() {
       // Tell server to remove subscription
       this.socket.emit('push-unsubscribe', { endpoint });
     }
-    if (statusEl) statusEl.textContent = t('context.push_disabled');
+    this._setPushStatus('context.push_disabled');
   } catch (err) {
     console.error('Push unsubscribe error:', err);
-    if (statusEl) statusEl.textContent = t('context.push_registration_failed');
+    this._setPushStatus('context.push_registration_failed');
   }
 },
 

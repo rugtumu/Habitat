@@ -62,6 +62,63 @@ test('jump links follow the on-screen order within each page', () => {
   }
 });
 
+test('People & safety describes the four existing modal buttons in the selected language', () => {
+  const { makeDocument, parseHtml } = require('./fakeDom');
+  const vm = require('node:vm');
+  const document = makeDocument();
+  const build = node => {
+    if (!node.tag) return document.createTextNode(node.text);
+    const el = document.createElement(node.tag);
+    for (const [key, value] of Object.entries(node.attrs)) el.setAttribute(key, value);
+    el.append(...node.children.map(build));
+    return el;
+  };
+  const markup = html.split('id="section-members"')[1].match(/<div class="settings-btn-grid">[\s\S]*?<\/div>/)[0];
+  const group = document.body.appendChild(build(parseHtml(markup)[0]));
+  const actions = ['bans', 'ip-bans', 'deleted-users', 'all-members'];
+  const opened = [];
+  const buttons = [...group.children];
+  buttons.forEach(button => button.addEventListener('click', () => opened.push(button.id)));
+  assert.deepEqual(buttons.map(button => button.id), actions.map(action => 'view-' + action + '-btn'));
+  const methods = vm.runInNewContext(source.replace('export default {', 'var methods = {') + '\nmethods', { document });
+  const turkish = JSON.parse(read('public/locales/tr.json')).habitat;
+  const catalogs = fs.readdirSync(path.join(ROOT, 'public/locales')).filter(f => f.endsWith('.json') && f !== 'tr.json')
+    .map(file => [file, JSON.parse(read('public/locales/' + file)).habitat]);
+  methods._spMemberActions((key, fallback) => {
+    const label = key.split('.')[1];
+    assert.equal(fallback, en.habitat[label]);
+    assert.ok(turkish[label] && turkish[label] !== fallback);
+    for (const [file, catalog] of catalogs) assert.equal(catalog[label], fallback, file);
+    return turkish[label];
+  });
+  for (const button of group.children) {
+    const [mark, title, hint] = button.children;
+    assert.equal(mark.getAttribute('aria-hidden'), 'true');
+    assert.equal(button.getAttribute('aria-labelledby'), title.id);
+    assert.equal(button.getAttribute('aria-describedby'), hint.id);
+    assert.equal(hint.textContent, turkish[hint.dataset.i18n.split('.')[1]]);
+    assert.equal(hint.hidden, true, 'other themes keep their compact buttons');
+    button.dispatch('click');
+  }
+  assert.deepEqual(opened, buttons.map(button => button.id));
+  assert.match(source, /this\._spMemberActions\(tr\)/);
+});
+
+test('Grafit member action rows wrap both text lines between aligned drawn icons', () => {
+  const css = read('themes/habitat-grafit.theme.css');
+  assert.match(css, /#settings-modal #section-members > \.settings-btn-grid \{\s*grid-template-columns: minmax\(0, 1fr\);/);
+  const row = css.match(/#section-members \.settings-btn-grid > button \{([^}]+)\}/)[1];
+  for (const declaration of ['display: grid', 'grid-template-columns: 1.25rem minmax(0, 1fr) 1.25rem',
+    'grid-template-areas: "icon title arrow" "icon hint arrow"', 'align-items: center',
+    'text-align: start', 'white-space: normal', 'overflow-wrap: anywhere']) assert.ok(row.includes(declaration), declaration);
+  assert.match(css, /#section-members \.settings-btn-grid button > small \{[^}]*grid-area: hint;[^}]*display: block;/);
+  for (const [selector, area] of [['[data-habitat-mark]', 'icon'], ['> button::after', 'arrow']]) {
+    const rule = css.split('#section-members .settings-btn-grid ' + selector + ' {')[1].split('}')[0];
+    for (const declaration of ['grid-area: ' + area, 'width: 1.25rem', 'height: 1.25rem']) assert.ok(rule.includes(declaration));
+  }
+  assert.match(css, /#section-members [^{}]*:dir\(rtl\)::after \{ mask-image: var\(--hb-icon-chevron-left\)/);
+});
+
 test('each new privacy section has the matching legacy navigation, page, and English heading', () => {
   for (const [pages, page, id, side, key, titleKey, title] of [
     [user, 'chat', 'section-content-privacy', 'user', 'content_privacy', 'content_privacy.title', 'Content & privacy'],
@@ -118,6 +175,41 @@ test('cancelling an edit restores the early release and channel appearance switc
   assert.equal(modal.style.display, 'none');
 });
 
+test('Settings navigation inherits the selected and hover surfaces used by channel rows in either palette', () => {
+  const css = read('themes/habitat-grafit.theme.css');
+  const light = read('themes/habitat-grafit-light.theme.css');
+  assert.match(light, /@import[^;]+habitat-grafit\.theme\.css/);
+  for (const sheet of [css, light]) {
+    for (const [, declarations] of sheet.matchAll(/#settings-modal\s*\{([^{}]*)\}/g)) {
+      assert.doesNotMatch(declarations, /--bg-(active|hover)\s*:/);
+    }
+  }
+  for (const [channelState, settingsState, token] of [
+    [':hover', ':is(.settings-tab, .sp-cat):hover', '--bg-hover'],
+    ['.active', '.sp-cat.active', '--bg-active'],
+    ['.active', '.settings-tab.active', '--bg-active'],
+  ]) {
+    for (const selector of ['#channel-list .channel-item[data-code]' + channelState, settingsState]) {
+      assert.ok(css.split(selector + ' {')[1]?.split('}')[0].includes('background: var(' + token + ')'), selector);
+    }
+  }
+  assert.match(css, /#settings-modal\.sp-search \.sp-cat:hover,\s*#settings-modal :is\(\.settings-tab, \.sp-cat\):hover/);
+});
+
+test('compact Settings aligns its header with the navigation and uses 40px navigation fields', () => {
+  const css = read('themes/habitat-grafit.theme.css');
+  const phone = css.match(/@media \(max-width: 42rem\) \{\s*#settings-modal \.settings-header[\s\S]*?\n\}/)[0];
+  assert.match(css, /#settings-modal \.settings-search \{\s*min-height: 2\.5rem/);
+  assert.match(phone, /\.sp-page-picker \{[^}]*min-height: 2\.5rem/);
+  for (const selector of ['.settings-header', '.settings-nav.sp-nav']) {
+    assert.ok(phone.split(selector + ' {')[1].split('}')[0].includes('padding: .5rem 1rem'), selector);
+  }
+  assert.match(phone, /\.sp-body \{ padding-inline: 1rem/);
+  assert.match(css, /#settings-modal \{[^}]*--page-inset: clamp\(1rem, 3\.5vw, 3rem\)/);
+  assert.match(css, /#settings-modal \.settings-header \{\s*padding: 1rem;\s*padding-inline-end: var\(--page-inset\)/);
+  assert.match(css, /#settings-modal \.sp-body \{\s*padding: \.25rem var\(--page-inset\)/);
+});
+
 test('Grafit Settings fills the desktop and keeps its close shortcut beside the reading column', () => {
   const css = read('themes/habitat-grafit.theme.css');
   const desktop = css.match(/@media \(min-width: 901px\) \{\s*#settings-modal \{[\s\S]*?\n\}/)?.[0];
@@ -130,6 +222,8 @@ test('Grafit Settings fills the desktop and keeps its close shortcut beside the 
   assert.match(desktop, /\.admin-save-bar\[data-habitat-unsaved\] \{[^}]*width: min\(calc\(100% - var\(--page-inset\) - var\(--close-clearance\)\), var\(--hb-settings-content\)\)/);
   assert.match(desktop, /\.sp-single > #admin-mod-panel > \.admin-settings\[id\]:not\(\.sp-off\) \{\s*padding-top: 0 !important/);
   assert.match(desktop, /\.settings-close-btn \{[^}]*inset-inline-start:[^;]*var\(--hb-settings-content\)[^}]*border-radius: 50%/);
+  assert.match(desktop, /\.settings-close-btn \{[^}]*top: 2\.5rem;/);
+  assert.match(desktop, /\.sp-page-intro:not\(\[hidden\]\) \{ padding-top: 0;/);
   assert.match(desktop, /\.settings-close-btn::after \{[^}]*content: "ESC"/);
   assert.match(html, /<button[^>]*id="close-settings-btn"[^>]*aria-keyshortcuts="Escape"/);
   assert.match(read('public/js/modules/app-settings.js'), /getElementById\('close-settings-btn'\)\.addEventListener\('click', \(\) => \{\s*this\._cancelAdminSettings\(\)/);

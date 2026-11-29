@@ -93,24 +93,27 @@ test('reduced motion is left to Haven\'s own switch in the app, and follows the 
   assert.doesNotMatch(HabitatLayout.CSS, /prefers-reduced-motion/);
 });
 
-test('a fixed rail pill scales to 0, 8, 20 and 40px for rest, unread, hover and selection', () => {
+test('the rail pill fades in and paints round ends at 8, 20 and 40px', () => {
   const rules = [...theme.matchAll(/\[data-haven-region="server-rail"\] \.server-icon(:[^{}]*?)?::before\s*\{([^}]+)\}/g)];
   assert.equal(rules.length, 4);
   for (const [, selector] of rules) assert.ok(selector.startsWith(':where(.home, .remote, [data-habitat-inbox])'),
     'only navigable server and Messages bubbles get a rail pill');
   const [, , base] = rules[0];
   assert.match(base, /width: \.25rem;/);
-  assert.match(base, /height: 2\.5rem;/);
-  assert.match(base, /border-top-right-radius: var\(--hb-radius-pill\)/);
-  assert.match(base, /border-bottom-right-radius: var\(--hb-radius-pill\)/);
-  assert.match(base, /transition: scale var\(--hb-fast\)/);
+  assert.match(base, /height: \.5rem;/);
+  assert.match(base, /border-radius: var\(--hb-radius-pill\)/);
+  assert.match(base, /opacity: 0;/);
+  assert.match(base, /transition: opacity var\(--hb-fast\)/);
+  for (const [, , body] of rules) assert.doesNotMatch(body, /(?:scale|border):/);
   assert.match(rules[1][1], /server-has-unread.*\.server-unread-dot\.active.*data-habitat-count/);
   assert.match(rules[2][1], /:hover, :focus-within/);
   assert.match(rules[3][1], /\[aria-pressed="true"\].*\.active:not\(\[aria-pressed="false"\]\)/);
-  assert.deepEqual(rules.map(([, , body]) => 40 * Number(body.match(/scale: 1 ([\d.]+);/)[1])), [0, 8, 20, 40]);
+  for (const [, , body] of rules.slice(1)) assert.match(body, /opacity: 1;/);
+  const height = body => Number(body.match(/height: ([\d.]+)rem;/)?.[1] || .5) * 16;
+  assert.deepEqual(rules.slice(1).map(([, , body]) => height(body)), [8, 20, 40]);
   assert.match(theme, /\.server-bubble-face \{[^}]*radial-gradient\(circle closest-side[^}]*transition: opacity var\(--hb-fast\)/);
   assert.match(theme, /\.server-icon:is\(:hover, :focus-within, \[aria-pressed="true"\][^{}]*> \.server-bubble-face \{\s*opacity: 0/);
   assert.match(theme, /@media \(min-width: 769px\) \{\s*html\[data-habitat-layout\] \[data-haven-region="server-rail"\] \{[^}]*width: 4\.5rem;[^}]*gap: \.5rem;[^}]*\}\s*[^{}]*\.server-icon \{\s*width: 3rem; height: 3rem;/);
   assert.match(theme, /\[data-haven-region="server-list"\] \{[^}]*gap: \.5rem;/);
-  assert.match(theme, /\[data-habitat-count\]:not\(:empty\) \{ border: \.125rem solid var\(--hb-rail\)/);
+  assert.match(theme, /\[data-habitat-count\]:not\(:empty\) \{ outline: \.125rem solid var\(--hb-rail\)/);
 });

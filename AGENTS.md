@@ -20,6 +20,7 @@ JavaScript with no build step). Upstream moves fast, so the fork stays small.
 The channel header omits the Android and desktop app download buttons. The
 welcome queue skips the Android promotion because its modal is absent from
 the page. Habitat omits the desktop promotion from the page and welcome queue.
+Recovery records its first display on the account. Codes remain available in Settings > Profile & account. Push setup failures appear in the notification settings.
 The header update pill is off (the page never checks GitHub); admins check for a release in Settings > Admin. Members choose Visual effects in Settings > Interface & accessibility.
 
 ## Where things are
@@ -46,8 +47,9 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - The main conversation and composer share a density-dependent text column. The thread feed and reply field share a narrower column in docked and floating views. The Settings sample follows Cozy’s avatar and gap. Keep date labels inside messages so pagination still counts the original rows.
 - At the start of loaded channel history, the title and hint scroll with the first message as list pseudo-elements. A DM introduction shows the partner’s face, display name, username and profile action, or the group’s name and mark. Put it inside the first message so pagination keeps its original rows. Empty introductions sit beside the list. The default composer’s Add menu starts with Upload. On phones the round Add and Send controls flank the pill containing the draft and emoji. Send keeps its place, muted until there is text or an upload. The typing row reserves 20px on phones and 24px elsewhere, plus the bottom safe area while the keyboard is closed. The opening unread banner overlays the top of the message list. Its button dismisses the count for the open conversation.
 - Channel, DM, member and message lists use one roving row stop. Preserve channel codes, user IDs and message IDs on redraw. The focused row’s own buttons stay reachable with Tab.
+- In the touch phone drawer, hold a channel, DM or list heading for its actions. Only the permitted Add button stays visible on a resting heading.
 - Member rows open profiles. Group online members by the highest visible role supplied for this channel, then show Online and Offline. Sort names alphabetically within each group and count only search matches. A member who chose Invisible sees their own row under Offline. Birthday marks appear beside member names and on profiles. On touch the profile carries the DM and moderation actions. Another member’s default card can show a personal note saved in this browser.
-- The default message toolbar shows React, Reply, Edit on your own messages, and More. Quote is under More. Personal orders fill available slots.
+- The default message toolbar shows React, Reply, Edit on your own messages, and More. Quote is under More. Personal orders fill available slots. The message context menu offers four quick reactions and the full picker when reactions are available.
 - On touch phones a 450ms hold opens the message action sheet. Preserve scrolling, selection, media actions and the keyboard and screen-reader path through the dots. Show the dots on keyboard focus and use the freed trailing space for message text.
 - List placeholders use `.surface-state` on the status line. Keep interactive lists outside live regions. A read that waits for a server reply needs a deadline and a Retry action in its own panel.
 - Group a public search page by channel. The Mentions inbox keeps time order and identifies the channel and server on each result. Threads use known forum titles and closed state. Opening the list must not fetch replies and mark a thread read.
@@ -94,12 +96,12 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - The Members panel has a fixed position on the right and a fixed width of
   15rem on desktop. Its header button shows or hides the list. On tablets
   and phones the same button moves into the open drawer and returns to the
-  header on dismissal. Invite Users lives in the server menu when Haven
+  header on dismissal. On phones it sits beside the Members title. Invite people leads the server menu when Haven
   allows it. The voice roster stays on the stage and each room lists its
   participants on the left.
-- Tapping the phone title or More opens the channel sheet. It starts with
-  the current topic and offers Search, pins, files, threads and the action to
-  join a text channel’s call (`#voice-join-mobile`). Text channels show
+- Tapping the phone title or More opens the channel sheet. The channel name and topic
+  sit above round Search, Pins, Threads, Files and available Join call controls.
+  Channel settings groups code and move actions at the bottom. Text channels show
   Members in the header when the drawer is closed, DMs show Call, and an
   active call keeps its stage shortcut.
   Tablets use the header call button. Topic editing lives in the channel menu

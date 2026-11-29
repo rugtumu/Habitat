@@ -168,6 +168,21 @@ test('a viewed Habitat room receives its roster with the native voice panel hidd
   assert.deepEqual(drawn, [[1, 'room']]);
 });
 
+test('voice roster badges keep viewer counts outside the decorative marks', () => {
+  const doc = makeDocument();
+  const app = client(['users'], doc);
+  const me = app.user;
+  let roster;
+  Object.assign(app, {
+    _streamInfo: [{ sharerId: 1, viewers: [me, { id: 2 }] }, { sharerId: 2, viewers: [me] }],
+    _syncVoiceRows(_, html) { roster = html; return false; },
+    _safeColor: () => '', _memberById: () => null, _birthdayMarkHtml: () => '', _getNickname: (_, n) => n, _escapeHtml: s => s,
+  });
+  app._renderVoiceUsers([me], 'room');
+  assert.match(roster, /class="voice-stream-badge live"[^>]*><span class="voice-live-dot" aria-hidden="true">🔴<\/span> 2<\/span>/);
+  assert.match(roster, /class="voice-stream-badge watching"[^>]*><span class="viewer-eye" aria-hidden="true">👁<\/span> 2<\/span>/);
+});
+
 test('voice snapshots retain decorated rows, listeners and focus until their output changes', () => {
   const doc = makeDocument();
   function markupHost(selector) {

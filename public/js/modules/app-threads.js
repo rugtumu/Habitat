@@ -212,6 +212,8 @@ _updateThreadMentionsPill() {
   pill.style.display = '';
   cnt.textContent = String(list.length);
   pill.title = t(list.length === 1 ? 'thread_runtime.mention_one' : 'thread_runtime.mention_other', { count: list.length });
+  // Habitat fork: keep the sheet row named while Haven's tooltip holds its title.
+  pill.setAttribute('aria-label', pill.title);
 },
 _openMostRecentThreadMention() {
   if (!this._threadMentions) return;
@@ -262,6 +264,8 @@ _switchThreadDraft(parentId, discard = false) {
   this._activeThreadParent = parentId;
   const input = document.getElementById('thread-input');
   if (!input || (parentId != null && String(previous) === String(parentId))) return;
+  // Habitat fork: a different thread starts with its own composer feedback.
+  this._clearRefusedSend?.('thread-input');
   const drafts = this._threadDrafts ||= new Map();
   const next = drafts.get(String(parentId)) || '';
   drafts.delete(String(parentId));
@@ -411,6 +415,8 @@ _sendThreadMessage() {
   const hasPending = !!(this._threadPending && this._threadPending.length);
   // Nothing to send: no text and no held attachments.
   if (!content && !hasPending) return;
+  // Habitat fork: retrying the same reply supersedes its previous refusal.
+  this._clearRefusedSend?.('thread-input');
   const replyTo = this._threadReplyingTo ? this._threadReplyingTo.id : (this._forumBlogDefaultReply?.() || null);
 
   // Text and attachments sent together are one reply (#5799), except in a

@@ -27,10 +27,10 @@ test('the account avatar shows one dot while the connection is fine', () => {
   assert.doesNotMatch(theme, /#connection-led(?!\.on)[^{]*\{[^}]*(opacity: 0|display: none)/);
 });
 
-test('tile menus clear the corner and mute marks use the nameplate text size', () => {
+test('tile menus clear the corner and the nameplate uses compact mute marks', () => {
   const theme = read('themes/habitat-grafit.theme.css');
   assert.match(theme, /\[data-habitat-call-stage\] \.voice-user-menu-btn \{\s*position: absolute; inset: 1\.75rem \.75rem auto auto; width: 2rem; height: 2rem;/);
-  assert.match(theme, /\.voice-user-item \.voice-status-icon \{\s*width: var\(--hb-text-sm\); height: var\(--hb-text-sm\); font-size: 0;[^}]+mask: var\(--hb-status-mark, var\(--hb-icon-mic-off\)\)/);
+  assert.match(theme, /\.voice-user-item \.voice-status-icon \{\s*width: var\(--hb-control-mark-sm\); height: var\(--hb-control-mark-sm\); font-size: 0;[^}]+mask: var\(--hb-status-mark, var\(--hb-icon-mic-off\)\)/);
   assert.match(theme, /\.voice-status-icon\.is-deafened \{ --hb-status-mark: var\(--hb-icon-voice-off\); \}/);
   assert.match(theme, /\.voice-status-icon > :is\(\.haven-glyph, svg\),\s*\[data-habitat-call-stage\] \.voice-status-icon::after \{ display: none; \}/);
   assert.match(theme, /\.voice-user-item \.user-item-name,[^{]+\{[^}]+background: var\(--hb-media-plate\)/);
@@ -63,8 +63,8 @@ test('the phone dock fits the six primary actions and keeps the picture pop-out 
 
 test('camera and share keep their own marks while they are on', () => {
   const theme = read('themes/habitat-grafit.theme.css');
-  assert.match(theme, /#voice-cam-btn, \[data-habitat-for="voice-cam-btn"\], #screen-share-btn, \[data-habitat-for="screen-share-btn"\]\) \.haven-glyph\.fa-stop::before \{[^}]*mask: var\(--hb-icon-camera\)/);
-  assert.match(theme, /#screen-share-btn, \[data-habitat-for="screen-share-btn"\]\) \.haven-glyph\.fa-stop::before \{ mask-image: var\(--hb-icon-screen\); \}/);
+  assert.match(theme, /:is\(#voice-cam-btn, \[data-habitat-for="voice-cam-btn"\]\) \{ --hb-call-icon: var\(--hb-icon-camera\); \}/);
+  assert.match(theme, /:is\(#screen-share-btn, \[data-habitat-for="screen-share-btn"\]\) \{ --hb-call-icon: var\(--hb-icon-screen\); \}/);
 });
 
 test('the floating dock uses the same idle state as its scrim and clears an open strip', () => {
@@ -73,7 +73,7 @@ test('the floating dock uses the same idle state as its scrim and clears an open
   assert.match(CSS, /\[data-habitat-stage-controls\] \{[^}]*inset:[^;]*var\(--hb-strip-space\)[^}]*gap: \.75rem[^}]*opacity: var\(--hb-dock-opacity, 0\)/);
   assert.match(CSS, /\[data-habitat-focus\]:not\(\[data-habitat-strip-collapsed\]\) \{\s*--hb-strip-space:[^;]*--hb-tile-h/);
   assert.match(CSS, /\[data-habitat-stage-controls\] > button \{[^}]*width: min\(3\.5rem,[^}]*aspect-ratio: 1[^}]*var\(--hb-media-plate\)[^}]*var\(--hb-elev-raised\)/);
-  assert.match(read('themes/habitat-grafit.theme.css'), /\[data-habitat-stage-controls\] \{ --hb-mark: 1\.5rem; \}/);
+  assert.match(read('themes/habitat-grafit.theme.css'), /:is\(\[data-habitat-stage-controls\], \[data-haven-region="voice-controls"\]\[data-habitat-call-bar\]\) \{ --hb-mark: 1\.5rem; \}/);
 });
 
 test('the stage keeps stream volume above the name, reveals it to keyboard and touch, and uses readable fullscreen ink', () => {
@@ -154,11 +154,11 @@ test('Safari is told it cannot share sound instead of being sent to a picker swi
   assert.ok(JSON.parse(read('public/locales/en.json')).voice.screen_share_started_no_audio_safari);
 });
 
-test('channel list add buttons hide only where there is a pointer to wait for', () => {
+test('channel list Add stays visible in phone drawers and hides on larger hover-capable screens', () => {
   const theme = read('themes/habitat-grafit.theme.css');
-  assert.match(theme, /@media \(hover: hover\) \{\s*\[data-haven-page="app"\] #channels-toggle:not\(:hover, :focus-within\) \[data-habitat-add-button\]/);
+  assert.match(theme, /@media \(min-width: 769px\) and \(hover: hover\) \{\s*\[data-haven-page="app"\] #channels-toggle:not\(:hover, :focus-within\) \[data-habitat-add-button\]/);
   // On touch only the create button stays; Invite and channel functions live in the row's menu.
-  assert.match(theme, /@media \(hover: none\) \{\s*\[data-habitat-row-action="plus"\] \{ position: static; opacity: 1; pointer-events: auto; \}/);
+  assert.match(theme, /@media \(hover: none\), \(max-width: 768px\) \{\s*\[data-habitat-row-action="plus"\] \{ position: static; opacity: 1; pointer-events: auto; \}/);
 });
 
 test('joining while deafened tells the room, and group headings drop browser margins', () => {

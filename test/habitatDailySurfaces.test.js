@@ -77,6 +77,72 @@ test('the main typing line speaks once per change of typers', () => {
   assert.deepEqual(writes, ['Ayşe is typing', '']);
 });
 
+test('DM privacy preserves both dismissals and shows the open conversation’s encryption state on demand', () => {
+  const doc = page();
+  const saved = new Map();
+  const localStorage = { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v) };
+  const app = load(doc, ['platform', 'message-content'], {
+    localStorage, window: { crypto: { subtle: {} } }, HavenE2E: {}, t: (key, vars) => t(key).replace('{{name}}', vars?.name),
+  });
+  Object.assign(app, {
+    currentChannel: 'main', _activeDMPip: 'pip', user: { id: 1 }, e2e: { ready: true },
+    channels: [{ code: 'main', is_dm: true, dm_target: { id: 2, username: 'Ela' } },
+      { code: 'pip', is_dm: true, dm_target: { id: 3, username: 'Mete' } }],
+    _dmPublicKeys: { 2: { x: 'main', y: 'key' } }, _e2eNoKey: new Set(),
+  });
+  doc.body.innerHTML = '<ul id="messages"></ul><div id="dm-pip-messages"></div>';
+  const show = id => {
+    const list = doc.getElementById(id);
+    list.prepend = node => list.replaceChildren(node, ...list.children);
+    app._maybeShowDmSafetyNotice(list);
+    app._maybeShowDmSafetyNotice(list);
+    assert.equal(list.children.length, 1);
+    return list.firstChild;
+  };
+  const main = show('messages'), pip = show('dm-pip-messages');
+  const summary = pip.firstChild;
+  assert.equal(summary.tagName, 'summary');
+  assert.equal(main.firstChild.title, t('platform.e2e.status_on'));
+  assert.equal(summary.title, t('platform.e2e.waiting_for_key'));
+  // Haven holds the title during hover. An unchanged state must leave that ownership alone.
+  summary.removeAttribute('title');
+  summary.dispatch('pointerover');
+  assert.equal(summary.getAttribute('title'), null);
+  app._e2eNoKey.add(3);
+  summary.dispatch('focus');
+  assert.match(summary.title, /Mete/);
+  assert.equal(pip.dataset.mark, 'unlock');
+  app._e2ePinSet(3, { x: 'first', y: 'key' });
+  app._dmPublicKeys[3] = { x: 'new', y: 'key' };
+  pip.dispatch('toggle');
+  assert.equal(pip.dataset.mark, 'warning');
+  assert.equal(pip.children[1].textContent, t('platform.e2e.status_changed').replace('{{name}}', 'Mete'));
+  assert.equal(main.dataset.mark, 'lock');
+  const row = doc.createElement('li');
+  row.setAttribute('data-msg-id', '1');
+  doc.getElementById('messages').appendChild(row);
+  row.appendChild(main);
+  for (const type of ['click', 'dblclick', 'contextmenu', 'touchstart']) {
+    let handled = false;
+    main.dispatch(type, { stopPropagation() { handled = true; } });
+    assert.equal(handled, true, type + ' stays in the disclosure');
+  }
+  for (const kind of ['gps', 'safety']) {
+    const selector = '.dm-safety-notice[data-kind="' + kind + '"]';
+    assert.equal(doc.querySelectorAll(selector).length, 2);
+    assert.equal(pip.querySelector(selector).querySelector('.dm-safety-text').textContent, t('dm_runtime.' + kind + '_notice'));
+    pip.querySelector(selector).querySelector('button').click();
+    assert.equal(doc.activeElement, summary);
+    assert.equal(saved.get('haven_dm_' + kind + '_dismissed'), '1');
+    assert.equal(doc.querySelectorAll(selector).length, 0);
+  }
+  doc.getElementById('dm-pip-messages').replaceChildren();
+  app.channels[1].is_group = true;
+  const group = show('dm-pip-messages');
+  assert.equal(group.firstChild.title, t('groups.e2e_hint'));
+  assert.equal(group.querySelector('.dm-safety-notice'), null);
+});
+
 test('the navigation, members and soundboard landmarks have localized names', () => {
   const html = read('public/app.html');
   assert.match(html, /<aside[^>]+role="navigation"[^>]+aria-labelledby="channel-list"[^>]+data-haven-region="navigation-sidebar"/);
@@ -112,7 +178,7 @@ test('a tap in the phone drawer selects and joins a voice room in either sidebar
   doc.body.innerHTML = '<div id="app-body"><div id="channel-list"><section data-habitat-voice-section><div data-habitat-rooms></div></section></div></div>'
     + '<button id="mobile-menu-btn"></button><button id="mobile-users-btn"></button><div id="mobile-overlay"></div>'
     + '<div id="messages"></div><input id="message-input">';
-  const app = load(doc, ['channels', 'mobile'], {
+  const app = load(doc, ['channels', 'channel-personal-order', 'mobile'], {
     localStorage: { getItem: () => null }, window: { matchMedia: () => ({ matches: true, addEventListener() {} }) },
   });
   const joined = [];
@@ -154,6 +220,67 @@ test('a tap in the phone drawer selects and joins a voice room in either sidebar
     assert.ok(row.querySelector('span.channel-name'));
   }
   assert.equal(list.querySelectorAll('.channel-item').length, 2);
+});
+
+function categorySidebar() {
+  const doc = page();
+  doc.body.innerHTML = '<div id="channel-list"><section data-habitat-voice-section><div data-habitat-rooms></div></section></div>';
+  const app = load(doc, ['channels', 'channel-personal-order'], { localStorage: { getItem: () => null } });
+  Object.assign(app, {
+    user: { id: 1 }, channels: [], unreadCounts: {}, _getHiddenChannels: () => [], _hasPerm: () => false,
+    _updateChannelVoiceIndicators() {}, _setupChannelDragDrop() {}, _setupDmDragDrop() {},
+    _setupPersonalChannelOrder() {}, _decorateArrangeMode() {}, _updateNestedIndicators() {},
+  });
+  return { doc, app, list: doc.getElementById('channel-list') };
+}
+
+test('category rows put text before voice in stable server order and preserve the personal arrangement', () => {
+  const { app, list } = categorySidebar();
+  app.channels = [
+    { code: 'temp', category: 'Music', is_temp_voice: 1 },
+    { code: 'score', category: 'music' },
+    { code: 'booth', category: 'Music', text_enabled: 0, media_enabled: 0 },
+    { code: 'stage', category: 'Music' },
+    { code: 'side', parent_channel_id: 2 },
+    { code: 'talk', category: 'Games', is_temp_voice: 1 },
+    { code: 'play', category: 'Games' },
+  ].map((channel, i) => Object.freeze({ ...channel, name: channel.code, id: i + 1, position: i }));
+  const order = () => {
+    app._renderChannels();
+    return list.querySelectorAll('.channel-item').map(row => row.dataset.code);
+  };
+  const server = ['talk', 'play', 'temp', 'score', 'side', 'booth', 'stage'];
+  assert.deepEqual(order(), ['play', 'talk', 'score', 'side', 'stage', 'temp', 'booth']);
+  app._arranging = true;
+  assert.deepEqual(order(), server);
+  app._arranging = false;
+  app._userPrefs = { channel_order: JSON.stringify({ cats: ['music', 'games'], ch: { music: ['booth', 'stage'] } }) };
+  assert.deepEqual(order(), ['booth', 'stage', 'temp', 'score', 'side', 'talk', 'play']);
+  delete app._userPrefs.channel_order;
+  list.querySelector('[data-habitat-voice-section]').remove();
+  assert.deepEqual(order(), server);
+});
+
+test('the native temporary channel action follows permission changes and creates a temp-only voice room', async () => {
+  const { app, list } = categorySidebar();
+  list.querySelector('[data-habitat-voice-section]').remove();
+  let permitted = false;
+  app._hasPerm = key => permitted && key === 'create_temp_channel';
+  app._renderChannels();
+  assert.equal(list.querySelector('.temp-channel-create-btn'), null);
+  permitted = true;
+  app._renderChannels();
+  const granted = list.querySelector('.temp-channel-create-btn');
+  assert.ok(granted);
+  const created = [];
+  app._showPromptModal = async () => ' Practice ';
+  app.socket = { emit: (event, data) => created.push([event, data.name]) };
+  granted.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(created, [['create-temp-channel', 'Practice']]);
+  permitted = false;
+  app._renderChannels();
+  assert.equal(list.querySelector('.temp-channel-create-btn'), null);
 });
 
 test('Channel Functions only offers the forum switch on an existing forum', () => {
@@ -346,8 +473,9 @@ test('a locally closed DM survives list redraws and reopens from search, a pop-o
   doc.body.innerHTML = '<div id="channel-list"></div><div id="dm-pane"><div id="dm-list"></div></div><span id="dm-unread-badge"></span>';
   const saved = new Map();
   const localStorage = { getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k) };
+  // Closing a DM refreshes the tab title and the desktop badge, which reads window.havenDesktop.
   const app = load(doc, ['channels', 'channel-context', 'channel-unread', 'dm-pins', 'pip-panels'],
-    { localStorage, sessionStorage: { getItem: () => null } });
+    { localStorage, sessionStorage: { getItem: () => null }, window: {} });
   Object.assign(app, {
     user: { id: 1 }, currentChannel: 'dm', channels: [{ code: 'dm', id: 12, is_dm: 1, dm_target: { id: 4, username: 'Ada' } }],
     unreadCounts: { dm: 2 }, _orderDms: dms => dms, _getNickname: (_, name) => name, _hasPerm: () => false,
@@ -770,6 +898,85 @@ test('Escape on a member profile restores the row and leaves a draft focused for
   }
 });
 
+test('the thread mention row keeps its bell, count and localized action when the tooltip takes the title', () => {
+  const doc = page();
+  doc.body.innerHTML = read('public/app.html').match(/<button id="thread-mentions-pill"[^>]*>[\s\S]*?<\/button>/)[0];
+  const button = doc.getElementById('thread-mentions-pill');
+  const count = doc.getElementById('thread-mentions-pill-count');
+  const app = load(doc, ['threads'], { t: (key, { count }) => key + ' ' + count });
+  assert.equal(button.firstChild.getAttribute('data-habitat-mark'), 'bell');
+  assert.equal(button.firstChild.getAttribute('aria-hidden'), 'true');
+  app.currentChannel = 'room';
+  app._threadMentions = { room: Array(12) };
+  app._updateThreadMentionsPill();
+  assert.equal(count.textContent, '12');
+  assert.equal(button.style.display, '');
+  assert.equal(button.getAttribute('aria-label'), 'thread_runtime.mention_other 12');
+  button.removeAttribute('title');
+  assert.match(read('plugins/HabitatLayout.plugin.js'), /'data-i18n': 'header.thread_mentions', 'data-habitat-mentions-label'/);
+  assert.match(read('themes/habitat-grafit.theme.css'), /#habitat-channel-actions-sheet #thread-mentions-pill::after \{ content: none;/);
+  app._threadMentions.room = [];
+  app._updateThreadMentionsPill();
+  assert.equal(button.style.display, 'none');
+});
+
+test('the history banner counts the incoming messages below its NEW divider', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="messages"></div>';
+  const feed = doc.getElementById('messages');
+  doc.createDocumentFragment = () => doc.createElement('fragment');
+  const append = feed.appendChild.bind(feed);
+  feed.appendChild = fragment => fragment.children.forEach(append);
+  const insert = feed.insertBefore.bind(feed);
+  feed.insertBefore = (node, ref) => node.tagName === 'fragment'
+    ? node.children.forEach(row => insert(row, ref)) : insert(node, ref);
+  feed.getBoundingClientRect = () => ({ top: 0, bottom: 400 });
+  const find = feed.querySelector.bind(feed);
+  feed.querySelector = selector => find(selector.replace(':scope > ', ''));
+  feed.style.removeProperty = key => delete feed.style[key];
+  const app = load(doc, ['messages'], { requestAnimationFrame() {}, MutationObserver: class { observe() {} } });
+  Object.assign(app, {
+    user: { id: 7 }, _isForumFeed: () => false, _isDmContainer: () => false,
+    _createMessageEl(msg) {
+      const row = doc.createElement('div');
+      row.setAttribute('data-msg-id', msg.id);
+      return row;
+    },
+    _fetchLinkPreviews() {}, _setupVideos() {}, _decryptE2EImages() {}, _decryptE2EFiles() {},
+    _scrollToBottom() {}, _markRead() {},
+  });
+  const history = [{ id: 11, user_id: 8 }, { id: 12, user_id: 7 }, { id: 13, type: 'notice' },
+    { id: 14, user_id: '7' }, { id: 15, user_id: null }, { id: 16, user_id: 8 }];
+  function result() {
+    const divider = doc.getElementById('new-messages-divider');
+    return [feed.dataset.openingUnread, divider && Number(feed.children[feed.children.indexOf(divider) + 1].dataset.msgId)];
+  }
+  function render(marker, snapshot, complete = true) {
+    if (snapshot == null) delete feed.dataset.openingUnread;
+    else feed.dataset.openingUnread = String(snapshot);
+    app._noMoreHistory = complete;
+    app._openingUnreads = null;
+    app._renderMessages(history, marker);
+    return result();
+  }
+  assert.deepEqual(render(15, 4), ['1', 16], 'a newer read receipt supersedes a stale sidebar count');
+  assert.deepEqual(render(11, 0), ['2', 15], 'skip self and membership notices, count a relayed message');
+  assert.deepEqual(render(0, 0), ['3', 11], 'the entire conversation can be unread');
+  assert.deepEqual(render(16, 4), ['0', null], 'caught up');
+  assert.deepEqual(render(2, 103, false), ['103', null], 'older unread messages are outside this page');
+  app._renderMessages(history, 16);
+  app._prependMessages([{ id: 5, user_id: 7 }, { id: 6, user_id: 8 }]);
+  assert.deepEqual(result(), ['103', null], 'the original marker still predates both loaded pages');
+  app._prependMessages([{ id: 2, user_id: 8 }, { id: 3, user_id: 7 }, { id: 4, type: 'notice' }]);
+  assert.deepEqual(result(), ['4', 6], 'crossing the original marker finds the first incoming row on the previous page');
+  app._renderMessages(history, 16);
+  assert.deepEqual(result(), ['4', null], 'refreshing at the live end keeps the opening total and the divider offscreen');
+  app._prependMessages([{ id: 5, user_id: 7 }, { id: 6, user_id: 8 }]);
+  assert.deepEqual(result(), ['4', 6], 'returning to the boundary restores one divider without double-counting');
+  assert.deepEqual(render(undefined, 4), ['0', null], 'a jump to a search result has no read boundary');
+  assert.deepEqual(render(11, null), [undefined, 15], 'a dismissed or muted banner stays closed');
+});
+
 test('bulk read waits for success then clears and persists all mention indicators', () => {
   const doc = page(), saved = new Map();
   doc.body.innerHTML = '<ul id="messages" data-opening-unread="2"></ul>';
@@ -822,13 +1029,14 @@ test('toast routing, deadlines, overlapping pause reasons and newest-only dedupe
   for (const [type, duration] of [['success', 2500], ['info', 4000], ['warning', 6000], ['error', 7000]]) {
     app._showToast('notice', type);
     const region = type === 'error' ? alert : status;
-    assert.equal(region.children[0].style['--toast-exit-delay'], duration - 300 + 'ms');
+    assert.equal(region.children[0].style['--toast-exit-delay'], duration - 250 + 'ms');
     tick(duration - 1); assert.equal(region.children.length, 1);
     tick(1); assert.equal(region.children.length, 0);
   }
   app._showToast('legacy', 'error', 6000);
   const error = alert.children[0];
-  assert.equal(error.querySelector('button'), null);
+  assert.equal(error.querySelector('.toast-action-btn'), null);
+  assert.equal(error.querySelector('.toast-dismiss').getAttribute('aria-label'), t('modals.common.dismiss'));
   tick(1000); error.dispatch('mouseenter'); tick(6500);
   error.dispatch('focusin'); error.dispatch('mouseleave');
   assert.equal(error.style.animationPlayState, 'running, paused');
@@ -838,8 +1046,9 @@ test('toast routing, deadlines, overlapping pause reasons and newest-only dedupe
   let clicked;
   const action = onClick => ({ label: 'Reply', onClick });
   app._showToast('call', 'info', action(() => { clicked = 'old'; }), 1000);
-  const call = status.children[0], btn = call.querySelector('button');
-  assert.equal(call.style['--toast-exit-delay'], '7700ms');
+  const call = status.children[0], btn = call.querySelector('.toast-action-btn');
+  assert.equal(call.children.at(-1).className, 'toast-dismiss');
+  assert.equal(call.style['--toast-exit-delay'], '7750ms');
   const exit = { animationName: 'toastOut', currentTime: 5000 };
   call.isConnected = true;
   call.getAnimations = () => [exit];
@@ -857,6 +1066,18 @@ test('toast routing, deadlines, overlapping pause reasons and newest-only dedupe
   assert.equal(status.children.length, 2); assert.equal(alert.children.length, 1);
   tick(3000); app._showToast('same', 'info'); tick(1000); assert.equal(status.children.length, 1);
   tick(3000); assert.equal(status.children.length, 0);
+  let acted = false;
+  app._showToast('dismiss only', 'success', action(() => { acted = true; }));
+  status.children[0].querySelector('.toast-dismiss').click();
+  assert.equal(acted, false);
+  assert.equal(status.children.length, 0);
+  app._showToast('short', 'info');
+  const short = status.children[0];
+  short.dispatch('focusin'); tick(5000);
+  assert.equal(status.children.length, 1, 'focus on a plain notice pauses its deadline');
+  short.querySelector('.toast-dismiss').click();
+  assert.equal(status.children.length, 0);
+  assert.equal(app._activeToasts.length, 0);
 });
 
 test('Grafit keeps private text upright with a lock and caps the opaque phone banner in layout CSS', () => {
@@ -985,6 +1206,27 @@ test('context keys wrap past hidden items, match the next label and restore the 
   doc.listeners.keydown[0]({ key: 'Escape', preventDefault() {}, stopImmediatePropagation() {} });
   assert.equal(menu.style.display, 'none');
   assert.equal(doc.activeElement, opener);
+});
+
+test('Haven includes layout-provided message reactions in the same focus and keyboard pass', () => {
+  const doc = page();
+  doc.documentElement.setAttribute('data-habitat-layout', 'desktop');
+  doc.body.innerHTML = '<button id="opener"></button><div id="message-context-menu"><button>Reply</button></div>';
+  const menu = doc.getElementById('message-context-menu'), opener = doc.getElementById('opener');
+  const reply = menu.querySelector('button');
+  const quick = doc.createElement('button');
+  quick.setAttribute('aria-checked', 'false');
+  menu.addEventListener('habitat:context-menu', () => {
+    assert.equal(menu._anchorEl, opener);
+    menu.replaceChildren(quick, reply);
+  });
+  const app = load(doc, ['channel-context']);
+  app._focusContextMenu(menu, opener);
+  assert.equal(quick.getAttribute('role'), 'menuitemcheckbox');
+  assert.equal(quick.tabIndex, -1);
+  assert.equal(doc.activeElement, quick);
+  menu.onkeydown({ key: 'ArrowDown', target: quick, preventDefault() {}, stopPropagation() {} });
+  assert.equal(doc.activeElement, reply);
 });
 
 test('a category opens its existing short-name action with menu keys and returns Escape to the category', () => {
@@ -1817,7 +2059,7 @@ test('quick-edit and full reaction searches keep their categories and select the
 test('the alternate sign-in controls still open the linked-server form and admin recovery', () => {
   const doc = page();
   const html = read('public/index.html');
-  doc.body.innerHTML = html.slice(html.indexOf('<div class="auth-tabs">'), html.indexOf('<!-- Theme selector'));
+  doc.body.innerHTML = html.slice(html.indexOf('<div class="auth-tabs">'), html.indexOf('<details class="auth-appearance">'));
   const auth = read('public/js/auth.js');
   // Exercise the real local UI bindings without starting a login request or identity-provider handoff.
   const start = auth.indexOf("  const tabs = document.querySelectorAll('.auth-tab')");
@@ -1872,6 +2114,43 @@ test('a touch release leaves the invite target available for click and only a mo
   assert.equal(doc.getElementById('user-context-menu'), null);
 });
 
+test('the channel menu distinguishes invite and removal rights, including inherited privacy', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="channel-ctx-menu"><button data-action="add-members"></button></div>';
+  const app = load(doc, ['channel-context', 'channel-add-members'], { requestAnimationFrame() {}, localStorage: { getItem: () => null } });
+  const room = { id: 1, code: 'room' }, parent = { id: 2, code: 'parent', is_private: 1, created_by: 5 };
+  const grants = new Set();
+  Object.assign(app, { user: { id: 3 }, channels: [room, parent], _hasPerm: () => false,
+    _hasGlobalPerm: key => grants.has(key), _canModerate: () => false, _focusContextMenu() {} });
+  app._initChannelContextMenu();
+  const members = app._ctxMenuEl.querySelector('button');
+  const check = (canInvite, visible) => {
+    app._openChannelCtxMenu(room.code, { getBoundingClientRect: () => ({ left: 10, top: 20, bottom: 40 }) });
+    assert.deepEqual([members.dataset.canInvite, members.style.display], [String(canInvite), visible ? '' : 'none']);
+  };
+  check(false, false);
+  grants.add('kick_user');
+  check(false, true);
+  grants.clear();
+  grants.add('invite_users');
+  check(true, true);
+  room.is_private = 1;
+  check(false, false);
+  grants.add('kick_user');
+  room.canInvitePrivate = false;
+  check(false, false);
+  room.canInvitePrivate = true;
+  check(true, true);
+  delete room.canInvitePrivate;
+  room.is_private = 0;
+  room.parent_channel_id = parent.id;
+  check(false, true);
+  grants.delete('kick_user');
+  check(false, false);
+  parent.created_by = app.user.id;
+  check(true, true);
+});
+
 test('Channel Functions opens beside its row, stays inside the viewport and reopens collapsed', () => {
   const doc = page();
   doc.body.innerHTML = '<button id="copy-code-btn"></button><div id="channel-ctx-menu">' +
@@ -1915,6 +2194,10 @@ test('Channel Functions opens beside its row, stays inside the viewport and reop
   trigger.getBoundingClientRect = () => ({ left: 320, right: 554, top: 40 });
   trigger.dispatch('click');
   assert.deepEqual([panel.dataset.side, panel.style.left], ['left', '120px'], 'Persian uses the left when both sides fit');
+  app._openChannelCtxMenu('a', anchor, { clientX: 138, clientY: 202 });
+  assert.deepEqual([menu.style.left, menu.style.top], ['138px', '202px'], 'a right-click opens at the pointer');
+  app._openChannelCtxMenu('a', anchor, { clientX: 780, clientY: 880 });
+  assert.deepEqual([menu.style.left, menu.style.top], ['542px', '456px'], 'the same menu fits the right and lower edges');
 });
 
 test('a profile keeps its coordinates after presence replaces its anchor', () => {
@@ -2364,7 +2647,10 @@ function profileEditor(globals = {}) {
   const timers = new Map();
   const context = { document: doc, t, setTimeout(fn, ms) { timers.set(fn, ms); return fn; }, clearTimeout(fn) { timers.delete(fn); } };
   const HabitatForm = vm.runInNewContext(read('public/js/form-state.js') + '\nHabitatForm', context);
-  const app = load(doc, ['people', 'socket-channels', 'socket-events', 'avatar-editor'], { HabitatForm, localStorage: { setItem() {} }, ...globals });
+  const app = load(doc, ['people', 'socket-channels', 'socket-events', 'server-notices', 'avatar-editor'], {
+    HabitatForm, localStorage: { setItem() {} },
+    t: (key, params) => t(key).replace(/\{\{(\w+)\}\}/g, (_, name) => params?.[name] ?? ''), ...globals
+  });
   const socket = new EventEmitter();
   socket.connected = true;
   const sent = [], notices = [];
@@ -2562,7 +2848,7 @@ test('server refusals preserve the name and bio and unrelated errors keep their 
   assert.equal(bio.getAttribute('aria-invalid'), 'true');
   assert.equal(field('rename-input-error').textContent, 'That display name is already taken on this server');
   assert.equal(field('edit-profile-bio-error').textContent, 'Profile verdict');
-  assert.deepEqual(notices, ['Slow mode: wait 5s before sending another message', 'Chat verdict',
+  assert.deepEqual(notices, ['Slow mode: wait 5s before sending another message', "Your message couldn't be sent: Chat verdict",
     'A second unrelated error', 'Group refused.'].map(message => [message, 'error']));
 });
 

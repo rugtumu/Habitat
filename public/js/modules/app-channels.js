@@ -333,8 +333,12 @@ async switchChannel(code, { focusComposer = true } = {}) {
   // Habitat fork: switch the visible and spoken current row together.
   this._selectConversationRow(code);
 
-  // Habitat fork: retain the opening count for the history banner before clearing the sidebar.
+  // Habitat fork: keep the backlog total in case the read marker predates the first page. Muted rooms stay quiet.
+  this._openingUnreads = null;
   messagesEl.dataset.openingUnread = String(this.unreadCounts[code] ?? channel?.unreadCount ?? 0);
+  try {
+    if (JSON.parse(localStorage.getItem('haven_muted_channels') || '[]').includes(code)) delete messagesEl.dataset.openingUnread;
+  } catch { /* An old mute preference must not prevent opening the conversation. */ }
   this.unreadCounts[code] = 0;
   this._updateBadge(code);
   // Refresh thread-mention pill for the channel we just entered
@@ -394,10 +398,15 @@ async switchChannel(code, { focusComposer = true } = {}) {
   // updated read_positions before the history query ran, so the history
   // response then reported the user as fully caught up, and the
   // "NEW MESSAGES" divider + auto-scroll from #5259 never appeared.
-  if (openingMessageId) {
-    try { this.socket.emit('mark-read', { code, messageId: openingMessageId }); } catch (err) { console.warn('[Channels] could not mark the channel read', err); }
-    this._applyChannelRead(code, openingMessageId);
+  // Habitat fork: a message that arrived during the key lookup is in the history just requested,
+  // so a conversation still on screen is read up to the newest known message and its count cleared.
+  // One left during the lookup is read only up to what it showed when it opened.
+  const shown = stillViewing ? this.channels?.find(c => c.code === code) || channel : null;
+  const readMessageId = Math.max(openingMessageId || 0, shown?.latestMessageId || 0);
+  if (readMessageId) {
+    try { this.socket.emit('mark-read', { code, messageId: readMessageId }); } catch (err) { console.warn('[Channels] could not mark the channel read', err); }
   }
+  if (readMessageId || stillViewing) this._applyChannelRead(code, stillViewing ? 0 : readMessageId);
   // Habitat fork: a DM that was briefly open still counts as read, but its roster belongs to the previous view.
   if (!stillViewing) return;
   this.socket.emit('get-channel-members', { code });
@@ -890,7 +899,12 @@ _renderChannels() {
       const bell = document.createElement('span');
       bell.className = 'channel-badge thread-mention-badge';
       bell.title = `${tmCount} mention${tmCount === 1 ? '' : 's'} in thread${tmCount === 1 ? '' : 's'}`;
-      bell.textContent = `🔔${tmCount > 9 ? '9+' : tmCount}`;
+      // Habitat fork: give Grafit a bell it can draw without masking the count beside it.
+      const mark = document.createElement('span');
+      mark.setAttribute('data-habitat-mark', 'bell');
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = '🔔';
+      bell.append(mark, tmCount > 9 ? '9+' : String(tmCount));
       // Opens the thread that mentioned you, at the reply (#5766).
       bell.style.cursor = 'pointer';
       bell.addEventListener('click', (e) => {
@@ -1075,7 +1089,12 @@ _renderChannels() {
       });
     }
 
-    categories.get(cat).forEach(ch => {
+    const rows = categories.get(cat);
+    // Habitat fork: group this category's rendered rows while the member follows the server order.
+    if (cat && voiceRooms && !this._arranging && !this._personalChannelOrder()) {
+      rows.sort((a, b) => !!voiceRoom(a) - !!voiceRoom(b));
+    }
+    rows.forEach(ch => {
       const chEl = renderChannelItem(ch, false);
       if (cat) {
         chEl.dataset.catGroup = cat;
@@ -1213,9 +1232,10 @@ _renderChannels() {
   // ── Hidden channels restore bar (#5409) ──
   // Only counts hidden channels that still exist and aren't the one currently
   // being viewed (a hidden current channel is still shown in the list).
-  // Habitat fork: closed DMs also belong in the restore list.
+  // Habitat fork: a closed DM is found again through the conversation search,
+  // as in Discord, so the channel list only offers hidden channels here.
   const _hiddenExisting = Array.from(hiddenCodes)
-    .filter(code => this.channels.some(c => c.code === code && (c.is_dm || code !== this.currentChannel)));
+    .filter(code => this.channels.some(c => c.code === code && !c.is_dm && code !== this.currentChannel));
   if (_hiddenExisting.length) {
     const hiddenBar = document.createElement('div');
     hiddenBar.className = 'channel-item hidden-channels-bar';

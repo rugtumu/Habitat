@@ -209,9 +209,14 @@ test('the same tooltip waits for hover, opens immediately from keyboard focus an
   fire('focusin');
   ctx.mock.timers.tick(1000);
   assert.equal(tip.hidden, true);
+  target.getBoundingClientRect = () => ({ left: 160, right: 600, top: 130, bottom: 162, width: 440, height: 32 });
+  fire('pointermove', { pointerType: 'mouse', clientX: 32, clientY: 55 });
   fire('keydown', { key: 'Tab' });
   fire('focusin');
   assert.equal(tip.hidden, false);
+  assert.equal(tip.style.left, '340px', 'keyboard hint centres on the wide row after a mouse move');
+  assert.equal(tip.style.top, '170px');
+  assert.equal(tip.style['--hb-tip-arrow'], '40px');
   assert.equal(doc.body.querySelectorAll('.haven-tooltip').length, 1);
   fire('pointerover', { pointerType: 'mouse', target: gap });
   fire('focusin');

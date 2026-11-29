@@ -47,8 +47,8 @@ test('Grafit marks unread rooms at the scrollport edge and keeps mentions and co
   for (const css of ['width: .25rem;', 'height: .5rem;', 'background: var(--hb-on-media);', 'inset: 50% auto auto -.5rem;']) assert.ok(edge.includes(css), css);
   const numbers = rule(theme, [page + ' .channel-badge[data-mentions]', page + ' .dm-item > .channel-badge',
     page + ' .channel-badge-bubble'].join(',\n'));
-  assert.match(numbers, /background: var\(--danger\)/);
-  assert.match(numbers, /color: var\(--danger-text\)/);
+  assert.match(numbers, /background: var\(--hb-badge\)/);
+  assert.match(numbers, /color: var\(--hb-badge-ink\)/);
   assert.doesNotMatch(numbers, /font-size: 0/);
   assert.match(rule(theme, page + ' .channel-badge[data-mentions]'), /font-size: 0;/);
   const count = rule(theme, page + ' .channel-badge[data-mentions]::after');
@@ -71,7 +71,36 @@ test('channel rows use the navigation sizes, palette states and focus-accessible
   assert.match(rule(theme, ':is(.channel-item, .category-label):is(:hover, :focus-within) > [data-habitat-row-action]'), /position: static; opacity: 1; pointer-events: auto;/);
   const account = rule(theme, 'html[data-habitat-layout] [data-haven-region="sidebar-footer"] > [data-haven-region="account"]');
   assert.match(account, /height: 3\.25rem/);
-  assert.match(rule(theme, 'html[data-habitat-layout] ' + page + ' [data-habitat-header]'), /height: 6\.5rem;/);
+});
+
+test('Messages replaces the skyline with one search header and leaves room for the phone close button', () => {
+  const header = '[data-habitat-header]';
+  const withSearch = ':has(> [data-habitat-nav])';
+  const skyline = header + ':not(' + withSearch + ')';
+  assert.match(rule(theme, 'html[data-habitat-layout] ' + page + ' ' + skyline), /height: 6\.5rem;/);
+  assert.ok(theme.includes(page + ' ' + skyline + '::before,'));
+  const search = rule(layout, 'html[data-habitat-layout] ' + header + withSearch);
+  assert.match(search, /height: 3rem; min-height: 3rem;/);
+  assert.match(search, /background: var\(--bg-secondary\)/);
+  assert.match(rule(layout, 'html[data-habitat-layout] ' + header + withSearch
+    + ' > :is(.brand, [data-habitat-menu-button], [data-habitat-menu])'), /display: none/);
+  assert.match(rule(layout, header + ' > [data-habitat-nav] ~ #mobile-sidebar-close'), /position: static/);
+  assert.match(rule(layout, header + ' [data-habitat-jump] > span'), /white-space: nowrap; text-overflow: ellipsis/);
+});
+
+test('expanded category headings leave unread marks to their rows', () => {
+  const dot = ':is(.category-label, .sub-tag-label):has(> .cat-collapse-arrow:not(.collapsed)) > .channel-badge-nested-dot';
+  assert.match(rule(theme, [page + ' #channel-list .channel-forum-dot', page + ' #channel-list ' + dot,
+    page + ' #channel-list .channel-item[data-muted] > .channel-badge-nested-dot'].join(',\n')), /display: none;/);
+});
+
+test('desktop text rows keep Invite and Settings on hover and leave all options on touch and voice rows', () => {
+  const media = [...theme.matchAll(/@media \(min-width: 769px\) and \(hover: hover\) and \(pointer: fine\) \{([^]*?)\n\}/g)]
+    .find(match => match[1].includes('.channel-more-btn'));
+  assert.ok(media);
+  const textRow = 'html[data-habitat-layout] #channel-list .channel-item[data-code]:not([data-habitat-voice-room])';
+  assert.match(rule(media[1], textRow + ' > :is(.channel-more-btn, [data-habitat-row-action="members"])'), /display: none;/);
+  assert.match(rule(theme, '[data-habitat-mark="invite"]'), /var\(--hb-icon-invite\)/);
 });
 
 test('all three densities scale from the same Grafit base above every matching core text-size rule', () => {
@@ -202,18 +231,30 @@ test('the message toolbar frame leaves room for More and keeps row labels quiet'
   assert.match(rule(theme, front), /width: 2rem; height: 2rem; border-radius: 0/);
   assert.match(rule(theme, front + ' :is(svg, .haven-glyph, .tb-icon)'), /width: 1\.25rem; height: 1\.25rem/);
   assert.match(rule(theme, '#messages .edited-tag'), /font-style: normal/);
-  assert.match(rule(theme, '#messages :is(.pinned-tag, .archived-tag, .e2e-tag)'), /width: \.875rem; height: \.875rem/);
+  assert.match(rule(theme, '#messages :is(.pinned-tag, .archived-tag)'), /width: \.875rem; height: \.875rem/);
   assert.match(rule(theme, '#messages :is(.bot-badge, .discord-badge, .guest-msg-badge)'), /background: var\(--accent\); color: var\(--accent-text\)/);
 });
 
+test('DM encryption leaves the burn status slot free and uses the conversation disclosure for its mark', () => {
+  const messages = read('public/js/modules/app-messages.js');
+  assert.doesNotMatch(messages, /e2e-tag/);
+  assert.match(messages, /const needsStatusSlot = !!\(msg\.burn_seconds && msg\.burn_seconds > 0\)/);
+  assert.match(messages, /const needsStatusSlot = compactEl\.classList\.contains\('message-burn-pending'\)/);
+  assert.equal(messages.match(/if \(msg\._e2e\) el\.dataset\.e2e = '1'/g).length, 2);
+  for (const mark of ['unlock', 'warning', 'info']) {
+    assert.match(rule(theme, '.dm-privacy[data-mark="' + mark + '"]'), new RegExp('--hb-icon-' + mark));
+  }
+  assert.match(rule(theme, '.dm-privacy > summary::before, .dm-privacy > summary::after'), /width: 1rem; height: 1rem;[^}]*--hb-icon-lock/);
+  assert.match(rule(theme, '.dm-privacy .dm-safety-notice'), /border: 0; background: none/);
+  assert.match(rule(theme, '#messages > .message-compact:has(> .dm-privacy) > :is(.message-body, .compact-time, .msg-toolbar, .msg-dots-btn)'), /grid-area: message/);
+});
+
 test('stage and voice marks use a bounded square with a centered, contained mask', () => {
-  const contexts = [':is(.voice-user-item, .channel-voice-user) .haven-glyph',
-    ':is([data-haven-region="voice-controls"], [data-haven-region="account"]) button > .haven-glyph',
-    '[data-habitat-stage-controls] > button > .haven-glyph'];
-  const marks = rule(theme, contexts.map(s => 'html[data-habitat-layout] ' + s + '::before').join(',\n'));
+  const marks = rule(theme, 'html[data-habitat-layout] :is(.voice-user-item, .channel-voice-user) .haven-glyph::before');
   for (const declaration of ['width: 100%;', 'height: 100%;', 'mask-size: contain;', 'mask-position: center;']) {
     assert.ok(marks.includes(declaration), declaration);
   }
-  const dock = rule(theme, '[data-habitat-stage-controls] > button > :is(.haven-glyph, svg)');
-  assert.match(dock, /grid-template: minmax\(0, 1fr\) \/ minmax\(0, 1fr\)/);
+  const dock = rule(theme, '[data-habitat-stage-controls]) > button::before');
+  assert.match(dock, /width: var\(--hb-mark\); height: var\(--hb-mark\)/);
+  assert.match(dock, /mask: var\(--hb-call-icon\) center \/ contain no-repeat/);
 });

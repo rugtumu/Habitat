@@ -161,6 +161,23 @@ test('large type can reflow the reviewed rows without a fixed-width text column'
   assert.match(css, /#music-queue-modal \.music-queue-col-requested-by \{ width: 30%/);
 });
 
+test('Grafit shows the theme name on the card and the server invite in jade at rest', () => {
+  const picker = moduleText('theme-picker');
+  assert.match(picker, /label\.append\(el\('span', 'tp-name', name\)\)/);
+  assert.match(css, /#theme-popup \.tp-name \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
+  assert.match(css, /#habitat-menu-server #right-btn-invite-popout:not\(:hover, :focus-visible\) \{ color: var\(--accent\);/);
+  assert.match(css, /#habitat-menu-server \{[^}]*--hb-server-icon-size: 1\.125rem; --hb-server-row-gap: \.5rem;/);
+  assert.match(css, /#habitat-menu-server\[data-habitat-sheet\] \{[^}]*--hb-server-icon-size: 1\.25rem; --hb-server-row-gap: 1rem;/);
+  assert.match(css, /#habitat-menu-server button\[data-habitat-label\] > :is\(svg, span\[data-habitat-mark\]\) \{\s*width: var\(--hb-server-icon-size\); height: var\(--hb-server-icon-size\)/);
+  for (const [id, mark] of [['theme-popup-toggle', 'palette'], ['sidebar-members-btn', 'members']]) {
+    assert.ok(css.includes('#habitat-menu-server #' + id + ' { --hb-server-mark: var(--hb-icon-' + mark + ')'));
+    drawing(mark);
+  }
+  assert.match(css, /#habitat-menu-server :is\(#theme-popup-toggle, #sidebar-members-btn\):not\(\[hidden\]\) \{\s*display: flex; gap: 0; font-size: 0;/);
+  assert.match(css, /#habitat-menu-server :is\(#theme-popup-toggle, #sidebar-members-btn\)::before \{[^}]*width: var\(--hb-server-icon-size\); height: var\(--hb-server-icon-size\);[^}]*mask: var\(--hb-server-mark\)/);
+  assert.match(read('themes/habitat-grafit-light.theme.css'), /@import url\("habitat-grafit\.theme\.css"\)/);
+});
+
 test('named controls retain the same drawing after changes to the surrounding markup', () => {
   const controls = {
     'theme-popup': { 'theme-popup-close': 'close', 'theme-publish-mode': 'send' },

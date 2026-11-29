@@ -45,6 +45,8 @@ _setupSettingsPages() {
   modal.querySelectorAll('.density-picker, .channel-scroll-picker, .font-size-picker').forEach(group => this._spChoiceCards(group));
   this._spPage = { user: 'look', admin: 'server' };
   const tr = (k, f) => { const s = typeof t === 'function' ? t(k) : ''; return s && s !== k ? s : f; };
+  // Habitat fork: explain the four management dialogs on their existing Settings buttons.
+  this._spMemberActions(tr);
   // Habitat fork: like Discord, the admin save bar appears only after an edit that Save would apply.
   this._spUnsavedBar(modal, tr);
   const sides = { user: { nav: nav.querySelector('.settings-nav-user'), body: document.getElementById('settings-body-user'), sel: '.settings-section' }, admin: { nav: nav.querySelector('.settings-nav-admin-group'), body: document.getElementById('settings-body-admin'), sel: '#admin-mod-panel > .admin-settings[id]' } };
@@ -129,6 +131,27 @@ _setupSettingsPages() {
   document.getElementById('open-settings-btn')?.addEventListener('click', () => setTimeout(() => { this._showSettingsPage('user'); this._showSettingsPage('admin'); }, 0));
   this._showSettingsPage('user');
 },
+_spMemberActions(tr) {
+  for (const [action, key, fallback] of [
+    ['bans', 'habitat.banListHint', 'Review ban reasons and appeals.'],
+    ['ip-bans', 'habitat.ipBanListHint', 'Block an IP address or lift an existing ban.'],
+    ['deleted-users', 'habitat.deletedUsersHint', 'See when accounts were deleted and why.'],
+    ['all-members', 'habitat.allMembersHint', 'Find members by name or filter by status.'],
+  ]) {
+    const button = document.getElementById('view-' + action + '-btn');
+    const title = button?.querySelector('span[data-i18n]');
+    if (!title) continue;
+    const hint = document.createElement('small');
+    hint.dataset.i18n = key;
+    hint.textContent = tr(key, fallback);
+    hint.hidden = true; // Grafit shows the description below the title. Other themes keep the compact button.
+    hint.id = button.id + '-hint';
+    title.id = button.id + '-label';
+    button.setAttribute('aria-labelledby', title.id);
+    button.setAttribute('aria-describedby', hint.id);
+    button.append(hint);
+  }
+},
 _spChoiceCards(group) {
   // Habitat fork: some saved choices arrive after setup. Observe only these buttons' selection and availability.
   const buttons = [...group.querySelectorAll(':scope > .density-btn')];
@@ -171,17 +194,24 @@ _spUnsavedBar(modal, tr) {
   const bar = modal.querySelector('.admin-save-bar'), save = bar?.querySelector('#admin-save-btn');
   if (!save) return;
   const note = Object.assign(document.createElement('span'), { className: 'sp-unsaved-note' });
-  note.setAttribute('aria-live', 'polite');
+  // The bar is display:none until the first edit, so a live region inside it is often skipped.
+  // A visually hidden one that is always on the page announces the same note.
+  const live = Object.assign(document.createElement('span'), { className: 'sp-unsaved-live' });
+  live.setAttribute('aria-live', 'polite');
+  live.style.cssText = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0';
   const reset = Object.assign(document.createElement('button'), { type: 'button', className: 'btn-sm sp-unsaved-reset', textContent: tr('habitat.settingsReset', 'Reset') });
   bar.prepend(note, reset);
+  bar.before(live);
   // Each field's value before its first edit since Settings opened. undefined means it was not known.
   this._spBaseline = new Map();
+  // What each saved field showed when Settings opened, for an edit that arrives without focus first.
+  this._spOpened = new Map();
   const saved = el => !!el?.id && ADMIN_SAVED_FIELDS.includes(el.id);
   const update = () => {
     const dirty = this._spUnsaved();
     bar.toggleAttribute('data-habitat-unsaved', dirty);
     const text = dirty ? tr('habitat.settingsUnsaved', 'Careful — you have unsaved changes!') : '';
-    if (note.textContent !== text) note.textContent = text;
+    if (note.textContent !== text) note.textContent = live.textContent = text;
   };
   this._spUnsavedUpdate = update;
   modal.addEventListener('focusin', ({ target }) => {
@@ -192,7 +222,8 @@ _spUnsavedBar(modal, tr) {
   const edited = ({ target }) => {
     if (saved(target)) {
       // A checkbox changes once per event, so its earlier state is the opposite one.
-      if (!this._spBaseline.has(target)) this._spBaseline.set(target, target.type === 'checkbox' ? !target.checked : undefined);
+      // Text dragged in or a scripted input has no focus first, so it falls back to the value at opening.
+      if (!this._spBaseline.has(target)) this._spBaseline.set(target, target.type === 'checkbox' ? !target.checked : this._spOpened.get(target));
     } else if (!target.closest?.('#admin-theme-list, #blocked-names-panel')) return;
     update();
   };
@@ -200,10 +231,18 @@ _spUnsavedBar(modal, tr) {
   modal.addEventListener('change', edited);
   reset.addEventListener('click', () => {
     let first;
+    const restored = [];
     for (const [el, was] of this._spBaseline) {
       if (was === undefined) continue;
       if (el.type === 'checkbox') el.checked = was; else el.value = was;
+      restored.push(el);
       if (!first && el.isConnected && el.getClientRects().length) first = el;
+    }
+    // Dependent controls, such as the OIDC fields and the media layout preview, follow their field's events.
+    // The baseline still holds every restored field here, so these events record nothing new.
+    for (const el of restored) {
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
     }
     const list = document.getElementById('admin-theme-list');
     if (list?.dataset.loaded === '1') {
@@ -222,10 +261,15 @@ _spUnsavedBar(modal, tr) {
 // Called after _snapshotAdminSettings when Settings opens.
 _spClearUnsaved() {
   this._spBaseline?.clear();
+  this._spOpened?.clear();
+  for (const id of ADMIN_SAVED_FIELDS) {
+    const el = document.getElementById(id);
+    if (el && el.type !== 'checkbox') this._spOpened?.set(el, el.value);
+  }
   this._spUnsavedUpdate?.();
 },
 _spUnsaved() {
-  for (const [el, was] of this._spBaseline) {
+  for (const [el, was] of this._spBaseline || []) {
     if (!el.isConnected) continue;
     if (was === undefined || (el.type === 'checkbox' ? el.checked : el.value) !== was) return true;
   }
@@ -295,7 +339,10 @@ _spAccountCard(s, show) {
     edit.type = 'button';
     s.card = make('section', 'sp-account-card', make('div', 'sp-account-banner'),
       make('div', 'sp-account-main', make('span', 'sp-account-face', art), make('span', 'sp-account-names', make('strong'), make('span')), edit));
-    edit.addEventListener('click', () => {
+    edit.addEventListener('click', async () => {
+      // Closing Settings cancels pending admin edits, so the member chooses whether to discard them.
+      if (this._spUnsaved?.() && !await this._showConfirmModal?.(t('settings.admin.perm_matrix.unsaved_title'),
+        t('habitat.settingsUnsaved'), { danger: true, confirmLabel: t('settings.admin.perm_matrix.discard') })) return;
       // Edit profile is an earlier window in the page, so Settings closes first rather than covering it.
       document.getElementById('close-settings-btn')?.click();
       if (document.getElementById('settings-modal')?.style.display === 'none') this._openRenameModal?.();

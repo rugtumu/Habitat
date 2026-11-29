@@ -265,7 +265,12 @@ async _searchGifs(query) {
     if (data.error === 'gif_not_configured') return this._showGifSetupGuide(grid);
     this._setGifFooter(data.provider);
     if (data.results.length) this._renderGifGrid(data.results);
-    else grid.replaceChildren(HabitatSurface.line('gifs.no_results'));
+    else {
+      // Habitat fork: only completed empty results get the picker's decorative mark.
+      const empty = HabitatSurface.line('gifs.no_results');
+      empty.classList.add('gif-results-empty');
+      grid.replaceChildren(empty);
+    }
   } catch {
     if (pending.parentElement === grid) grid.replaceChildren(HabitatSurface.line(
       query ? 'gifs.search_failed' : 'gifs.load_failed', () => this._searchGifs(query)));
@@ -374,7 +379,8 @@ _renderGifFavorites(query = '') {
   let favs = this._getGifFavorites();
   if (q) favs = favs.filter(g => (g.title || '').toLowerCase().includes(q));
   if (!favs.length) {
-    grid.innerHTML = `<div class="surface-state gif-picker-empty" role="status">${q ? t('gifs.no_favorite_matches') : t('gifs.no_favorites')}</div>`;
+    // Habitat fork: favorites use the same empty mark as a completed GIF search.
+    grid.innerHTML = `<div class="surface-state gif-picker-empty gif-results-empty" role="status">${q ? t('gifs.no_favorite_matches') : t('gifs.no_favorites')}</div>`;
     return;
   }
   this._renderGifGrid(favs);
@@ -519,7 +525,8 @@ _showGifSlashResults(query) {
         return;
       }
       const results = data.results || [];
-      if (results.length === 0) { picker.innerHTML = `<div class="surface-state gif-slash-loading" role="status">${t('gifs.no_results')}</div>`; return; }
+      // Habitat fork: the inline picker distinguishes empty results from its provider notices.
+      if (results.length === 0) { picker.innerHTML = `<div class="surface-state gif-slash-loading gif-results-empty" role="status">${t('gifs.no_results')}</div>`; return; }
 
       picker.innerHTML = `<div class="gif-slash-header"><span>/gif ${this._escapeHtml(query)}</span><button class="icon-btn small gif-slash-close">&times;</button></div><div class="gif-slash-grid"></div>`;
       const grid = picker.querySelector('.gif-slash-grid');

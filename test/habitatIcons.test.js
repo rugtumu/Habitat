@@ -176,7 +176,7 @@ test('the voice bar is drawn with Habitat icons and still says what its button d
     assert.ok(icons.ICONS[name], `${name} is listed as an extra icon but not drawn`);
     assert.ok(css.includes(`--hb-icon-${name}: url(`), `${name} has no variable in the theme`);
   }
-  assert.match(css, /\.voice-bar-icon \.haven-glyph::before\s*\{[^}]*--hb-icon:\s*var\(--hb-icon-signal\)/);
+  assert.match(css, /\.voice-bar-icon\s*\{[^}]*mask: var\(--hb-icon-signal\) center \/ contain no-repeat/);
   const leave = (css.match(/\.voice-bar-leave\s*\{[^}]*\}/g) || []).join('\n');
   assert.match(leave, /font-size:\s*0/, 'the word is visually replaced by the hang-up icon');
   assert.doesNotMatch(leave, /display:\s*none|visibility:\s*hidden/, 'but stays in the button for screen readers');
@@ -229,4 +229,34 @@ test('the default profile geometry and action row leave member themes and hover 
   // A translated action can wrap with its recipient at larger text sizes.
   assert.match(section, /\.profile-popup-action-btn\.profile-dm-btn \{\s*flex: 1 0 100%;[^}]*white-space: normal;/);
   assert.match(section, /\.profile-popup-action-btn\[hidden\] \{ display: none; \}/);
+});
+
+test('Grafit maps interface glyphs and replaces unknown font codepoints in either stylesheet order', () => {
+  const css = icons.block();
+  const decoration = new Set(['fa-church', 'fa-dove', 'fa-khanda', 'fa-rainbow']);
+  for (const [name] of Object.values(HavenGlyphs.ICON_MAP)) {
+    if (!decoration.has(name)) assert.ok(icons.GLYPHS[name], name);
+  }
+  assert.match(css, /:root \.haven-glyph\[class\*="fa-"\]::before \{ content: ""; \}/);
+  assert.match(css, /mask: var\(--hb-icon, var\(--hb-icon-dot\)\)/);
+  for (const [glyph, drawing] of Object.entries({ '📞': 'call', '🪙': 'coin', '🎲': 'dice', '⏳': 'clock' })) {
+    const [name, modifier] = HavenGlyphs.ICON_MAP[glyph];
+    assert.equal(icons.GLYPHS[name], drawing);
+    assert.equal(modifier, undefined);
+  }
+  assert.doesNotMatch(HavenGlyphs.CSS, /fa-spin|@keyframes|infinite/);
+});
+
+test('small slots gain stroke weight while the selected controls keep their own silhouettes', () => {
+  const css = icons.block();
+  for (const name of ['lock', 'voice', 'search', 'chevron-down', 'gear']) {
+    assert.ok(css.includes(`--hb-icon-${name}: var(--hb-icon-${name}-sm);`));
+    assert.match(css.split(`--hb-icon-${name}-sm: url(`)[1].split('");')[0], /stroke-width='2\.25'/);
+  }
+  for (const name of ['home', 'forum', 'members', 'at', 'user', 'bell']) {
+    assert.ok(css.includes(`--hb-icon-${name}-on: url(`));
+    assert.ok(css.includes(`[aria-pressed="true"]) > [data-habitat-mark="${name}"] { --hb-mark-image: var(--hb-icon-${name}-on);`));
+  }
+  assert.match(css, /\[data-habitat-inbox\]\[aria-pressed="true"\] > svg \{ mask-image: var\(--hb-icon-forum-on\)/);
+  assert.match(css, /\[aria-controls="dm-pane"\]\[aria-selected="true"\] > \[data-habitat-mark\] \{ --hb-mark-image: var\(--hb-icon-forum-on\)/);
 });

@@ -25,6 +25,7 @@
   --hb-video-danger: #ffaaa0;
   --hb-menu-fill: var(--accent);
   --hb-menu-danger: var(--danger);
+  /* Channel and DM list marks keep their white fill and outlined edge. */
   --hb-rail-mark-edge: var(--text-muted);
   --hb-rail-hover: #d3dad9;
   --hb-rail-active: #c5cecc;
@@ -32,7 +33,6 @@
   --hb-settings-page: #ffffff;
   --hb-settings-nav: #f4f6f6;
   --hb-settings-well: #ebeeee;
-  --hb-settings-selected: #d5dcdb;
   --hb-settings-line: #d9dfde;
   --hb-profile-banner: #8cc7b5;
   --hb-sky:        #bfe3d8;
@@ -62,6 +62,7 @@
 
   --text-primary:  #1a2120;
   --text-secondary: #414c49;
+  --hb-muted-on-paper: #5f6b68;
   --text-muted:    #4e5956;
   --hb-name-weight: 27%;
   --hb-mention-gold: #facb49;
@@ -74,6 +75,8 @@
 
   --success:       #1a6b2b;
   --success-text:  #ffffff;
+  --hb-badge:       #b02a21;
+  --hb-presence-away: #b7791f;
   --danger:        #b02a21;
   --danger-text:   #ffffff;
   --warning:       #774d00;
@@ -81,6 +84,16 @@
   --led-on:        #228b3b;
   --led-off:       #687470;
   --led-glow:      rgba(34, 139, 59, .22);
+}
+
+/* Resting labels sit on paper. Muted text on selected rows and banners needs the stronger ink. */
+:where(#channel-list .channel-item:not(:hover, .active), #channel-list > .category-label, #channels-toggle,
+    #messages .message:not(.message-highlighted, .msg-selected, .highlight-flash, [data-mentions-me]) .message-time) {
+  --text-muted: var(--hb-muted-on-paper);
+}
+#settings-modal .sp-body .settings-hint:not(.error, .success, .env-setting-hint),
+#settings-modal .sp-body :is(.settings-desc, .call-preview-loopback-hint, .shortcut-hint) {
+  color: var(--hb-muted-on-paper);
 }
 
 /* Only the rail controls inherit these steps. The account and status menus
@@ -361,8 +374,7 @@ input[type="range"]:not(:where(.stream-audio-controls *, .fullscreen-stream-cell
 .dm-pip-panel::after { content: none; }
 .dm-pip-messages .message-time { opacity: 1; }
 
-.toast.error, .toast.info { background: var(--bg-card); color: var(--text-primary); }
-.toast, .image-context-menu, .voice-user-menu, .format-picker, .reaction-popout, .emoji-skin-menu,
+.image-context-menu, .voice-user-menu, .format-picker, .reaction-popout, .emoji-skin-menu,
 .group-invite, .haven-tooltip, .dm-pip-panel, .music-pip-overlay, .music-search-picker {
   box-shadow: var(--hb-elev-popover);
 }
@@ -415,7 +427,6 @@ html[data-haven-theme-api] .fullscreen-stream-cell-focus:focus-visible {
   background: var(--hb-media-plate-hover);
 }
 [data-habitat-call-stage] [data-habitat-on-camera] .voice-stream-badge.watching {
-  padding: .125rem .25rem; border-radius: var(--radius-sm);
   color: var(--hb-on-media); background: var(--hb-media-plate);
 }
 [data-habitat-call-stage] .voice-status-icon:is(.is-muted, .is-deafened)::after { background: var(--hb-video-danger); }
@@ -424,10 +435,10 @@ html[data-haven-theme-api] .fullscreen-stream-cell-focus:focus-visible {
 #image-lightbox .lightbox-error { color: var(--hb-on-media); }
 
 /* The core away dot forces its own background. */
-.user-dot.away { background-color: var(--warning) !important; box-shadow: none; }
+.user-dot.away { background-color: var(--hb-presence-away) !important; box-shadow: none; }
 
 /* Success lettering and the small green presence indicator have different contrast needs. */
-:where(.user-status-dot, .profile-popup-status-dot, .dm-pip-status-dot, .aml-status-dot,
+:where(.mention-presence-dot, .online-overlay-status-dot, .user-status-dot, .profile-popup-status-dot, .dm-pip-status-dot, .aml-status-dot,
     .habitat-presence-dot, #user-status-dot):not(:where(.has-profile-theme *)) {
   --hb-presence-ink: var(--led-on);
   --hb-presence-offline: var(--led-off);

@@ -6,6 +6,8 @@
 
 import SocketMethods   from './modules/app-socket.js?v=4.29.77';
 import SocketChannelMethods from './modules/app-socket-channels.js?v=4.29.100';
+// Habitat fork: format the server's plain-text notices in the member's language.
+import ServerNoticeMethods from './modules/app-server-notices.js';
 import SocketEventMethods from './modules/app-socket-events.js?v=4.29.71';
 import UIBindMethods   from './modules/app-ui.js?v=4.29.83';
 import ComposerMethods from './modules/app-composer.js?v=4.29.72';
@@ -613,6 +615,7 @@ Object.assign(HavenApp.prototype,
   SocketMethods,
   EmojiChooseMethods,
   SocketChannelMethods,
+  ServerNoticeMethods,
   SocketEventMethods,
   UIBindMethods,
   ComposerMethods,

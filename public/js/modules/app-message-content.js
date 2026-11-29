@@ -742,8 +742,10 @@ _formatContent(str, opts) {
     const copyLabel = this._escapeHtml(t('common.copy'));
     // The word is drawn by CSS from data-label, so it stays out of the message's
     // text: reply previews read textContent, and selecting a message copies it.
-    const copyButton = `<button type="button" class="code-block-copy" data-copy-label="${copyLabel}" data-label="${copyLabel}" aria-label="${copyLabel}" title="${copyLabel}"></button>`;
-    const rendered = `<div class="code-block"${langAttr}>${langLabel}${copyButton}<pre><code>${escaped}</code></pre></div>`;
+    // Habitat fork: keep the tools together and reserve the translated feedback width before Copy is pressed.
+    const copiedLabel = this._escapeHtml('✓ ' + t('common.copied'));
+    const copyButton = `<button type="button" class="code-block-copy" data-copy-label="${copyLabel}" data-copied-label="${copiedLabel}" data-label="${copyLabel}" aria-label="${copyLabel}" title="${copyLabel}"></button>`;
+    const rendered = `<div class="code-block"${langAttr}><div class="code-block-tools">${langLabel}${copyButton}</div><pre><code>${escaped}</code></pre></div>`;
     html = html.replace(ph('CODEBLOCK', idx), () => rendered);
   });
   inlineCode.forEach((code, idx) => {
@@ -1476,10 +1478,51 @@ async _showHeldUploadNote(el) {
 // person you trust (the owner, a mod) and DM you as them. This is a nudge to
 // check, not a control. Dismissed globally, remembered in localStorage.
 _maybeShowDmSafetyNotice(container) {
+  // Habitat fork: keep both dismissals inside one keyboard- and touch-accessible disclosure.
+  if (!container || container.querySelector('.dm-privacy')) return;
+  const notes = document.createElement('details');
+  notes.className = 'dm-privacy';
+  const summary = document.createElement('summary');
+  summary.dataset.i18n = 'settings.nav.security';
+  summary.textContent = t('settings.nav.security');
+  const state = document.createElement('div');
+  const code = container.id === 'dm-pip-messages' ? this._activeDMPip : this.currentChannel;
+  notes.dataset.channel = code;
+  // Habitat fork: the pop-out can show a different partner from the header. Read its own key without accepting a change.
+  const refresh = () => {
+    const ch = this.channels?.find(c => c.code === code);
+    const target = ch?.dm_target;
+    const key = this._getE2EPartnerFor(code)?.publicKeyJwk;
+    const pin = key && !ch.is_self_dm && target.id !== this.user?.id && this._e2ePins()[target.id];
+    let label = 'platform.e2e.status_on', mark = 'lock';
+    if (ch?.is_group) label = 'groups.e2e_hint';
+    else if (!this._e2eSupported()) { label = 'platform.e2e.status_off_unsupported'; mark = 'unlock'; }
+    else if (!this.e2e?.ready) { label = 'platform.e2e.status_off_locked'; mark = 'unlock'; }
+    else if (!key && this._e2eNoKey.has(target?.id)) { label = 'platform.e2e.status_off_no_key'; mark = 'unlock'; }
+    else if (!key) { label = 'platform.e2e.waiting_for_key'; mark = 'info'; }
+    else if (pin && pin !== this._e2ePinFingerprint(key)) { label = 'platform.e2e.status_changed'; mark = 'warning'; }
+    notes.dataset.mark = mark;
+    const text = t(label, { name: target?.username || '' });
+    if (state.textContent !== text) {
+      state.textContent = text;
+      summary.title = text;
+    }
+  };
+  refresh();
+  summary.addEventListener('pointerover', refresh);
+  summary.addEventListener('focus', refresh);
+  notes.addEventListener('toggle', refresh);
+  // Habitat fork: when the oldest row hosts this control, it must not handle a privacy tap or long press as a message action.
+  for (const type of ['click', 'dblclick', 'contextmenu', 'touchstart']) {
+    notes.addEventListener(type, event => { if (notes.closest('[data-msg-id]')) event.stopPropagation(); });
+  }
+  summary.addEventListener('keydown', event => { if (event.key === ' ') event.stopPropagation(); });
   // The server wipes location data from photos and videos, but a DM's files
   // reach it already encrypted, so in here that is up to the sender.
-  this._maybeShowDmNotice(container, 'gps', '📍', 'dm_runtime.gps_notice');
-  this._maybeShowDmNotice(container, 'safety', '🛡️', 'dm_runtime.safety_notice');
+  notes.append(summary, state);
+  this._maybeShowDmNotice(notes, 'safety', '🛡️', 'dm_runtime.safety_notice');
+  this._maybeShowDmNotice(notes, 'gps', '📍', 'dm_runtime.gps_notice');
+  container.prepend(notes);
 },
 
 _maybeShowDmNotice(container, kind, icon, textKey) {
@@ -1491,19 +1534,24 @@ _maybeShowDmNotice(container, kind, icon, textKey) {
 
   const notice = document.createElement('div');
   notice.className = 'dm-safety-notice';
-  notice.dataset.kind = kind;
+  notice.setAttribute('data-kind', kind);
   notice.innerHTML =
     `<span class="dm-safety-icon" aria-hidden="true">${icon}</span>` +
     `<span class="dm-safety-text">${t(textKey)}</span>` +
-    `<button type="button" class="dm-safety-dismiss">${t('dm_runtime.safety_dismiss')}</button>`;
+    `<button type="button" class="dm-safety-dismiss" data-i18n="dm_runtime.safety_dismiss">${t('dm_runtime.safety_dismiss')}</button>`;
+  // Habitat fork: keep the original notice translated when the member switches languages.
+  notice.querySelector('.dm-safety-text').setAttribute('data-i18n', textKey);
 
   notice.querySelector('.dm-safety-dismiss').addEventListener('click', () => {
+    // Habitat fork: keep focus in the disclosure after its dismissal button disappears.
+    notice.closest('details')?.querySelector('summary')?.focus();
     try { localStorage.setItem(storageKey, '1'); } catch { /* storage blocked (private mode): nothing is remembered, nothing else breaks */ }
     // Clear it everywhere it might be showing (main pane + any open PiP).
     document.querySelectorAll(`.dm-safety-notice[data-kind="${kind}"]`).forEach(n => n.remove());
   });
 
-  container.insertBefore(notice, container.firstChild);
+  // Habitat fork: preserve the reading order below the disclosure's summary.
+  container.appendChild(notice);
 },
 
 // Neutralise disallowed links in an already-rendered DM message container.

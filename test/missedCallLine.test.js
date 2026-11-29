@@ -45,6 +45,9 @@ test('history places the translated short badge between the read and unread mess
   list.style.removeProperty = () => {};
   doc.body.appendChild(list);
   doc.createDocumentFragment = () => doc.createElement('fragment');
+  const append = list.appendChild.bind(list);
+  list.appendChild = fragment => fragment.children.forEach(append);
+  list.querySelector = selector => list.children.find(row => selector === `:scope > [data-msg-id="${row.dataset.msgId}"]`);
   const make = doc.createElement;
   let scrolled;
   doc.createElement = tag => {
@@ -57,11 +60,11 @@ test('history places the translated short badge between the read and unread mess
     t: key => ({ 'settings.admin.badge_new': 'New', 'messages.new_messages': 'New messages' })[key],
   });
   api._renderMessages.call({
-    user: { id: 2 }, _isForumFeed: () => false, _fmtTime: () => '', _createMessageEl: api._createMessageEl,
+    ...api, user: { id: 2 }, _isForumFeed: () => false, _fmtTime: () => '',
     _fetchLinkPreviews() {}, _setupVideos() {}, _decryptE2EImages() {}, _decryptE2EFiles() {},
     _isDmContainer: () => false, _markRead() {},
   }, [8, 9].map(id => ({ id, type: 'welcome', content: 'Hello', created_at: '2026-11-17T10:00:00Z' })), 8);
-  const [read, badge, unread] = list.firstChild.children;
+  const [read, badge, unread] = list.children;
   assert.equal(read.dataset.msgId, 8);
   assert.equal(unread.dataset.msgId, 9);
   assert.equal(scrolled, badge);

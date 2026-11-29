@@ -103,6 +103,29 @@ test('offline status text remains readable on both member-row surfaces in each p
 const darkPalette = Object.fromEntries(declarations(roots(base)[0]));
 const palettes = [darkPalette, { ...darkPalette, ...tokens }];
 
+test('toasts keep centred 16px marks, readable status colours and room for a wrapped label in both palettes', () => {
+  const core = read('public/css/style-profile-servers-modals.css');
+  assert.match(core, /\.toast \{[^}]*display: flex;[^}]*align-items: center;/);
+  assert.match(core, /translate: 0 var\(--toast-enter-y, -\.25rem\)/);
+  assert.match(base, /html\[data-habitat-layout="compact"\] body\[data-haven-page="app"\] #toast-container \{\s*--toast-enter-y: \.25rem;/);
+  assert.match(base, /#toast-container \{ width: min\(26rem, calc\(100% - 1\.5rem\)\)/);
+  assert.match(base, /#toast-container \.toast \{[^}]*max-width: 100%;[^}]*padding: \.5rem \.75rem;[^}]*background: var\(--hb-media-surface\)/);
+  assert.match(base, /#toast-container \.toast::before \{[^}]*width: 1rem; height: 1rem;/);
+  assert.match(base, /#toast-container \.toast-dismiss \{[^}]*place-items: center;[^}]*gap: 0;/);
+  assert.match(base, /#toast-container \.toast-dismiss > span \{ width: 1rem; height: 1rem;/);
+  assert.match(base, /@media \(pointer: coarse\) \{[^@]*?#toast-container \.toast-dismiss \{ width: 2\.75rem; height: 2\.75rem;/);
+  assert.doesNotMatch(light, /\.toast\.(error|info)\s*[,\{]/);
+  const tintFraction = fraction(base, /#toast-container \.toast::before \{([^}]+)/);
+  for (const palette of palettes) {
+    const white = palette['--hb-on-media'].replace(/^#fff$/, '#ffffff');
+    const surface = palette['--hb-media-surface'];
+    check(white, surface, 4.5, 'toast label');
+    for (const tint of ['accent', 'success', 'warning', 'danger']) {
+      check(mix(palette['--' + tint], tintFraction, white), surface, 3, 'toast ' + tint + ' mark');
+    }
+  }
+});
+
 test('the one-pixel field and composer focus line clears 3:1 in both palettes', () => {
   assert.match(base, /#message-input-area \{ background: var\(--bg-input\); \}/);
   for (const palette of palettes) {
@@ -198,6 +221,9 @@ test('presence marks keep their state on paper and on a hovered status choice', 
   hasLightStyle('.habitat-presence-dot, #user-status-dot):not(:where(.has-profile-theme *))', '--hb-presence-ink: var(--led-on)');
   hasLightStyle('.habitat-presence-dot, #user-status-dot):not(:where(.has-profile-theme *))', '--hb-presence-offline: var(--led-off)');
   for (const face of ['bg-secondary', 'bg-hover', 'bg-active']) pair('led-on', face, 3);
+  assert.equal(color('hb-presence-away'), '#b7791f');
+  pair('hb-presence-away', 'bg-secondary', 3);
+  assert.notEqual(color('hb-presence-away'), color('warning'));
   hasLightStyle('.status-option[data-status="online"] > .user-dot', 'background: var(--led-on)');
   hasLightStyle('.status-option:is(:hover, :focus-visible) > .user-dot', 'outline: .0625rem solid var(--accent-text)');
   pair('accent-text', 'accent', 3);
@@ -275,7 +301,7 @@ test('call controls retain readable ink on paper, glass and the fullscreen stage
   hasLightStyle(':is(:fullscreen, :-webkit-full-screen) #voice-users > .surface-state', 'color: var(--text-muted)');
   assert.match(layout, /\.webcam-tile, \.screen-share-tile\) \{[^{}]*background: var\(--hb-media-surface\)/);
   assert.match(layout, /\[data-habitat-tools\] > button\.muted \{[^{}]*color: var\(--danger\)/);
-  assert.match(base, /\.channel-voice-user :is\(\.cvu-mic\.is-muted, \.cvu-deafen\.is-deafened\) \{\s*color: var\(--danger\)/);
+  assert.match(base, /\.channel-voice-user :is\(\.cvu-mic\.is-muted, \.cvu-deafen\.is-deafened\) \{\s*color: var\(--text-muted\)/);
   for (const surface of ['bg-secondary', 'bg-hover', 'hb-rail', 'hb-rail-hover']) pair('danger', surface, 3);
   pair('danger-text', 'danger', 4.5);
 
@@ -326,7 +352,7 @@ test('the speaking ring clears 3:1 on default, coloured and photo tiles', () => 
 test('both voice room locations keep a green connected speaker and readable occupancy and audio marks', () => {
   assert.match(light, /#channel-list \.channel-item\[data-habitat-room-row\]\[data-voice-connected\] > \.channel-hash \{ color: var\(--success\)/);
   assert.match(base, /\.channel-item\[data-habitat-room-row\] \[data-habitat-limit\] \{[^}]*background: var\(--bg-tertiary\); color: var\(--text-muted\)/);
-  assert.match(base, /\.channel-voice-user :is\(\.cvu-mic\.is-muted, \.cvu-deafen\.is-deafened\) \{\s*color: var\(--danger\)/);
+  assert.match(base, /\.channel-voice-user :is\(\.cvu-mic\.is-muted, \.cvu-deafen\.is-deafened\) \{\s*color: var\(--text-muted\)/);
   assert.match(read('plugins/HabitatLayout.plugin.js'), /\[data-habitat-tools\] > button\.muted \{[^}]*color: var\(--danger\)/);
   assert.match(light, /\[data-habitat-menu="account"\] > :is\(#voice-mute-btn, #voice-deafen-btn\)\.muted:not\(:hover, :focus-visible\) \{ color: var\(--danger\)/);
   assert.match(light, /#channel-list \.ch-disabled-badge::after \{ background: var\(--danger\)/);
@@ -400,9 +426,33 @@ test('the fully transparent banner outlines only its exposed controls and letter
   for (const ink of ['text-primary', 'text-secondary', 'text-muted']) pair(ink, 'bg-primary', 4.5);
 });
 
-test('the light rail pill edge remains visible at rest, on hover and when selected', () => {
-  assert.equal(color('hb-rail-mark-edge'), 'var(--text-muted)');
-  for (const surface of ['hb-rail', 'hb-rail-hover', 'hb-rail-active']) pair('text-muted', surface, 3);
+test('rail pills use solid primary ink and unread counts keep white digits on red', () => {
+  const pill = base.match(/\.server-icon:where\(\.home, \.remote, \[data-habitat-inbox\]\)::before \{([^}]+)\}/)[1];
+  assert.match(pill, /background: var\(--text-primary\)/);
+  assert.doesNotMatch(pill, /border:/);
+  for (const palette of palettes) {
+    check(palette['--text-primary'], palette['--hb-rail'], 3, 'rail pill');
+    check(palette['--hb-badge-ink'], palette['--hb-badge'], 4.5, 'count digits');
+    check(palette['--hb-badge'], palette['--hb-rail'], 3, 'rail count');
+  }
+  const counts = base.match(/([^{}]+)\{\s*background: var\(--hb-badge\);/)[1];
+  for (const target of ['.dm-unread-count', '.mentions-btn-count', '[data-habitat-count]:not(:empty)',
+    '.dm-item > .channel-badge', '.channel-badge[data-mentions]']) assert.ok(counts.includes(target));
+});
+
+test('paper help and resting channel labels gain a third tier, and field edges clear both surfaces', () => {
+  hasLightStyle('#channel-list .channel-item:not(:hover, .active)', '--text-muted: var(--hb-muted-on-paper)');
+  hasLightStyle('.settings-desc, .call-preview-loopback-hint', 'color: var(--hb-muted-on-paper)');
+  for (const surface of ['bg-primary', 'bg-secondary', 'hb-settings-page']) {
+    pair('hb-muted-on-paper', surface, 4.5);
+    assert.ok(contrast(color('text-secondary'), color(surface)) > contrast(color('hb-muted-on-paper'), color(surface)));
+  }
+  assert.match(base, /textarea, select, #search-container\):not\(:where\(\.has-profile-theme \*\)\) \{\s*--border: var\(--hb-control-edge\);\s*--border-light: var\(--hb-control-edge\);/);
+  for (const palette of palettes) {
+    for (const surface of ['bg-input', 'bg-card', 'bg-primary']) {
+      check(palette['--hb-control-edge'], palette['--' + surface], 3, 'field boundary on ' + surface);
+    }
+  }
 });
 
 test('native rail action marks follow the selected menu row ink', () => {
@@ -538,6 +588,11 @@ test('a destructive menu row takes white letters on its danger fill', () => {
   assert.match(rule[2], /background: var\(--hb-menu-danger\); color: var\(--danger-text\)/);
   assert.equal(color('hb-menu-danger'), 'var(--danger)');
   pair('danger-text', 'danger', 4.5);
+  const darkFill = darkPalette['--hb-menu-danger'].match(/^color-mix\(in srgb, var\(--danger\) (\d+)%, var\(--hb-media-surface\)\)$/);
+  assert.ok(darkFill);
+  assert.match(base, /background: var\(--hb-menu-danger\); color: var\(--hb-on-media\)/);
+  assert.equal(darkPalette['--hb-on-media'], '#fff');
+  check('#ffffff', mix(darkPalette['--danger'], Number(darkFill[1]) / 100, darkPalette['--hb-media-surface']), 4.5, 'dark destructive action');
 });
 
 function lin(c) { c /= 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }

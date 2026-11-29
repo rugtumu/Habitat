@@ -31,7 +31,7 @@ _initChannelContextMenu() {
   }, true);
 },
 
-_openChannelCtxMenu(code, btnEl) {
+_openChannelCtxMenu(code, btnEl, pointer) {
   // One menu at a time: a DM menu left open sat on top of this one (#5744).
   this._closeDmCtxMenu?.();
   this._ctxMenuChannel = code;
@@ -156,7 +156,18 @@ _openChannelCtxMenu(code, btnEl) {
   }
   // "Manage members": add or remove people, roles or everyone (app-channel-add-members.js).
   const addMembersBtn = menu.querySelector('[data-action="add-members"]');
-  if (addMembersBtn) addMembersBtn.style.display = this._canAddChannelMembers(ch) ? '' : 'none';
+  if (addMembersBtn) {
+    // Habitat fork: the picker also serves remove-only moderators. Invite follows the channel's privacy, including its parent.
+    const parent = ch?.parent_channel_id && this.channels.find(c => c.id === ch.parent_channel_id);
+    const privateRoom = ch?.is_private || ch?.code_visibility === 'private' || parent?.is_private || parent?.code_visibility === 'private';
+    const canInvite = !!ch && !ch.is_dm && (isAdmin || (privateRoom
+      ? ch.canInvitePrivate || ch.created_by === this.user.id || parent?.created_by === this.user.id
+      : this._hasGlobalPerm?.('invite_users') || this._hasGlobalPerm?.('manage_server')));
+    addMembersBtn.dataset.canInvite = String(!!canInvite);
+    // Habitat fork: inherited-private rooms can omit the local verdict. The picker checks a moderator's rights when opened.
+    const canManage = this._canAddChannelMembers(ch) && (!privateRoom || (ch.canInvitePrivate == null && this._hasGlobalPerm?.('kick_user')));
+    addMembersBtn.style.display = canInvite || canManage ? '' : 'none';
+  }
   // Show "Promote to Channel" only for sub-channels
   const promoteBtn = menu.querySelector('[data-action="promote-channel"]');
   if (promoteBtn && ch) {
@@ -177,10 +188,10 @@ _openChannelCtxMenu(code, btnEl) {
   const _noVP = !this.user?.isAdmin && !this.user?.isGuest && !this._hasPerm('use_voice');
   if (joinVoiceBtn) joinVoiceBtn.style.display = (inThisChannel || isVoiceOff || _noVP) ? 'none' : '';
   if (leaveVoiceBtn) leaveVoiceBtn.style.display = inVoice ? '' : 'none';
-  // Position near the button
-  const rect = btnEl.getBoundingClientRect();
+  // Habitat fork: a right-click supplies its screen position while the real row stays the focus return.
+  const rect = pointer ? { left: pointer.clientX, top: pointer.clientY, bottom: pointer.clientY } : btnEl.getBoundingClientRect();
   menu.style.display = 'block';
-  menu.style.top  = rect.bottom + 4 + 'px';
+  menu.style.top  = rect.bottom + (pointer ? 0 : 4) + 'px';
   menu.style.left = rect.left + 'px';
   // Habitat fork: focus the permitted items after Haven has set their visibility.
   muteBtn?.setAttribute('aria-checked', String(muted.includes(code)));
@@ -220,6 +231,9 @@ _setHiddenChannels(list) {
     localStorage.setItem(key, JSON.stringify(closed));
   }
   localStorage.setItem('haven_hidden_channels', JSON.stringify([...codes]));
+  // Habitat fork: a closed DM leaves the tab and taskbar totals, and a restored one returns to them.
+  this._updateTabTitle?.();
+  this._updateDesktopBadge?.();
 },
 
 // Habitat fork: a later snapshot can be older than a delivery or a page of DM history already shown.
@@ -784,6 +798,11 @@ _openDmCtxMenu(code, anchorEl, mouseEvent) {
 // Habitat fork: all context menus navigate their visible items and remember their opener.
 _focusContextMenu(menu, opener, focusFirst = true) {
   menu._anchorEl = opener;
+  // Habitat fork: let the layout arrange permitted actions before Haven measures and focuses them.
+  if ((menu.id === 'message-context-menu' || menu.id === 'channel-ctx-menu') &&
+      document.documentElement?.hasAttribute?.('data-habitat-layout')) {
+    menu.dispatchEvent(new CustomEvent('habitat:context-menu', { bubbles: true }));
+  }
   menu.setAttribute('role', 'menu');
   // Habitat fork: server destinations remain real links, including browser modifier shortcuts.
   const selector = 'button, a[href], .cfn-row';

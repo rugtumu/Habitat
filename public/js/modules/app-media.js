@@ -171,16 +171,21 @@ _lightboxBar(overlay, open, save, close) {
   name.className = 'lightbox-name';
   name.id = overlay.id + '-name';
   bar.appendChild(name);
-  for (const [label, icon, action] of [
-    [t('media_runtime.image.open_new_tab'), '↗', open],
-    [t('platform.e2e.download_file', { name: '' }).trim(), '↓', save],
-    [t('modals.common.close'), '×', close],
+  for (const [label, mark, icon, action] of [
+    [t('media_runtime.image.open_new_tab'), 'external', '↗', open],
+    [t('platform.e2e.download_file', { name: '' }).trim(), 'download', '↓', save],
+    [t('modals.common.close'), 'close', '×', close],
   ]) {
     const button = document.createElement('button');
     button.type = 'button';
     button.title = label;
     button.setAttribute('aria-label', label);
-    button.textContent = icon;
+    // Habitat fork: a decorative span gives both media viewers the same centred Grafit drawing.
+    const drawing = document.createElement('span');
+    drawing.setAttribute('data-habitat-mark', mark);
+    drawing.setAttribute('aria-hidden', 'true');
+    drawing.textContent = icon;
+    button.appendChild(drawing);
     button.addEventListener('click', action);
     bar.appendChild(button);
   }

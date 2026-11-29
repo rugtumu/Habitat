@@ -1105,8 +1105,13 @@ _showToast(message, type = 'info', action = null, duration) {
   toast.className = `toast ${type}`;
   const label = document.createElement('span');
   label.textContent = message;
-  toast.appendChild(label);
-  if (type === 'error') toast.tabIndex = 0;
+  // Habitat fork: every notice can be dismissed independently of its optional action.
+  const dismiss = document.createElement('button');
+  dismiss.type = 'button';
+  dismiss.className = 'toast-dismiss';
+  dismiss.setAttribute('aria-label', t('modals.common.dismiss'));
+  dismiss.innerHTML = '<span data-habitat-mark="close" aria-hidden="true">×</span>';
+  toast.append(label, dismiss);
 
   let button, timer, deadline, remaining;
   let hovered = false, focused = false;
@@ -1117,7 +1122,7 @@ _showToast(message, type = 'info', action = null, duration) {
     if (index !== -1) active.splice(index, 1);
   };
   const sync = () => {
-    const paused = (action || type === 'error') && (hovered || focused);
+    const paused = hovered || focused;
     toast.style.animationPlayState = paused ? 'running, paused' : 'running';
     if (paused && timer != null) {
       remaining = Math.max(0, deadline - Date.now());
@@ -1136,18 +1141,18 @@ _showToast(message, type = 'info', action = null, duration) {
         button.className = 'toast-action-btn';
         button.type = 'button';
         button.addEventListener('click', () => { remove(); action.onClick(); });
-        toast.appendChild(button);
+        toast.insertBefore(button, dismiss);
       }
       if (button.textContent !== action.label) button.textContent = action.label;
     } else if (button) {
       button.remove();
       button = null;
-      focused = toast === document.activeElement;
+      focused = toast.contains(document.activeElement);
     }
     remaining = lifetime;
     clearTimeout(timer);
     timer = null;
-    toast.style.setProperty('--toast-exit-delay', Math.max(0, lifetime - 300) + 'ms');
+    toast.style.setProperty('--toast-exit-delay', Math.max(0, lifetime - 250) + 'ms');
     if (toast.isConnected) {
       // Keep the message and a focused action visible while restarting the exit.
       for (const animation of toast.getAnimations()) {
@@ -1156,6 +1161,7 @@ _showToast(message, type = 'info', action = null, duration) {
     }
     sync();
   };
+  dismiss.addEventListener('click', remove);
   toast.addEventListener('mouseenter', () => { hovered = true; sync(); });
   toast.addEventListener('mouseleave', () => { hovered = false; sync(); });
   toast.addEventListener('focusin', () => { focused = true; sync(); });
@@ -1167,64 +1173,21 @@ _showToast(message, type = 'info', action = null, duration) {
   region.appendChild(toast);
 },
 
-/** Show a one-time notice about the Account Recovery feature.
- *  Whether to show it at all is decided server-side (no recovery codes yet AND
- *  not previously dismissed); see get-recovery-notice-state. This only guards
- *  against showing twice within a single session (e.g. socket reconnects). */
-_showRecoveryNotice() {
-  if (this._recoveryNoticeShown) return;
+// Habitat fork: record the first display on the account so even a reload with the notice open counts.
+async _showRecoveryNotice() {
+  if (this._recoveryNoticeShown || this._userPrefs?.recovery_notice_seen === 'true') return;
   this._recoveryNoticeShown = true;
+  const warning = t('modals.recovery_notice.warning').replace(/<\/?(?:strong|em)>/g, '');
+  const choice = this._showConfirmModal(t('modals.recovery_notice.title'),
+    t('habitat.recovery_notice_body') + '\n\n' + warning,
+    { confirmLabel: t('modals.recovery_notice.go_btn'), cancelLabel: t('modals.common.dismiss') });
+  this.socket.emit('set-preference', { key: 'recovery_notice_seen', value: 'true' });
+  if (this._userPrefs) this._userPrefs.recovery_notice_seen = 'true';
 
-  const overlay = document.createElement('div');
-  overlay.className = 'modal-overlay recovery-notice-overlay';
-  overlay.style.cssText = 'display:flex;z-index:9999';
-  overlay.innerHTML = `
-    <div class="modal" style="max-width:400px">
-      <h3>🔑 ${t('modals.recovery_notice.title')}</h3>
-      <p class="modal-desc" style="margin-bottom:12px">${t('modals.recovery_notice.body')}</p>
-      <div style="background:rgba(231,76,60,0.12);border:1px solid rgba(231,76,60,0.4);border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:0.83rem;color:var(--text-secondary)">
-        ⚠️ ${t('modals.recovery_notice.warning')}
-      </div>
-      <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;color:var(--text-muted);margin-bottom:14px;cursor:pointer">
-        <input type="checkbox" id="recovery-notice-dsa">
-        <span>${t('modals.recovery_notice.dsa')}</span>
-      </label>
-      <div class="modal-actions">
-        <button class="btn-primary" id="recovery-notice-go">${t('modals.recovery_notice.go_btn')}</button>
-        <button class="btn-sm" id="recovery-notice-close" style="padding:8px 18px">${t('modals.common.dismiss')}</button>
-      </div>
-    </div>
-  `;
-
-  document.body.appendChild(overlay);
-
-  // Persist "never show again" per-account (not localStorage), same as the
-  // promo modals. A plain close is session-only; the notice returns next login
-  // unless the user generates recovery codes (which the server check suppresses
-  // it on) or ticks the box here.
-  const persistIfChecked = () => {
-    if (document.getElementById('recovery-notice-dsa')?.checked) {
-      this.socket.emit('set-preference', { key: 'recovery_notice_seen', value: 'true' });
-    }
-  };
-
-  const dismiss = () => {
-    persistIfChecked();
-    overlay.remove();
-  };
-
-  document.getElementById('recovery-notice-close').addEventListener('click', dismiss);
-  document.getElementById('recovery-notice-go').addEventListener('click', () => {
-    persistIfChecked();
-    overlay.remove();
-    // Open settings modal and navigate to recovery section
+  if (await choice) {
     document.getElementById('open-settings-btn')?.click();
-    setTimeout(() => {
-      const navItem = document.querySelector('.settings-nav-item[data-target="section-recovery"]');
-      if (navItem) navItem.click();
-    }, 150);
-  });
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) dismiss(); });
+    setTimeout(() => document.querySelector('.settings-nav-item[data-target="section-recovery"]')?.click(), 0);
+  }
 },
 
 // Habitat fork: link and file warnings use the same named dialog, Cancel focus and dismissal as other confirmations.

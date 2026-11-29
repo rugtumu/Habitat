@@ -78,6 +78,28 @@ test('reaction counts expose the selected state and each state has its own hover
   assert.match(rules('.reactions-row .reaction-badge.own:is(:hover, :focus-visible)'), /background: color-mix\(in srgb, var\(--accent\) 24%/);
 });
 
+test('Unicode and custom reactions centre at 24px or 32px with a single 4px gap to the count', () => {
+  const app = Object.assign(methods('message-content', { t: k => k }), {
+    user: { id: 1 }, _escapeHtml: s => s, customEmojis: [], _findNamedEmoji: name => ({ name, url: '/wave.png' }),
+  });
+  const html = app._renderReactions(7, ['🎉', ':wave:'].map(emoji => ({ emoji, user_id: 1, username: 'me' })), true);
+  assert.match(html, /<span class="reaction-emoji">🎉<\/span> 1<\/button>/);
+  assert.match(html, /<span class="reaction-emoji"><img [^>]*class="custom-emoji reaction-custom-emoji"><\/span> 1<\/button>/);
+  const base = read('public/css/style-emoji-reactions-threads.css');
+  assert.match(base, /\.reaction-badge \{\s*display: inline-flex;\s*align-items: center;/);
+  assert.match(base, /\.reaction-custom-emoji \{\s*width: 1em;\s*height: 1em;/);
+  assert.match(rules('.reactions-row .reaction-badge'), /gap: \.25rem; line-height: 1;/);
+  assert.match(rules('.reactions-row .reaction-emoji'), /display: inline-flex; align-items: center;/);
+  assert.match(rules('.reaction-emoji > .reaction-custom-emoji'), /margin: 0/);
+  const normal = 'html:where(:not([data-emojisize]), [data-emojisize="normal"]) .reactions-row ';
+  assert.match(rules(normal + '.reaction-badge'), /padding: \.125rem \.5rem; font-size: var\(--hb-text-sm\)/);
+  assert.match(rules(normal + '.reaction-emoji'), /font-size: var\(--hb-text-md\)/);
+  assert.match(rules('#messages .reaction-add > [data-habitat-mark]'), /width: 1rem; height: 1rem;/);
+  // The 16px face, two 2px insets and two 1px borders fit inside the smaller target.
+  assert.match(rules('.reactions-row :is(.reaction-badge, .reaction-add)'), /min-height: 1\.5rem; border: \.0625rem/);
+  assert.match(theme, /@media \(pointer: coarse\) \{\s*\.reactions-row :is\(\.reaction-badge, \.reaction-add\) \{ min-height: 2rem/);
+});
+
 test('reaction updates add the picker only to the permitted main-feed copy', () => {
   const rows = [true, false].map(inMain => ({
     closest: () => inMain, matches: () => false,
@@ -102,8 +124,14 @@ test('article and video cards share the raised surface and provider stripe in bo
   assert.match(rules('.link-preview .lp-site'), /text-transform: none;.*color: var\(--text-muted\)/);
   assert.match(rules('.link-preview .lp-text'), /color: var\(--text-secondary\)/);
   assert.match(rules('.link-preview .link-preview-title'), /white-space: normal; color: var\(--text-link\)/);
-  assert.match(rules(':is(#messages, #thread-messages, #dm-pip-messages) .link-preview .lp-content > a.lp-meta'), /text-decoration: none/);
-  assert.match(rules('.lp-meta:is(:hover, :focus-visible) .link-preview-title'), /text-decoration: underline/);
+});
+
+test('preview links keep their description plain and underline only the hovered title', () => {
+  const link = ':is(#messages, #thread-messages, #dm-pip-messages, .search-result-content) .link-preview .lp-content > a.lp-meta';
+  assert.match(rules(link), /text-decoration: none;/);
+  assert.match(rules('.link-preview .link-preview-title'), /align-self: flex-start; max-width: 100%/);
+  assert.match(rules('.lp-meta .link-preview-title:hover'), /text-decoration: underline/);
+  assert.doesNotMatch(theme, /\.lp-meta:(?:hover|is\(:hover)[^{]*\.link-preview-title/);
 });
 
 test('social previews use the drawn stat marks and keep the provider player and post link', async () => {
@@ -205,11 +233,42 @@ test('an undecodable audio file keeps its URL, original name and size on the dow
 
 test('code uses the surrounding text size and long lines scroll inside the block across conversations', () => {
   const body = ':is(.message-content, .thread-msg-content) ';
-  assert.match(rules(body + ':is(.code-block code, .inline-code)'), /var\(--font-mono\)/);
+  assert.match(rules('.code-block :is(pre, code), code.inline-code'), /font-family: var\(--font-mono\)/);
   assert.match(rules(body + '.inline-code'), /font-size: \.875em;.*background: var\(--bg-tertiary\);.*border-radius:/);
   assert.match(rules(body + '.code-block'), /border: \.0625rem solid var\(--border\)/);
-  assert.match(rules(body + '.code-block:not(.copy-button-shifted) pre'), /padding-left: \.5rem/);
   assert.match(read('public/css/style-streams-markdown.css'), /\.code-block pre \{[^}]*overflow-x: auto/);
+});
+
+test('short code shares the tools row and a long line gets the full scrolling width', () => {
+  assert.match(rules('.code-block'), /display: flex; flex-flow: row-reverse wrap; align-items: flex-start/);
+  assert.match(rules('.code-block-tools > :is(.code-block-lang, .code-block-copy)'), /position: static/);
+  assert.match(rules('.code-block-tools > .code-block-lang'), /min-width: 0;.*text-overflow: ellipsis/);
+  assert.match(rules('[data-haven-page] .code-block > pre'), /flex: none; width: max-content; max-width: 100%; margin-inline-end: auto; padding-inline: 0/);
+  assert.match(theme, /\.code-block\.copy-button-shifted \.code-block-tools \{ justify-content: flex-start/);
+  assert.match(theme, /\.code-block\.copy-button-shifted \.code-block-tools::before \{ order: 1/);
+});
+
+test('translated copy feedback fits the same slot throughout the operation', () => {
+  const globals = { t: key => key === 'common.copied' ? 'Kopyalandı' : 'Kopyala' };
+  const app = Object.assign(methods('message-content', globals), methods('utilities', globals), methods('context', globals),
+    { _escapeHtml: s => s, user: { id: 1 }, channels: [], channelMembers: [] });
+  const html = app._formatContent('```js\nconst a = 1\n```');
+  assert.match(html, /class="code-block-tools"><span class="code-block-lang">js<\/span><button[^>]*data-copied-label="✓ Kopyalandı"[^>]*aria-label="Kopyala"[^>]*><\/button><\/div><pre>/);
+  assert.match(rules('.code-block-copy::before, .code-block-copy::after'), /grid-area: 1 \/ 1/);
+  assert.match(rules('.code-block-copy::before'), /content: attr\(data-copied-label\); visibility: hidden/);
+});
+
+test('code controls and the embed fold button stay in place for Tab and show at rest on touch', () => {
+  const pointerRules = theme.match(/@media \(hover: hover\) and \(pointer: fine\) \{[^]*?\n\}/g)
+    .find(group => group.includes('.code-block:not(:hover, :focus-within)'));
+  assert.match(pointerRules, /\.code-block:not\(:hover, :focus-within\) > \.code-block-tools,\s*\.link-preview:not\(:hover, :focus-within\) \.lp-collapse \{ opacity: 0; \}/);
+  const core = read('public/css/style-emoji-reactions-threads.css');
+  const focusLayer = Number(rules('.code-block-tools > .code-block-copy:focus-visible').match(/z-index: (\d+)/)[1]);
+  for (const name of ['msg-toolbar', 'thread-msg-toolbar']) {
+    const toolbarLayer = Number(core.match(new RegExp('\n\\.' + name + ' \\{[^}]*z-index: (\\d+)'))[1]);
+    assert.ok(focusLayer > toolbarLayer, name + ' keeps the focused Copy visible');
+  }
+  assert.match(theme, /@media \(pointer: coarse\) \{\s*\.code-block-tools > \.code-block-copy \{ min-height: 2rem;/);
 });
 
 test('quotes use a four-pixel edge and spoilers conceal nested controls until revealed', () => {

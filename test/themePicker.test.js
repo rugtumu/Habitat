@@ -12,6 +12,7 @@ const Database = require('better-sqlite3');
 const { parseThemeMetadata, readThemeMetadataSnapshot, themeSwatch } = require('../src/themeMetadata');
 const registerAdmin = require('../src/socketHandlers/admin');
 const Gallery = require('../public/js/theme-gallery');
+const { makeDocument } = require('./fakeDom');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -238,4 +239,114 @@ test('a theme file card stays readable when the file names only some colours', (
   assert.deepEqual(Gallery.cardColors(null, colorSchemeFor), {}, 'no swatch: the card keeps the page colours');
   const picker = fs.readFileSync(path.join(ROOT, 'public/js/modules/app-theme-picker.js'), 'utf8');
   assert.match(picker, /HavenThemeGallery\.cardColors\(entry\.swatch, window\.HavenThemeCompat\?\.colorSchemeFor\)/);
+});
+
+test('the picker features the permitted Grafit swatches and keeps search, selection and publishing on the same cards', () => {
+  const doc = makeDocument();
+  const create = doc.createElement;
+  doc.createElement = tag => {
+    const node = create(tag);
+    node.style.setProperty = (key, value) => { node.style[key] = value; };
+    node.style.removeProperty = key => { delete node.style[key]; };
+    return node;
+  };
+  doc.createDocumentFragment = () => create('fragment');
+  function add(parent, tag, id) {
+    const node = doc.createElement(tag);
+    node.id = id;
+    parent.append(node);
+    return node;
+  }
+  const root = add(doc.body, 'div', 'theme-selector');
+  const builtin = add(root, 'button', 'preset');
+  builtin.className = 'theme-btn';
+  builtin.setAttribute('data-theme', 'haven');
+  builtin.title = 'Haven';
+  const sections = add(root, 'div', 'theme-gallery-sections');
+  sections.contains = () => false;
+  const replace = sections.replaceChildren.bind(sections);
+  sections.replaceChildren = fragment => replace(...fragment.children);
+  const search = add(root, 'input', 'theme-search');
+  const publish = add(root, 'button', 'theme-publish-mode');
+  const empty = add(root, 'p', 'theme-gallery-empty');
+  const dark = 'habitat-grafit.theme.css', light = 'habitat-grafit-light.theme.css';
+  const records = new Map([light, dark].map(file => {
+    const meta = parseThemeMetadata(fs.readFileSync(path.join(ROOT, 'themes', file), 'utf8'));
+    return [file, { meta: { ...meta, published: file === dark }, compatible: true }];
+  }));
+  records.set('winter.theme.css', { meta: { section: 'Seasonal', name: 'Winter', published: true } });
+  records.set('future.theme.css', { meta: { name: 'Future', published: true }, compatible: false });
+  const picks = [];
+  const window = { HavenThemeGallery: Gallery, HavenPluginLoader: { loadedThemes: records, selectFileTheme: f => picks.push(f) } };
+  const tr = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/locales/tr.json'), 'utf8'));
+  const t = key => key.split('.').reduce((val, part) => val?.[part], tr) ?? key;
+  let active = 'file:' + dark;
+  const storage = { getItem: key => key === 'haven_theme' ? active : '[]' };
+  const source = fs.readFileSync(path.join(ROOT, 'public/js/modules/app-theme-picker.js'), 'utf8');
+  const app = Function('document', 'window', 'localStorage', 't', 'MutationObserver', source.replace('export default', 'return'))(
+    doc, window, storage, t, class { observe() {} });
+  app.user = { isAdmin: false };
+  app._setupThemePicker();
+
+  const cards = () => sections.querySelectorAll('.tp-card');
+  const names = () => cards().map(card => card.querySelector('.tp-name').textContent);
+  assert.deepEqual(names(), ['Habitat Grafit', 'Winter', 'Haven']);
+  assert.equal(cards()[0].getAttribute('aria-pressed'), 'true', 'restored palette is checked on first draw');
+  assert.equal(cards()[0].style['--tp-sw-bg'], '#24282b');
+  assert.equal(publish.hidden, true);
+  assert.equal(sections.children[0].dataset.section, 'grafit');
+  assert.deepEqual(sections.children[1].querySelectorAll('.tp-section').map(s => s.dataset.section), ['seasonal', 'builtin']);
+  assert.equal(sections.children[1].querySelector('.tp-other-title').textContent, 'Diğer temalar');
+  app._themeCollapsed.add('grafit');
+  app._renderThemePicker();
+  assert.equal(sections.children[0].querySelector('.tp-grid').hidden, true);
+  search.value = 'daytime';
+  app._renderThemePicker();
+  assert.equal(empty.hidden, false, 'unpublished palettes do not leak through search');
+  active = 'file:' + light;
+  app._renderThemePicker();
+  assert.deepEqual(names(), ['Habitat Grafit Light'], 'a member keeps their current, unpublished theme');
+  assert.equal(sections.children[0].querySelector('.tp-grid').hidden, false, 'search reveals a match in a collapsed section');
+  app._themeCollapsed.clear();
+  assert.equal(cards()[0].style['--tp-sw-bg'], '#ffffff');
+  assert.equal(sections.querySelector('.tp-other'), null, 'a Grafit-only search has no spare group heading');
+
+  active = 'file:' + dark;
+  app.user.isAdmin = true;
+  app._renderThemePicker();
+  assert.equal(publish.hidden, false);
+  assert.equal(empty.hidden, false, 'unpublished previews wait for publish mode');
+  publish.dispatch('click');
+  assert.deepEqual(names(), ['Habitat Grafit Light']);
+  assert.equal(sections.querySelector('.tp-count').textContent, '1/2');
+  search.value = '';
+  app._renderThemePicker();
+  assert.deepEqual(names(), ['Habitat Grafit', 'Habitat Grafit Light', 'Winter', 'Haven']);
+  const lightCard = cards()[1];
+  assert.equal(lightCard.getAttribute('aria-pressed'), 'false', 'a previously filtered card loses its old check');
+  lightCard.dispatch('click');
+  assert.deepEqual(picks, [light]);
+  const toggle = lightCard.parentElement.querySelector('input');
+  assert.equal(toggle.checked, false);
+  let changed;
+  app._setThemePublished = (file, checked) => { changed = { file, checked }; };
+  toggle.checked = true;
+  toggle.dispatch('change');
+  assert.deepEqual(changed, { file: light, checked: true });
+  publish.dispatch('click');
+  assert.deepEqual(names(), ['Habitat Grafit', 'Winter', 'Haven']);
+});
+
+test('Grafit cards wrap their names with a taller preview above a common label surface in both palettes', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'themes/habitat-grafit.theme.css'), 'utf8');
+  assert.match(css, /#theme-popup :is\(\.tp-name, \.tp-author, \.tp-publish-text\) \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
+  assert.match(css, /#theme-popup \[data-section="grafit"\] \.tp-grid \{[^}]*repeat\(auto-fit, minmax\(min\(100%, 6rem\), 1fr\)\)/);
+  assert.match(css, /#theme-popup \[data-section="grafit"\] \.tp-preview \{ height: 3rem;/);
+  assert.match(css, /#theme-popup \.tp-label \{[^}]*background: var\(--tp-label-surface\);[^}]*color: var\(--tp-label-ink\);/);
+  assert.match(css, /#theme-popup :is\(\.tp-search, \.tp-publish-mode\) \{ min-height: 2\.5rem;/);
+  for (const file of fs.readdirSync(path.join(ROOT, 'public/locales')).filter(f => f.endsWith('.json'))) {
+    const { habitat } = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/locales', file), 'utf8'));
+    assert.equal(habitat.grafitThemes, 'Grafit', file);
+    assert.equal(habitat.otherThemes, file === 'tr.json' ? 'Diğer temalar' : 'Other themes', file);
+  }
 });

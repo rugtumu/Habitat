@@ -42,6 +42,53 @@ test('fields leave space for a wrapping label, folded help and the phone swipe p
   assert.match(read('plugins/HabitatLayout.plugin.js'), /getElementById\('layout-style-subsection'\)[\s\S]{0,180}label\.className = 'checkbox-row'/);
 });
 
+test('switches line up with the first line even when a setting has a description or wraps', () => {
+  const track = css.match(/:is\(#settings-modal, #role-modal, #perm-matrix-overlay\) input\[type="checkbox"\] \{[^}]*?height: ([.\d]+rem);/)[1];
+  for (const selector of ['.toggle-row', '.checkbox-row', '.call-preview-loopback', '.member-defaults-row']) {
+    assert.ok(rules.some(([, selectors, body]) => selectors.includes(selector) &&
+      body.includes('align-items: start') && body.includes('line-height: ' + track)), selector);
+  }
+  assert.ok(hasRule('.member-defaults-row) > input', 'grid-row: 1;'), 'the switch does not span the help line');
+  assert.ok(hasRule('#settings-modal .plugin-card-name', 'line-height: ' + track));
+  assert.ok(hasRule('.plugin-card > .plugin-toggle', 'align-self: start'));
+  assert.ok(hasRule('.plugin-card > .plugin-toggle', 'display: flex'), 'the inline input adds no baseline descent');
+  assert.ok(hasRule('#guest-channels-list) > label', 'align-items: flex-start !important'));
+  assert.ok(hasRule('#guest-channels-list) > label', 'line-height: ' + track));
+  assert.ok(hasRule('#guest-channels-list) > label', 'padding-block: .75rem !important'));
+  assert.ok(hasRule('#settings-modal .sp-tip-btn', 'display: none'));
+  assert.ok(hasRule('.sp-body .sp-tip:not(.sp-tip-open)', 'display: block !important'), 'help stays in the reading column');
+});
+
+test('single-line fields and their steppers share a 40px box while textareas retain their rows', () => {
+  const [, fields, size] = rules.find(([, selectors, body]) =>
+    selectors.includes('#settings-modal .sp-body :is(input:not([type])') && body.includes('height: 2.5rem;'));
+  for (const type of ['text', 'number', 'email', 'url', 'password', 'search']) assert.ok(fields.includes(`[type="${type}"]`));
+  assert.match(fields, /, select\)\s*$/);
+  assert.doesNotMatch(fields, /textarea|checkbox|radio|range|file/);
+  assert.match(size, /box-sizing: border-box/);
+  assert.match(size, /padding-block: 0/);
+  assert.match(html, /id="totp-verify-code"[^>]+font-size:1\.125rem/);
+  assert.ok(hasRule(':is(.zoom-step, .bitrate-step-btn)', 'width: 2.5rem;'));
+  assert.ok(hasRule(':is(.zoom-step, .bitrate-step-btn)', 'height: 2.5rem;'));
+  assert.ok(hasRule('.bitrate-stepper .bitrate-value', 'min-width: 0'));
+  assert.ok(hasRule('.bitrate-stepper .bitrate-value', 'width: 7rem'));
+});
+
+test('row actions stretch together for long labels and capped fields fill their shared column', () => {
+  for (const selector of ['.btn-sm', '.shortcut-btns button', '.a11y-reset-btn', '.admin-save-bar button']) {
+    assert.ok(rules.some(([, selectors, body]) => selectors.includes(selector) &&
+      body.includes('min-height: 2.5rem') && body.includes('white-space: normal')), selector);
+  }
+  for (const selector of ['.btn-sm:has(~ .btn-sm)', '.btn-sm ~ .btn-sm', '.admin-save-bar button']) {
+    assert.ok(hasRule(selector, 'align-self: stretch'), selector);
+  }
+  for (const id of ['official-style-select', 'server-title-input', 'default-locale-select', 'welcome-message-input']) {
+    assert.match(html, new RegExp('id="' + id + '"[^>]*style="max-width:'), id);
+  }
+  assert.ok(hasRule('.select-row > :is(select, input[type="text"])[style*="max-width"]', 'max-width: 100% !important'));
+  assert.ok(hasRule('.form-group:has(> label[for]) > input:not([type="number"])', 'width: 100%'), 'registration keys fill the same column');
+});
+
 test('role field labels include their existing inputs and permission exceptions have their own line', () => {
   const roles = read('public/js/modules/app-roles.js');
   for (const [key, id] of [['name', 'name'], ['level', 'level'], ['color', 'color'], ['upload_cap', 'upload-mb']]) {

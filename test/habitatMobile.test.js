@@ -192,7 +192,33 @@ test('the coarse pointer minimum covers both axes of the phone controls', () => 
   assert.match(touch, /\.mobile-servers-row:not\(\.collapsed\) \{\s*max-height: none;/);
 });
 
-test('touch keeps room options in its 32px row and reserves the DM overflow slot', () => {
+test('the phone header centres 20px drawings in 44px targets, including native search and drawer controls', () => {
+  const phone = media(theme, '(max-width: 768px)');
+  const targets = phone.match(/([^{}]+)\{\s*min-width: 2\.75rem; min-height: 2\.75rem; padding: 0; gap: 0;/)[1];
+  for (const name of ['#mobile-menu-btn', '[data-habitat-room-members]', '[data-habitat-channel-tools] > summary',
+    '[data-habitat-dm-action="call"]', '[data-habitat-call-view]', '#search-filter-btn', '#search-close-btn']) {
+    assert.ok(targets.includes(name), name);
+  }
+  const drawings = phone.match(/([^{}]+#search-close-btn::before) \{\s*width: 1\.25rem; height: 1\.25rem;/)[1];
+  for (const name of ['#mobile-menu-btn', '[data-habitat-room-members]', '[data-habitat-show-results]',
+    '[data-habitat-clear-search]', '#search-filter-btn']) assert.ok(drawings.includes(name), name);
+  assert.match(phone, /#search-close-btn::before \{[^}]*mask: var\(--hb-icon-close\)/);
+  assert.match(phone, /#search-close-btn > :is\(\.haven-glyph, \.glyph-icon\) \{ display: none;/);
+});
+
+test('phone drawer tabs align wrapped labels below a 24px icon and anchor both Messages counts to its top corner', () => {
+  const phone = media(theme, '(max-width: 768px)');
+  const button = phone.match(/\[data-habitat-tabs\] button \{([^}]+)\}/)[1];
+  assert.match(button, /grid-template: 1\.5rem auto \/ minmax\(0, 1fr\); grid-auto-rows: 0/);
+  assert.match(button, /align-content: start; gap: 0; margin: 0; padding: \.5rem 0 \.25rem/);
+  assert.match(phone, /#mentions-btn::before, \[data-habitat-tabs\] \[data-habitat-mark\],[^{}]*#user-bar-face[^{}]*\{ grid-area: 1 \/ 1;/);
+  assert.match(phone, /\[data-habitat-tabs\] button > \[data-i18n\] \{\s*grid-area: 2 \/ 1; margin-top: \.25rem;/);
+  assert.match(phone, /\[data-habitat-inbox\] > svg \{\s*width: 1\.5rem; height: 1\.5rem;/);
+  assert.match(phone, /\[data-habitat-tabs\] \{[^}]*--hb-phone-badge-center-y: 1\.25rem/);
+  assert.match(phone, /:is\(\[data-habitat-tabs\], \[data-habitat-inbox\]\) :is\(#mentions-btn-count, \[data-habitat-count\]:not\(:empty\)\) \{[^}]*inset: calc\(var\(--hb-phone-badge-center-y, 50%\) - \.75rem\) auto auto calc\(50% \+ \.75rem\);\s*translate: -50% -25%/);
+});
+
+test('touch outside the Habitat phone drawer keeps room options and the DM overflow slot', () => {
   const css = media(theme, '(hover: none)');
   assert.match(css, /#channel-list \.channel-more-btn \{[^}]*width: 2rem; height: 2rem;[^}]*opacity: 1; pointer-events: auto;/);
   assert.match(css, /\.dm-item:has\(> \.channel-more-btn\) \{[^}]*padding-inline-end: 3rem;/);
@@ -201,14 +227,84 @@ test('touch keeps room options in its 32px row and reserves the DM overflow slot
     'max-width: none', 'opacity: 1', 'pointer-events: auto']) assert.ok(button.includes(rule), rule);
 });
 
+test('the phone drawer gives names the overflow space and keeps native actions available on keyboard focus', () => {
+  const css = media(theme, '(max-width: 768px)');
+  const clipped = css.match(/\[data-haven-region="navigation-sidebar"\]\s+:is\(([^{}]+?)\):not\(:focus-visible\) \{([^}]+)\}/);
+  for (const action of ['.channel-more-btn', '[data-habitat-dm-close]', '[data-habitat-row-action]:not([data-habitat-row-action="plus"])']) {
+    assert.ok(clipped[1].includes(action));
+  }
+  assert.match(clipped[2], /position: absolute; clip-path: inset\(50%\); pointer-events: none/);
+  const heading = css.match(/:is\(#channels-toggle, #dm-toggle-header\)\s+:is\(([^)]+)\):not\(:focus-visible\) \{([^}]+)\}/);
+  for (const id of ['arrange-channels-btn', 'organize-channels-btn', 'sub-channel-panel-btn', 'dm-sort-btn', 'organize-dms-btn']) {
+    assert.ok(heading[1].includes('#' + id), id);
+  }
+  assert.match(heading[2], /position: absolute !important; clip-path: inset\(50%\)/);
+  assert.match(css, /#dm-list \.dm-item:has\(> \.channel-more-btn\) \{\s*--hb-channel-end: .5rem; padding-inline-end: var\(--hb-channel-end\)/);
+  assert.match(css, /\.channel-more-btn:focus-visible \{\s*position: static;[^}]*opacity: 1; pointer-events: auto/);
+});
+
+test('touch fields have a zoom-safe floor and drafts keep the message text scale', () => {
+  const css = media(theme, '(pointer: coarse)');
+  assert.match(css, /input:not\(\[type="checkbox"\], \[type="radio"\], \[type="range"\]\), select, textarea\) \{\s*--hb-touch-field-size: max\(1rem, 16px\);\s*font-size: var\(--hb-touch-field-size\) !important/);
+  assert.match(css, /#totp-verify-code \{ --hb-touch-field-size: max\(1.125rem, 16px\)/);
+  assert.match(css, /#message-input, #thread-input, #dm-pip-input,[^{}]+\{\s*--hb-touch-field-size: max\(1rem, 16px, calc\(1rem \* var\(--msg-text-scale, 1\)\)\)/);
+});
+
+test('coarse navigation rows and pin actions reserve 44px targets', () => {
+  const css = media(theme, '(pointer: coarse)');
+  assert.match(css, /#channels-pane #channel-list \{ --hb-channel-height: inherit/);
+  const rows = css.match(/html \[data-haven-page="app"\] :is\(([^)]+)\) \{ min-height: 2.75rem/)[1];
+  for (const row of ['#channel-list .category-label', '#channels-toggle', '#dm-toggle-header', '#dm-list .dm-category-header',
+    '#channel-list .channel-voice-user', '#dm-list .dm-item']) assert.ok(rows.includes(row), row);
+  assert.match(css, /\.pinned-item-actions > button\) \{\s*min-width: 2.75rem;\s*min-height: 2.75rem/);
+});
+
 test('touch phone pickers occupy the bottom of the viewport and reserve their height below the composer', () => {
   const css = media(theme, '(max-width: 768px) and (pointer: coarse)');
   assert.match(css, /\[data-habitat-sheet\]\s*\{[^}]*position: fixed !important; inset: auto 0 0 !important; width: 100% !important;/);
   assert.match(css, /\[data-habitat-sheet\]:is\(#emoji-picker, #gif-picker\)\s*\{[^}]*height: min\(50dvh, 24rem\)/);
   assert.match(css, /#message-area\[data-habitat-picker-open\][^}]*padding-block-end: var\(--hb-picker-height\)/);
-  assert.match(css, /\[data-habitat-sheet\]:not\(\.has-profile-theme\)::before,[^{]+\.has-profile-theme\[data-habitat-sheet\]::after\s*\{[^}]*width: 2.25rem; height: .25rem;/);
+  assert.match(css, /\[data-habitat-sheet\]:not\(\.has-profile-theme\)::before,[^{]+\.has-profile-theme\[data-habitat-sheet\]::after\s*\{[^}]*width: 2.5rem; height: var\(--hb-sheet-handle-height\);/);
+  assert.match(css, /border-radius: var\(--hb-radius-xl\); border-end-start-radius: 0; border-end-end-radius: 0/);
+  assert.match(css, /--hb-sheet-handle-height: .3125rem;\s*padding: calc\(\.5rem \+ var\(--hb-sheet-handle-height\) \+ 1rem\)/);
   assert.match(css, /#messages \{ --hb-touch-action-space: 0rem; \}/);
   assert.match(css, /\.msg-dots-btn:not\(:focus-visible\)[^}]*clip-path: inset\(50%\)/);
+});
+
+test('touch action sheets reserve the same leading column for flex icons, grid icons and presence', () => {
+  const css = media(theme, '(max-width: 768px) and (pointer: coarse)');
+  assert.match(css, /min-height: 3rem; padding-inline: \.5rem; gap: 1rem; font-size: 1rem/);
+  assert.match(css, /\[data-habitat-sheet\]\[data-habitat-menu\] button\[data-habitat-label\]:not\(\[hidden\]\) \{\s*grid-template-columns: 1\.25rem minmax\(0, 1fr\)/);
+  assert.match(css, /\.ctx-icon, \.haven-glyph, \.server-icon-text, \.tb-icon, svg, \[data-habitat-mark\], \[data-habitat-icon\]\) \{\s*flex: 0 0 1\.25rem; width: 1\.25rem; height: 1\.25rem/);
+  assert.match(css, /#user-status-dot \{ justify-self: center; \}/);
+  assert.match(css, /inset: \.5rem auto auto 50%; translate: -50% 0/);
+  assert.match(css, /\.cfn-label > \[data-i18n\] \{ margin-inline-start: 1rem; font-size: 1rem/);
+});
+
+test('sort choices and status activities share the touch sheet label column', () => {
+  const css = media(theme, '(max-width: 768px) and (pointer: coarse)');
+  assert.match(css, /#dm-sort-menu\[data-habitat-sheet\] \.dm-sort-check \{\s*order: -1; flex: 0 0 1\.25rem;[^}]*mask: var\(--hb-icon-check\)/);
+  const upstream = read('public/css/style-presence-connections.css');
+  assert.match(upstream, /\.dm-sort-check \{ visibility: hidden; \}/);
+  assert.match(upstream, /\[aria-checked="true"\] \.dm-sort-check \{ visibility: visible; \}/);
+  assert.match(css, /#status-picker\[data-habitat-sheet\] \.status-activity-toggle \{[^}]*grid-template-columns: 1\.25rem minmax\(0, 1fr\) auto; gap: 1rem;[^}]*min-height: 3rem; padding-inline: \.5rem/);
+  for (const [activity, mark] of [['music', 'music'], ['game', 'gamepad']]) {
+    assert.ok(read('public/js/modules/app-status.js').includes('id="status-' + activity + '-activity"'));
+    assert.ok(css.includes('label:has(> #status-' + activity + '-activity) { --hb-sheet-mark: var(--hb-icon-' + mark + '); }'));
+  }
+});
+
+test('the phone account and rail sheets draw each action once before its label', () => {
+  const css = media(theme, '(max-width: 768px) and (pointer: coarse)');
+  for (const [button, mark] of [['add-server-btn', 'plus'], ['manage-servers-btn', 'gear'], ['sync-servers-btn', 'refresh'],
+    ['voice-mute-btn', 'mic'], ['voice-mute-btn.muted', 'mic-off'], ['voice-deafen-btn', 'headphones'], ['voice-deafen-btn.muted', 'voice-off']]) {
+    assert.ok(css.includes('#' + button + ' { --hb-sheet-mark: var(--hb-icon-' + mark + '); }'), button);
+  }
+  const audio = '#habitat-menu-account[data-habitat-sheet] :is(#voice-mute-btn, #voice-deafen-btn)';
+  assert.ok(css.includes(audio + ' {\n    gap: 0; font-size: 0;'));
+  assert.ok(css.includes(audio + ' > * { display: none; }'));
+  assert.ok(css.includes(audio + '::after {\n    content: attr(data-habitat-label); margin-inline-start: 1rem; font-size: 1rem;'));
+  assert.match(css, /\[data-habitat-menu="rail"\] \.server-icon-text > \* \{ display: none; \}/);
 });
 
 test('the compact toast placement outranks both native shell selectors', () => {
@@ -222,12 +318,32 @@ test('phone popovers can leave the header and the name ellipsizes at the availab
   assert.match(media(theme, '(max-width: 768px)'), /\.channel-info > h3 \{[^}]*max-width: none;[^}]*text-overflow: ellipsis/);
 });
 
-test('the channel sheet sizes its translated action labels independently of the Search drawing', () => {
-  const css = media(theme, '(max-width: 768px) and (pointer: coarse)');
-  const sheet = '#habitat-channel-actions-sheet[data-habitat-sheet]';
-  assert.ok(css.includes(sheet + ' #search-toggle-btn { font-size: 0; }'));
-  assert.ok(css.includes(sheet + ' button::after,\n  ' + sheet + ' #pinned-toggle-btn.has-pins::before {\n    font-size: 1rem;'));
-  assert.match(theme, /#search-toggle-btn > \.haven-glyph,[^{]+\{ display: none; \}/);
+test('phone channel actions use one centred mark per control and keep the pin and thread indicators', () => {
+  const css = media(theme, '(max-width: 768px)');
+  for (const mark of ['search', 'pin', 'thread', 'folder', 'mic', 'edit', 'refresh', 'clipboard', 'gear', 'move', 'bell', 'key', 'warning', 'plus']) {
+    assert.ok(css.includes('--hb-sheet-icon: var(--hb-icon-' + mark + ')'), mark);
+  }
+  assert.match(css, /button:not\(\[hidden\], \.channel-topic-toggle\) \{[^}]*gap: 0; min-height: 3rem;[^}]*padding-inline: calc\(\.5rem \+ 1\.25rem \+ 1rem\) \.5rem; font-size: 0/);
+  assert.match(css, /button:not\(\.channel-topic-toggle\)::before \{[^}]*width: 1\.25rem; height: 1\.25rem;[^}]*mask: var\(--hb-sheet-icon\)/);
+  assert.match(css, /button > :is\(\.haven-glyph, \.glyph-icon, \[data-habitat-mark\]\),[^{}]*\{ display: none;/);
+  assert.match(css, /\[data-habitat-quick-label\]::before \{[^}]*width: 2\.75rem; height: 2\.75rem;[^}]*border-radius: 50%/);
+  assert.match(css, /\[data-habitat-quick-tools\] > button::before \{[^}]*inset-inline-start: calc\(50% - \.625rem\); top: \.75rem/);
+  assert.match(css, /#pinned-toggle-btn\.has-pins::after \{[^}]*content: '';[^}]*inset-inline-end:/);
+  assert.match(css, /#threads-toggle-btn \.threads-btn-badge \{[^}]*inset-inline-end:/);
+  assert.match(css, /#e2e-reset-btn:is\(:hover, :focus-visible\) \{ background: var\(--hb-menu-danger\); color: var\(--hb-on-media\)/);
+  assert.match(css, /\[data-habitat-channel-menu\] :is\(#channel-topic-bar, #channel-topic-bar\.collapsed\) \{[^}]*background: transparent !important;[^}]*text-shadow: none;/);
+});
+
+test('every locale has the phone channel sheet group and short pin caption', () => {
+  const files = fs.readdirSync(path.join(ROOT, 'public/locales')).filter(name => name.endsWith('.json'));
+  assert.equal(files.length, 13);
+  for (const file of files) {
+    const { habitat, media_gallery, thread_list } = JSON.parse(read('public/locales/' + file));
+    const turkish = file === 'tr.json';
+    assert.equal(habitat.channelSettings, turkish ? 'Kanal ayarları' : 'Channel settings');
+    assert.equal(habitat.sheetPins, turkish ? 'Sabitler' : 'Pins');
+    assert.ok(media_gallery.files && thread_list.title);
+  }
 });
 
 test('the header call button takes its accessible name from the label updated for DMs', () => {
@@ -246,6 +362,12 @@ test('the compact Members drawer has room for the header toggle and the tablet h
   const escape = read('public/js/modules/app-ui.js');
   assert.match(escape, /const panels = \[[\s\S]*?\['\.mobile-right-open \[data-habitat-fixed-members="compact"\]', \(\) => this\._closeMobilePanels\(\)\],/);
   assert.match(media(layout, '(min-width: 769px)'), /#voice-join-mobile \{ display: none;/);
+  const phone = media(layout, '(max-width: 768px)');
+  assert.match(phone, /\[data-habitat-member-heading\]:has\(> \[data-habitat-room-members\]\) \{\s*display: flex; align-items: center;[^}]*position: sticky;/);
+  assert.match(phone, /\[data-habitat-member-heading\] > \.panel-title \{ margin-block: 0;/);
+  const phoneTheme = media(theme, '(max-width: 768px)');
+  assert.match(phoneTheme, /\[data-habitat-member-heading\]:has\(> \[data-habitat-room-members\]\) \.title-emoji \{ display: none;/);
+  assert.match(phoneTheme, /\[data-habitat-member-heading\] \[data-habitat-room-members\] > \[data-habitat-mark\] \{ width: 1\.25rem; height: 1\.25rem;/);
 });
 
 test('Haven already fixes the full reaction panel to both phone viewport edges', () => {

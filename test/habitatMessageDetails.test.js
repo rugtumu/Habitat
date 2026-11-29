@@ -4,8 +4,71 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const vm = require('node:vm');
+const { makeDocument } = require('./fakeDom');
 
 const theme = fs.readFileSync(path.join(__dirname, '../themes/habitat-grafit.theme.css'), 'utf8');
+const messages = fs.readFileSync(path.join(__dirname, '../public/js/modules/app-messages.js'), 'utf8');
+
+test('channel and DM author headers hide the membership chip and retain identity badges on their text baseline', () => {
+  const base = fs.readFileSync(path.join(__dirname, '../public/css/style-messages.css'), 'utf8');
+  assert.match(messages, /class="user-role-badge msg-role-badge"/);
+  for (const identity of ['bot-badge', 'discord-badge', 'persona-msg-badge', 'guest-msg-badge']) {
+    assert.ok(messages.includes('class="' + identity + '"'), identity);
+  }
+  assert.match(base, /\.message-header \{ display: flex; align-items: baseline;/);
+  assert.match(theme, /:is\(#messages, #dm-pip-messages\) \.message-header > \.msg-role-badge \{ display: none; \}/);
+  assert.match(theme, /\.message-header > :is\(\.role-icon, \.bot-badge, \.discord-badge\) \{ margin-inline: 0;/);
+  assert.match(theme, /\.message-header > \.role-icon \{ align-self: center;/);
+});
+
+test('promoting a follow-up restores its BOT or Discord identity from the original message', async () => {
+  const { stampGroupSource } = await import('../public/js/modules/message-grouping.js');
+  const app = vm.runInNewContext(messages.replace('export default {', '({').replace(/};\s*$/, '})'), {
+    t: key => key, localStorage: { getItem: () => null },
+  });
+  Object.assign(app, {
+    _memberById: () => null, _getUserColor: () => 'teal', _nicknames: {}, serverSettings: {},
+    _escapeHtml: s => s, _getNickname: (_id, name) => name, _birthdayMarkHtml: () => '',
+    _avatarWithBorder: html => html, _timeAttr: () => '', _formatTime: () => '12:00',
+  });
+  for (const [source, badge, type] of [
+    [{ is_webhook: true }, 'BOT', 'webhook-message'],
+    [{ is_webhook: true, imported_from: 'discord' }, 'DISCORD', 'imported-message'],
+    [{}, '', ''],
+  ]) {
+    const row = makeDocument().createElement('li');
+    Object.assign(row.dataset, { userId: '1', msgId: '4', username: 'Jordan' });
+    row.matches = () => false;
+    stampGroupSource(row, source);
+    app._promoteCompactToFull(row);
+    assert.deepEqual([...row.innerHTML.matchAll(/class="(?:bot|discord)-badge">(\w+)</g)].map(m => m[1]), badge ? [badge] : []);
+    if (type) assert.ok(row.classList.contains(type));
+  }
+});
+
+test('plain and framed avatars meet the capital line of the author, including below reply excerpts', () => {
+  assert.match(theme, /\.message-author \{ font-size: var\(--hb-text-md\);[^}]*line-height: 1\.375;/);
+  assert.match(theme, /#messages \.message-row \{\s*--hb-author-inset: calc\(\(1\.375 - \.7\) \* var\(--hb-text-md\) \/ 2\);/);
+  assert.match(theme, /#messages \.message-row > :is\(\.message-avatar, \.pfp-host\) \{ margin-block-start: var\(--hb-author-inset\);/);
+  assert.match(theme, /#messages \.message-row:has\(> \.message-body > \.reply-banner\) > :is\(\.message-avatar, \.pfp-host\) \{\s*margin-block-start: calc\(1\.375rem \+ \.125rem \+ var\(--hb-author-inset, \.125rem\)\);/);
+});
+
+test('a follow-up clock uses the first message line baseline at the chosen text size in both feeds', () => {
+  const pip = fs.readFileSync(path.join(__dirname, '../public/css/style-sidebar.css'), 'utf8');
+  assert.match(theme, /#messages > \.message-compact \{[^}]*padding-block: var\(--msg-pad-y\)/);
+  assert.match(theme, /#messages > \.message-compact \.compact-time \{[^}]*top: var\(--msg-pad-y\)/);
+  assert.match(pip, /\.dm-pip-messages \.message-compact \{\s*padding: 0\.125rem/);
+  assert.match(theme, /#dm-pip-messages > \.message-compact \.compact-time \{ top: \.125rem/);
+  assert.match(theme, /:is\(#messages, #dm-pip-messages\) > \.message-compact \.compact-time \{ font: 500 var\(--hb-text-xs\)\/1\.375 var\(--font-main\)/);
+  assert.match(theme, /\.compact-time::before \{\s*content: ''; --hb-clock-strut: calc\(var\(--hb-msg-text\) \* var\(--msg-text-scale, 1\)\); font-size: var\(--hb-clock-strut\)/);
+});
+
+test('a compact first DM locates its clock below a variable-height introduction and date', () => {
+  assert.match(theme, /\.message-compact:has\(> \.habitat-day-divider, > \[data-habitat-intro="dm"\]\) \{\s*display: block/);
+  assert.match(theme, /\.message-compact:has\(> \[data-habitat-intro="dm"\]\) > \.compact-time \{ top: auto/);
+  assert.match(messages, /<span class="compact-time">[^<]+<\/span>\s*<div class="message-body">/);
+});
 
 test('a reply is a keyboard-activatable jump with the original speaker and a safe excerpt', async t => {
   const content = (await import('../public/js/modules/app-message-content.js')).default;

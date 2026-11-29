@@ -325,6 +325,33 @@ test('the Portuguese catalog stays a subset of English with matching placeholder
   }
 });
 
+test('English and Turkish prompts use typographic ellipses and plain confirmation text', () => {
+  for (const locale of ['en', 'tr']) {
+    const catalog = flattenLocale(require(`../public/locales/${locale}.json`));
+    for (const [key, value] of catalog) assert.doesNotMatch(value, /\.{3}/, locale + ' ' + key);
+    for (const key of ['toasts.channel_code_copied', 'media_runtime.avatar.saved',
+      'settings.password_section.changed', 'modals.edit_profile.groups_saved', 'modals.wizard.channel_created']) {
+      assert.doesNotMatch(catalog.get(key), /[✅!]/u, locale + ' ' + key);
+    }
+    assert.match(catalog.get('habitat.channelWelcome'), /!$/);
+  }
+});
+
+test('Turkish conversation copy names the destination, action and call route', async () => {
+  const catalog = require('../public/locales/tr.json');
+  const { i18n } = await createI18n({ storedLocale: 'tr',
+    fetchOverride: url => url === '/locales/tr.json' ? jsonResponse(structuredClone(catalog)) : undefined });
+  assert.equal(i18n.t('app.messages.placeholder_dm', { name: 'Ela' }), '@Ela sohbetine mesaj yaz');
+  assert.equal(i18n.t('messages.new_messages'), 'Yeni mesajlar');
+  assert.equal(i18n.t('confirm.delete_channel_sure'), 'Bu kanalı silmek istediğine emin misin? Bu işlem geri alınamaz.');
+  const { TEXT } = require('../plugins/HabitatLayout.plugin.js');
+  for (const [key, text] of Object.entries({ relay: 'Aktarma sunucusu',
+    mixed: 'Kısmen aktarma sunucusu üzerinden', sfu: 'Habitat sunucusu üzerinden' })) {
+    assert.equal(i18n.t('habitat.' + key), text);
+    assert.equal(TEXT.tr[key], text);
+  }
+});
+
 test('maintained locale catalogs do not contain duplicate object keys', () => {
   assert.deepEqual(duplicateJsonKeys('{"a":1,"a":2}'), ['a']);
   assert.deepEqual(duplicateJsonKeys('{"a":1,"nested":{"a":2}}'), []);
@@ -423,6 +450,20 @@ test('every bundled locale labels the screen optimization setting and its two ch
   }
 });
 
+test('first-run and server notices have text and matching substitutions in every bundled locale', () => {
+  const dir = path.join(ROOT, 'public/locales');
+  const english = flattenLocale(JSON.parse(fs.readFileSync(path.join(dir, 'en.json'), 'utf8')));
+  const keys = [...english.keys()].filter(key => key.startsWith('habitat.server_notice.'));
+  keys.push('habitat.push_unavailable', 'habitat.recovery_notice_body');
+  for (const file of filesUnder(dir).filter(file => file.endsWith('.json'))) {
+    const catalog = flattenLocale(JSON.parse(fs.readFileSync(file, 'utf8')));
+    for (const key of keys) {
+      assert.ok(catalog.get(key)?.trim(), path.basename(file) + ' ' + key);
+      assert.deepEqual(placeholders(catalog.get(key)), placeholders(english.get(key)), key);
+    }
+  }
+});
+
 test('every Habitat layout label resolves through the active catalog with its original placeholders', async () => {
   const plugin = fs.readFileSync(path.join(ROOT, 'plugins/HabitatLayout.plugin.js'), 'utf8');
   const dir = path.join(ROOT, 'public/locales');
@@ -443,8 +484,9 @@ test('every Habitat layout label resolves through the active catalog with its or
       assert.ok(label?.trim(), file + ' ' + key);
       const canonical = fallback.replace(/\{(\w+)\}/g, '{{$1}}');
       assert.deepEqual(placeholders(label), placeholders(canonical), file + ' ' + key);
-      if (locale === 'en') assert.equal(label, canonical);
-      assert.equal(layout._text(key, params), label.replace(/\{\{(\w+)\}\}/g, (_, k) => params[k]));
+      const displayed = key === 'sfu' ? label.replace('Haven', 'Habitat') : label;
+      if (locale === 'en') assert.equal(displayed, canonical);
+      assert.equal(layout._text(key, params), displayed.replace(/\{\{(\w+)\}\}/g, (_, k) => params[k]));
     }
     if (locale === 'en') {
       window.t = key => key;

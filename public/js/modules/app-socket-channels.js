@@ -302,6 +302,8 @@ _listenChannelsAndMessages() {
       if (data.messages.length === 0) {
         this._noMoreHistory = true;
         this._loadingHistory = false;
+        // Habitat fork: an empty last page confirms the unread boundary when every preceding page was full.
+        this._syncOpeningUnreads?.(document.getElementById('messages'), data.messages, true);
         return;
       }
       if (data.messages.length < 80) this._noMoreHistory = true;
@@ -958,9 +960,13 @@ _listenPresenceAndVoice() {
 
   // Habitat fork: automod sends the surface immediately before its explanatory error.
   let automodSurface;
+  let refusedSend;
   this.socket.on('error-msg', (msg) => {
     const surface = automodSurface;
     automodSurface = undefined;
+    // Habitat fork: restoring the draft clears its address, so keep it until the paired reason arrives.
+    const draft = refusedSend;
+    refusedSend = undefined;
     // A refused channel-functions toggle arrives here and nowhere else, so
     // this is the only chance to put the row back where it was.
     this._revertPendingChannelToggle();
@@ -969,7 +975,16 @@ _listenPresenceAndVoice() {
     // Habitat fork: Add and Edit Profile can both be waiting on the shared rate-limit warning.
     const addHandled = this._habitatAddError?.(msg);
     const profileHandled = typeof HabitatForm !== 'undefined' && HabitatForm.handleInlineError(this.socket, msg, surface);
-    if (!addHandled && !profileHandled) this._showToast(msg, 'error');
+    if (addHandled || profileHandled) return;
+    if (surface === 'message' || surface === 'dm') return this._showRefusedSend(draft, msg);
+    // Habitat fork: the preview backend sends only the link wait; an open profile field gets first claim above.
+    if (!surface && Date.now() - this._lastSendDraft?.at <= 15000 &&
+        /^New accounts can't post links yet\. Try again in about \d+ hours?\.$/.test(msg)) {
+      const sent = this._lastSendDraft;
+      this._restoreRefusedDraft(null, true);
+      return this._showRefusedSend(sent, msg);
+    }
+    this._showToast(msg, 'error');
   });
 
   // Auto-mod refused what was just sent (a link or word the server does not
@@ -979,6 +994,8 @@ _listenPresenceAndVoice() {
     const surface = data && data.surface;
     automodSurface = surface;
     if (surface !== 'message' && surface !== 'dm') return;
+    // Forum posts and the regular composers keep independent draft snapshots.
+    refusedSend = this._forumPostDraft?.at >= (this._lastSendDraft?.at || 0) ? this._forumPostDraft : this._lastSendDraft;
     this._restoreRefusedDraft(null, true);
     this._forumRestoreDraft?.();
   });
@@ -999,7 +1016,8 @@ _listenPresenceAndVoice() {
   this.socket.on('toast', (data) => {
     // Habitat fork: creating from a category already confirms the dialog's category assignment.
     if (this._habitatAddToast?.(data)) return;
-    if (data && data.message) this._showToast(data.message, data.type || 'info');
+    // Habitat fork: the category dialog consumes the server receipt before its text is translated.
+    if (data && data.message) this._showToast(this._serverToastText(data.message), data.type || 'info');
   });
 
   this.socket.on('pong-check', () => {

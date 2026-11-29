@@ -207,6 +207,8 @@ export function startTooltips(doc = document) {
   doc.addEventListener('keydown', () => { keyboard = true; dismiss(); }, true);
   doc.addEventListener('focusin', e => {
     if (!keyboard || !(e.target instanceof win.Element)) return;
+    // Habitat fork: a keyboard hint on a wide row belongs at the row, even after the mouse moved elsewhere.
+    pointer.x = pointer.y = 0;
     const next = e.target;
     if (next === anchor) {
       // Habitat fork: keyboard focus can reclaim the hint while the pointer is crossing its gap.

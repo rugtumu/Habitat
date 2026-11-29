@@ -66,7 +66,7 @@ test('the resizable profile editor puts all fields beside the preview when they 
   assert.equal(layout.querySelectorAll('#avatar-upload-preview').length, 1);
   assert.match(css, /#rename-modal > \.modal \{[^}]*container: profile-editor \/ inline-size/);
   assert.match(css, /@container profile-editor \(min-width: 38rem\)[^}]*grid-template-areas: "fields preview"/);
-  assert.match(css, /#rename-modal :is\(\.settings-section-subtitle, \.form-group > label:not\(\.toggle-row\)\) \{[^}]*700 var\(--hb-text-xs\)[^}]*text-transform: uppercase/);
+  assert.match(css, /#rename-modal :is\(\.settings-section-subtitle, \.form-group > label:not\(\.toggle-row\)\) \{[^}]*font: var\(--hb-caps-font\)[^}]*text-transform: uppercase/);
   assert.match(css, /#rename-modal :is\(#rename-input, #edit-profile-bio, #edit-profile-birthday, #animate-profile-select\) \{[^}]*background: var\(--bg-input\)/);
   assert.match(css, /#rename-modal #profile-theme-preview \{[^}]*flex-direction: row[^}]*aspect-ratio: auto/);
 });

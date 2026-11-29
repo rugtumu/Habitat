@@ -60,6 +60,8 @@ _forumDraftKeep(code, d) {
 // Sending empties the box without an input event, so the text that went out
 // would otherwise stay saved and come back as a draft on the next visit.
 _draftSent() {
+  // Habitat fork: resending restored text can succeed without another input event.
+  this._clearRefusedSend?.('message-input');
   const code = this.currentChannel;
   if (!code || !(code in this._draftStore())) return;
   this._draftKeep(code, '');
@@ -76,6 +78,8 @@ _draftStash(code) {
 
 // Entering a channel: put its own text back (or an empty box).
 _draftRestore(code) {
+  // Habitat fork: a different channel starts with its own composer feedback.
+  this._clearRefusedSend?.('message-input');
   const input = document.getElementById('message-input');
   if (!input) return;
   input.value = this._draftStore()[code] || '';

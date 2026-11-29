@@ -72,6 +72,24 @@ test('presence size, cutout and centre follow the avatar box across sizes and sh
   assert.ok(grafitRules.some(r => r.selector === positioned.selector && r.property === 'translate' && r.value === '-50% -50%'));
 });
 
+test('presence cutouts scale within the dot on every status surface', () => {
+  for (const [state, property, shape] of [
+    ['away', 'mask-image', 'radial-gradient(circle farthest-side at 26% 24%, transparent 49%, currentColor 52%)'],
+    ['dnd', 'mask', 'linear-gradient(currentColor 0 0), linear-gradient(currentColor 0 0) center / 56% 22% no-repeat'],
+    ['dnd', 'mask-composite', 'exclude'],
+    ['offline', 'mask-image', 'radial-gradient(circle, transparent 30%, currentColor 36%)'],
+  ]) {
+    const rule = grafitRules.find(r => r.property === property && r.selector.includes(':is(.' + state + ', .'));
+    assert.equal(rule?.value, shape);
+    for (const surface of ['.user-status-dot', '.profile-popup-status-dot', '.dm-pip-status-dot', '.aml-status-dot',
+      '.habitat-presence-dot', '#user-status-dot', '.mention-presence-dot', '.online-overlay-status-dot']) {
+      assert.ok(rule.selector.includes(surface), surface);
+    }
+    assert.ok(rule.selector.includes('.aml-' + state));
+    if (state === 'offline') assert.ok(rule.selector.includes('.invisible'));
+  }
+});
+
 const textSizes = {
   '--hb-text-xs': '.75rem', '--hb-text-sm': '.875rem', '--hb-text-md': '1rem',
   '--hb-text-lg': '1.125rem', '--hb-text-xl': '1.5rem', '--hb-text-2xl': '2rem',
@@ -102,7 +120,50 @@ test('Grafit Light sets its stage backdrop and inherits the media, type, geometr
   }
 });
 
-const radii = new Set(['0', 'inherit', '50%', 'var(--radius-sm)', 'var(--radius)',
+test('channel dialogs, Haven prompts and auth use the same field and action measurements', () => {
+  const field = '[data-habitat-dialog] :is(input[type="text"], select, input[type="number"])';
+  for (const [rules, root, fieldSelector, buttons] of [
+    [layoutRules, ':where(:root)', field, ['[data-habitat-dialog] footer button']],
+    [grafitRules, ':root', '.modal-prompt .modal-input', ['.modal-actions, .modal-footer', '.auth-form .btn-primary']],
+  ]) {
+    const has = (selector, property, value) => assert.ok(rules.some(r => r.selector.includes(selector)
+      && r.property === property && r.value === value), selector + ' ' + property + ': ' + value);
+    has(root, '--hb-field-h', '2.5rem');
+    has(root, '--hb-field-radius', 'var(--radius)');
+    has(root, '--hb-field-size', 'var(--hb-text-sm)');
+    has(root, '--hb-btn-h', '2.5rem');
+    has(root, '--hb-btn-radius', 'var(--radius-sm)');
+    has(root, '--hb-btn-font', '500 var(--hb-text-sm)/1.25 var(--font-main)');
+    has(fieldSelector, '--hb-field-edge', 'var(--border-light)');
+    has(fieldSelector, 'border', '.0625rem solid var(--hb-field-edge)');
+    has(fieldSelector, 'min-height', 'var(--hb-field-h)');
+    has(fieldSelector, 'border-radius', 'var(--hb-field-radius)');
+    has(fieldSelector, 'font-size', 'var(--hb-field-size)');
+    for (const button of buttons) {
+      has(button, 'min-height', 'var(--hb-btn-h)');
+      has(button, 'border-radius', 'var(--hb-btn-radius)');
+      has(button, 'font', 'var(--hb-btn-font)');
+    }
+  }
+  for (const css of [layout, theme]) {
+    assert.match(css, /@media \(pointer: coarse\) \{\s*(?::root|:where\(:root\)) \{ --hb-field-size: var\(--hb-text-md\)/);
+  }
+  assert.match(theme, /#new-channel-template, #new-channel-slowmode, #new-channel-duration\) \{\s*font-size: var\(--hb-field-size\) !important/);
+});
+
+test('channel kind cards leave space for the Settings radio mark and fill it from aria-checked', () => {
+  const card = '[data-habitat-dialog] [role="radio"]';
+  const value = (rules, selector, property) => rules.find(r => r.selector.includes(selector) && r.property === property)?.value;
+  for (const property of ['width', 'height', 'padding', 'border', 'border-radius']) {
+    assert.equal(value(layoutRules, card + '::after', property), value(grafitRules, '.density-btn::before', property), property);
+  }
+  assert.ok(parseFloat(value(layoutRules, card, 'padding-inline-end')) >=
+    parseFloat(value(layoutRules, card + '::after', 'inset-inline-end')) + parseFloat(value(layoutRules, card + '::after', 'width')) + .25);
+  assert.equal(value(layoutRules, card + '[aria-checked="true"]::after', 'background'),
+    value(grafitRules, '.density-btn.active::before', 'background'));
+});
+
+const radii = new Set(['var(--hb-field-radius)', 'var(--hb-btn-radius)', '0', 'inherit', '50%', 'var(--radius-sm)', 'var(--radius)',
   'var(--hb-radius-lg)', 'var(--hb-radius-xl)', 'var(--hb-radius-pill)',
   // The phone profile sheet meets the bottom edge of the viewport.
   'var(--hb-radius-xl) var(--hb-radius-xl) 0 0']);
@@ -163,14 +224,10 @@ const body = app + ':is(.message-content, .thread-msg-content)';
 // Each exception belongs to a specific selector, including sizes used in font shorthands.
 const sizeExceptions = new Map([
   // These characters draw icons, including the close button and the room introduction mark.
-  [app + '.channel-voice-user .cvu-mic, ' + app + '.channel-voice-user .cvu-deafen', '.8125rem'],
   [app + '.welcome-icon', '2.5rem'],
-  [habitat + '.voice-stream-badge.live .haven-glyph', '.5rem'],
-  [habitat + ':is([data-haven-region="voice-controls"], [data-haven-region="account"]) button > :is(.haven-glyph, svg), '
-    + habitat + '[data-habitat-stage-controls] > button > :is(.haven-glyph, svg)', 'var(--hb-mark, 1.125rem)'],
   ['#voice-settings-panel [data-habitat-call-settings-heading] button', '1.25rem'],
   // Initials follow the diameter of their face, including the focused and responsive stage tiles.
-  ['[data-habitat-face]', '.9375rem'], ['[data-habitat-call-avatar]', '1.25rem'],
+  ['[data-habitat-face] > [data-habitat-face-art]', '45cqi'], ['[data-habitat-call-avatar]', '1.25rem'],
   [stage + '[data-habitat-call-avatar]', 'clamp(1rem, calc(var(--hb-tile-h, 9rem) * .15), 2.25rem)'],
   [stage + '.voice-user-item[data-habitat-focused] [data-habitat-call-avatar]', '2.25rem'],
   // Conversation type follows the member's density and text-size settings.
@@ -195,7 +252,6 @@ const spacingExceptions = [
   [habitat + '[data-habitat-header] > .brand', 'padding-inline-end', '4.75rem'],
   [app + '#sound-modal .soundboard-btn .sb-name', 'padding-inline-end', '1.25rem'],
   // The settings reading column and window controls share responsive insets.
-  ['#settings-modal .sp-body', 'padding', '.25rem clamp(1rem, 3.5vw, 3rem) 3rem'],
   ['#settings-modal .settings-header', 'padding', '2.5rem 1rem .75rem var(--nav-inset)'],
   ['#settings-modal .settings-body', 'padding', '2.5rem var(--close-clearance) 3rem var(--page-inset)'],
 ];
@@ -222,16 +278,44 @@ test('room participants align with channels and DM rows have room for a face and
   assert.equal(value('[data-habitat-dm-close]', 'display'), 'none');
   assert.equal(value('.dm-item:is(:hover, :focus-within) > [data-habitat-dm-close]', 'display'), 'inline-grid');
   const heading = app + '[data-habitat-dm-home] #dm-toggle-header';
-  assert.equal(value(heading, 'font'), '600 .75rem/1.25 var(--font-main)');
+  assert.equal(value(heading, 'font'), 'var(--hb-caps-font)');
   assert.equal(value(heading, 'text-transform'), 'uppercase');
-  assert.equal(value(heading, 'color'), 'var(--text-muted)');
+  assert.equal(value(heading, 'color'), 'var(--hb-caps-ink)');
+  assert.equal(value(heading, 'flex-wrap'), 'wrap');
+  assert.equal(value('[data-habitat-dm-title]', 'display'), 'flex');
+  assert.equal(value('[data-habitat-dm-title] > .section-label-text', 'white-space'), 'nowrap');
+  const tools = '[data-habitat-dm-home] :is(#dm-sort-btn, #organize-dms-btn)';
+  assert.equal(value(tools, 'gap'), '0');
+  for (const property of ['width', 'height']) {
+    assert.equal(value(tools + '::before', property), '1rem');
+    assert.equal(value('[data-habitat-dm-home] [data-habitat-new-dm] > span[data-habitat-mark]', property), '1rem');
+  }
   assert.ok(theme.indexOf(heading + ' {') > theme.indexOf(':is(#channels-toggle, #dm-toggle-header, #channel-list > .category-label'));
-  assert.match(theme, /@media \(hover: hover\) and \(pointer: fine\)\s*\{\s*\[data-haven-page="app"\] :is\(#channels-toggle, #dm-toggle-header,[^{]*:not\(:hover, :focus-within\) button:not\(\[aria-controls\]\) \{\s*opacity: 0 !important;/);
+  assert.match(theme, /@media \(min-width: 769px\) and \(hover: hover\) and \(pointer: fine\)\s*\{\s*\[data-haven-page="app"\] :is\(#channels-toggle, #dm-toggle-header,[^{]*:not\(:hover, :focus-within\) button:not\(\[aria-controls\], \[data-habitat-new-dm\]\) \{\s*opacity: 0 !important;/);
   const roster = habitat + '#channel-list .channel-voice-users';
-  assert.equal(value(roster, 'margin'), '0 .5rem .125rem calc(.5rem + var(--hb-channel-mark) + .5rem)');
+  assert.equal(value(roster, 'margin'), '0 0 .125rem calc(.5rem + var(--hb-channel-mark) + .5rem)');
   assert.equal(value(roster, 'padding'), '0');
   assert.equal(value(roster, 'border-inline-start'), undefined);
-  assert.equal(value(habitat + '#channel-list .channel-voice-user', 'padding'), '0');
+  // The face starts under the room name. A single end inset aligns the rightmost state with the room.
+  assert.equal(value(habitat + '#channel-list .channel-voice-user', 'padding'), '0 var(--hb-channel-end) 0 0');
+  assert.equal(value(':root', '--hb-channel-end'), '.5rem');
+  assert.equal(value(app + '.channel-item', 'padding'), '0 .5rem');
+});
+
+test('a resting voice room and its participants keep the end mark inside the row at narrow widths', () => {
+  const name = habitat + '#channel-list [data-habitat-voice-name]';
+  const value = (selector, property) => grafitRules.find(r => r.selector === selector && r.property === property)?.value;
+  assert.equal(value(name, 'min-width'), '0');
+  assert.equal(value(name, 'white-space'), 'nowrap');
+  assert.equal(value(name, 'overflow'), 'hidden');
+  assert.equal(value(name, 'text-overflow'), 'ellipsis');
+  for (const property of ['width', 'height']) {
+    const marks = app + '.channel-voice-user .cvu-mic, ' + app + '.channel-voice-user .cvu-deafen';
+    assert.equal(value(marks, property), value(habitat + '#channel-list [data-habitat-camera-mark]', property));
+    assert.equal(value(marks, property), '1rem');
+  }
+  assert.match(theme.replace(/\/\*[\s\S]*?\*\//g, ''),
+    /@media \(hover: hover\) and \(pointer: fine\)\s*\{\s*\.channel-item\[data-habitat-room-row\]:not\(:hover, :focus-within\) > \.channel-more-btn \{\s*position: absolute; inset-inline-end: var\(--hb-channel-end\);/);
 });
 
 test('the voice footer preserves push-to-mute and room rows use their own call marks', () => {
@@ -317,7 +401,7 @@ test('the member list has a desktop width and one row height across pointer type
   assert.match(theme, /\[data-haven-region="member-list"\] \.user-item \{[^}]*padding: \.5rem;/);
   assert.match(theme, /:is\(\.user-avatar-wrapper, \.user-item-avatar, \.user-item-avatar-img\) \{\s*width: 2rem;\s*height: 2rem;/);
   assert.match(theme, /\[data-haven-region="member-list"\] \.user-item-name \{\s*font-size: 1rem;\s*font-weight: 500;/);
-  assert.match(theme, /\[data-haven-region="member-list"\] \.user-group-label \{[^}]*margin-block: 1\.5rem \.25rem;[^}]*color: var\(--text-muted\);[^}]*font: 600 var\(--hb-text-xs\)[^}]*text-transform: uppercase;/);
+  assert.match(theme, /\[data-haven-region="member-list"\] \.user-group-label \{[^}]*margin-block: 1\.5rem \.25rem;[^}]*color: var\(--hb-caps-ink\);[^}]*font: var\(--hb-caps-font\); letter-spacing: var\(--hb-caps-track\);[^}]*text-transform: uppercase;/);
   assert.match(theme, /#online-users \.user-item-sub :is\(\.user-status-text, \.user-activity\) \{ font-size: var\(--hb-text-xs\)/);
 });
 
@@ -404,4 +488,75 @@ test('the default tab icon carries transparency for its rounded corners, and ser
   const png = fs.readFileSync(path.join(__dirname, '../public/favicon.png'));
   assert.equal(png[25], 6, 'colour type is RGBA');
   assert.match(fs.readFileSync(path.join(__dirname, '../public/js/modules/app-branding.js'), 'utf8'), /this\._roundFavicon\(link, iconUrl\)/);
+});
+
+test('every uppercase label in Grafit uses the one small-caps style', () => {
+  // Four trackings and two weights made the sidebar, members and settings read as different authors.
+  const root = property => grafitRules.find(r => r.selector === ':root' && r.property === property)?.value;
+  assert.equal(root('--hb-caps-font'), '700 var(--hb-text-xs)/1.25 var(--font-main)');
+  assert.equal(root('--hb-caps-track'), '.02em');
+  assert.equal(root('--hb-caps-ink'), 'var(--text-muted)');
+  const plain = value => value.replace(/\s*!important$/, '');
+  const caps = [...new Set(grafitRules.filter(r => r.property === 'text-transform' && plain(r.value) === 'uppercase').map(r => r.selector))];
+  assert.ok(caps.length >= 14, 'the category, member, settings, switcher, picker and room headings: ' + caps.length);
+  // The unread divider's label sits on its red badge and keeps the badge ink.
+  const badge = '#messages .new-messages-divider span';
+  for (const selector of caps) {
+    const own = property => grafitRules.filter(r => r.selector === selector && r.property === property).map(r => plain(r.value));
+    assert.deepEqual(own('font'), ['var(--hb-caps-font)'], selector);
+    assert.deepEqual(own('letter-spacing'), ['var(--hb-caps-track)'], selector);
+    assert.deepEqual(own('font-size').concat(own('font-weight')), [], selector);
+    assert.deepEqual(own('color'), [selector === badge ? 'var(--danger-text)' : 'var(--hb-caps-ink)'], selector);
+  }
+  assert.ok(caps.includes(badge));
+  assert.ok(caps.includes('[data-haven-page="app"] #channel-list .sub-tag-label'), 'inline 10.4px tag groups join the style');
+  for (const [name, rules] of [['layout', layoutRules], ['Grafit light', lightRules]]) {
+    assert.ok(!rules.some(r => r.property === 'text-transform' && plain(r.value) === 'uppercase'), name + ' has no caps of its own');
+    assert.ok(!rules.some(r => /^--hb-caps-/.test(r.property)), name + ' inherits the caps tokens');
+  }
+  // Profile labels stay sentence case at 600.
+  const label = grafitRules.filter(r => r.selector === '[data-haven-page="app"] .profile-popup-section-label');
+  assert.ok(label.some(r => r.property === 'text-transform' && r.value === 'none'));
+  assert.ok(label.some(r => r.property === 'font-weight' && r.value === '600'));
+});
+
+test('off-scale sizes are gone and the display face starts at the xl step', () => {
+  for (const [name, rules] of sources) {
+    // The 17px phone title and the 15px fixed face initial sat between steps.
+    for (const { selector, property, value } of rules) {
+      if (/^(?:font|font-size|--hb-phone-title-size)$/.test(property)) {
+        assert.doesNotMatch(value, /1\.0625rem|\.9375rem/, name + ' ' + selector);
+      }
+      assert.notEqual(property, '--hb-phone-title-size', name + ' ' + selector);
+    }
+  }
+  const phone = grafitRules.find(r => r.selector === 'html[data-habitat-layout="compact"] .channel-info:has([data-habitat-channel-title]) h3' && r.property === 'font-size');
+  assert.equal(phone?.value, 'var(--hb-text-lg)');
+  const face = layoutRules.filter(r => r.selector === '[data-habitat-face]');
+  assert.ok(face.some(r => r.property === 'container-type' && r.value === 'inline-size'));
+  assert.ok(face.some(r => r.property === 'font' && r.value === '700 var(--hb-text-md)/1 var(--font-main)'));
+  assert.ok(layoutRules.some(r => r.selector === '[data-habitat-face] > [data-habitat-face-art]' && r.property === 'font-size' && r.value === '45cqi'));
+  // Bricolage only at --hb-text-xl and above: a smaller title uses the interface face.
+  const display = new Set(['var(--hb-text-xl)', 'var(--hb-text-2xl)', 'var(--hb-text-display)', '1.5rem', '2rem']);
+  for (const { selector, property, value } of grafitRules) {
+    if (property === 'font' && value.includes('var(--font-heading)')) {
+      assert.ok(display.has(components(value)[1]), selector + ' { font: ' + value + ' }');
+    }
+    if (property === 'font-family' && value === 'var(--font-heading)') {
+      const size = grafitRules.find(r => r.selector === selector && r.property === 'font-size')?.value;
+      assert.ok(display.has(size), selector + ' sets the display face at ' + size);
+    }
+  }
+  assert.ok(grafitRules.some(r => r.selector === '.modal-overlay :is(h2, h3, h4, h5, h6)' && r.property === 'font-family' && r.value === 'var(--font-main)'),
+    "Haven's 18px dialog headings leave the display face");
+  assert.ok(layoutRules.some(r => r.selector === '[data-habitat-dialog-top] > h2' && r.property === 'font' && r.value === '700 var(--hb-text-lg)/1.35 var(--font-main)'));
+});
+
+test('weights follow their roles in the quick switcher, account bar and header title', () => {
+  const value = (selector, property) => grafitRules.find(r => r.selector === selector && r.property === property)?.value;
+  // The switcher field shouted louder than the page title at 600 24px.
+  assert.equal(value('[data-haven-page="app"] #quick-switcher-input', 'font'), '500 var(--hb-text-lg)/1.25 var(--font-main)');
+  assert.equal(value('html[data-habitat-layout] #current-user', 'font-weight'), '500');
+  assert.equal(value('[data-haven-page="app"] .channel-info h3', 'font'), '600 var(--hb-text-lg)/1.25 var(--font-main)');
+  assert.match(theme, /Weight roles\. 400: body[^*]*500: rows,[^*]*600: emphasis[^*]*700: dialog/);
 });

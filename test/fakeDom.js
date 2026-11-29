@@ -82,6 +82,15 @@ class FakeElement {
     this.childNodes.push(child);
     return child;
   }
+  insertBefore(child, reference) {
+    if (child === reference) return child;
+    if (reference == null) return this.appendChild(child);
+    if (!this.childNodes.includes(reference)) throw new Error('Reference is not a child');
+    if (child.parentNode) child.parentNode.removeChild(child);
+    this.childNodes.splice(this.childNodes.indexOf(reference), 0, child);
+    child.parentNode = this;
+    return child;
+  }
   append(...nodes) { nodes.forEach((n) => this.appendChild(typeof n === 'string' ? new FakeText(n) : n)); }
   removeChild(child) {
     this.childNodes = this.childNodes.filter((n) => n !== child);

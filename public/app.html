@@ -300,7 +300,8 @@
             <span id="dm-private-tag" class="dm-private-tag" style="display:none" data-i18n="header.private_conversation">🔒 Private conversation</span>
           </div>
           <div class="header-actions-box" id="header-actions-box" style="display:none">
-            <button id="thread-mentions-pill" class="icon-btn small thread-mentions-pill" data-i18n-title="header.thread_mentions" title="Mentions in threads" style="display:none">🔔 <span id="thread-mentions-pill-count">0</span></button>
+            <!-- // Habitat fork: the header and channel sheet share a drawn bell beside the thread count. -->
+            <button id="thread-mentions-pill" class="icon-btn small thread-mentions-pill" data-i18n-title="header.thread_mentions" data-i18n-aria-label="header.thread_mentions" aria-label="Mentions in threads" title="Mentions in threads" style="display:none"><span data-habitat-mark="bell" aria-hidden="true">🔔</span><span id="thread-mentions-pill-count">0</span></button>
             <span class="channel-code-tag" id="channel-code-display" data-i18n-title="header.channel_code" title="Channel code"></span>
             <button id="copy-code-btn" class="icon-btn small" data-i18n-title="header.copy_code" title="Copy code" data-i18n-aria-label="header.copy_code" aria-label="Copy code">📋</button>
             <button id="channel-code-settings-btn" class="icon-btn small" data-i18n-title="header.channel_code_settings" title="Channel code settings" data-i18n-aria-label="header.channel_code_settings" aria-label="Channel code settings">⚙️</button>
@@ -431,8 +432,9 @@
                   📷
                   <input type="range" id="webcam-size-slider" class="stream-size-slider" min="15" max="70" value="25">
                 </label>
-                <button id="webcam-collapse-btn" class="icon-btn small" data-i18n-title="media.minimize_cameras" title="Minimize cameras">─</button>
-                <button id="webcam-close-btn" class="icon-btn small" data-i18n-title="media.close_cameras" title="Close cameras">✕</button>
+                <!-- // Habitat fork: this pair uses the same centred marks in each media panel. -->
+                <button id="webcam-collapse-btn" class="icon-btn small" data-i18n-title="media.minimize_cameras" title="Minimize cameras" data-i18n-aria-label="media.minimize_cameras" aria-label="Minimize cameras"><span data-habitat-mark="minus" aria-hidden="true">─</span></button>
+                <button id="webcam-close-btn" class="icon-btn small" data-i18n-title="media.close_cameras" title="Close cameras" data-i18n-aria-label="media.close_cameras" aria-label="Close cameras"><span data-habitat-mark="close" aria-hidden="true">✕</span></button>
               </div>
             </div>
             <div id="webcam-grid" class="webcam-grid"></div>
@@ -455,8 +457,9 @@
                   🖥️
                   <input type="range" id="stream-size-slider" class="stream-size-slider" min="20" max="90" value="50">
                 </label>
-                <button id="screen-share-minimize" class="icon-btn small" data-i18n-title="media.minimize_streams" title="Minimize streams">─</button>
-                <button id="screen-share-close" class="icon-btn small" data-i18n-title="media.close_streams" title="Close streams">✕</button>
+                <!-- // Habitat fork: this pair uses the same centred marks in each media panel. -->
+                <button id="screen-share-minimize" class="icon-btn small" data-i18n-title="media.minimize_streams" title="Minimize streams" data-i18n-aria-label="media.minimize_streams" aria-label="Minimize streams"><span data-habitat-mark="minus" aria-hidden="true">─</span></button>
+                <button id="screen-share-close" class="icon-btn small" data-i18n-title="media.close_streams" title="Close streams" data-i18n-aria-label="media.close_streams" aria-label="Close streams"><span data-habitat-mark="close" aria-hidden="true">✕</span></button>
               </div>
             </div>
             <div id="screen-share-grid" class="screen-share-grid"></div>
@@ -481,8 +484,9 @@
                 <span id="music-time-duration" class="music-time">0:00</span>
                 <button id="music-mute-btn" class="icon-btn small" data-i18n-title="media.music_mute" title="Mute music">🔊</button>
                 <input type="range" id="music-volume-slider" class="stream-vol-slider" min="0" max="100" value="80" data-i18n-title="media.music_volume" title="Music volume">
-                <button id="music-close-btn" class="icon-btn small" data-i18n-title="media.minimize" title="Minimize">─</button>
-                <button id="music-stop-btn" class="icon-btn small" data-i18n-title="media.music_stop" title="Close / stop music">✕</button>
+                <!-- // Habitat fork: this pair uses the same centred marks in each media panel. -->
+                <button id="music-close-btn" class="icon-btn small" data-i18n-title="media.minimize" title="Minimize" data-i18n-aria-label="media.minimize" aria-label="Minimize"><span data-habitat-mark="minus" aria-hidden="true">─</span></button>
+                <button id="music-stop-btn" class="icon-btn small" data-i18n-title="media.music_stop" title="Close / stop music" data-i18n-aria-label="media.music_stop" aria-label="Close / stop music"><span data-habitat-mark="close" aria-hidden="true">✕</span></button>
               </div>
             </div>
             <div id="music-embed-container" class="music-embed-container"></div>
@@ -506,7 +510,8 @@
           <!-- Habitat fork: keep history feedback outside the list so pagination and scroll geometry stay intact. -->
           <div class="history-status" role="status">
             <span class="history-loading" data-i18n="history.loading">Loading messages…</span>
-            <span class="history-failed"><span data-i18n="history.failed">Messages couldn’t load.</span>
+            <!-- // Habitat fork: give the failed read the shared panel layout around its retry action. -->
+            <span class="history-failed surface-state"><span data-i18n="history.failed">Messages couldn’t load.</span>
               <button type="button" id="history-retry" class="btn-sm" data-i18n="history.retry">Retry</button>
             </span>
           </div>
@@ -5446,9 +5451,8 @@
 
   <!-- Push Notification Error Modal (center-screen, requires acknowledgement) -->
   <div class="modal-overlay" id="push-error-modal" style="display:none">
-    <!-- Habitat fork: delivery errors use the shared alert card. -->
+    <!-- // Habitat fork: the heading names the permission alert without a decorative emoji. -->
     <div class="modal modal-confirm">
-      <div style="font-size:3rem;margin-bottom:12px;">🔕</div>
       <h3 style="margin:0 0 12px;color:var(--text-primary)" data-i18n="modals.push_error.title">Push Notifications Unavailable</h3>
       <p id="push-error-reason" style="color:var(--text-secondary);font-size:0.875rem;line-height:1.5;margin:0 0 16px;"></p>
       <p style="color:var(--text-muted);font-size:0.75rem;line-height:1.5;margin:0 0 20px;" data-i18n-html="modals.push_error.recommendation">

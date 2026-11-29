@@ -154,6 +154,9 @@ test('zero clears stored IDs even without a row, and a thread bell is never the 
   assert.equal(row.children[1].textContent, '1');
   assert.equal(row.children[1].dataset.mentions, undefined);
   assert.equal(bell.textContent, '🔔1');
+  assert.equal(bell.firstChild.getAttribute('data-habitat-mark'), 'bell');
+  assert.equal(bell.firstChild.getAttribute('aria-hidden'), 'true');
+  assert.equal(bell.childNodes[1].textContent, '1');
   row.remove();
   app._mentionsCount({ id: 35, content: '@alex' }, 'room');
   assert.equal(app._mentionCountFor('room'), 1);
