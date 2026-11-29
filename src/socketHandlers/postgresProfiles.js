@@ -8,6 +8,7 @@ const { nicknameUpsert, deleteNickname, nicknameEntries, lockUserPreferences } =
 const { normalizeDisplayName, parseBorderTransform, sanitizeText } = require('./helpers');
 const { postingSettings, checkText } = require('./postgresPosting');
 const createPermissions = require('./asyncPermissions');
+const { cleanDecoration, cleanProfileEffect, shownDecoration, shownProfileEffect } = require('../habitatCosmetics');
 
 function createPostgresProfiles({ io, db, permissions, presence, channelMembers, logAudit }) {
   const pending = new Map();
@@ -141,6 +142,27 @@ function createPostgresProfiles({ io, db, permissions, presence, channelMembers,
       updateConnectedProfiles({ borderTransform: parseBorderTransform(row.border_transform) });
       await refreshProfile();
     }));
+
+    // Habitat fork: an avatar decoration and a profile effect, a listed id or null.
+    const cosmeticSetter = (event, field, clean, save, reply, error) => on(event, profileChange(async data => {
+      if (!data || typeof data !== 'object') return;
+      const id = clean(data.id);
+      if (id === undefined) throw new Error(error);
+      await save(db, user.id, id);
+      updateConnectedProfiles({ [field]: id });
+      socket.emit(reply, { id });
+      await refreshProfile();
+    }));
+    cosmeticSetter('set-decoration', 'decoration', cleanDecoration, profile.setDecoration, 'decoration-updated', 'Invalid decoration');
+    cosmeticSetter('set-profile-effect', 'profileEffect', cleanProfileEffect, profile.setProfileEffect, 'profile-effect-updated', 'Invalid profile effect');
+
+    on('get-user-cosmetics', async (data, callback) => {
+      if (typeof callback !== 'function') return;
+      const ids = Array.isArray(data?.ids)
+        ? [...new Set(data.ids.filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, 200) : [];
+      const rows = await profile.cosmeticsFor(db, ids);
+      callback({ users: rows.map(r => ({ id: r.id, decoration: shownDecoration(r.decoration), profileEffect: shownProfileEffect(r.profile_effect) })) });
+    });
 
     on('set-nickname', async data => {
       const targetId = parseInt(data?.targetId, 10);

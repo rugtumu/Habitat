@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+<title>Couch Co-op</title>
+<defs>
+  <linearGradient id="enamel" x2=".45" y2="1"><stop stop-color="#dbd2ff"/><stop offset=".42" stop-color="#886cf4"/><stop offset=".83" stop-color="#886cf4"/><stop offset="1" stop-color="#37275e"/></linearGradient>
+  <filter id="depth" filterUnits="userSpaceOnUse" x="-4" y="-4" width="128" height="128"><feDropShadow dx="0" dy="1.2" stdDeviation="1.05" flood-color="#37275e" flood-opacity=".58"/></filter>
+  <clipPath id="clear"><path clip-rule="evenodd" d="M0 0H120V120H0Z M20 60a40 40 0 1 0 80 0a40 40 0 1 0 -80 0Z "/></clipPath><clipPath id="badge"><path clip-rule="evenodd" d="M0 0H120V120H0Z M92.7 102.7a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z"/></clipPath>
+</defs>
+<g clip-path="url(#badge)"><g clip-path="url(#clear)"><g filter="url(#depth)"><g transform="translate(2 4) scale(.84)"><path d="M21 9Q20 1 34 3T56 6" fill="none" stroke="#37275e" stroke-width="4"/><g class="one"><g transform="rotate(-16 20 17)"><path d="M3 22 8 9Q10 4 16 6L21 8 27 6Q33 5 35 11L38 23Q39 32 32 30L25 24 16 24 9 30Q1 33 3 22Z" fill="url(#enamel)" stroke="#37275e" stroke-width="2"/><path d="M8 13Q11 8 16 9L21 11 27 9Q32 9 33 14L28 12 21 14 15 12Z" fill="#dbd2ff"/><path d="M10 17h8m-4 -4v8" fill="none" stroke="#37275e" stroke-width="3"/><circle cx="28" cy="17" r="2.5" fill="#ff707e"/><circle cx="33" cy="14" r="2" fill="#ffcf57"/></g></g><g class="two"><g transform="translate(65 6) scale(0.4)"><path d="M0 -10 4 -3 10 0 4 3 0 10 -3 3 -10 0 -3 -3Z" fill="#ff707e"/></g></g></g></g></g></g>
+</svg>

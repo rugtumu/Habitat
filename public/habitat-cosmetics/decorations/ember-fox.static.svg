@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+<title>Ember Fox</title>
+<defs>
+  <linearGradient id="enamel" x2=".45" y2="1"><stop stop-color="#ffd48a"/><stop offset=".42" stop-color="#e75a22"/><stop offset=".83" stop-color="#e75a22"/><stop offset="1" stop-color="#482037"/></linearGradient>
+  <filter id="depth" filterUnits="userSpaceOnUse" x="-4" y="-4" width="128" height="128"><feDropShadow dx="0" dy="1.2" stdDeviation="1.05" flood-color="#482037" flood-opacity=".58"/></filter>
+  <clipPath id="clear"><path clip-rule="evenodd" d="M0 0H120V120H0Z M20 60a40 40 0 1 0 80 0a40 40 0 1 0 -80 0Z "/></clipPath><clipPath id="badge"><path clip-rule="evenodd" d="M0 0H120V120H0Z M92.7 102.7a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z"/></clipPath>
+</defs>
+<g clip-path="url(#badge)"><g clip-path="url(#clear)"><g filter="url(#depth)"><g class="one"><g transform="translate(4 4) scale(0.9)"><path d="M8 39Q2 24 5 3Q25 5 38 21L31 24 23 32 19 29 12 41Z" fill="url(#enamel)" stroke="#482037" stroke-width="2"/><path d="M9 8Q24 12 32 20L22 24 15 32Z" fill="#ff96a1"/><path d="M5 4Q17 5 20 10L14 10 10 15Z" fill="#482037"/><path d="M10 19 13 26 15 23" fill="none" stroke="#ffd48a" stroke-width="2.6"/></g></g><g class="two"><g transform="translate(120 0) scale(-1 1) translate(4 4) scale(0.9)"><path d="M8 39Q2 24 5 3Q25 5 38 21L31 24 23 32 19 29 12 41Z" fill="url(#enamel)" stroke="#482037" stroke-width="2"/><path d="M9 8Q24 12 32 20L22 24 15 32Z" fill="#ff96a1"/><path d="M5 4Q17 5 20 10L14 10 10 15Z" fill="#482037"/><path d="M10 19 13 26 15 23" fill="none" stroke="#ffd48a" stroke-width="2.6"/></g></g></g></g></g>
+</svg>

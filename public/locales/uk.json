@@ -471,7 +471,11 @@
       "HabitatLayout": "Habitat Layout",
       "HavenGlyphs": "Haven Glyphs",
       "MessageTimestamps": "Message Timestamps"
-    }
+    },
+    "avatarDecoration": "Avatar decoration",
+    "profileEffect": "Profile effect",
+    "cosmeticNone": "None",
+    "themePresets": "Colour presets"
   },
   "admin_reauth": {
     "title": "Підтвердьте, що це ви",

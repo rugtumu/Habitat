@@ -792,6 +792,8 @@ CREATE TABLE "users" (
   "banner" TEXT DEFAULT NULL,
   "profile_theme_top" TEXT DEFAULT NULL,
   "profile_theme_bottom" TEXT DEFAULT NULL,
+  "decoration" TEXT DEFAULT NULL,
+  "profile_effect" TEXT DEFAULT NULL,
   "public_key" TEXT DEFAULT NULL,
   "signing_key" TEXT DEFAULT NULL,
   "signing_backup" TEXT DEFAULT NULL,

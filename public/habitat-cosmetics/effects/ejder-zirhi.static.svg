@@ -1,0 +1,228 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 600"><title>Wyrmscale Mantle</title>
+<style>:root{--a:#fff3ac;--b:#13e4b0;--c:#104151;--d:#ffad44}@media (prefers-color-scheme:light){:root{--a:#fff3bf;--b:#009675;--c:#113c48;--d:#c77910}}
+</style>
+<defs><linearGradient id="enamel" x2=".65" y2="1"><stop offset="0" stop-color="var(--a)" stop-opacity="1"/><stop offset="0.42" stop-color="var(--b)" stop-opacity="1"/><stop offset="1" stop-color="var(--c)" stop-opacity="1"/></linearGradient><linearGradient id="foil" x2=".3" y2="1"><stop offset="0" stop-color="var(--a)" stop-opacity="1"/><stop offset="0.55" stop-color="var(--d)" stop-opacity="1"/><stop offset="1" stop-color="var(--b)" stop-opacity="1"/></linearGradient><radialGradient id="halo" ><stop offset="0" stop-color="var(--a)" stop-opacity="0.83"/><stop offset="0.18" stop-color="var(--b)" stop-opacity="0.64"/><stop offset="0.6" stop-color="var(--d)" stop-opacity="0.21"/><stop offset="1" stop-color="var(--c)" stop-opacity="0"/></radialGradient><radialGradient id="film" ><stop offset="0" stop-color="var(--d)" stop-opacity="0.06"/><stop offset="0.68" stop-color="var(--b)" stop-opacity="0.18"/><stop offset="1" stop-color="var(--a)" stop-opacity="0.83"/></radialGradient><linearGradient id="vertical" x2="0" y2="1"><stop offset="0" stop-color="white" stop-opacity="1"/><stop offset="0.167" stop-color="white" stop-opacity="1"/><stop offset="0.217" stop-color="white" stop-opacity="0"/><stop offset="0.867" stop-color="white" stop-opacity="0"/><stop offset="0.917" stop-color="white" stop-opacity="1"/><stop offset="1" stop-color="white" stop-opacity="1"/></linearGradient><linearGradient id="sides" x2="1" y2="0"><stop offset="0" stop-color="white" stop-opacity="1"/><stop offset="0.025" stop-color="white" stop-opacity="0.9"/><stop offset="0.059" stop-color="white" stop-opacity="0"/><stop offset="0.765" stop-color="white" stop-opacity="0"/><stop offset="0.835" stop-color="white" stop-opacity="0.76"/><stop offset="0.89" stop-color="white" stop-opacity="1"/><stop offset="1" stop-color="white" stop-opacity="1"/></linearGradient><mask id="perimeter" maskUnits="userSpaceOnUse" x="0" y="0" width="340" height="600"><rect width="340" height="600" fill="url(#vertical)"/><rect width="340" height="600" fill="url(#sides)"/></mask><filter id="soft" x="-50%" y="-60%" width="200%" height="220%"><feGaussianBlur stdDeviation="3"/></filter><g id="motif"><path d="M-13 -9Q-5 -14 0 -14Q7 -13 13 -9Q16 2 1 17Q-14 8 -13 -9Z" fill="url(#enamel)" stroke="var(--c)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-11 -7Q-6 -10 0 -11L1 12Q-10 6 -11 -7Z" fill="var(--c)" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M-10 -8Q-4 -12 0 -11Q9 -10 11 -7M2 12 8 4" fill="none" stroke="var(--d)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></g><g id="spark"><g transform="translate(0 0) rotate(0) scale(18)"><path d="M0 -1 Q.08 -.08 .72 0 Q.08 .08 0 1 Q-.08 .08 -.72 0 Q-.08 -.08 0 -1Z" fill="url(#enamel)" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" /></g><g transform="translate(0 0) rotate(0) scale(7)"><path d="M0 -1 Q.08 -.08 .72 0 Q.08 .08 0 1 Q-.08 .08 -.72 0 Q-.08 -.08 0 -1Z" fill="#fff" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" /></g><circle cx="11" cy="-9" r="1.4" fill="url(#foil)" /></g><g id="dust"><circle cx="0" cy="0" r="5" fill="url(#halo)" /><circle cx="0" cy="0" r="1.4" fill="var(--a)" /></g></defs>
+<g mask="url(#perimeter)">
+<ellipse cx="169" cy="0" rx="265" ry="135" fill="url(#halo)"/>
+<ellipse cx="343" cy="293" rx="72" ry="359" fill="url(#halo)"/>
+<ellipse cx="109" cy="610" rx="244" ry="92" fill="url(#halo)"/>
+<g transform="translate(-10 -8) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 -8)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(18 -8) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(46 -8) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(74 -8) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(102 -8) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(102 -8)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(130 -8) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(158 -8) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(186 -8) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(214 -8) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(214 -8)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(242 -8) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(270 -8) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(298 -8) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 -8) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 -8)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(4 11) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(32 11) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(60 11) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(88 11) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(88 11)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(116 11) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(144 11) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(172 11) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(200 11) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(200 11)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(228 11) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(256 11) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(284 11) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 11) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 11)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(340 11) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 30) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(18 30) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(46 30) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(46 30)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(74 30) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(102 30) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(130 30) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(158 30) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(158 30)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(186 30) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(214 30) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(242 30) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(270 30) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(270 30)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(298 30) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 30) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(4 49) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(32 49) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(32 49)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(60 49) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(88 49) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(116 49) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(144 49) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(144 49)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(172 49) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(200 49) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(228 49) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(256 49) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(256 49)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(284 49) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 49) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(340 49) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 68) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 68)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(298 68) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 68) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 68)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(4 87) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(284 87) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 87) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 87)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(340 87) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 106) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(298 106) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 106) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(4 125) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(284 125) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 125) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(340 125) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 144) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 144)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(298 144) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 144) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 144)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(4 163) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 163) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 163)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(340 163) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 182) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(298 182) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 182) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(4 201) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 201) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(340 201) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 220) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 220)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(326 220) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 220)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(4 239) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 239) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 239)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(340 239) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 258) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 258) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(4 277) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 277) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(340 277) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 296) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 296)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(298 296) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 296) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 296)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(4 315) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 315) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 315)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(340 315) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 334) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(298 334) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 334) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(4 353) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(284 353) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 353) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(340 353) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 372) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 372)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(298 372) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 372) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 372)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(4 391) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(284 391) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 391) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 391)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(340 391) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 410) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(298 410) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 410) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(4 429) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(284 429) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 429) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(340 429) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 448) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 448)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(298 448) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 448) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 448)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(4 467) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 467) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 467)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(340 467) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 486) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(298 486) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 486) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(4 505) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 505) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(340 505) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 524) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 524)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(326 524) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 524)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(4 543) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 543) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 543)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(340 543) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 562) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(18 562) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(46 562) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(46 562)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(74 562) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(102 562) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(130 562) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(158 562) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(158 562)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(186 562) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(214 562) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(242 562) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(270 562) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(270 562)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(298 562) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 562) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(4 581) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(32 581) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(32 581)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(60 581) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(88 581) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(116 581) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(144 581) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(144 581)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(172 581) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(200 581) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(228 581) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(256 581) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(256 581)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(284 581) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(312 581) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(340 581) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 600) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(-10 600)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(18 600) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(46 600) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(74 600) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(102 600) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(102 600)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(130 600) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(158 600) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(186 600) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(214 600) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(214 600)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g transform="translate(242 600) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(270 600) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(298 600) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 600) scale(1.08)"><use href="#motif"/></g>
+<g transform="translate(326 600)"><g><path d="M-10 -7Q0 -15 10 -7" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g opacity="0.64"><g transform="translate(81 601) rotate(26) scale(0.88)"><g><use href="#dust"/></g></g><g transform="translate(294 323) rotate(30) scale(1.11)"><g><use href="#dust"/></g></g><g transform="translate(326 458) rotate(-10) scale(0.9)"><g><use href="#dust"/></g></g><g transform="translate(51 63) rotate(22) scale(0.48)"><g><use href="#dust"/></g></g><g transform="translate(215 577) rotate(-13) scale(0.9)"><g><use href="#dust"/></g></g><g transform="translate(77 27) rotate(14) scale(0.88)"><g><use href="#dust"/></g></g><g transform="translate(330 38) rotate(-27) scale(1.05)"><g><use href="#dust"/></g></g><g transform="translate(305 85) rotate(3) scale(0.85)"><g><use href="#dust"/></g></g><g transform="translate(4 451) rotate(-32) scale(0.74)"><g><use href="#dust"/></g></g><g transform="translate(335 513) rotate(-31) scale(0.71)"><g><use href="#dust"/></g></g><g transform="translate(137 19) rotate(28) scale(1.33)"><g><use href="#dust"/></g></g><g transform="translate(193 50) rotate(-7) scale(0.58)"><g><use href="#dust"/></g></g><g transform="translate(320 87) rotate(26) scale(0.57)"><g><use href="#dust"/></g></g><g transform="translate(226 600) rotate(7) scale(0.89)"><g><use href="#dust"/></g></g><g transform="translate(333 299) rotate(12) scale(1.27)"><g><use href="#dust"/></g></g><g transform="translate(329 7) rotate(19) scale(1.36)"><g><use href="#dust"/></g></g><g transform="translate(43 36) rotate(23) scale(1.16)"><g><use href="#dust"/></g></g><g transform="translate(299 89) rotate(18) scale(1.34)"><g><use href="#dust"/></g></g><g transform="translate(313 293) rotate(-2) scale(1.12)"><g><use href="#dust"/></g></g><g transform="translate(78 24) rotate(28) scale(1.14)"><g><use href="#dust"/></g></g><g transform="translate(275 33) rotate(-28) scale(0.49)"><g><use href="#dust"/></g></g><g transform="translate(262 579) rotate(-15) scale(0.61)"><g><use href="#dust"/></g></g><g transform="translate(220 588) rotate(-21) scale(0.7)"><g><use href="#dust"/></g></g><g transform="translate(92 86) rotate(25) scale(0.88)"><g><use href="#dust"/></g></g><g transform="translate(1 475) rotate(-24) scale(1.23)"><g><use href="#dust"/></g></g><g transform="translate(178 593) rotate(12) scale(0.76)"><g><use href="#dust"/></g></g><g transform="translate(28 580) rotate(10) scale(1.09)"><g><use href="#dust"/></g></g><g transform="translate(276 15) rotate(13) scale(1.04)"><g><use href="#dust"/></g></g><g transform="translate(228 553) rotate(9) scale(0.8)"><g><use href="#dust"/></g></g><g transform="translate(21 92) rotate(11) scale(1.15)"><g><use href="#dust"/></g></g><g transform="translate(321 253) rotate(-6) scale(1.18)"><g><use href="#dust"/></g></g><g transform="translate(8 387) rotate(32) scale(0.91)"><g><use href="#dust"/></g></g><g transform="translate(39 81) rotate(-20) scale(1.15)"><g><use href="#dust"/></g></g><g transform="translate(192 62) rotate(-28) scale(1.23)"><g><use href="#dust"/></g></g><g transform="translate(314 596) rotate(2) scale(1.36)"><g><use href="#dust"/></g></g><g transform="translate(6 577) rotate(4) scale(0.84)"><g><use href="#dust"/></g></g><g transform="translate(287 461) rotate(3) scale(0.73)"><g><use href="#dust"/></g></g><g transform="translate(221 61) rotate(7) scale(0.59)"><g><use href="#dust"/></g></g><g transform="translate(243 570) rotate(23) scale(0.81)"><g><use href="#dust"/></g></g><g transform="translate(343 479) rotate(15) scale(1.16)"><g><use href="#dust"/></g></g><g transform="translate(325 92) rotate(29) scale(1.27)"><g><use href="#dust"/></g></g><g transform="translate(50 546) rotate(21) scale(0.74)"><g><use href="#dust"/></g></g><g transform="translate(194 575) rotate(-12) scale(0.83)"><g><use href="#dust"/></g></g><g transform="translate(184 99) rotate(-13) scale(0.92)"><g><use href="#dust"/></g></g><g transform="translate(319 594) rotate(-16) scale(1.34)"><g><use href="#dust"/></g></g><g transform="translate(306 82) rotate(27) scale(0.72)"><g><use href="#dust"/></g></g><g transform="translate(115 48) rotate(-16) scale(0.63)"><g><use href="#dust"/></g></g><g transform="translate(18 70) scale(0.89)"><g><use href="#dust"/></g></g><g transform="translate(318 89) rotate(25) scale(1.1)"><g><use href="#dust"/></g></g><g transform="translate(277 8) rotate(-4) scale(1.35)"><g><use href="#dust"/></g></g><g transform="translate(217 583) rotate(-15) scale(1.26)"><g><use href="#dust"/></g></g><g transform="translate(276 50) rotate(-24) scale(0.56)"><g><use href="#dust"/></g></g><g transform="translate(146 10) rotate(-10) scale(1.07)"><g><use href="#dust"/></g></g><g transform="translate(310 265) rotate(-2) scale(0.89)"><g><use href="#dust"/></g></g><g transform="translate(299 13) rotate(-29) scale(1.09)"><g><use href="#dust"/></g></g><g transform="translate(329 575) rotate(7) scale(0.86)"><g><use href="#dust"/></g></g><g transform="translate(94 83) rotate(15) scale(1.36)"><g><use href="#dust"/></g></g><g transform="translate(252 96) rotate(8) scale(0.55)"><g><use href="#dust"/></g></g><g transform="translate(183 32) rotate(-32) scale(0.68)"><g><use href="#dust"/></g></g><g transform="translate(305 53) rotate(25) scale(1.33)"><g><use href="#dust"/></g></g><g transform="translate(12 587) rotate(-19) scale(1.09)"><g><use href="#dust"/></g></g><g transform="translate(12 504) rotate(-24) scale(1.12)"><g><use href="#dust"/></g></g><g transform="translate(204 83) rotate(12) scale(0.91)"><g><use href="#dust"/></g></g><g transform="translate(168 55) rotate(23) scale(1.04)"><g><use href="#dust"/></g></g><g transform="translate(309 501) rotate(29) scale(1.21)"><g><use href="#dust"/></g></g><g transform="translate(328 85) rotate(23) scale(1.35)"><g><use href="#dust"/></g></g><g transform="translate(332 284) rotate(-17) scale(0.8)"><g><use href="#dust"/></g></g><g transform="translate(280 580) rotate(-26) scale(1.09)"><g><use href="#dust"/></g></g><g transform="translate(289 216) rotate(-23) scale(0.56)"><g><use href="#dust"/></g></g><g transform="translate(285 571) rotate(16) scale(0.51)"><g><use href="#dust"/></g></g><g transform="translate(269 97) rotate(22) scale(0.54)"><g><use href="#dust"/></g></g><g transform="translate(100 5) rotate(1) scale(1.09)"><g><use href="#dust"/></g></g><g transform="translate(71 596) rotate(-32) scale(0.69)"><g><use href="#dust"/></g></g></g>
+<g opacity="0.8"><g transform="translate(313 177) rotate(1) scale(0.21)"><g><use href="#spark"/></g></g><g transform="translate(293 149) rotate(23) scale(0.24)"><g><use href="#spark"/></g></g><g transform="translate(203 584) rotate(2) scale(0.27)"><g><use href="#spark"/></g></g><g transform="translate(331 88) rotate(17) scale(0.27)"><g><use href="#spark"/></g></g><g transform="translate(298 184) rotate(-12) scale(0.24)"><g><use href="#spark"/></g></g><g transform="translate(211 7) rotate(-12) scale(0.28)"><g><use href="#spark"/></g></g><g transform="translate(172 35) rotate(5) scale(0.2)"><g><use href="#spark"/></g></g><g transform="translate(201 96) rotate(16) scale(0.36)"><g><use href="#spark"/></g></g><g transform="translate(241 69) rotate(-14) scale(0.35)"><g><use href="#spark"/></g></g><g transform="translate(13 563) rotate(-25) scale(0.33)"><g><use href="#spark"/></g></g><g transform="translate(2 599) rotate(-9) scale(0.3)"><g><use href="#spark"/></g></g><g transform="translate(199 23) rotate(-21) scale(0.33)"><g><use href="#spark"/></g></g><g transform="translate(334 91) rotate(-5) scale(0.3)"><g><use href="#spark"/></g></g><g transform="translate(251 52) rotate(7) scale(0.37)"><g><use href="#spark"/></g></g><g transform="translate(154 97) rotate(-10) scale(0.35)"><g><use href="#spark"/></g></g><g transform="translate(290 77) rotate(-29) scale(0.38)"><g><use href="#spark"/></g></g><g transform="translate(326 22) rotate(-12) scale(0.34)"><g><use href="#spark"/></g></g><g transform="translate(286 262) rotate(31) scale(0.19)"><g><use href="#spark"/></g></g><g transform="translate(330 452) rotate(-27) scale(0.28)"><g><use href="#spark"/></g></g><g transform="translate(329 450) rotate(-31) scale(0.2)"><g><use href="#spark"/></g></g><g transform="translate(311 286) rotate(31) scale(0.35)"><g><use href="#spark"/></g></g><g transform="translate(146 99) rotate(7) scale(0.37)"><g><use href="#spark"/></g></g><g transform="translate(314 525) rotate(4) scale(0.31)"><g><use href="#spark"/></g></g><g transform="translate(200 546) rotate(-11) scale(0.25)"><g><use href="#spark"/></g></g><g transform="translate(304 325) rotate(16) scale(0.25)"><g><use href="#spark"/></g></g><g transform="translate(7 547) rotate(-18) scale(0.34)"><g><use href="#spark"/></g></g><g transform="translate(43 28) rotate(-25) scale(0.2)"><g><use href="#spark"/></g></g><g transform="translate(334 268) rotate(-17) scale(0.21)"><g><use href="#spark"/></g></g><g transform="translate(244 572) rotate(-31) scale(0.32)"><g><use href="#spark"/></g></g><g transform="translate(312 591) rotate(-14) scale(0.34)"><g><use href="#spark"/></g></g><g transform="translate(310 598) rotate(-17) scale(0.21)"><g><use href="#spark"/></g></g><g transform="translate(-1 103) rotate(-23) scale(0.3)"><g><use href="#spark"/></g></g><g transform="translate(5 485) rotate(-14) scale(0.25)"><g><use href="#spark"/></g></g><g transform="translate(17 600) rotate(32) scale(0.21)"><g><use href="#spark"/></g></g><g transform="translate(341 254) rotate(-32) scale(0.2)"><g><use href="#spark"/></g></g><g transform="translate(33 580) rotate(-4) scale(0.35)"><g><use href="#spark"/></g></g></g>
+<g opacity="1"><g transform="translate(58 26) rotate(1) scale(0.81)"><g><use href="#spark"/></g></g><g transform="translate(80 92) rotate(-14) scale(0.89)"><g><use href="#spark"/></g></g><g transform="translate(309 325) rotate(-28) scale(0.68)"><g><use href="#spark"/></g></g><g transform="translate(277 183) rotate(-23) scale(0.75)"><g><use href="#spark"/></g></g><g transform="translate(0 341) rotate(6) scale(0.58)"><g><use href="#spark"/></g></g><g transform="translate(286 327) rotate(23) scale(0.46)"><g><use href="#spark"/></g></g><g transform="translate(171 18) rotate(17) scale(0.76)"><g><use href="#spark"/></g></g><g transform="translate(99 31) rotate(-10) scale(0.7)"><g><use href="#spark"/></g></g><g transform="translate(138 84) rotate(-12) scale(0.7)"><g><use href="#spark"/></g></g><g transform="translate(285 565) rotate(14) scale(0.46)"><g><use href="#spark"/></g></g><g transform="translate(119 22) rotate(21) scale(0.8)"><g><use href="#spark"/></g></g><g transform="translate(283 428) rotate(-32) scale(0.55)"><g><use href="#spark"/></g></g><g transform="translate(335 588) rotate(-18) scale(0.69)"><g><use href="#spark"/></g></g><g transform="translate(145 29) rotate(-31) scale(0.67)"><g><use href="#spark"/></g></g><g transform="translate(260 94) rotate(-9) scale(0.49)"><g><use href="#spark"/></g></g><g transform="translate(320 347) rotate(9) scale(0.88)"><g><use href="#spark"/></g></g><g transform="translate(343 274) rotate(-12) scale(0.64)"><g><use href="#spark"/></g></g><g transform="translate(87 7) rotate(21) scale(0.65)"><g><use href="#spark"/></g></g></g>
+</g>
+</svg>

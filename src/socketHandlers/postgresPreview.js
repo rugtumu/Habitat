@@ -8,6 +8,7 @@ const { verifyTokenAsync } = require('../auth');
 const createPermissions = require('./asyncPermissions');
 const createChannelLists = require('./channelList');
 const { parseBorderTransform, utcStamp, toReplyContext } = require('./helpers');
+const { shownDecoration, shownProfileEffect } = require('../habitatCosmetics'); // Habitat fork
 const { REPLY_CONTEXT_SELECT } = require('../db/messagePosting');
 const { listReactions } = require('../db/messageReactions');
 const { createPostgresPosting } = require('./postgresPosting');
@@ -62,6 +63,7 @@ function setupPostgresPreview(io, db, { isIpBanned = () => false } = {}) {
         createdAt: row.created_at, isSso: !!row.oidc_subject, e2ePassphrase: !!row.e2e_passphrase,
         bio: row.bio || '', birthday: row.birthday || null, birthdaySetAt: row.birthday_set_at || null,
         birthdayHideYear: row.birthday_hide_year !== 0, birthdayHidden: row.birthday_hidden !== 0,
+        decoration: shownDecoration(row.decoration), profileEffect: shownProfileEffect(row.profile_effect),
       };
       next();
     } catch (err) {

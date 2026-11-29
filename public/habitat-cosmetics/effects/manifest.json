@@ -1,0 +1,142 @@
+[
+  {
+    "id": "sedef-kiragi",
+    "name_tr": "Sedef Kırağı",
+    "name_en": "Pearl Rime",
+    "category": "winter",
+    "animated": true
+  },
+  {
+    "id": "bakir-ocak",
+    "name_tr": "Bakır Ocağı",
+    "name_en": "Copper Kiln",
+    "category": "elemental",
+    "animated": true
+  },
+  {
+    "id": "ayva-cicegi",
+    "name_tr": "Ayva Çiçeği",
+    "name_en": "Quince Blossom",
+    "category": "botanical",
+    "animated": true
+  },
+  {
+    "id": "kutup-atlasi",
+    "name_tr": "Kutup Atlası",
+    "name_en": "Polar Satin",
+    "category": "celestial",
+    "animated": true
+  },
+  {
+    "id": "yildiz-rotasi",
+    "name_tr": "Yıldız Rotası",
+    "name_en": "Sidereal Route",
+    "category": "celestial",
+    "animated": true
+  },
+  {
+    "id": "kagit-karnavali",
+    "name_tr": "Kâğıt Karnavalı",
+    "name_en": "Paper Carnival",
+    "category": "festive",
+    "animated": true
+  },
+  {
+    "id": "yagmur-cami",
+    "name_tr": "Yağmur Camı",
+    "name_en": "Rainlit Glass",
+    "category": "weather",
+    "animated": true
+  },
+  {
+    "id": "sazlik-isiklari",
+    "name_tr": "Sazlık Işıkları",
+    "name_en": "Reedbed Lights",
+    "category": "woodland",
+    "animated": true
+  },
+  {
+    "id": "inci-kopugu",
+    "name_tr": "İnci Köpüğü",
+    "name_en": "Nacre Foam",
+    "category": "ocean",
+    "animated": true
+  },
+  {
+    "id": "mor-gokgurultusu",
+    "name_tr": "Mor Gökgürültüsü",
+    "name_en": "Violet Thunder",
+    "category": "weather",
+    "animated": true
+  },
+  {
+    "id": "avlu-fenerleri",
+    "name_tr": "Avlu Fenerleri",
+    "name_en": "Courtyard Lanterns",
+    "category": "festive",
+    "animated": true
+  },
+  {
+    "id": "kiyi-surusu",
+    "name_tr": "Kıyı Sürüsü",
+    "name_en": "Shoal at Dawn",
+    "category": "ocean",
+    "animated": true
+  },
+  {
+    "id": "mor-jeot",
+    "name_tr": "Mor Jeot",
+    "name_en": "Amethyst Geode",
+    "category": "mineral",
+    "animated": true
+  },
+  {
+    "id": "ipek-guvesi",
+    "name_tr": "İpek Güvesi",
+    "name_en": "Silk Moth",
+    "category": "woodland",
+    "animated": true
+  },
+  {
+    "id": "mor-meduz",
+    "name_tr": "Mor Medüz",
+    "name_en": "Violet Medusae",
+    "category": "ocean",
+    "animated": true
+  },
+  {
+    "id": "zeytin-yeli",
+    "name_tr": "Zeytin Yeli",
+    "name_en": "Olive Zephyr",
+    "category": "botanical",
+    "animated": true
+  },
+  {
+    "id": "ejder-zirhi",
+    "name_tr": "Ejder Zırhı",
+    "name_en": "Wyrmscale Mantle",
+    "category": "fantasy",
+    "animated": true
+  },
+  {
+    "id": "sarmal-gokada",
+    "name_tr": "Sarmal Gökada",
+    "name_en": "Spiral Galaxy",
+    "category": "celestial",
+    "animated": true
+  },
+  {
+    "id": "kapadokya-safagi",
+    "name_tr": "Kapadokya Şafağı",
+    "name_en": "Cappadocia Dawn",
+    "category": "landscape",
+    "animated": true
+  },
+  {
+    "id": "neon-izgara",
+    "name_tr": "Neon Izgara",
+    "name_en": "Neon Circuit Grid",
+    "category": "sci-fi",
+    "animated": true
+  }
+]

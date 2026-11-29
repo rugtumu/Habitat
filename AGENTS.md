@@ -35,6 +35,9 @@ The header update pill is off (the page never checks GitHub); admins check for a
 | Fonts and their licenses | `themes/habitat-fonts/` |
 | VPS setup and how to switch the look on | `docs/examples/habitat-caddy-coturn/README.md` |
 | What to do on the server after a push | `docs/examples/habitat-caddy-coturn/UPDATING.md` |
+| Avatar decorations, profile effects, card colour presets (drawings and manifests) | `public/habitat-cosmetics/` |
+| Drawing them on avatars and cards, Edit Profile pickers | `public/js/modules/app-habitat-cosmetics.js`, `public/css/habitat-cosmetics.css` |
+| Server whitelist for decoration and effect ids | `src/habitatCosmetics.js` (tests: `test/habitatCosmetics.test.js`) |
 
 The icon block at the end of the theme is generated. After changing an icon or
 badge run `node scripts/habitat-icons.js`; never edit between the
@@ -67,6 +70,17 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - Motion animates `opacity`, `translate`, `scale` or `rotate` only, never
   `transform`, never longer than 0.25s, nothing looping. Reduced motion is left
   to Haven's own `html.reduce-motion` switch.
+  The one exception is avatar decorations and profile effects: their own SVGs
+  may loop. Lists show the `.static.svg`; hovering or focusing the row, an open
+  profile card or Edit Profile plays the animated file; under
+  `html.reduce-motion` they always stay still.
+- Decorations and effects are ids from the manifests in `public/habitat-cosmetics`
+  (`decoration` and `profile_effect` on users; the server refuses anything
+  unlisted). A decoration is an `<img>` 1.2 times the avatar, centred on its
+  circle, above the face and below the presence mark, never changing the
+  avatar's box; it hides an uploaded Haven border. The effect lies over a
+  profile card's background and banner and under its text. Check alignment
+  with `getBoundingClientRect` (centre within 0.5px, ratio 1.2, not clipped).
 - A member's own profile theme (`.has-profile-theme`) and banner header mode
   are their choice: surface rules keep their colours, not a different layout.
   A themed profile card uses the default card's markup and structure. Its

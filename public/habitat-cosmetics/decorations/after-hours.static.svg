@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+<title>After Hours</title>
+<defs>
+  <linearGradient id="enamel" x2=".45" y2="1"><stop stop-color="#ffe0fe"/><stop offset=".42" stop-color="#ff298a"/><stop offset=".83" stop-color="#ff298a"/><stop offset="1" stop-color="#44284f"/></linearGradient>
+  <filter id="depth" filterUnits="userSpaceOnUse" x="-4" y="-4" width="128" height="128"><feDropShadow dx="0" dy="1.2" stdDeviation="1.05" flood-color="#44284f" flood-opacity=".58"/></filter>
+  <clipPath id="clear"><path clip-rule="evenodd" d="M0 0H120V120H0Z M20 60a40 40 0 1 0 80 0a40 40 0 1 0 -80 0Z "/></clipPath><clipPath id="badge"><path clip-rule="evenodd" d="M0 0H120V120H0Z M92.7 102.7a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z"/></clipPath>
+</defs>
+<g clip-path="url(#badge)"><g clip-path="url(#clear)"><g filter="url(#depth)"><path d="M8 60A52 52 0 0 1 60 8" fill="none" stroke="#44284f" stroke-width="9"/><path d="M8 60A52 52 0 0 1 60 8" fill="none" stroke="#ff298a" stroke-width="6"/><g class="one"><path d="M8 60A52 52 0 0 1 60 8" fill="none" stroke="#ffe0fe" stroke-width="2.8"/></g><g class="two"><path d="M74.56 10.08A52 52 0 0 1 101.6 28.8" fill="none" stroke="#44284f" stroke-width="9"/><path d="M74.56 10.08A52 52 0 0 1 101.6 28.8" fill="none" stroke="#39efd8" stroke-width="5"/></g></g></g></g>
+</svg>

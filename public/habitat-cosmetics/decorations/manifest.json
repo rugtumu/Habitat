@@ -1,0 +1,170 @@
+[
+  {
+    "id": "ember-fox",
+    "nameTr": "Kor Tilkisi",
+    "nameEn": "Ember Fox",
+    "category": "Masquerade",
+    "animated": true
+  },
+  {
+    "id": "plum-imp",
+    "nameTr": "Mürdüm İfrit",
+    "nameEn": "Damson Imp",
+    "category": "Masquerade",
+    "animated": true
+  },
+  {
+    "id": "sun-dog",
+    "nameTr": "Yalancı Güneş",
+    "nameEn": "Sun Dog",
+    "category": "Masquerade",
+    "animated": true
+  },
+  {
+    "id": "pomegranate-court",
+    "nameTr": "Nar Tacı",
+    "nameEn": "Pomegranate Court",
+    "category": "Masquerade",
+    "animated": true
+  },
+  {
+    "id": "bass-cans",
+    "nameTr": "Bas Kulaklığı",
+    "nameEn": "Bass Cans",
+    "category": "Masquerade",
+    "animated": true
+  },
+  {
+    "id": "kingfisher",
+    "nameTr": "Yalıçapkını",
+    "nameEn": "Kingfisher",
+    "category": "Masquerade",
+    "animated": true
+  },
+  {
+    "id": "kiln-fire",
+    "nameTr": "Fırın Alevi",
+    "nameEn": "Kiln Fire",
+    "category": "Wild Weather",
+    "animated": true
+  },
+  {
+    "id": "geode-break",
+    "nameTr": "Ametist Cebi",
+    "nameEn": "Amethyst Pocket",
+    "category": "Wild Weather",
+    "animated": true
+  },
+  {
+    "id": "poppy-patch",
+    "nameTr": "Gelincik Köşesi",
+    "nameEn": "Poppy Patch",
+    "category": "Wild Weather",
+    "animated": true
+  },
+  {
+    "id": "dozing-crescent",
+    "nameTr": "Uykucu Hilal",
+    "nameEn": "Dozing Crescent",
+    "category": "Wild Weather",
+    "animated": true
+  },
+  {
+    "id": "ice-shelf",
+    "nameTr": "Buz Sahanlığı",
+    "nameEn": "Ice Shelf",
+    "category": "Wild Weather",
+    "animated": true
+  },
+  {
+    "id": "storm-split",
+    "nameTr": "Şimşek Çatlağı",
+    "nameEn": "Storm Split",
+    "category": "Wild Weather",
+    "animated": true
+  },
+  {
+    "id": "apricot-orbit",
+    "nameTr": "Kayısı Yörüngesi",
+    "nameEn": "Apricot Orbit",
+    "category": "Night Arcade",
+    "animated": true
+  },
+  {
+    "id": "after-hours",
+    "nameTr": "Gece Mesaisi",
+    "nameEn": "After Hours",
+    "category": "Night Arcade",
+    "animated": true
+  },
+  {
+    "id": "bonus-life",
+    "nameTr": "Ek Can",
+    "nameEn": "Bonus Life",
+    "category": "Night Arcade",
+    "animated": true
+  },
+  {
+    "id": "vector-sight",
+    "nameTr": "Vektör Nişangâhı",
+    "nameEn": "Vector Sight",
+    "category": "Night Arcade",
+    "animated": true
+  },
+  {
+    "id": "sofa-coop",
+    "nameTr": "Kanepe İkilisi",
+    "nameEn": "Couch Co-op",
+    "category": "Night Arcade",
+    "animated": true
+  },
+  {
+    "id": "sakura-bough",
+    "nameTr": "Kiraz Dalı",
+    "nameEn": "Cherry Bough",
+    "category": "Garden Walk",
+    "animated": true
+  },
+  {
+    "id": "maple-drift",
+    "nameTr": "Akçaağaç Esintisi",
+    "nameEn": "Maple Drift",
+    "category": "Garden Walk",
+    "animated": true
+  },
+  {
+    "id": "tulip-parade",
+    "nameTr": "Lale Alayı",
+    "nameEn": "Tulip Parade",
+    "category": "Garden Walk",
+    "animated": true
+  },
+  {
+    "id": "blue-ward",
+    "nameTr": "Nazar Boncuğu",
+    "nameEn": "Blue Ward",
+    "category": "Anatolian Keepsakes",
+    "animated": true
+  },
+  {
+    "id": "tavsan-kani",
+    "nameTr": "Tavşan Kanı",
+    "nameEn": "Ruby Tea",
+    "category": "Anatolian Keepsakes",
+    "animated": true
+  },
+  {
+    "id": "ferry-break",
+    "nameTr": "Vapur Molası",
+    "nameEn": "Ferry Break",
+    "category": "Anatolian Keepsakes",
+    "animated": true
+  },
+  {
+    "id": "sema-turn",
+    "nameTr": "Sema Devri",
+    "nameEn": "Sema Turn",
+    "category": "Anatolian Keepsakes",
+    "animated": true
+  }
+]

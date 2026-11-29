@@ -386,6 +386,10 @@ _openRenameModal() {
   this._refreshProfileEditorFrame();
   this._refreshBannerColorPreview();
   this._refreshProfileThemePreview();
+  // Habitat fork: decoration, profile effect and colour preset pickers start from the saved picks.
+  this._pendingDecoration = this.user.decoration || null;
+  this._pendingProfileEffect = this.user.profileEffect || null;
+  this._hbCosOpenEditor?.();
   // Habitat fork: reopening discards the previous draft and its footer.
   this._syncProfileSaveBar();
 },
@@ -406,6 +410,8 @@ _syncProfileSaveBar() {
     || this._pendingBannerColor !== (this.user.bannerColor || null)
     || this._pendingProfileTheme?.top !== this.user.profileTheme?.top
     || this._pendingProfileTheme?.bottom !== this.user.profileTheme?.bottom
+    || (this._pendingDecoration || null) !== (this.user.decoration || null)
+    || (this._pendingProfileEffect || null) !== (this.user.profileEffect || null)
     || this._pendingAnimateProfile !== this._animateProfile || this._pendingAvatarShape !== this._avatarShape
     || (this.user.border && JSON.stringify(this._borderOps || []) !== JSON.stringify(this.user.borderTransform || []))
     || changedGroup || this._pendingAvatarFile || this._pendingAvatarRemoved || this._pendingBorderFile
@@ -438,6 +444,8 @@ _profileRefuses(event, message, surface) {
     case 'set-birthday': return message === 'Invalid birthday' || message === 'Your birthday can only be set once.';
     case 'set-banner-color': return message === 'Invalid banner color';
     case 'set-profile-theme': return message === 'Invalid profile theme';
+    case 'set-decoration': return message === 'Invalid decoration'; // Habitat fork
+    case 'set-profile-effect': return message === 'Invalid profile effect'; // Habitat fork
     default: return false;
   }
 },
@@ -489,6 +497,13 @@ async _saveRename() {
   const theme = this._pendingProfileTheme;
   if (theme?.top !== this.user.profileTheme?.top || theme?.bottom !== this.user.profileTheme?.bottom) {
     changes.push(['set-profile-theme', theme || { top: null, bottom: null }, 'profile-theme-updated', document.getElementById('profile-theme-top')]);
+  }
+  // Habitat fork: decoration and profile effect, each with its own receipt.
+  if ((this._pendingDecoration || null) !== (this.user.decoration || null)) {
+    changes.push(['set-decoration', { id: this._pendingDecoration || null }, 'decoration-updated', document.getElementById('hb-decoration-picker')]);
+  }
+  if ((this._pendingProfileEffect || null) !== (this.user.profileEffect || null)) {
+    changes.push(['set-profile-effect', { id: this._pendingProfileEffect || null }, 'profile-effect-updated', document.getElementById('hb-effect-picker')]);
   }
 
   // Habitat fork: let independent changes finish and keep refused or unconfirmed edits on screen.

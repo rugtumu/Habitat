@@ -39,6 +39,7 @@ const register = (username) => post('/api/auth/register', { username, password: 
 const fillMember = (u) => ({
   highScore: 0, statusText: '', avatar: null, avatarShape: 'circle', border: null,
   borderTransform: null, animateProfile: 'trigger', isGuest: false, role: null, activity: null, birthday: null,
+  decoration: null, profileEffect: null,
   ...u,
 });
 

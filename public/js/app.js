@@ -35,6 +35,8 @@ import AttachmentMethods from './modules/app-attachments.js?v=4.26.17';
 import AvatarEditorMethods from './modules/app-avatar-editor.js?v=4.29.71';
 import BannerEditorMethods from './modules/app-banner-editor.js?v=4.29.77';
 import ProfileThemeMethods from './modules/app-profile-theme.js?v=4.29.71';
+// Habitat fork: avatar decorations and profile effects.
+import HabitatCosmeticMethods from './modules/app-habitat-cosmetics.js?v=4.29.99';
 import AppearanceMethods from './modules/app-appearance.js?v=4.29.91';
 import AccessibilityMethods from './modules/app-accessibility.js?v=4.29.93';
 import SoundMethods from './modules/app-sounds.js?v=4.25.23';
@@ -641,6 +643,7 @@ Object.assign(HavenApp.prototype,
   AvatarEditorMethods,
   BannerEditorMethods,
   ProfileThemeMethods,
+  HabitatCosmeticMethods,
   AppearanceMethods,
   AccessibilityMethods,
   SoundMethods,

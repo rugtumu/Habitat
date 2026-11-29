@@ -2,6 +2,7 @@
 
 const { parseStatus, readStatus, updateStatus, dmChannelCodes } = require('./profileStatus');
 const { parseBorderTransform } = require('./helpers');
+const { shownDecoration, shownProfileEffect } = require('../habitatCosmetics'); // Habitat fork
 const { parseRoleGate } = require('../roleGate');
 const { postingSettings, checkText } = require('./postgresPosting');
 
@@ -9,7 +10,7 @@ async function channelMembers(db, channel, permissions) {
   const rows = await db.prepare(`
     SELECT u.id, u.username AS "loginName", COALESCE(u.display_name, u.username) AS username,
            u.is_admin, u.is_guest, u.status, u.status_text, u.avatar, u.avatar_shape,
-           u.border, u.border_transform, u.animate_profile,
+           u.border, u.border_transform, u.animate_profile, u.decoration, u.profile_effect,
            CASE WHEN u.birthday_hidden = 0 THEN substr(u.birthday, 6) END AS birthday
     FROM channel_members cm
     JOIN users u ON u.id = cm.user_id
@@ -47,6 +48,7 @@ function createPostgresPresence(io, db, permissions) {
           isAdmin: !!row.is_admin, isGuest: !!row.is_guest,
           border: row.border, borderTransform: parseBorderTransform(row.border_transform),
           animateProfile: row.animate_profile || 'trigger', birthday: row.birthday,
+          decoration: shownDecoration(row.decoration), profileEffect: shownProfileEffect(row.profile_effect),
           status: row.status || 'online', statusText: row.status_text || '',
           roles: await permissions.getUserRoles(row.id), effectiveLevel: await permissions.getUserEffectiveLevel(row.id, channel.id),
         });

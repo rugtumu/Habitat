@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+<title>Storm Split</title>
+<defs>
+  <linearGradient id="enamel" x2=".45" y2="1"><stop stop-color="#fffee1"/><stop offset=".42" stop-color="#ffbf00"/><stop offset=".83" stop-color="#ffbf00"/><stop offset="1" stop-color="#373153"/></linearGradient>
+  <filter id="depth" filterUnits="userSpaceOnUse" x="-4" y="-4" width="128" height="128"><feDropShadow dx="0" dy="1.2" stdDeviation="1.05" flood-color="#373153" flood-opacity=".58"/></filter>
+  <clipPath id="clear"><path clip-rule="evenodd" d="M0 0H120V120H0Z M20 60a40 40 0 1 0 80 0a40 40 0 1 0 -80 0Z "/></clipPath><clipPath id="badge"><path clip-rule="evenodd" d="M0 0H120V120H0Z M92.7 102.7a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z"/></clipPath>
+</defs>
+<g clip-path="url(#badge)"><g clip-path="url(#clear)"><g filter="url(#depth)"><g transform="translate(2.5 1) scale(0.96)"><g class="one"><path d="M3 83 9 54 2 57 19 24 16 24 38 4 28 22 33 19 13 49 19 45Z" fill="url(#enamel)" stroke="#373153" stroke-width="2"/><path d="M10 64 15 46 10 49 20 33" fill="none" stroke="#fffee1" stroke-width="2.6"/></g><g class="two"><g transform="translate(116.9 73) rotate(180) scale(.36 .65)"><path d="M3 83 9 54 2 57 19 24 16 24 38 4 28 22 33 19 13 49 19 45Z" fill="url(#enamel)" stroke="#373153" stroke-width="2"/><path d="M10 64 15 46 10 49 20 33" fill="none" stroke="#fffee1" stroke-width="2.6"/></g></g></g></g></g></g>
+</svg>

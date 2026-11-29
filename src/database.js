@@ -647,6 +647,10 @@ function initDatabase() {
   // to bottom. Both set, or both NULL for no theme.
   addColumn('users', 'profile_theme_top', "TEXT DEFAULT NULL");
   addColumn('users', 'profile_theme_bottom', "TEXT DEFAULT NULL");
+  // Habitat fork: an avatar decoration and a profile effect, each an id from
+  // the manifests in public/habitat-cosmetics, or NULL for none.
+  addColumn('users', 'decoration', "TEXT DEFAULT NULL");
+  addColumn('users', 'profile_effect', "TEXT DEFAULT NULL");
 
   // ── Migration: birthday (YYYY-MM-DD) and when it was set (ISO UTC).
   // A birthday is set once and never changes; birthday_hidden keeps it off

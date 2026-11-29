@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+<title>Kiln Fire</title><style>.one,.two{transform-box:fill-box;transform-origin:center}.one{animation:first 5.2s ease-in-out infinite}.two{animation:second 5.2s ease-in-out infinite}@keyframes first{18%,74%{transform:scale(.99,1.02)}38%,88%{transform:scale(1.02,.97)}54%{transform:scale(.98,1.025)}}@keyframes second{50%{transform:translate(-1px,-4px);opacity:.35}}@media (prefers-reduced-motion:reduce){.one,.two{animation:none}}</style>
+<defs>
+  <linearGradient id="enamel" x2=".45" y2="1"><stop stop-color="#fff0a3"/><stop offset=".42" stop-color="#ed382e"/><stop offset=".83" stop-color="#ed382e"/><stop offset="1" stop-color="#702143"/></linearGradient>
+  <filter id="depth" filterUnits="userSpaceOnUse" x="-4" y="-4" width="128" height="128"><feDropShadow dx="0" dy="1.2" stdDeviation="1.05" flood-color="#702143" flood-opacity=".58"/></filter>
+  <clipPath id="clear"><path clip-rule="evenodd" d="M0 0H120V120H0Z M20 60a40 40 0 1 0 80 0a40 40 0 1 0 -80 0Z "/></clipPath><clipPath id="badge"><path clip-rule="evenodd" d="M0 0H120V120H0Z M92.7 102.7a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z"/></clipPath>
+</defs>
+<g clip-path="url(#badge)"><g clip-path="url(#clear)"><g filter="url(#depth)"><g><path d="M8.16 75.12Q12 82 18 85Q16 80 16 75Q26 94 41 100L38 97Q52 107 60 106Q69 109 75.12 111.84A54 54 0 0 1 8.16 75.12Z" fill="url(#enamel)" stroke="#702143" stroke-width="2"/><g class="one"><g transform="translate(2 4) scale(.94)"><path d="M13 86Q24 103 34 103L31 94Q44 110 60 111L70 110Q61 119 43 114Q19 110 13 86Z" fill="#ffc126"/><path d="M26 103Q40 111 51 112L57 114Q40 116 26 103Z" fill="#fff0a3"/></g></g><g class="two"><path d="M8 66Q4 61 8 54Q12 60 8 66ZM28 94Q23 91 24 85Q30 90 28 94Z" fill="#ffc126"/></g></g></g></g></g>
+</svg>

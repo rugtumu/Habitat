@@ -13,6 +13,8 @@
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/css/style.css?v=4.29.99">
+  <!-- Habitat fork: avatar decorations and profile effects. -->
+  <link rel="stylesheet" href="/css/habitat-cosmetics.css?v=4.29.99">
   <script src="/js/theme-compat.js?v=4.24.18"></script>
   <!-- Habitat fork: only the authenticated app page needs to prepare a saved layout. -->
   <script src="/js/theme-init.js?v=4.27.20" data-habitat-app></script>
@@ -1304,6 +1306,12 @@
           <button type="button" class="btn-sm" id="profile-theme-off-btn" data-i18n="modals.edit_profile.theme_off">No theme</button>
           <small class="muted-text" id="profile-theme-note"></small>
         </div>
+        <!-- Habitat fork: colour presets for the profile theme, then avatar decorations and profile effects (app-habitat-cosmetics.js fills them). -->
+        <div class="hb-preset-row" id="hb-theme-presets" role="radiogroup" data-i18n-aria-label="habitat.themePresets" aria-label="Colour presets"></div>
+        <h5 class="settings-section-subtitle" id="hb-decoration-label" data-i18n="habitat.avatarDecoration">Avatar decoration</h5>
+        <div class="hb-cos-grid" id="hb-decoration-picker" role="radiogroup" aria-labelledby="hb-decoration-label"></div>
+        <h5 class="settings-section-subtitle" id="hb-effect-label" data-i18n="habitat.profileEffect">Profile effect</h5>
+        <div class="hb-cos-grid hb-cos-grid--effects" id="hb-effect-picker" role="radiogroup" aria-labelledby="hb-effect-label"></div>
       </div>
 
       <!-- Birthday: set once and never changed; hiding it keeps the date -->

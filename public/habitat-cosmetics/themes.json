@@ -1,0 +1,142 @@
+[
+  {
+    "id": "nar-murekkebi",
+    "name_tr": "Nar Mürekkebi",
+    "name_en": "Pomegranate Ink",
+    "top": "#82364D",
+    "bottom": "#301A32"
+  },
+  {
+    "id": "erik-kadife",
+    "name_tr": "Erik Kadifesi",
+    "name_en": "Plum Velvet",
+    "top": "#67335E",
+    "bottom": "#2D2547"
+  },
+  {
+    "id": "gul-kurusu",
+    "name_tr": "Gül Kurusu",
+    "name_en": "Pressed Rose",
+    "top": "#86465A",
+    "bottom": "#4A2F42"
+  },
+  {
+    "id": "bakir-kase",
+    "name_tr": "Bakır Kâse",
+    "name_en": "Copper Bowl",
+    "top": "#88482F",
+    "bottom": "#442C2C"
+  },
+  {
+    "id": "kehribar-cayi",
+    "name_tr": "Kehribar Çayı",
+    "name_en": "Amber Tea",
+    "top": "#805629",
+    "bottom": "#433021"
+  },
+  {
+    "id": "kakao",
+    "name_tr": "Kavrulmuş Kakao",
+    "name_en": "Roasted Cocoa",
+    "top": "#705040",
+    "bottom": "#342529"
+  },
+  {
+    "id": "zeytinlik",
+    "name_tr": "Zeytinlik",
+    "name_en": "Olive Grove",
+    "top": "#5A623B",
+    "bottom": "#2D392C"
+  },
+  {
+    "id": "yosun-tasi",
+    "name_tr": "Yosun Taşı",
+    "name_en": "Moss Stone",
+    "top": "#506747",
+    "bottom": "#2C3F39"
+  },
+  {
+    "id": "cam-golgesi",
+    "name_tr": "Çam Gölgesi",
+    "name_en": "Pine Shade",
+    "top": "#285F52",
+    "bottom": "#16382F"
+  },
+  {
+    "id": "koy-yesili",
+    "name_tr": "Koy Yeşili",
+    "name_en": "Cove Green",
+    "top": "#206B6B",
+    "bottom": "#163B42"
+  },
+  {
+    "id": "bogaz-aksami",
+    "name_tr": "Boğaz Akşamı",
+    "name_en": "Strait at Dusk",
+    "top": "#325E79",
+    "bottom": "#2A304B"
+  },
+  {
+    "id": "cini-mavisi",
+    "name_tr": "Çini Mavisi",
+    "name_en": "Tile Blue",
+    "top": "#345C92",
+    "bottom": "#242E59"
+  },
+  {
+    "id": "gece-treni",
+    "name_tr": "Gece Treni",
+    "name_en": "Night Train",
+    "top": "#384C78",
+    "bottom": "#202637"
+  },
+  {
+    "id": "lavanta-kulu",
+    "name_tr": "Lavanta Külü",
+    "name_en": "Lavender Ash",
+    "top": "#635782",
+    "bottom": "#393047"
+  },
+  {
+    "id": "mor-salkim",
+    "name_tr": "Mor Salkım",
+    "name_en": "Wisteria Shade",
+    "top": "#714785",
+    "bottom": "#3B254D"
+  },
+  {
+    "id": "visne-alacasi",
+    "name_tr": "Vişne Alacası",
+    "name_en": "Sour Cherry Dusk",
+    "top": "#753F58",
+    "bottom": "#373858"
+  },
+  {
+    "id": "tutulma",
+    "name_tr": "Tutulma",
+    "name_en": "Eclipse",
+    "top": "#44316A",
+    "bottom": "#702F42"
+  },
+  {
+    "id": "dag-gecidi",
+    "name_tr": "Dağ Geçidi",
+    "name_en": "Mountain Pass",
+    "top": "#465C59",
+    "bottom": "#544036"
+  },
+  {
+    "id": "deniz-sisi",
+    "name_tr": "Deniz Sisi",
+    "name_en": "Sea Fog",
+    "top": "#526576",
+    "bottom": "#303F4A"
+  },
+  {
+    "id": "grafit",
+    "name_tr": "Grafit Tozu",
+    "name_en": "Graphite Dust",
+    "top": "#54525D",
+    "bottom": "#272930"
+  }
+]

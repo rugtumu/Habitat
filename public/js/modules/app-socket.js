@@ -197,6 +197,7 @@ _setupSocketListeners() {
   this._listenSession();
   this._listenChannelsAndMessages();
   this._listenPresenceAndVoice();
+  this._setupHabitatCosmetics?.(); // Habitat fork: decorations and profile effects
   this._listenFeatureEvents();
   this._listenMessageChanges();
   this._listenAdminAndPrefs();
@@ -258,6 +259,9 @@ _listenSession() {
     if (data.bannerColor !== undefined) this.user.bannerColor = this._safeHexColor(data.bannerColor);
     if (data.avatarColor !== undefined) this.user.avatarColor = this._safeHexColor(data.avatarColor);
     if (data.profileTheme !== undefined) this.user.profileTheme = this._cleanProfileTheme(data.profileTheme);
+    // Habitat fork: avatar decoration and profile effect ids for Edit Profile.
+    if (data.decoration !== undefined) this.user.decoration = data.decoration || null;
+    if (data.profileEffect !== undefined) this.user.profileEffect = data.profileEffect || null;
     if (data.birthdayHidden !== undefined) {
       this.user.birthday = data.birthday || null;
       this.user.birthdaySetAt = data.birthdaySetAt || null;

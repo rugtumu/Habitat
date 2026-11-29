@@ -471,7 +471,11 @@
       "HabitatLayout": "Habitat düzeni",
       "HavenGlyphs": "Haven simgeleri",
       "MessageTimestamps": "Mesaj zamanları"
-    }
+    },
+    "avatarDecoration": "Avatar süsü",
+    "profileEffect": "Profil efekti",
+    "cosmeticNone": "Yok",
+    "themePresets": "Hazır renkler"
   },
   "_comment_surface": "Habitat sürümünde profil düzenleme ekranında ve sık kullanılan diğer ekranlarda gösterilen durum mesajları. Henüz onaylanmamış medya değişiklikleri de buraya dahildir.",
   "surface": {

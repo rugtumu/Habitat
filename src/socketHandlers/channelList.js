@@ -225,7 +225,7 @@ module.exports = function createChannelLists({ db, userHasPermission, roleGateAl
         if (ch.is_dm) {
           const otherUser = db.prepare(`
             SELECT u.id, COALESCE(u.display_name, u.username) as username,
-                   u.avatar, u.avatar_shape AS avatarShape
+                   u.avatar, u.avatar_shape AS avatarShape, u.decoration -- Habitat fork: avatar decoration
             FROM users u
             JOIN channel_members cm ON u.id = cm.user_id
             WHERE cm.channel_id = ? AND u.id != ?
@@ -245,7 +245,7 @@ module.exports = function createChannelLists({ db, userHasPermission, roleGateAl
           } else {
             // Self-DM: only one channel_members row, no "other" user. Use self as the partner.
             const self = db.prepare(
-              'SELECT id, COALESCE(display_name, username) as username, avatar, avatar_shape AS avatarShape FROM users WHERE id = ?'
+              'SELECT id, COALESCE(display_name, username) as username, avatar, avatar_shape AS avatarShape, decoration FROM users WHERE id = ?'
             ).get(userId);
             ch.dm_target = self || null;
             ch.is_self_dm = 1;
@@ -524,7 +524,7 @@ module.exports = function createChannelLists({ db, userHasPermission, roleGateAl
         if (ch.is_dm) {
           const otherUser = await driver.prepare(`
             SELECT u.id, COALESCE(u.display_name, u.username) as username,
-                   u.avatar, u.avatar_shape AS "avatarShape"
+                   u.avatar, u.avatar_shape AS "avatarShape", u.decoration -- Habitat fork: avatar decoration
             FROM users u
             JOIN channel_members cm ON u.id = cm.user_id
             WHERE cm.channel_id = ? AND u.id != ?
@@ -544,7 +544,7 @@ module.exports = function createChannelLists({ db, userHasPermission, roleGateAl
           } else {
             // Self-DM: only one channel_members row, no "other" user. Use self as the partner.
             const self = await driver.prepare(
-              'SELECT id, COALESCE(display_name, username) as username, avatar, avatar_shape AS "avatarShape" FROM users WHERE id = ?'
+              'SELECT id, COALESCE(display_name, username) as username, avatar, avatar_shape AS "avatarShape", decoration FROM users WHERE id = ?'
             ).get(userId);
             ch.dm_target = self || null;
             ch.is_self_dm = 1;

@@ -1,12 +1,14 @@
 'use strict';
 
 const { parseBorderTransform, sanitizeBorderTransform, cleanHexColor, cleanProfileTheme, isValidUploadPath } = require('../socketHandlers/helpers');
+const { shownDecoration, shownProfileEffect } = require('../habitatCosmetics');
 
 function readProfile(db, userId) {
   return db.prepare(`
     SELECT u.id, u.username, COALESCE(u.display_name, u.username) AS "displayName",
            u.avatar, u.avatar_shape, u.border, u.border_transform, u.animate_profile, u.status, u.status_text, u.bio, u.created_at,
            u.banner_color, u.avatar_color, u.banner, u.profile_theme_top, u.profile_theme_bottom,
+           u.decoration, u.profile_effect,
            CASE WHEN u.birthday_hidden <> 0 OR u.birthday_hidden IS NULL THEN NULL
                 WHEN u.birthday_hide_year = 0 THEN u.birthday ELSE substr(u.birthday, 6) END AS birthday
     FROM users u WHERE u.id = ?
@@ -82,6 +84,9 @@ function profileCard(row, viewerId, isOnline) {
     banner: isValidUploadPath(row.banner) ? row.banner : null,
     // The two colors the card fades between, or null for none.
     profileTheme: cleanProfileTheme(row.profile_theme_top, row.profile_theme_bottom),
+    // Habitat fork: listed cosmetic ids, or null.
+    decoration: shownDecoration(row.decoration),
+    profileEffect: shownProfileEffect(row.profile_effect),
     // MM-DD, or YYYY-MM-DD when the owner turned off Hide birth year.
     birthday: row.birthday || null,
     online: !hidden && isOnline,
@@ -128,6 +133,23 @@ function setBannerColor(db, userId, color) {
 function setProfileTheme(db, userId, theme) {
   return db.prepare('UPDATE users SET profile_theme_top = ?, profile_theme_bottom = ? WHERE id = ?')
     .run(theme?.top ?? null, theme?.bottom ?? null, userId);
+}
+
+// Habitat fork: a listed decoration or profile effect id (cleaned by the caller), or null.
+function setDecoration(db, userId, id) {
+  return db.prepare('UPDATE users SET decoration = ? WHERE id = ?').run(id, userId);
+}
+
+function setProfileEffect(db, userId, id) {
+  return db.prepare('UPDATE users SET profile_effect = ? WHERE id = ?').run(id, userId);
+}
+
+// Habitat fork: the cosmetics of up to 200 accounts, for avatars drawn from
+// messages and other lists that do not carry them.
+function cosmeticsFor(db, ids) {
+  if (!ids.length) return [];
+  const marks = ids.map(() => '?').join(',');
+  return db.prepare(`SELECT id, decoration, profile_effect FROM users WHERE id IN (${marks}) ORDER BY id`).all(...ids);
 }
 
 // A real calendar date from 1900 up to today as YYYY-MM-DD, else null. A day
@@ -207,6 +229,7 @@ function dmPartners(db, userId) {
 module.exports = {
   readProfile, profileServerRoles, profileChannel, profileChannelRoles, mergeProfileRoles, visibleProfileRoles, profileCard,
   avatarShape, animationMode, borderFit, setAvatarShape, setAnimationMode, setBorderFit, setBio, setBannerColor, setProfileTheme,
+  setDecoration, setProfileEffect, cosmeticsFor,
   cleanBirthday, birthdayForUpdate, birthdayChange, setBirthday,
   lockAccountNames, displayNameForUpdate, conflictingDisplayName, setDisplayName, dmPartners,
 };

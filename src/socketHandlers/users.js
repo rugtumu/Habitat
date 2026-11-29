@@ -17,6 +17,7 @@ const createEncryptionKeyReads = require('../db/encryptionKeys');
 const profile = require('../db/userProfiles');
 const { savePreference, deletePreference, nicknameUpsert, deleteNickname, nicknameEntries } = require('../db/userPreferences');
 const { parseStatus, updateStatus } = require('./profileStatus');
+const { cleanDecoration, cleanProfileEffect, shownDecoration, shownProfileEffect } = require('../habitatCosmetics');
 
 const PUSH_SCOPES = ['all', 'mentions'];
 const deletableKeys = ['timezone', 'time_format', 'channel_order', 'server_mute', 'muted_users', 'media_group_layout', 'dm_sort', 'dm_order', 'pinned_dms'];
@@ -370,6 +371,45 @@ module.exports = function register(socket, ctx) {
       socket.emit('profile-theme-updated', { theme });
     } catch (err) {
       console.error('Set profile theme error:', err);
+    }
+  });
+
+  // Habitat fork: an avatar decoration and a profile effect, each a listed id
+  // or null for none. Member lists carry both, so others see the change live.
+  const cosmeticSetter = (event, field, clean, save, reply, error) => socket.on(event, async (data) => {
+    if (!data || typeof data !== 'object') return;
+    const id = clean(data.id);
+    if (id === undefined) return socket.emit('error-msg', error);
+    try {
+      await save(asyncDb, socket.user.id, id);
+    } catch (err) {
+      return console.error(event + ' error:', err);
+    }
+    socket.user[field] = id;
+    for (const [code, users] of channelUsers) {
+      if (users.has(socket.user.id)) {
+        users.get(socket.user.id)[field] = id;
+        emitOnlineUsers(code);
+      }
+    }
+    if (emitDmPresence) emitDmPresence(socket.user.id);
+    socket.emit(reply, { id });
+  });
+  cosmeticSetter('set-decoration', 'decoration', cleanDecoration, profile.setDecoration, 'decoration-updated', 'Invalid decoration');
+  cosmeticSetter('set-profile-effect', 'profileEffect', cleanProfileEffect, profile.setProfileEffect, 'profile-effect-updated', 'Invalid profile effect');
+
+  // Habitat fork: decorations for avatars drawn from lists that do not carry
+  // them (messages by people outside the member list, for one).
+  socket.on('get-user-cosmetics', async (data, callback) => {
+    if (typeof callback !== 'function') return;
+    const ids = Array.isArray(data?.ids)
+      ? [...new Set(data.ids.filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, 200) : [];
+    try {
+      const rows = await profile.cosmeticsFor(asyncDb, ids);
+      callback({ users: rows.map(r => ({ id: r.id, decoration: shownDecoration(r.decoration), profileEffect: shownProfileEffect(r.profile_effect) })) });
+    } catch (err) {
+      console.error('get-user-cosmetics error:', err);
+      callback({ users: [] });
     }
   });
 

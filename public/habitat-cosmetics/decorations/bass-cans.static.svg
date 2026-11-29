@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+<title>Bass Cans</title>
+<defs>
+  <linearGradient id="enamel" x2=".45" y2="1"><stop stop-color="#aefbff"/><stop offset=".42" stop-color="#414dd1"/><stop offset=".83" stop-color="#414dd1"/><stop offset="1" stop-color="#192648"/></linearGradient>
+  <filter id="depth" filterUnits="userSpaceOnUse" x="-4" y="-4" width="128" height="128"><feDropShadow dx="0" dy="1.2" stdDeviation="1.05" flood-color="#192648" flood-opacity=".58"/></filter>
+  <clipPath id="clear"><path clip-rule="evenodd" d="M0 0H120V120H0Z M20 60a40 40 0 1 0 80 0a40 40 0 1 0 -80 0Z "/></clipPath><clipPath id="badge"><path clip-rule="evenodd" d="M0 0H120V120H0Z M92.7 102.7a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z"/></clipPath>
+</defs>
+<g clip-path="url(#badge)"><g clip-path="url(#clear)"><g filter="url(#depth)"><path d="M8 60A52 52 0 0 1 112 60" fill="none" stroke="#192648" stroke-width="9"/><path d="M8 60A52 52 0 0 1 112 60" fill="none" stroke="#414dd1" stroke-width="5"/><g transform="translate(3 6) scale(.80)"><path d="M5 40Q11 36 17 40L18 63Q13 74 5 67Q0 57 5 40Z" fill="url(#enamel)" stroke="#192648" stroke-width="2"/><path d="M8 45 8 61" fill="none" stroke="#aefbff" stroke-width="3.5"/></g><g transform="translate(120 0) scale(-1 1)"><g transform="translate(3 6) scale(.80)"><path d="M5 40Q11 36 17 40L18 63Q13 74 5 67Q0 57 5 40Z" fill="url(#enamel)" stroke="#192648" stroke-width="2"/><path d="M8 45 8 61" fill="none" stroke="#aefbff" stroke-width="3.5"/></g></g><g class="one"><path d="M13.4 44.4v7.2" fill="none" stroke="#0fe5cd" stroke-width="3.5"/></g><g class="two"><g transform="translate(120 0) scale(-1 1)"><path d="M13.4 44.4v7.2" fill="none" stroke="#0fe5cd" stroke-width="3.5"/></g></g></g></g></g>
+</svg>

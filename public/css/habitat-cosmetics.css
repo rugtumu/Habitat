@@ -1,0 +1,172 @@
+/* Habitat fork: avatar decorations and profile effects (app-habitat-cosmetics.js).
+   A decoration is drawn 1.2 times the avatar, centred on its circle, above
+   the face and below the presence mark. It never takes space of its own. */
+
+img.hb-deco.hb-deco {
+  position: absolute;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  outline: 0;
+  max-width: none;
+  max-height: none;
+  min-width: 0;
+  min-height: 0;
+  object-fit: fill;
+  clip-path: none;
+  opacity: 1;
+  translate: none;
+  scale: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Inside a container that is the circle: a tenth past each edge. */
+img.hb-deco.hb-deco--fill {
+  inset: auto;
+  left: -10%;
+  top: -10%;
+  width: 120%;
+  height: 120%;
+}
+
+/* Beside a picture or a clipping circle: placed and sized by the script. */
+img.hb-deco.hb-deco--beside { inset: auto; }
+
+/* An uploaded Haven border and a decoration never show together. */
+[data-hb-decorated] > .pfp-border { display: none; }
+
+/* Presence marks stay above the drawing on every surface. */
+[data-hb-decorated] > :is(.habitat-presence-dot, .user-status-dot, .profile-popup-status-dot, .mention-presence-dot, .dm-pip-status-dot, .led) { z-index: 2; }
+
+/* Ears and halos spill past the avatar; a header that clips for its own
+   text must not cut them off. Its title and status keep their ellipsis. */
+html[data-habitat-layout] .channel-header .channel-info:has([data-hb-decorated]),
+.channel-info:has([data-hb-decorated]) { overflow: visible; }
+
+/* ── Profile effect ─────────────────────────────────────────────── */
+/* The overlay sits over the card's own background and banner (Grafit lifts
+   the banner to 1) and under its text, clipped to the card's corners. */
+.hb-effect {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.hb-effect > .hb-effect-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+:is(#profile-popup, #profile-editor-card)[data-hb-effect] { isolation: isolate; }
+#profile-editor-card[data-hb-effect] { position: relative; }
+#profile-popup[data-hb-effect] > :is(.profile-popup-body, .profile-popup-avatar-wrapper),
+#profile-editor-card[data-hb-effect] > :is(.profile-editor-identity, .profile-editor-face) {
+  position: relative;
+  z-index: 3;
+}
+
+/* ── Edit Profile pickers ───────────────────────────────────────── */
+.hb-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0.5rem 0 0.75rem;
+}
+.hb-cos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr));
+  gap: 0.5rem;
+  margin: 0.5rem 0 0.75rem;
+  max-height: 15rem;
+  overflow-y: auto;
+  padding: 0.25rem;
+}
+.hb-cos-grid--effects { grid-template-columns: repeat(auto-fill, minmax(3.75rem, 1fr)); max-height: 17rem; }
+
+.hb-cos-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 0.5rem;
+  border: 0.125rem solid transparent;
+  background: var(--bg-tertiary);
+  cursor: pointer;
+}
+.hb-cos-grid .hb-cos-option { aspect-ratio: 1; padding: 0.5rem; }
+.hb-cos-grid--effects .hb-cos-option { aspect-ratio: 34 / 60; padding: 0.25rem; }
+.hb-cos-option:hover { background: var(--bg-hover); }
+.hb-cos-option:has(> .hb-cos-radio:checked) { border-color: var(--accent); }
+.hb-cos-option:has(> .hb-cos-radio:focus-visible) { outline: 0.125rem solid var(--accent); outline-offset: 0.125rem; }
+
+/* The radio stays in the page for the keyboard and screen readers. */
+.hb-cos-radio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.hb-cos-face {
+  position: relative;
+  display: block;
+  width: 70%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.hb-cos-avatar {
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  color: #fff;
+  font-weight: 600;
+  font-size: 1rem;
+}
+.hb-cos-avatar > img { width: 100%; height: 100%; object-fit: cover; }
+.hb-cos-none {
+  position: absolute;
+  inset: auto 0 0.125rem;
+  text-align: center;
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.hb-cos-face:has(+ .hb-cos-none) { opacity: 0.5; }
+
+.hb-cos-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 0.375rem;
+  background: var(--bg-card, var(--bg-secondary));
+  pointer-events: none;
+}
+.hb-cos-card > .hb-effect-img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+
+.hb-cos-option:has(.hb-preset-swatch) { padding: 0; border-radius: 50%; }
+.hb-preset-swatch {
+  display: block;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: linear-gradient(var(--hb-preset-top), var(--hb-preset-bottom));
+  pointer-events: none;
+}
