@@ -62,6 +62,8 @@ _updateComposerVisibility(channel) {
     unavailable.setAttribute('aria-label', unavailable.placeholder);
     unavailable.toggleAttribute('data-reason', !!unavailable.placeholder);
     unavailable.toggleAttribute('data-blocked', !!(_isReadOnly || (_textOff && _mediaOff) || timedOut));
+    // Habitat fork: a channel with neither text nor media (a voice room) has no composer at all, as in Discord.
+    unavailable.toggleAttribute('data-voice-only', !!(_textOff && _mediaOff && !_isReadOnly && !timedOut));
   }
   this._updateReadOnlyNote?.(channel);
   // Text-only elements

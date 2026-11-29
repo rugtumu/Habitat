@@ -381,8 +381,6 @@ test('the composer and grouped messages share the density gutter and reserve the
   has('#message-input-area > textarea', 'line-height', '1.375');
   has('#message-input-area > .btn-composer-plus', 'grid-column', '1');
   has('#message-input-area > #gif-btn', 'grid-column', '3');
-  has('#message-input-area > #habitat-sticker-btn', 'grid-column', '4');
-  has('#message-input-area > #habitat-sticker-btn::before', 'mask', 'var(--hb-icon-sticker) center / contain no-repeat');
   has('#message-input-area > #emoji-btn', 'grid-column', '5');
   has('#message-input-area > #send-btn', 'grid-column', '6');
   const cozy = 'html:not([data-density="compact"], [data-density="spacious"]) :is(#message-area, .density-sample)';

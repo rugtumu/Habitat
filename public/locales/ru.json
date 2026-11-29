@@ -401,7 +401,9 @@
     "inviteLink": "Invite link",
     "playSound": "Play {{name}}",
     "cleanupConfirm": "Run cleanup using the saved limits? Messages and files it removes cannot be recovered.",
-    "queuePosition": "Position {{current}} of {{total}}"
+    "queuePosition": "Position {{current}} of {{total}}",
+    "callRetryLater": "Wait a moment, then call again.",
+    "expressions": "Emoji, GIFs and stickers"
   },
   "admin_reauth": {
     "title": "Подтвердите, что это вы",
@@ -1855,7 +1857,12 @@
     "bitrate_unlimited": "Без ограничений",
     "camera_fallback": "Камера {{n}}",
     "camera_quality": "Качество камеры",
-    "camera_quality_hint": "Выше качество чётче, но тратит больше трафика у вас и у зрителей. Ваша камера может не тянуть столько."
+    "camera_quality_hint": "Выше качество чётче, но тратит больше трафика у вас и у зрителей. Ваша камера может не тянуть столько.",
+    "echo_all": "All sounds",
+    "echo_limited_hint": "This browser can't promise to keep sound from other apps out of your microphone. If you're on speakers, use headphones or push to talk.",
+    "echo_cancellation": "Block speaker sound",
+    "echo_calls": "Call audio only",
+    "echo_cancellation_hint": "All sounds = keep everything your computer plays (another tab, YouTube, music) out of your microphone where the browser can. Call audio only = remove just the call's voices; choose this if you route an app or a mixer into your microphone on purpose."
   },
   "notifications_runtime": {
     "title": "{{sender}} в {{channel}}",

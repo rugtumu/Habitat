@@ -249,8 +249,18 @@ _toggleComposerSection(section, opener) {
 _bindComposerPickers() {
   const emoji = document.getElementById('emoji-btn');
   emoji.addEventListener('click', () => {
-    // Habitat fork: a single folded picker retains its last tab, while paired shortcuts each open their own.
-    this._toggleComposerSection(document.getElementById('habitat-sticker-btn') ? 'emoji' : null, emoji);
+    // Habitat fork: one expression button opens its picker on the last tab, GIFs included, and closes it again.
+    const gifs = document.getElementById('gif-picker');
+    if (gifs?.style.display === 'flex' && this._gifTarget === 'main' && gifs._opener === emoji) {
+      this._closeGifPicker();
+      return;
+    }
+    const gifButton = document.getElementById('gif-btn');
+    if (this._composerGifLast && gifButton && gifButton.style.display !== 'none' && !document.documentElement.hasAttribute('data-no-gif')) {
+      this._toggleGifPicker('main', emoji);
+      return;
+    }
+    this._toggleComposerSection(null, emoji);
   });
 
   // Close emoji picker when clicking outside

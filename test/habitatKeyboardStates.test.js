@@ -428,7 +428,7 @@ test('touch release restores hover surfaces while preserving selection and keybo
 test('selected phone tabs use their silhouette and leave the count as the unread mark', () => {
   const theme = read('themes/habitat-grafit.theme.css');
   assert.match(theme, /\[data-habitat-tabs\] button\[aria-selected="true"\]::after \{ content: none; \}/);
-  for (const [mark, icon] of [['home', 'home'], ['envelope', 'forum']]) {
+  for (const [mark, icon] of [['home', 'home'], ['envelope', 'habitat']]) {
     const selector = '[data-habitat-tabs] [aria-selected="true"] > [data-habitat-mark="' + mark + '"]';
     assert.ok(theme.split(selector + ' {')[1].split('}')[0].includes('var(--hb-icon-' + icon + '-on,'));
   }

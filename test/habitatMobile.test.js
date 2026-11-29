@@ -214,7 +214,7 @@ test('phone drawer tabs align wrapped labels below a 24px icon and anchor both M
   assert.match(button, /align-content: start; gap: 0; margin: 0; padding: \.5rem 0 \.25rem/);
   assert.match(phone, /#mentions-btn::before, \[data-habitat-tabs\] \[data-habitat-mark\],[^{}]*#user-bar-face[^{}]*\{ grid-area: 1 \/ 1;/);
   assert.match(phone, /\[data-habitat-tabs\] button > \[data-i18n\] \{\s*grid-area: 2 \/ 1; margin-top: \.25rem;/);
-  assert.match(phone, /\[data-habitat-inbox\] > svg \{\s*width: 1\.5rem; height: 1\.5rem;/);
+  assert.match(phone, /\[data-habitat-inbox\] > svg \{\s*width: 1\.75rem; height: 1\.75rem;/);
   assert.match(phone, /\[data-habitat-tabs\] \{[^}]*--hb-phone-badge-center-y: 1\.25rem/);
   assert.match(phone, /min-width: 1\.25rem; height: 1\.25rem; padding: 0 \.25rem;/);
   assert.match(phone, /:is\(\[data-habitat-tabs\], \[data-habitat-inbox\]\) :is\(#mentions-btn-count, \[data-habitat-count\]:not\(:empty\)\) \{[^}]*inset: calc\(var\(--hb-phone-badge-center-y, 50%\) - \.75rem\) auto auto calc\(50% \+ \.75rem\);\s*translate: -50% -25%/);

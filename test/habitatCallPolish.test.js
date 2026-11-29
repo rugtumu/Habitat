@@ -153,7 +153,13 @@ test('the profile card gives the main action its own row and keeps every label i
   assert.match(theme, /\.profile-popup-role \{\s*gap: \.5rem;[^}]*background: var\(--bg-tertiary\);[^}]*-webkit-text-fill-color: var\(--text-primary\);/);
   assert.match(theme, /\[data-habitat-profile-action="call"\]::before \{[^}]*mask: var\(--hb-icon-call\)/);
   assert.match(theme, /:not\(\.profile-dm-btn\):has\(> \.haven-glyph\) \{\s*flex: none; width: 2\.75rem; min-height: 2\.75rem;/);
-  assert.match(theme, /\[data-habitat-profile-action="video"\][^{}]+::before \{[^}]*mask: var\(--hb-icon-camera\)/);
+  assert.match(theme, /\[data-habitat-profile-action="video"\]::before \{[^}]*mask: var\(--hb-icon-camera\)/);
+  // The volume action left the card: volume and Mute live on a card opened from the call.
+  assert.doesNotMatch(theme, /data-habitat-profile-action="volume"/);
+  // Call, Video call and More are round buttons at the end of the avatar's line.
+  assert.match(theme, /\[data-habitat-profile-quick\] \{\s*--hb-quick-size: 2rem;[^}]*margin-block: calc\(var\(--hb-quick-size\) \* -1\) 0;/);
+  assert.match(theme, /\[data-habitat-profile-quick\] > \.profile-popup-action-btn:not\(\.profile-dm-btn\) \{[^}]*width: var\(--hb-quick-size\); height: var\(--hb-quick-size\);[^}]*border-radius: 50%;/);
+  assert.match(theme, /@media \(pointer: coarse\) \{[^@]*\[data-habitat-profile-quick\] \{\s*--hb-quick-size: 2\.75rem;/);
   assert.match(theme, /--hb-icon-call: url\(/);
 });
 

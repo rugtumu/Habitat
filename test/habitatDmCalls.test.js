@@ -128,7 +128,7 @@ test('the ringback is silent when deafened and the ring is silent in Do Not Dist
   assert.equal(app._playCallTone('ringback'), false, 'a zero notification volume means no ringback');
 });
 
-test('the caller hears ringback until someone answers, then the call keeps time and ends with one line', () => {
+test('the caller hears ringback until someone answers, then the call keeps time and leaves the closing line to the server', () => {
   const { app, timers, events, lines } = loadCalls();
   app.voice.inVoice = true;
   app.voice.currentChannel = 'dm1';
@@ -160,12 +160,11 @@ test('the caller hears ringback until someone answers, then the call keeps time 
   delete app.voiceCounts.dm1;
   app._syncDmCalls(timers.now());
   timers.advance(2000);
-  assert.equal(lines.length, 1);
-  assert.equal(lines[0].text, 'habitat.callSummaryOwn:habitat.callMinutes:12', 'the talk time, not the time alone');
-  assert.deepEqual([lines[0].classes, lines[0].dataset.type], [['call-notice'], 'call_summary']);
+  // The stored call_summary message arrives as a new message; nothing is
+  // drawn here, or the conversation would show the line twice.
+  assert.equal(lines.length, 0);
   assert.equal(app._dmCallInfo('dm1'), null);
-  const summary = events.find(event => event.type === 'haven:dm-call-summary');
-  assert.equal(summary.detail.code, 'dm1');
+  assert.equal(events.some(event => event.type === 'haven:dm-call-summary'), false);
 });
 
 test('an unanswered call stops the ringback and leaves the line to the server\'s missed call', () => {
@@ -201,20 +200,72 @@ test('the person called sees who calls, while answering keeps the caller as the 
   app.voiceCounts.dm1 = 2;
   app._syncDmCalls(timers.now());
   timers.advance(30_000);
+  assert.equal(app._dmCallInfo('dm1', timers.now()).callerId, 2);
+  assert.equal(app._dmCallInfo('dm1', timers.now()).elapsed, 30_000);
   app.voiceCounts.dm1 = 0;
   app._syncDmCalls(timers.now());
   timers.advance(2000);
-  assert.equal(lines[0].text, 'habitat.callSummary:ela|habitat.callFewSeconds');
+  assert.equal(lines.length, 0);
 });
 
-test('the summary line is drawn only in the conversation the call belonged to', () => {
-  const { app, lines } = loadCalls();
-  app.currentChannel = 'elsewhere';
-  assert.equal(app._postCallSummary('dm1', { callerId: 2, callerName: 'ela', connectedAt: 1, pairEndedAt: 61_001 }), null);
-  assert.equal(lines.length, 0);
-  app.currentChannel = 'dm1';
-  app._postCallSummary('dm1', { callerId: 2, callerName: 'ela', connectedAt: 1, pairEndedAt: 61_001 });
-  assert.equal(lines[0].text, 'habitat.callSummary:ela|habitat.callMinute');
+function withListeners(loaded) {
+  const { app, timers } = loaded;
+  const handlers = {};
+  const toasts = [];
+  app.socket = { on: (name, fn) => { handlers[name] = fn; }, emit() {} };
+  app._showToast = (text, type) => toasts.push([text, type]);
+  app._leaveVoice = () => { throw new Error('a held ring keeps the caller in the call'); };
+  app._setupCallListeners();
+  const alone = () => {
+    app.voice.inVoice = true;
+    app.voice.currentChannel = 'dm1';
+    app.voiceCounts.dm1 = 1;
+    app.voiceChannelUsers.dm1 = [{ id: 1 }];
+    app._syncDmCalls(timers.now());
+  };
+  return { ...loaded, handlers, toasts, alone };
+}
+
+test('a ring the server held back stops the ringback and asks the caller to wait', () => {
+  const t = withListeners(loadCalls());
+  t.alone();
+  assert.equal(t.app._callToneCode('ringback'), 'dm1');
+  t.handlers['dm-call-ring-held']({ code: 'dm1', retryAfter: 20 });
+  assert.equal(t.app._callToneCode('ringback'), null);
+  assert.deepEqual(t.toasts, [['habitat.callRetryLater', 'info']]);
+  t.timers.advance(1000);
+  t.app._syncDmCalls(t.timers.now());
+  assert.equal(t.app._callToneCode('ringback'), null, 'the next roster does not restart it');
+});
+
+test('a held ring that arrives before the roster still keeps the ringback off', () => {
+  const t = withListeners(loadCalls());
+  t.app.voice.inVoice = true;
+  t.app.voice.currentChannel = 'dm1';
+  t.handlers['dm-call-ring-held']({ code: 'dm1', retryAfter: 20 });
+  t.alone();
+  assert.equal(t.app._callToneCode('ringback'), null);
+  assert.equal(t.toasts.length, 1);
+  t.handlers['dm-call-ring-held']({ code: 'other', retryAfter: 20 });
+  assert.equal(t.toasts.length, 1, 'only for the call this tab is in');
+});
+
+test('after a reload the call timer continues from when the server saw the call answered', () => {
+  const t = withListeners(loadCalls());
+  // The server's clock runs 5 minutes behind ours; only the difference counts.
+  t.handlers['dm-call-state']({ calls: [{ code: 'dm1', callerId: 2, callerName: 'ela', ringing: false, answeredAt: 600_000, now: 700_000 }] });
+  t.app.voiceCounts.dm1 = 2;
+  t.app.voiceChannelUsers.dm1 = [{ id: 1 }, { id: 2, username: 'ela' }];
+  t.app._syncDmCalls(t.timers.now());
+  assert.equal(t.app._dmCallInfo('dm1', t.timers.now()).elapsed, 100_000);
+  assert.equal(t.app._dmCallInfo('dm1', t.timers.now()).callerId, 2);
+  // A state that lands after the roster corrects a timer already running from zero.
+  t.app._dmCallLog.get('dm1').connectedAt = t.timers.now();
+  t.handlers['dm-call-state']({ calls: [{ code: 'dm1', callerId: 2, ringing: false, answeredAt: 650_000, now: 700_000 }] });
+  assert.equal(t.app._dmCallInfo('dm1', t.timers.now()).elapsed, 50_000);
+  // A call still ringing has no answer time and leaves the timer alone.
+  t.handlers['dm-call-state']({ calls: [{ code: 'dm1', callerId: 2, ringing: false, answeredAt: null, now: 700_000 }] });
+  assert.equal(t.app._dmCallInfo('dm1', t.timers.now()).elapsed, 50_000);
 });
 
 test('a DM call is a band of faces, and only pictures turn it into tiles', () => {

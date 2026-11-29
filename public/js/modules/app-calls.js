@@ -1,6 +1,7 @@
 // Habitat fork: DM calls sound and read like Discord's. The caller hears a
 // ringback until someone answers, the person called hears a brighter ring,
-// and the conversation keeps a timer and a closing line for each call.
+// and the conversation keeps a timer. The closing line for each answered
+// call is a message the server stores (type 'call_summary').
 // Each pattern is [frequency in Hz, start, length] in seconds, repeated every `every` ms.
 const CALL_TONES = Object.freeze({
   ringback: Object.freeze({ every: 3000, gain: 0.22, wave: 'sine', notes: Object.freeze([[587, 0, 0.36], [740, 0.46, 0.5]]) }),
@@ -11,6 +12,8 @@ const RINGBACK_MS = 45000;
 // A count that drops to zero and comes straight back is one call, not two:
 // leaving clears our own count before the server's next snapshot arrives.
 const CALL_END_GRACE_MS = 1500;
+// A held ring can reach us just before the roster that starts the ringback.
+const HELD_RING_MS = 5000;
 
 export default {
 _setupCallListeners() {
@@ -28,7 +31,36 @@ _setupCallListeners() {
     this._showToast(t(d.reason === 'declined' ? 'calls.declined_all' : 'calls.no_answer'), 'info');
     this._leaveVoice();
   });
-  this.socket.on('dm-call-state', (d) => (d.calls || []).filter(c => c.ringing && c.expiresAt > Date.now()).forEach(c => this._ringIncomingCall(c)));
+  // Habitat fork: the server held this ring back (its repeat-call limit), so
+  // nobody hears it. Stop the ringback and say why; the caller may stay.
+  this.socket.on('dm-call-ring-held', (d) => {
+    if (!d?.code || !this.voice?.inVoice || this.voice.currentChannel !== d.code) return;
+    this._heldRing = { code: d.code, at: Date.now() };
+    const placed = this._dmCallLog?.get(d.code);
+    if (placed) placed.unanswered = true;
+    this._stopCallTone('ringback', d.code);
+    this._showToast(t('habitat.callRetryLater'), 'info');
+  });
+  this.socket.on('dm-call-state', (d) => {
+    this._resumeCallTimers(d.calls || []);
+    (d.calls || []).filter(c => c.ringing && c.expiresAt > Date.now()).forEach(c => this._ringIncomingCall(c));
+  });
+},
+
+// Habitat fork: a reload used to restart the call timer at zero. The server
+// says when the call was answered by its own clock and what that clock reads
+// now, so only the difference is used and a skewed device clock does not matter.
+_resumeCallTimers(list) {
+  const answered = this._dmCallAnswered || (this._dmCallAnswered = new Map());
+  let changed = false;
+  for (const c of list) {
+    if (!c?.code || !Number.isFinite(c.answeredAt) || !Number.isFinite(c.now)) continue;
+    const at = Date.now() - Math.max(0, c.now - c.answeredAt);
+    answered.set(c.code, at);
+    const call = this._dmCallLog?.get(c.code);
+    if (call?.connectedAt && call.connectedAt !== at) { call.connectedAt = at; changed = true; }
+  }
+  if (changed && typeof CustomEvent === 'function') document.dispatchEvent?.(new CustomEvent('haven:dm-call-change'));
 },
 _callTitle(c) {
   return c.isGroup ? (c.groupName || t('calls.group')) : this._getNickname(c.callerId, c.callerName);
@@ -283,8 +315,9 @@ _syncDmCalls(now = Date.now()) {
       const first = people.find(u => String(u?.id) !== String(this.user?.id)) || people[0];
       // Answering seeds our own entry before the server's snapshot lists the caller.
       const placedByMe = joined && count === 1 && people.every(u => String(u?.id) === String(this.user?.id));
+      const held = this._heldRing?.code === code && now - this._heldRing.at < HELD_RING_MS;
       call = {
-        since: now, connectedAt: count > 1 ? now : 0, pairEndedAt: 0, emptyAt: 0, placedByMe, unanswered: false, ringing: false,
+        since: now, connectedAt: count > 1 ? (this._dmCallAnswered?.get(code) ?? now) : 0, pairEndedAt: 0, emptyAt: 0, placedByMe, unanswered: held, ringing: false,
         callerId: placedByMe ? this.user?.id : (ring?.callerId ?? first?.id ?? null),
         callerName: placedByMe ? (this.user?.displayName || this.user?.username || '') : (ring?.callerName ?? first?.username ?? ''),
       };
@@ -301,14 +334,14 @@ _syncDmCalls(now = Date.now()) {
         changed = true;
       } else if (now - call.emptyAt >= CALL_END_GRACE_MS) {
         calls.delete(code);
+        this._dmCallAnswered?.delete(code);
         changed = true;
-        if (call.connectedAt) this._postCallSummary(code, call);
       }
       continue;
     }
     if (call.emptyAt) { call.emptyAt = 0; changed = true; }
     if (count > 1) {
-      if (!call.connectedAt) { call.connectedAt = now; changed = true; }
+      if (!call.connectedAt) { call.connectedAt = this._dmCallAnswered?.get(code) ?? now; changed = true; }
       if (call.pairEndedAt) { call.pairEndedAt = 0; changed = true; }
     } else if (call.connectedAt && !call.pairEndedAt) {
       call.pairEndedAt = now;
@@ -336,22 +369,5 @@ _dmCallInfo(code, now = Date.now()) {
     elapsed: call.connectedAt ? end - call.connectedAt : 0,
     joined: !!(this.voice?.inVoice && this.voice.currentChannel === code), callerId: call.callerId,
   };
-},
-
-// The closing line exists only on the screens that saw the call end: the
-// server keeps missed calls (type 'missed_call') but not answered ones.
-_postCallSummary(code, call) {
-  const ms = (call.pairEndedAt || call.emptyAt || Date.now()) - call.connectedAt;
-  const text = this._callSummaryText(call, ms);
-  if (typeof CustomEvent === 'function') document.dispatchEvent?.(new CustomEvent('haven:dm-call-summary', { detail: { code, text, ms } }));
-  const list = document.getElementById('messages');
-  if (this.currentChannel !== code || !list) return null;
-  this._appendSystemMessage(text);
-  const line = list.lastElementChild;
-  if (line) {
-    line.classList.add('call-notice');
-    line.dataset.type = 'call_summary';
-  }
-  return line;
 },
 };

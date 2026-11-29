@@ -89,7 +89,8 @@ _setupGifPicker() {
   // Close when clicking outside
   document.addEventListener('click', (e) => {
     if (picker.style.display !== 'none' &&
-        !picker.contains(e.target) && !e.target.closest('#gif-btn, #dm-pip-gif-btn, #thread-gif-btn')) {
+        // Habitat fork: the composer's Emoji button also opens and closes GIFs.
+        !picker.contains(e.target) && !e.target.closest('#gif-btn, #emoji-btn, #dm-pip-gif-btn, #thread-gif-btn')) {
       this._closeGifPicker();
     }
   });
@@ -150,6 +151,8 @@ _toggleGifPicker(target, anchor) {
   // Habitat fork: Escape returns to the composer that opened this picker.
   picker._opener = anchor || document.getElementById('gif-btn');
   this._gifTarget = target;
+  // Habitat fork: the composer's expression button reopens the tab used last.
+  if (target === 'main') this._composerGifLast = picker._opener?.id === 'emoji-btn';
   if (target === 'dmpip' || target === 'thread') {
     this._gifPickerHome = { parent: picker.parentNode, next: picker.nextSibling };
     document.body.appendChild(picker);
@@ -159,6 +162,7 @@ _toggleGifPicker(target, anchor) {
   picker.querySelector('.emoji-section-row')?.remove();
   const tabs = this._expressionTabs('gif', section => {
     this._closeGifPicker();
+    if (target === 'main') this._composerGifLast = false;
     this._emojiPickerSection = section;
     this._emojiPickerContext = target;
     if (target === 'main') this._aimEmojiAtComposer();

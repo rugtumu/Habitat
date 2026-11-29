@@ -137,8 +137,9 @@ test('an answered call, or one everybody declined, leaves no \"Missed call\" mes
   t.calls.decline('aaaaaaaa', { id: 3, username: 'u3' });
   ctx.mock.timers.tick(45000);
   t.leave('aaaaaaaa', 1);
-  assert.equal(t.rows().length, 0);
-  assert.equal(t.events('new-message').length, 0);
+  // Habitat fork: the answered call leaves its call summary instead.
+  assert.deepEqual(t.rows().map(r => r.type), ['call_summary']);
+  assert.deepEqual(t.events('new-message').map(e => e.data.message.type), ['call_summary']);
 });
 test('in a group call one member answered, nobody is told they missed it', (ctx) => {
   ctx.mock.timers.enable({ apis: ['setTimeout'] });
@@ -150,7 +151,7 @@ test('in a group call one member answered, nobody is told they missed it', (ctx)
   ctx.mock.timers.tick(45000);
   t.leave('aaaaaaaa', 2);
   t.leave('aaaaaaaa', 1);
-  assert.equal(t.rows().length, 0);
+  assert.deepEqual(t.rows().map(r => r.type), ['call_summary']);
 });
 test('a group call nobody answered leaves one message for the whole group', (ctx) => {
   ctx.mock.timers.enable({ apis: ['setTimeout'] });

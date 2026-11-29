@@ -133,3 +133,14 @@ test('without BroadcastChannel a tab still joins on its own', async () => {
   assert.equal(await solo.voice.join('aaaaaaaa'), true);
   assert.equal(solo.voice.inVoice, true);
 });
+
+test('every join and rejoin names its tab in a form the server accepts, so other devices can be told apart', () => {
+  const one = tab(browser(), 1);
+  const two = tab(browser(), 1);
+  delete one.voice.getRelayClientInfo;
+  delete two.voice.getRelayClientInfo;
+  const info = one.voice.getRelayClientInfo();
+  assert.equal(info.tab, one.voice._voiceTab);
+  assert.match(info.tab, /^[a-z0-9]{1,32}$/i, 'the pattern voiceTabOf in src/socketHandlers/voice.js accepts');
+  assert.notEqual(two.voice.getRelayClientInfo().tab, info.tab);
+});

@@ -27,6 +27,8 @@ export const CALL_SETTING_KEYS = Object.freeze({
   screenBitrate: 'haven_screen_bitrate',
   // Habitat fork: both settings panels share the same screen content preference.
   screenHint: 'haven_screen_hint',
+  // Habitat fork: 'all' removes everything the computer plays from the mic, 'calls' only the call.
+  echoCancellation: 'haven_echo_cancellation',
 });
 
 const CAMERA_QUALITIES = ['480', '720', '720p60', '1080', '1080p60'];
@@ -75,6 +77,7 @@ const DEFINITIONS = {
   screenFrameRate: { default: 30, normalize: oneOf(SCREEN_FRAME_RATES, 30, (v) => intOr(v, NaN)) },
   screenBitrate: { default: 8000, normalize: normalizeBitrate },
   screenHint: { default: 'motion', normalize: oneOf(['motion', 'text'], 'motion') },
+  echoCancellation: { default: 'all', normalize: oneOf(['all', 'calls'], 'all') },
 };
 
 /**
@@ -125,8 +128,8 @@ export function createCallSettings({ storage, getVoice } = {}) {
     if (raw === null || raw === undefined) return def.default;
     // Stored text that does not pass the check falls back to the default.
     const value = def.normalize(raw);
-    if ((id === 'noiseMode' || id === 'cameraQuality' || id === 'screenResolution' || id === 'screenFrameRate')
-      && String(value) !== String(raw).trim()) return def.default;
+    if ((id === 'noiseMode' || id === 'cameraQuality' || id === 'screenResolution' || id === 'screenFrameRate'
+      || id === 'echoCancellation') && String(value) !== String(raw).trim()) return def.default;
     return value;
   };
 
@@ -165,6 +168,9 @@ export function createCallSettings({ storage, getVoice } = {}) {
       case 'screenHint':
         voice.setScreenHint(value);
         break;
+      case 'echoCancellation':
+        // Saves for the next call, and reopens the mic during one.
+        return typeof voice.setEchoCancellation === 'function' ? voice.setEchoCancellation(value) : undefined;
       case 'screenBitrate':
         voice.setScreenBitrate(value);
         break;
@@ -180,7 +186,8 @@ export function createCallSettings({ storage, getVoice } = {}) {
     let next = def.normalize(raw);
     // A value that is not one of the choices is refused, not swapped for the
     // default: the setting stays as it was.
-    if ((id === 'noiseMode' || id === 'cameraQuality' || id === 'screenHint') && next !== String(raw)) return get(id);
+    if ((id === 'noiseMode' || id === 'cameraQuality' || id === 'screenHint' || id === 'echoCancellation')
+      && next !== String(raw)) return get(id);
     if (notifying.has(id) && next === get(id)) return next; // a subscriber echoing the value back
     write(id, next);
     // The value is saved either way, so a failure in the engine must not keep

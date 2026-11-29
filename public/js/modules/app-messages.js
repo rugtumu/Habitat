@@ -1146,6 +1146,22 @@ _createMessageEl(msg, prevMsg) {
     el.textContent = `${mine ? t('calls.missed_own') : t('calls.missed', { name: this._getNickname(msg.user_id, msg.real_username || msg.username) })} · ${this._formatTime(msg.created_at)}`;
     return el;
   }
+  // Habitat fork: an answered DM call, stored by src/dmCalls.js. The caller is
+  // the row's author and the content holds only the length in seconds, so the
+  // words follow the reader's language and nickname for the caller.
+  if (msg && msg.type === 'call_summary') {
+    const el = document.createElement('div');
+    el.className = 'system-message call-notice';
+    el.dataset.type = 'call_summary';
+    el.dataset.time = msg.created_at;
+    el.dataset.timeShort = this._fmtTime(msg.created_at);
+    if (Number.isInteger(msg.id) && msg.id > 0) el.dataset.msgId = msg.id;
+    let seconds = null;
+    try { seconds = JSON.parse(msg.content)?.durationSec; } catch { /* not a summary: the line stays empty */ }
+    const caller = { callerId: msg.user_id, callerName: msg.real_username || msg.username };
+    el.textContent = Number.isFinite(seconds) && seconds >= 0 ? (this._callSummaryText?.(caller, seconds * 1000) || '') : '';
+    return el;
+  }
   const isImage = this._isImageUrl(msg.content);
   // The channel this message is drawn in. The pop-out DM draws while another
   // channel is open in the main pane, so it goes by the DM, not by the open

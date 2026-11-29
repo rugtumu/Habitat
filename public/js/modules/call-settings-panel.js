@@ -107,6 +107,13 @@ export const CONTROLS = [
       { value: '1080p60', label: '1080p 60 fps' },
     ] },
   { kind: 'divider' },
+  // Habitat fork: laptop speakers reach the mic; 'all' keeps other apps' sound out of the call.
+  { kind: 'select', setting: 'echoCancellation', id: 'voice-echo-mode', icon: '🔊', labelKey: 'voice_settings.echo_cancellation',
+    titleKey: 'voice_settings.echo_cancellation_hint',
+    options: [
+      { value: 'all', labelKey: 'voice_settings.echo_all' },
+      { value: 'calls', labelKey: 'voice_settings.echo_calls' },
+    ] },
   { kind: 'select', setting: 'noiseMode', id: 'voice-noise-mode', icon: '🤫', labelKey: 'voice_settings.noise_reduction',
     titleKey: 'voice_settings.noise_mode_hint',
     options: [

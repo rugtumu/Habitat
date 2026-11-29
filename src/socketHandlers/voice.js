@@ -12,6 +12,10 @@ module.exports = function register(socket, ctx) {
           streamViewers, pendingTempDelete,
           pendingVoiceLeave } = state;
   const activeWebcamStreamIds = state.activeWebcamStreamIds || (state.activeWebcamStreamIds = new Map());
+  // Habitat fork: the web client names its tab on every join and rejoin, so
+  // a member's slot records which client joined it last. Only the member's
+  // own slot is compared against it; older clients send nothing.
+  const voiceTabOf = (data) => (typeof data.tab === 'string' && /^[a-z0-9]{1,32}$/i.test(data.tab) ? data.tab : null);
 
   // Direct (peer to peer) or through the voice relay. Settled by whoever
   // starts the call and kept until it empties (see src/voiceRelay).
@@ -283,6 +287,7 @@ module.exports = function register(socket, ctx) {
       isMuted: false,
       isDeafened: false,
       relayCapable: !!socket.relayCapable,
+      tab: voiceTabOf(data),
     });
 
     voiceLastActivity.set(socket.user.id, Date.now());
@@ -969,6 +974,21 @@ module.exports = function register(socket, ctx) {
       console.log(`[Temporary] Grace-period deletion cancelled, user rejoined "${code}"`);
     }
 
+    // Habitat fork: a slot that a different client of this member joined is
+    // the newer call (voice-join already replaced this client, or would have
+    // if its socket had been up). Taking it back silently left that client
+    // in a call it could no longer leave, and everyone else saw a ghost. Tell
+    // the rejoiner it was replaced, as voice-join does; this also stops its
+    // reconnect and roster self-heal from asking again. Checked before the
+    // fast path so the newer client's own grace window stays untouched.
+    const rejoinTab = voiceTabOf(data);
+    const owner = voiceUsers.get(code)?.get(socket.user.id);
+    if (owner && owner.socketId !== socket.id && owner.tab && rejoinTab && owner.tab !== rejoinTab) {
+      console.log(`[VoiceDiag] voice-rejoin REFUSED for ${socket.user.username} on ${code}: the slot belongs to a newer client`);
+      socket.emit('voice-kicked', { channelCode: code, reason: 'Joined from another client' });
+      return;
+    }
+
     // ── FAST PATH: pending grace-period eviction ───────────
     // If this user disconnected within the last few seconds, the
     // disconnect handler scheduled a deferred eviction instead of
@@ -985,6 +1005,7 @@ module.exports = function register(socket, ctx) {
       const existing = voiceUsers.get(code)?.get(socket.user.id);
       if (existing) {
         existing.socketId = socket.id;
+        if (rejoinTab) existing.tab = rejoinTab; // Habitat fork: see the ownership check above
         socket.join(`voice:${code}`);
         voiceLastActivity.set(socket.user.id, Date.now());
         console.log(`[VoiceDiag] voice-rejoin FAST PATH: rebound ${socket.user.username} on ${code} to socket ${socket.id} (no peer churn)`);
@@ -1075,6 +1096,9 @@ module.exports = function register(socket, ctx) {
         const oldSocket = io.sockets.sockets.get(existingEntry.socketId);
         if (oldSocket) {
           handleVoiceLeave(oldSocket, code);
+          // Habitat fork: like voice-join, tell a live client it was replaced
+          // so it leaves cleanly. The same tab's own dead socket is not told.
+          if (!rejoinTab || existingEntry.tab !== rejoinTab) oldSocket.emit('voice-kicked', { channelCode: code, reason: 'Joined from another client' });
         } else {
           // Stale entry: old socket already gone, just drop the map entry
           // so the broadcasted voice-user-left below can fire.
@@ -1103,6 +1127,7 @@ module.exports = function register(socket, ctx) {
       isMuted: preservedMute,
       isDeafened: preservedDeafen,
       relayCapable: !!socket.relayCapable,
+      tab: rejoinTab,
     });
 
     voiceLastActivity.set(socket.user.id, Date.now());

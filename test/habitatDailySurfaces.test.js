@@ -2559,38 +2559,56 @@ test('clicking an emoji category then pressing ArrowRight and Enter inserts the 
   assert.equal(picker.style.display, 'none');
 });
 
-test('the two composer shortcuts switch sections in place and preserve the opener across catalog refreshes', () => {
+test('the one expression button opens Emoji first, recalls the last tab and preserves the opener across catalog refreshes', () => {
   const doc = page();
-  doc.body.innerHTML = '<button id="emoji-btn"></button><button id="habitat-sticker-btn"></button><button id="reply-close-btn"></button>'
-    + '<textarea id="message-input"></textarea><div id="emoji-picker"></div>';
+  doc.body.innerHTML = '<button id="emoji-btn"></button><button id="gif-btn"></button><button id="reply-close-btn"></button>'
+    + '<textarea id="message-input"></textarea><div id="emoji-picker"></div><div id="gif-picker"></div>';
   const app = load(doc, ['composer', 'emoji-picker'], { window: { innerWidth: 1000 } });
   Object.assign(app, { _skinTone: 'default', emojiCategories: { Smileys: ['😀'] }, _emojiPickerContext: 'thread' });
-  const emoji = doc.getElementById('emoji-btn'), sticker = doc.getElementById('habitat-sticker-btn');
+  const emoji = doc.getElementById('emoji-btn');
   const picker = doc.getElementById('emoji-picker');
+  const gifs = doc.getElementById('gif-picker');
+  const gifCalls = [];
+  app._toggleGifPicker = (target, opener) => {
+    gifCalls.push([target, opener]);
+    // As Haven's own: a floating emoji picker closes before GIFs open.
+    if (picker.style.display === 'flex') app._toggleEmojiPicker();
+    gifs.style.display = 'flex';
+    gifs._opener = opener;
+    app._gifTarget = target;
+    app._composerGifLast = opener === emoji;
+  };
+  app._closeGifPicker = () => { gifs.style.display = 'none'; };
   app._bindComposerPickers();
-  app._toggleComposerSection('sticker', sticker);
+  emoji.click();
   assert.equal(app._emojiPickerContext, 'main');
+  assert.ok(picker.querySelector('.emoji-grid'), 'Emoji is the first tab');
+  assert.equal(picker._opener, emoji);
+  for (const listener of doc.listeners.click) listener({ target: emoji });
+  assert.equal(picker.style.display, 'flex', 'the opening click also reaches the document');
+  picker.querySelectorAll('.emoji-section-tab').find(tab => tab.dataset.expression === 'sticker').click();
   assert.ok(picker.querySelector('.sticker-grid'));
+  assert.equal(picker._opener, emoji, 'a section tab preserves the actual opener');
   assert.equal(doc.activeElement, picker.querySelector('.emoji-search-input'));
   picker._catalogRefresh('Stickers');
-  assert.equal(picker._opener, sticker);
-  for (const listener of doc.listeners.click) listener({ target: sticker });
-  assert.equal(picker.style.display, 'flex', 'the opening click also reaches the document');
-  picker.querySelectorAll('.emoji-section-tab').find(tab => tab.dataset.expression === 'emoji').click();
-  assert.ok(picker.querySelector('.emoji-grid'));
-  assert.equal(picker._opener, sticker, 'a section tab preserves the actual opener');
-  app._toggleComposerSection('sticker', sticker);
-  emoji.click();
-  assert.ok(picker.querySelector('.emoji-grid'));
   assert.equal(picker._opener, emoji);
   emoji.click();
-  assert.equal(picker.style.display, 'none');
-  app._toggleComposerSection('sticker', sticker);
-  app._toggleComposerSection('sticker', sticker);
-  assert.equal(picker.style.display, 'none');
-  sticker.remove();
+  assert.equal(picker.style.display, 'none', 'the button closes its picker');
   emoji.click();
-  assert.ok(picker.querySelector('.sticker-grid'), 'the single phone picker recalls its last section');
+  assert.ok(picker.querySelector('.sticker-grid'), 'and reopens the last tab');
+  picker.querySelectorAll('.emoji-section-tab').find(tab => tab.dataset.expression === 'gif').click();
+  assert.deepEqual(gifCalls.at(-1), ['main', emoji]);
+  emoji.click();
+  assert.equal(gifs.style.display, 'none', 'the same button closes GIFs');
+  emoji.click();
+  assert.equal(gifs.style.display, 'flex', 'and reopens GIFs when they were used last');
+  emoji.click();
+  // A channel without GIFs falls back to the other tabs.
+  doc.getElementById('gif-btn').style.display = 'none';
+  emoji.click();
+  assert.equal(gifs.style.display, 'none');
+  assert.equal(picker.style.display, 'flex');
+  assert.equal(picker.querySelectorAll('.emoji-section-tab').some(tab => tab.dataset.expression === 'gif'), false);
 });
 
 test('touch phone pickers leave search and the keyboard to an explicit tap', () => {
@@ -4058,4 +4076,11 @@ test('staff see a connected invisible member as Invisible in All Members', () =>
   const src = read('public/js/modules/app-members-admin.js');
   assert.match(src, /_staffPresence\(m\) \{\s*const state = this\._statusDotClass\(m\);\s*return m\.status === 'invisible' && m\.online !== false && state === 'offline' \? 'invisible' : state;/);
   assert.match(src, /const presence = m\.banned \? 'offline' : this\._staffPresence\(m\);/);
+});
+
+test('a voice-only channel shows no composer, while read-only and timed-out channels keep their note', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../public/js/modules/app-channels.js'), 'utf8');
+  assert.match(src, /toggleAttribute\('data-voice-only', !!\(_textOff && _mediaOff && !_isReadOnly && !timedOut\)\)/);
+  const theme = require('fs').readFileSync(require('path').join(__dirname, '../themes/habitat-grafit.theme.css'), 'utf8');
+  assert.match(theme, /#message-input-area:has\(> #composer-unavailable\[data-voice-only\]\) \{ display: none !important; \}/);
 });

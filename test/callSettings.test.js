@@ -69,6 +69,7 @@ test('storage keys are the ones the app already uses', () => {
     screenFrameRate: 'haven_screen_fps',
     screenBitrate: 'haven_screen_bitrate',
     screenHint: 'haven_screen_hint',
+    echoCancellation: 'haven_echo_cancellation',
   });
 });
 
@@ -335,12 +336,12 @@ test('screen bitrate rules match the voice engine', () => {
 test('voice.js and the layer use the same storage keys', () => {
   const fs = require('node:fs');
   const voiceSource = fs.readFileSync(path.join(__dirname, '..', 'public/js/voice.js'), 'utf8');
-  const used = new Set(voiceSource.match(/haven_(?:input_device|output_device|cam_device|voice_master_volume|cam_quality|noise_mode|ns_value|screen_res|screen_fps|screen_bitrate|screen_hint)\b/g));
+  const used = new Set(voiceSource.match(/haven_(?:input_device|output_device|cam_device|voice_master_volume|cam_quality|noise_mode|ns_value|screen_res|screen_fps|screen_bitrate|screen_hint|echo_cancellation)\b/g));
   const known = new Set(Object.values(CALL_SETTING_KEYS));
   for (const key of used) assert.ok(known.has(key), `${key} is not in CALL_SETTING_KEYS`);
   // voice.js is a classic script and cannot import the layer, so every key it
   // reads for a call setting must be one the layer owns, with the same default.
-  for (const key of ['haven_noise_mode', 'haven_screen_res', 'haven_screen_fps', 'haven_screen_bitrate', 'haven_screen_hint', 'haven_ns_value']) {
+  for (const key of ['haven_noise_mode', 'haven_screen_res', 'haven_screen_fps', 'haven_screen_bitrate', 'haven_screen_hint', 'haven_ns_value', 'haven_echo_cancellation']) {
     assert.ok(used.has(key), `voice.js no longer reads ${key}; update this test`);
   }
 });

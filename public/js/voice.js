@@ -94,6 +94,10 @@ class VoiceManager {
     this.onWebcamStatusChange = null; // callback(): webcam started/stopped, re-render user list
     this.onConnectivityWarning = null; // (#5399) callback(message): fired when no STUN server responds
     this._connectivityWarned = false;  // only warn once per session to avoid toast spam
+    // Habitat fork: callback(applied) when the browser could not promise to
+    // cancel sound from other apps (see _noteEchoCancellation).
+    this.onEchoLimited = null;
+    this.echoCancellationApplied = null;
     this.deafenedUsers = new Set();   // userIds we've muted our audio towards
     this._localTalkInterval = null;
     this._noiseGateInterval = null;
@@ -631,6 +635,9 @@ class VoiceManager {
     return {
       // Sent with every join and rejoin: this client can use the voice relay.
       relay: typeof window !== 'undefined' && typeof window.HavenRelaySession === 'function' ? 1 : 0,
+      // Habitat fork: names this tab, so the server can tell a rejoin from a
+      // client another device has since replaced (src/socketHandlers/voice.js).
+      tab: this._voiceTab,
     };
   }
 
@@ -1722,12 +1729,9 @@ class VoiceManager {
 
       // Use saved input device if the user picked one
       const savedInputId = localStorage.getItem('haven_input_device') || '';
-      const audioConstraints = {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true
-      };
-      if (savedInputId) audioConstraints.deviceId = { exact: savedInputId };
+      // Habitat fork: the constraints ask for the strongest echo cancellation
+      // the browser has (see _micConstraints).
+      const audioConstraints = this._micConstraints(savedInputId);
 
       // #5380: listener-only mode flag; set if mic acquisition fails or
       // the user has explicitly opted out via "Join without microphone".
@@ -1736,10 +1740,7 @@ class VoiceManager {
 
       if (!lurkPref) {
         try {
-          this.rawStream = await navigator.mediaDevices.getUserMedia({
-            audio: audioConstraints,
-            video: false
-          });
+          this.rawStream = await this._openMic(audioConstraints);
         } catch (deviceErr) {
           if (savedInputId) {
             // Saved device may be stale, so retry with default mic
@@ -1747,10 +1748,7 @@ class VoiceManager {
             localStorage.removeItem('haven_input_device');
             delete audioConstraints.deviceId;
             try {
-              this.rawStream = await navigator.mediaDevices.getUserMedia({
-                audio: audioConstraints,
-                video: false
-              });
+              this.rawStream = await this._openMic(audioConstraints);
             } catch (retryErr) {
               console.warn('[Voice] No mic available, falling back to listener-only mode:', retryErr.message);
               this.isListenerOnly = true;
@@ -1765,7 +1763,10 @@ class VoiceManager {
       }
 
       if (abandoned()) return false;
-      if (this.rawStream) this._watchMic(this.rawStream);
+      if (this.rawStream) {
+        this._watchMic(this.rawStream);
+        this._noteEchoCancellation(this.rawStream);
+      }
       // Opt out of Windows audio ducking (Desktop app only).
       // Must be called after getUserMedia so our audio session exists.
       if (window.havenDesktop?.audio?.optOutOfDucking) {
@@ -4265,16 +4266,12 @@ class VoiceManager {
   async switchInputDevice(deviceId, remember = true) {
     if (!this.inVoice) return false;
 
-    const audioConstraints = {
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true
-    };
-    if (deviceId) audioConstraints.deviceId = { exact: deviceId };
+    // Habitat fork: same echo cancellation request as join().
+    const audioConstraints = this._micConstraints(deviceId);
 
     let newRawStream;
     try {
-      newRawStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
+      newRawStream = await this._openMic(audioConstraints);
     } catch (err) {
       console.error('[Voice] Failed to switch input device:', err);
       return false;
@@ -4292,6 +4289,7 @@ class VoiceManager {
     }
     this.rawStream = newRawStream;
     this._watchMic(newRawStream);
+    this._noteEchoCancellation(newRawStream);
 
     // Rebuild noise gate chain
     this._disableRNNoise();
@@ -4345,6 +4343,70 @@ class VoiceManager {
     if (remember) localStorage.setItem('haven_input_device', deviceId || '');
     console.log(`[Voice] Input device switched: ${deviceId || 'default'}`);
     return true;
+  }
+
+  // Habitat fork: on a laptop without headphones the microphone hears the
+  // speakers. `echoCancellation: true` only promises to remove the call's own
+  // audio (Chrome also removes its other tabs). The spec's 'all' asks the
+  // browser to remove everything the computer plays, YouTube in another app
+  // included; Chrome 141+ does that on Windows and macOS with a loopback of
+  // the system output. Older browsers convert the string to `true` (WebIDL
+  // boolean conversion), so the request is safe everywhere. A member who
+  // feeds a virtual cable or mixer into the mic chooses 'calls', because 'all'
+  // would cancel that playback too.
+  _echoCancellationMode() {
+    try {
+      return localStorage.getItem('haven_echo_cancellation') === 'calls' ? 'calls' : 'all';
+    } catch {
+      return 'all';
+    }
+  }
+
+  _micConstraints(deviceId) {
+    const constraints = {
+      echoCancellation: this._echoCancellationMode() === 'calls' ? true : 'all',
+      noiseSuppression: true,
+      autoGainControl: true
+    };
+    if (deviceId) constraints.deviceId = { exact: deviceId };
+    return constraints;
+  }
+
+  // A browser that rejects the 'all' value outright still gets a microphone
+  // with ordinary echo cancellation rather than none.
+  async _openMic(constraints) {
+    try {
+      return await navigator.mediaDevices.getUserMedia({ audio: constraints, video: false });
+    } catch (err) {
+      const rejectedValue = err && (err.name === 'TypeError'
+        || (err.name === 'OverconstrainedError' && (!err.constraint || err.constraint === 'echoCancellation')));
+      if (constraints.echoCancellation !== 'all' || !rejectedValue) throw err;
+      console.warn('[Voice] echoCancellation "all" refused, using the browser default:', err.message);
+      return navigator.mediaDevices.getUserMedia({ audio: { ...constraints, echoCancellation: true }, video: false });
+    }
+  }
+
+  // Reads back what the browser applied. When the member asked for 'all' and
+  // the browser reports anything else, sound from other apps can still reach
+  // the call, so the app may suggest headphones once.
+  _noteEchoCancellation(stream) {
+    const track = stream && stream.getAudioTracks ? stream.getAudioTracks()[0] : null;
+    let applied = null;
+    try { applied = track && track.getSettings ? track.getSettings().echoCancellation : null; } catch { applied = null; }
+    this.echoCancellationApplied = applied === undefined ? null : applied;
+    if (this._echoCancellationMode() === 'all' && applied !== 'all' && typeof this.onEchoLimited === 'function') {
+      try { this.onEchoLimited(applied); } catch (err) { console.warn('[Voice] echo hint failed:', err); }
+    }
+  }
+
+  // Changing the choice reopens the microphone: a browser fixes echo
+  // cancellation when it opens the device.
+  setEchoCancellation(mode) {
+    try { localStorage.setItem('haven_echo_cancellation', mode === 'calls' ? 'calls' : 'all'); } catch { /* the next call still asks for the default */ }
+    if (!this.inVoice || this.isListenerOnly || !this.rawStream) return Promise.resolve(false);
+    let saved = '';
+    try { saved = localStorage.getItem('haven_input_device') || ''; } catch { saved = ''; }
+    return this.switchInputDevice(saved, false);
   }
 
   _watchMic(stream) {

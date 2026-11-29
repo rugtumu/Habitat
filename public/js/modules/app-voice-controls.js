@@ -307,6 +307,17 @@ _bindVoiceControls() {
     this._showToast(msg, 'error', null, 12000);
   };
 
+  // Habitat fork: when the browser cannot promise to keep other apps' sound
+  // (YouTube on laptop speakers) out of the mic, suggest headphones or push to
+  // talk once per browser rather than on every join.
+  this.voice.onEchoLimited = () => {
+    try {
+      if (localStorage.getItem('habitat_echo_hint_shown') === '1') return;
+      localStorage.setItem('habitat_echo_hint_shown', '1');
+    } catch { return; }
+    this._showToast(t('voice_settings.echo_limited_hint'), 'info', null, 10000);
+  };
+
   // Wire up talking indicator
   this.voice.onTalkingChange = (userId, isTalking) => {
     const resolvedId = userId === 'self' ? this.user.id : userId;

@@ -253,12 +253,11 @@ test('small slots gain stroke weight while the selected controls keep their own 
     assert.ok(css.includes(`--hb-icon-${name}: var(--hb-icon-${name}-sm);`));
     assert.match(css.split(`--hb-icon-${name}-sm: url(`)[1].split('");')[0], /stroke-width='2\.25'/);
   }
-  for (const name of ['home', 'forum', 'members', 'at', 'user', 'bell']) {
+  for (const name of ['home', 'forum', 'habitat', 'members', 'at', 'user', 'bell']) {
     assert.ok(css.includes(`--hb-icon-${name}-on: url(`));
     assert.ok(css.includes(`[aria-pressed="true"]) > [data-habitat-mark="${name}"] { --hb-mark-image: var(--hb-icon-${name}-on);`));
   }
-  assert.match(css, /\[data-habitat-inbox\]\[aria-pressed="true"\] > svg \{ mask-image: var\(--hb-icon-forum-on\)/);
-  assert.match(css, /\[aria-controls="dm-pane"\]\[aria-selected="true"\] > \[data-habitat-mark\] \{ --hb-mark-image: var\(--hb-icon-forum-on\)/);
+  assert.match(css, /\[aria-controls="dm-pane"\]\[aria-selected="true"\] > \[data-habitat-mark\] \{ --hb-mark-image: var\(--hb-icon-habitat-on\)/);
 });
 
 test('the account bar and voice marks share one stroke weight and slashes cut a clean channel', () => {
@@ -277,4 +276,18 @@ test('the account bar and voice marks share one stroke weight and slashes cut a 
   const css = icons.block();
   assert.ok(css.includes('--hb-icon-headphones-off: url('));
   assert.ok(!css.includes('.cvu-mic, .cvu-deafen, .voice-status-icon {'), 'voice marks keep the regular weight');
+});
+
+test('Messages carries the Habitat mark: solid on the rail in every state, outline then solid on the drawer tab', () => {
+  // A lone speech bubble on a grey circle read as a comment button. The mark is a house-shaped bubble with typing dots.
+  const css = icons.block();
+  assert.match(css, /\[data-habitat-inbox\] > svg \{ background: currentColor; mask: var\(--hb-icon-habitat-on\) center \/ contain no-repeat; \}/);
+  assert.doesNotMatch(css, /\[data-habitat-inbox\][^{]*\{[^}]*--hb-icon-forum/);
+  assert.match(css, /\[aria-controls="dm-pane"\] > \[data-habitat-mark\] \{ --hb-mark-image: var\(--hb-icon-habitat\); \}/);
+  const solid = decodeURIComponent(css.split('--hb-icon-habitat-on: url("data:image/svg+xml,')[1].split('");')[0]);
+  assert.match(solid, /fill-rule='evenodd'/);
+  assert.equal((solid.match(/a1\.2 1\.2 0 1 0 2\.4 0/g) || []).length, 3, 'three dots are cut out of the silhouette');
+  const { CSS: layout } = require('../plugins/HabitatLayout.plugin.js');
+  assert.match(layout, /\[data-habitat-inbox\] svg \{ width: 1\.75rem; height: 1\.75rem; \}/);
+  assert.match(layout, /\[data-habitat-inbox\] \{ color: var\(--text-primary\); border: 0; \}/);
 });

@@ -32,6 +32,7 @@ const CAMERA = 'M3.5 7h8l3 3v7h-11zM14.5 10.5l6-3v9l-6-3';
 const FOLDER = 'M3.5 6.5h6l2 2.5h9v10h-17z';
 const SHIELD = 'M12 3.5 19 6v6c0 4-3 7-7 8.5-4-1.5-7-4.5-7-8.5V6z';
 const CLOCK = RING + 'M12 7.5V12l3 2';
+const HABITAT = 'M11.1 3.7a1.4 1.4 0 0 1 1.8 0L20 9.8a1.5 1.5 0 0 1 .5 1.1v5.6a1.5 1.5 0 0 1-1.5 1.5h-8.5L6 21v-3H5a1.5 1.5 0 0 1-1.5-1.5v-5.6a1.5 1.5 0 0 1 .5-1.1z';
 const HEADPHONES = 'M4.5 20v-8a7.5 7.5 0 0 1 15 0v8M4.5 14.5H6A1.5 1.5 0 0 1 7.5 16v2.5A1.5 1.5 0 0 1 6 20H4.5zM19.5 14.5H18a1.5 1.5 0 0 0-1.5 1.5v2.5A1.5 1.5 0 0 0 18 20h1.5z';
 
 // One stroke weight throughout: eight teeth around a hub, computed so the
@@ -59,6 +60,10 @@ const ICONS = {
   'voice-off': SPEAKER + 'M16 9.5l5 5M21 9.5l-5 5',
   megaphone: 'M5 10.2v3.6M5 10.2 18.5 5.5v13L5 13.8M8.5 14.9l1 4.1h2.3l-.9-3.3',
   forum: 'M8 5h11v10h-8l-4 4v-4H5V8z',
+  // Habitat's own mark for Messages: a house-shaped speech bubble with three
+  // typing dots. It stands where Discord puts its logo, and the dots say what
+  // the button opens; the old lone bubble read as a generic comment icon.
+  habitat: HABITAT + 'M8.25 13.5h.01M12 13.5h.01M15.75 13.5h.01',
   lock: 'M7 11h10v8.5H7zM9 11V8a3 3 0 0 1 6 0v3',
   unlock: 'M7 11h10v8.5H7zM9 11V8a3 3 0 0 1 5.8-1',
   thread: 'M5 4.5V13a3 3 0 0 0 3 3h10M14.5 12.5 18 16l-3.5 3.5M9.5 5H19M9.5 9.5H19',
@@ -320,7 +325,7 @@ function encode(markup) {
 }
 
 // Voice status and settings categories also use these masks without the Glyphs plugin.
-const EXTRA = ['dot', 'headphones-off', 'hash', 'at', 'invite', 'signal', 'access', 'puzzle', 'bot', 'call', 'paw', 'apple', 'flag', 'gif', 'sticker',
+const EXTRA = ['dot', 'habitat', 'headphones-off', 'hash', 'at', 'invite', 'signal', 'access', 'puzzle', 'bot', 'call', 'paw', 'apple', 'flag', 'gif', 'sticker',
   'play', 'grip', 'broom', 'bolt', 'candle', 'cloud', 'crop', 'cross', 'distort', 'drop', 'flame', 'ice', 'move', 'opacity', 'radiation', 'rain', 'ring', 'snow', 'sun', 'water', 'window'];
 
 function svg(name, weight = 1.75) {
@@ -361,6 +366,7 @@ function lockedSvg(name, weight = 1.75) {
 const SELECTED = {
   home: ICONS.home,
   forum: ICONS.forum,
+  habitat: HABITAT + 'M7.05 13.5a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 1 0-2.4 0zM10.8 13.5a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 1 0-2.4 0zM14.55 13.5a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 1 0-2.4 0z',
   bell: 'M6 15v-4a6 6 0 1 1 12 0v4l2 3H4zM9.5 19h5a2.5 2.5 0 0 1-5 0z',
   user: 'M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 6.5 0 0 1 15 0z',
   members: 'M9 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6 0 0 1 13 0zM15 5a3.5 3.5 0 1 1 0 7 5.5 5.5 0 0 0 0-7zM16 14c3 0 5 2 5 6h-3a8 8 0 0 0-2-6z',
@@ -444,12 +450,12 @@ function block() {
   for (const name of Object.keys(SELECTED)) {
     lines.push(`:is([aria-selected="true"], [aria-pressed="true"]) > [data-habitat-mark="${name}"] { --hb-mark-image: var(--hb-icon-${name}-on); }`);
   }
-  // The drawer has an envelope fallback and the rail has inline SVG. Both represent Messages.
-  lines.push('[data-habitat-tabs] [aria-controls="dm-pane"] > [data-habitat-mark] { --hb-mark-image: var(--hb-icon-forum); }',
-    '[data-habitat-tabs] [aria-controls="dm-pane"][aria-selected="true"] > [data-habitat-mark] { --hb-mark-image: var(--hb-icon-forum-on); }',
-    '[data-habitat-inbox] > svg { background: currentColor; mask: var(--hb-icon-forum) center / contain no-repeat; }',
+  // The drawer has an envelope fallback and the rail has inline SVG. Both carry the Habitat mark for Messages.
+  // The rail shows it solid in every state, as Discord shows its logo; the drawer tab follows the other tabs.
+  lines.push('[data-habitat-tabs] [aria-controls="dm-pane"] > [data-habitat-mark] { --hb-mark-image: var(--hb-icon-habitat); }',
+    '[data-habitat-tabs] [aria-controls="dm-pane"][aria-selected="true"] > [data-habitat-mark] { --hb-mark-image: var(--hb-icon-habitat-on); }',
+    '[data-habitat-inbox] > svg { background: currentColor; mask: var(--hb-icon-habitat-on) center / contain no-repeat; }',
     '[data-habitat-inbox] > svg > path { visibility: hidden; }',
-    '[data-habitat-inbox][aria-pressed="true"] > svg { mask-image: var(--hb-icon-forum-on); }',
     '[data-habitat-tabs] #mentions-btn:is([aria-selected="true"], [aria-pressed="true"]) { --hb-icon-at: var(--hb-icon-at-on); }');
   lines.push(':root {');
   for (const name of Object.keys(BADGES)) lines.push(`  --hb-badge-${name}: ${encode(badgeSvg(name))};`);

@@ -161,7 +161,7 @@ class HabitatLayout {
     this._syncComposer();
   }
 
-  // The phone folds GIF into Add so the draft and emoji picker keep their space.
+  // The phone folds the other tools into Add so the draft and the expression picker keep their space.
   _syncComposer() {
     const fold = this._mode === 'compact' && this._phone?.matches === true;
     const active = Boolean(this._mode);
@@ -184,7 +184,9 @@ class HabitatLayout {
 
   _labelComposerTools() {
     this._composerLabelLocale = document.documentElement.lang;
-    for (const [id, key] of [['upload-btn', 'attachFile'], ['composer-plus-btn', 'addTool']]) {
+    // Emoji is the composer's one expression button: its picker also holds
+    // Stickers and, where the member may post them, GIFs.
+    for (const [id, key] of [['upload-btn', 'attachFile'], ['composer-plus-btn', 'addTool'], ['emoji-btn', 'expressions']]) {
       const button = document.getElementById(id);
       if (!button) continue;
       const label = () => this._text(key);
@@ -256,40 +258,6 @@ class HabitatLayout {
     }, true);
   }
 
-  _buildComposerSticker() {
-    const composer = this._region('composer');
-    const emoji = document.getElementById('emoji-btn');
-    const gif = document.getElementById('gif-btn');
-    if (!composer || !emoji || !gif) return;
-    const key = 'emoji.section_sticker';
-    const sticker = this._make('button', { type: 'button', id: 'habitat-sticker-btn', 'aria-controls': 'emoji-picker',
-      'data-i18n': key, 'data-i18n-title': key });
-    this._on(sticker, 'click', () => window.app?._toggleComposerSection('sticker', sticker));
-    const remove = () => {
-      sticker.remove();
-      const picker = document.getElementById('emoji-picker');
-      if (picker?._opener === sticker) picker._opener = emoji;
-    };
-    const place = () => {
-      // Haven moves the two native buttons on a resize, a channel change or a saved tool order.
-      if (emoji.parentNode === composer && gif.parentNode === composer && emoji.style.display !== 'none') {
-        if (sticker.nextSibling !== emoji) {
-          sticker.textContent = window.t(key);
-          sticker.setAttribute('title', sticker.textContent);
-          composer.insertBefore(sticker, emoji);
-        }
-      } else remove();
-    };
-    const observer = new MutationObserver(place);
-    observer.observe(composer, { childList: true });
-    observer.observe(emoji, { attributes: true, attributeFilter: ['style'] });
-    this._stopComposerSticker = () => {
-      observer.disconnect();
-      remove();
-    };
-    place();
-  }
-
   _applyDesktop(mode = 'desktop') {
     if (this._placements.length || this._built.length) return;
     const navigation = this._region('navigation-sidebar');
@@ -311,7 +279,6 @@ class HabitatLayout {
     try {
       this._labelComposerTools();
       this._bindComposerMenu();
-      this._buildComposerSticker();
       this._buildAccountTools(account, actions);
       this._buildMenu(header, actions);
       this._buildAccountMenu(account);
@@ -519,7 +486,8 @@ class HabitatLayout {
       type: 'button', class: 'server-icon', 'data-habitat-inbox': '', 'aria-controls': dms.id,
       'aria-label': label, title: label
     });
-    inbox.appendChild(this._icon('M4 4h16v12H9l-5 4zM8 8h8M8 12h5'));
+    // The Habitat mark (a house-shaped speech bubble) stands where Discord puts its logo.
+    inbox.appendChild(this._icon('M11.1 3.7a1.4 1.4 0 0 1 1.8 0L20 9.8a1.5 1.5 0 0 1 .5 1.1v5.6a1.5 1.5 0 0 1-1.5 1.5h-8.5L6 21v-3H5a1.5 1.5 0 0 1-1.5-1.5v-5.6a1.5 1.5 0 0 1 .5-1.1zM8.25 13.5h.01M12 13.5h.01M15.75 13.5h.01'));
     this._make('span', { class: 'server-bubble-face', 'aria-hidden': 'true' }, inbox);
     const placeInbox = () => {
       if ((mode === 'desktop' || this._phone.matches) && rail && home?.parentNode === rail) rail.insertBefore(inbox, home);
@@ -4860,26 +4828,26 @@ class HabitatLayout {
 
   // ── People in a voice room ─────────────────────────────────
   // Haven gives the names under a voice room a right-click menu and nothing
-  // else. A click now opens the person's profile card, and the card of anyone
-  // who is in a voice room carries their volume and a mute switch, so the
-  // same controls are one tap away on a phone, where there is no right click.
-  _profileActions(card, userId, inVoice) {
+  // else. A click now opens the person's profile card. Volume and a mute
+  // switch belong to the call, as in Discord: they appear only on a card
+  // opened from someone in a voice room or on the call stage, which is also
+  // the way to reach them on a phone, where there is no right click.
+  //
+  // The card's quiet actions (Call, Video call, More) sit at the end of the
+  // avatar's line, as on Discord's profile popout, and Message keeps the
+  // bottom row to itself.
+  _profileActions(card, userId) {
     const row = card.querySelector('.profile-popup-actions');
-    if (!row) return;
-    const existing = row.querySelector('[data-habitat-profile-action="volume"]');
-    if (existing) {
-      if (existing.hidden && inVoice) existing.setAttribute('aria-expanded', 'true');
-      existing.hidden = !inVoice;
-      return;
-    }
+    if (!row || card.querySelector('[data-habitat-profile-note]')) return;
     const app = window.app;
-    const lastAction = row.querySelector('.profile-gear-btn') || row.querySelector('.profile-dm-btn');
+    // Built off the tracked list: the card is Haven's and goes with it.
+    const quick = document.createElement('div');
+    quick.setAttribute('data-habitat-profile-quick', '');
     const add = (key, label, icon, activate) => {
       const button = this._make('button', { type: 'button', class: 'profile-popup-action-btn',
-        'data-habitat-profile-action': key, title: label, 'aria-label': label }, row);
+        'data-habitat-profile-action': key, title: label, 'aria-label': label }, quick);
       button.textContent = icon;
       button.addEventListener('click', activate);
-      if (lastAction) row.insertBefore(button, lastAction);
       return button;
     };
     if (!app.user.isGuest && (app.user.isAdmin || app._hasPerm?.('use_voice'))) {
@@ -4896,7 +4864,7 @@ class HabitatLayout {
         if (!button.isConnected || !app.socket.connected) return;
         // The matching DM reply can ring only while this card is still open,
         // and only for this press: a refused request must not leave it armed.
-        row.querySelector('[data-call-socket]')?.removeAttribute('data-call-socket');
+        quick.querySelector('[data-call-socket]')?.removeAttribute('data-call-socket');
         button.setAttribute('data-call-socket', app.socket.id);
         // Retrying on the same card gets the full wait for its own DM reply.
         clearTimeout(expiry);
@@ -4933,14 +4901,14 @@ class HabitatLayout {
         app._showToast(window.t('badges.save_failed'), 'error');
       }
     });
-    const volume = add('volume', this._text('volume'), '🔊', () => {
-      const tools = card.querySelector('[data-habitat-voice-tools]');
-      tools.hidden = !tools.hidden;
-      volume.setAttribute('aria-expanded', String(!tools.hidden));
-      app._positionProfilePopup?.(card);
-    });
-    volume.setAttribute('aria-expanded', 'true');
-    volume.hidden = !inVoice;
+    // Haven's own More keeps its handler; it moves back on disengage.
+    const more = row.querySelector('.profile-gear-btn');
+    if (more) quick.appendChild(more);
+    if (quick.children.length) {
+      const body = card.querySelector('.profile-popup-body');
+      if (body?.parentNode === card) card.insertBefore(quick, body);
+      else row.parentNode.insertBefore(quick, row);
+    }
     app._positionProfilePopup?.(card);
   }
 
@@ -4972,9 +4940,16 @@ class HabitatLayout {
         .some(room => Array.isArray(room) && room.some(person => person.id === userId));
       const body = card.querySelector('.profile-popup-body');
       if (!body || Number.isNaN(userId) || userId === app.user?.id) return;
-      if (!card.matches('.has-profile-theme')) this._profileActions(card, userId, inVoice);
+      if (!card.matches('.has-profile-theme')) this._profileActions(card, userId);
+      // Whether the card was opened from the call is settled once, when it
+      // appears: Haven can redraw the row it was opened from.
+      if (!card.hasAttribute('data-habitat-voice-card')) {
+        const opener = app._profilePopupAnchor;
+        const fromCall = !!opener?.closest?.(HabitatLayout.VOICE_PROFILE_OPENERS);
+        card.setAttribute('data-habitat-voice-card', String(fromCall));
+      }
       const existingTools = card.querySelector('[data-habitat-voice-tools]');
-      if (!inVoice) {
+      if (!inVoice || card.getAttribute('data-habitat-voice-card') !== 'true') {
         existingTools?.remove();
         return;
       }
@@ -6310,8 +6285,6 @@ class HabitatLayout {
     }
     this._networkObserver?.disconnect();
     this._networkObserver = null;
-    this._stopComposerSticker?.();
-    this._stopComposerSticker = null;
     this._releasePhoneDrawers?.();
     this._releasePhoneDrawers = null;
     this._stopPhoneSheets?.();
@@ -6381,7 +6354,11 @@ class HabitatLayout {
     this._signalSync?.(false);
     this._signalSync = null;
     const card = document.getElementById('profile-popup');
-    for (const extra of card?.querySelectorAll('[data-habitat-voice-tools], [data-habitat-profile-action], [data-habitat-profile-note]') || []) extra.remove();
+    const more = card?.querySelector('[data-habitat-profile-quick] .profile-gear-btn');
+    const actions = card?.querySelector('.profile-popup-actions');
+    if (more && actions) actions.prepend(more);
+    for (const extra of card?.querySelectorAll('[data-habitat-voice-tools], [data-habitat-profile-action], [data-habitat-profile-note], [data-habitat-profile-quick]') || []) extra.remove();
+    card?.removeAttribute('data-habitat-voice-card');
     if (card) window.app?._positionProfilePopup?.(card);
     document.documentElement.removeAttribute('data-habitat-in-voice');
     document.documentElement.removeAttribute('data-habitat-layout');
@@ -6444,6 +6421,11 @@ HabitatLayout.PHONE_MENU_MARKS = Object.freeze({
   '⏱': 'stopwatch', '💤': 'clock', '🔓': 'unlock', '🔑': 'key', '@': 'at'
 });
 
+// Where a profile counts as opened from a call: the people under a voice room
+// in the sidebar, Haven's voice roster (which the call stage and the DM call
+// band hold), and the camera and screen tiles on the stage.
+HabitatLayout.VOICE_PROFILE_OPENERS = '.channel-voice-user, .voice-user-item, #voice-users, [data-habitat-call-stage], .webcam-tile, .screen-share-tile';
+
 HabitatLayout.TEXT = Object.freeze({
   en: Object.freeze({
     panelJump: 'Jump',
@@ -6489,7 +6471,7 @@ HabitatLayout.TEXT = Object.freeze({
     findOrStart: 'Find or start a conversation', newConversation: 'New direct message', closeConversation: 'Hide conversation',
     silentMessageHint: 'Send without notifications.', burnAfterReadHint: 'Delete after viewing in a DM.', officialMessageHint: 'Post under your role.',
     silentMessage: 'Silent message', burnAfterRead: 'Burn after read', officialMessage: 'Official message',
-    attachFile: 'Attach a file', addTool: 'Add', slowModeOn: 'Slow mode is on',
+    attachFile: 'Attach a file', addTool: 'Add', expressions: 'Emoji, GIFs and stickers', slowModeOn: 'Slow mode is on',
     emojiMatching: 'Emoji matching :{query}', editShortcuts: 'Escape to cancel • Enter to save',
     favoritesHintTouch: 'Press and hold an emoji to keep it here.',
     aboutMe: 'About Me',
@@ -6597,7 +6579,7 @@ HabitatLayout.TEXT = Object.freeze({
     returnToCall: 'Aramaya dön: {name}',
     silentMessageHint: 'Bildirim göndermeden ilet.', burnAfterReadHint: 'Özel mesaj görülünce silinir.', officialMessageHint: 'Rolün adına gönder.',
     silentMessage: 'Sessiz mesaj', burnAfterRead: 'Okunduktan sonra sil', officialMessage: 'Resmî mesaj',
-    attachFile: 'Dosya ekle', addTool: 'Ekle', slowModeOn: 'Yavaş mod açık',
+    attachFile: 'Dosya ekle', addTool: 'Ekle', expressions: 'Emoji, GIF ve çıkartmalar', slowModeOn: 'Yavaş mod açık',
     emojiMatching: ':{query} ile eşleşen emojiler', editShortcuts: 'İptal etmek için Esc, kaydetmek için Enter',
     favoritesHintTouch: 'Bir emojiyi burada saklamak için üzerine basılı tut.',
     aboutMe: 'Hakkımda',
@@ -7488,6 +7470,15 @@ html[data-habitat-layout] #channel-list .channel-voice-user { cursor: pointer; }
 [data-habitat-voice-tools] {
   display: grid; gap: .5rem; margin-block: .75rem; padding-block: .75rem; border-block: 1px solid var(--border);
 }
+/* GIFs open from the Emoji button's picker, which drops its GIF tab where
+   Haven hides this button. The button stays for the code that reads it. */
+html[data-habitat-layout] #message-input-area #gif-btn { display: none; }
+/* Call, Video call and More at the end of the avatar's line; Message keeps the bottom row. */
+[data-habitat-profile-quick] {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding: .5rem 1rem 0;
+}
+[data-habitat-profile-quick] > button { margin: 0; }
+.profile-popup-hover [data-habitat-profile-quick],
 [data-habitat-voice-tools][hidden],
 .profile-popup-hover [data-habitat-voice-tools],
 .profile-popup-hover [data-habitat-profile-note] { display: none; }
@@ -7524,8 +7515,8 @@ html[data-habitat-layout] #channel-list .channel-voice-user { cursor: pointer; }
 }
 [data-habitat-call-stage] .user-item-name { flex: none; max-width: 100%; font-weight: 600; }
 body.is-guest [data-habitat-inbox] { display: none; }
-[data-habitat-inbox] { color: var(--text-secondary); border: 0; }
-[data-habitat-inbox] svg { width: 1.375rem; height: 1.375rem; }
+[data-habitat-inbox] { color: var(--text-primary); border: 0; }
+[data-habitat-inbox] svg { width: 1.75rem; height: 1.75rem; }
 [data-habitat-nav] > [data-habitat-inbox] { width: 2.75rem; height: 2.75rem; }
 [data-habitat-nav]:has(> [data-habitat-inbox]) { display: flex; align-items: center; }
 [data-haven-page="app"] [data-habitat-inbox][aria-pressed="true"] {

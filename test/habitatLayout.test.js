@@ -1288,44 +1288,19 @@ test('the desktop composer is never folded by the layout', () => {
   plugin.stop();
 });
 
-test('the sticker shortcut follows the two inline pickers, their availability and native tab order', () => {
+test('the composer keeps one expression button: no sticker shortcut, and GIF stays in the page for its readers', () => {
   const { doc } = buildApp();
   const gif = el(doc, 'button', { id: 'gif-btn' }), emoji = el(doc, 'button', { id: 'emoji-btn' });
   const menu = el(doc, 'div'), picker = el(doc, 'div', { id: 'emoji-picker' });
   const composer = region(doc, 'composer', [menu, picker, el(doc, 'textarea'), gif, emoji, el(doc, 'button', { id: 'send-btn' })]);
   doc.body.appendChild(composer);
-  const before = snapshot(doc.body);
-  window.t = key => key === 'emoji.section_sticker' ? 'Çıkartmalar' : key;
   const plugin = new HabitatLayout();
   plugin.start();
-  const sticker = doc.getElementById('habitat-sticker-btn');
-  assert.equal(sticker.title, 'Çıkartmalar');
-  assert.equal(sticker.textContent, sticker.title);
-  assert.equal(sticker.getAttribute('aria-controls'), picker.id);
-  assert.equal(gif.nextSibling, sticker);
-  assert.equal(sticker.nextSibling, emoji);
-  let opened;
-  window.app._toggleComposerSection = (section, opener) => { opened = section; picker._opener = opener; };
-  sticker.click();
-  assert.equal(opened, 'sticker');
-  assert.equal(picker._opener, sticker);
-  menu.appendChild(gif);
-  FakeMutationObserver.notify(composer);
-  assert.equal(sticker.parentNode, null, 'the folded layout keeps its single shared picker');
-  assert.equal(picker._opener, emoji);
-  composer.insertBefore(gif, emoji);
-  FakeMutationObserver.notify(composer);
-  assert.equal(gif.nextSibling, sticker);
-  emoji.style.display = 'none';
-  FakeMutationObserver.notify(emoji);
-  assert.equal(sticker.parentNode, null, 'a restricted text channel hides both shortcuts');
-  emoji.style.display = '';
-  FakeMutationObserver.notify(emoji);
-  sticker.click();
+  assert.equal(doc.getElementById('habitat-sticker-btn'), null);
+  assert.equal(gif.parentNode, composer, 'Haven and the picker still read the GIF button');
+  assert.equal(gif.style.display, '', 'hidden by the layout sheet, never by the inline style Haven uses for permission');
+  assert.match(HabitatLayout.CSS, /html\[data-habitat-layout\] #message-input-area #gif-btn \{ display: none; \}/);
   plugin.stop();
-  assert.equal(picker._opener, emoji);
-  assert.equal(snapshot(doc.body), before);
-  assert.equal(FakeMutationObserver.live.size, 0);
 });
 
 test('Mod Mode gets the native layout while it edits', () => {
@@ -3429,7 +3404,7 @@ test('on a desktop the call buttons stay docked in the sidebar footer', () => {
   layout.stop();
 });
 
-test('a click on someone under a voice room opens their profile, and the card carries their volume', () => {
+test('a click on someone under a voice room opens their profile, and only a card opened from the call carries their volume', () => {
   const { doc } = buildApp();
   window.t = key => key;
   const asked = [];
@@ -3470,15 +3445,11 @@ test('a click on someone under a voice room opens their profile, and the card ca
   doc.body.appendChild(theirs);
   FakeMutationObserver.notify(doc.body);
   const tools = theirs.querySelector('[data-habitat-voice-tools]');
-  assert.ok(tools, 'someone in a voice room gets the volume row');
+  assert.ok(tools, 'a card opened from the voice room gets the volume row');
+  assert.equal(theirs.getAttribute('data-habitat-voice-card'), 'true');
   assert.equal(tools.nextSibling, theirs.querySelector('.profile-popup-actions'), 'above the card\'s own buttons');
   assert.ok(window.app.placed, 'the taller card is placed again');
-  const volumeButton = theirs.querySelector('[data-habitat-profile-action="volume"]');
-  assert.equal(volumeButton.getAttribute('aria-expanded'), 'true');
-  volumeButton.click();
-  assert.equal(tools.hidden, true);
-  volumeButton.click();
-  assert.equal(tools.hidden, false);
+  assert.equal(theirs.querySelector('[data-habitat-profile-action="volume"]'), null, 'no separate volume button');
   const slider = tools.querySelector('input');
   const mute = tools.querySelector('button');
   assert.equal(slider.value, '100');
@@ -3497,11 +3468,34 @@ test('a click on someone under a voice room opens their profile, and the card ca
   window.app.voiceChannelUsers = {};
   FakeMutationObserver.notify(list);
   assert.equal(theirs.querySelector('[data-habitat-voice-tools]'), null);
-  assert.equal(volumeButton.hidden, true);
   window.app.voiceChannelUsers = { lobi: [{ id: 2 }] };
+  // Haven redraws the row the card came from; the card keeps its origin.
+  window.app._profilePopupAnchor = null;
   FakeMutationObserver.notify(list);
-  assert.equal(volumeButton.hidden, false);
   assert.ok(theirs.querySelector('[data-habitat-voice-tools]'));
+  theirs.remove();
+
+  // The same person in a call, opened from a message or the member list: no volume.
+  for (const opener of [el(doc, 'span', { class: 'message-author' }), el(doc, 'div', { class: 'user-item' }), null]) {
+    window.app._profilePopupAnchor = opener;
+    const elsewhere = card(2);
+    doc.body.appendChild(elsewhere);
+    FakeMutationObserver.notify(doc.body);
+    assert.equal(elsewhere.querySelector('[data-habitat-voice-tools]'), null);
+    assert.equal(elsewhere.getAttribute('data-habitat-voice-card'), 'false');
+    elsewhere.remove();
+  }
+  // Haven's voice roster, which the call stage and the DM call band hold, and a camera tile.
+  for (const opener of [el(doc, 'span', { class: 'user-item-name' }), el(doc, 'div', { class: 'webcam-tile' })]) {
+    const row = el(doc, 'div', { class: 'voice-user-item', 'data-user-id': '2' }, [opener]);
+    window.app._profilePopupAnchor = opener.matches('.webcam-tile') ? opener : row.children[0];
+    const staged = card(2);
+    doc.body.appendChild(staged);
+    FakeMutationObserver.notify(doc.body);
+    assert.ok(staged.querySelector('[data-habitat-voice-tools]'));
+    staged.remove();
+  }
+  window.app._profilePopupAnchor = other;
 
   // Your own card, and the card of someone who is not in a voice room, stay as they are.
   theirs.remove();
@@ -3523,6 +3517,7 @@ test('a click on someone under a voice room opens their profile, and the card ca
   layout.stop();
   assert.equal(theirs.querySelector('[data-habitat-profile-action]'), null);
   assert.equal(theirs.querySelector('[data-habitat-voice-tools]'), null);
+  assert.equal(theirs.hasAttribute('data-habitat-voice-card'), false);
   assert.equal(list.listenerCount(), 0);
 });
 
@@ -5657,18 +5652,22 @@ test('a personal profile note reopens for the same account and can be cleared', 
       prompts.push(value); return answer;
     },
   });
-  layout._profileActions(card, 5, false);
+  layout._profileActions(card, 5);
   const note = card.querySelector('[data-habitat-profile-action="note"]');
   assert.equal(note.textContent, 'Add note');
   assert.equal(details.querySelector('button'), note);
-  assert.deepEqual(row.children.slice(-2), [more, dm], 'Message follows secondary actions in Tab order');
+  assert.deepEqual(row.children, [dm], 'Message keeps the bottom row to itself');
+  const quick = card.querySelector('[data-habitat-profile-quick]');
+  assert.deepEqual(quick.children, [more], 'More joins the quiet actions');
+  assert.equal(quick.nextSibling, row, 'before Message in Tab order without a card body');
   note.click();
   await Promise.resolve();
   assert.equal(saved.get('habitat_profile_note_2_5'), long.slice(0, 500));
-  const reopened = el(doc, 'div', { id: 'profile-popup', 'data-habitat-avatar-id': '5' }, [
-    el(doc, 'div', { class: 'profile-popup-body' }, [
-      el(doc, 'div', { class: 'profile-popup-details' }), el(doc, 'div', { class: 'profile-popup-actions' })])
-  ]);
+  const gear = el(doc, 'button', { class: 'profile-gear-btn' });
+  const message = el(doc, 'button', { class: 'profile-dm-btn' });
+  const reopenedBody = el(doc, 'div', { class: 'profile-popup-body' }, [
+    el(doc, 'div', { class: 'profile-popup-details' }), el(doc, 'div', { class: 'profile-popup-actions' }, [gear, message])]);
+  const reopened = el(doc, 'div', { id: 'profile-popup', 'data-habitat-avatar-id': '5' }, [reopenedBody]);
   doc.body.appendChild(reopened);
   saved.set('habitat_profile_note_2_5', long);
   layout.start();
@@ -5679,7 +5678,11 @@ test('a personal profile note reopens for the same account and can be cleared', 
   assert.equal(saved.get('habitat_profile_note_2_5'), long, 'viewing a legacy note preserves the original');
   assert.equal(section.parentNode, reopened.querySelector('.profile-popup-details'));
   assert.equal(section.children[1].getAttribute('title'), 'Edit note');
+  assert.equal(gear.parentNode.getAttribute('data-habitat-profile-quick'), '');
+  assert.equal(gear.parentNode.nextSibling, reopenedBody, 'the quiet actions sit on the avatar line, above the body');
   layout.stop();
+  assert.deepEqual(reopened.querySelector('.profile-popup-actions').children, [gear, message], 'More goes back where Haven put it');
+  assert.equal(reopened.querySelector('[data-habitat-profile-quick]'), null);
   assert.equal(reopened.querySelector('[data-habitat-profile-note]'), null);
   assert.equal(reopened.querySelector('[data-habitat-profile-action]'), null);
   window.app.user = { id: 3 };
@@ -5700,7 +5703,8 @@ test('composer tools have distinct names and titles during layout ownership and 
   const composer = region(doc, 'composer');
   doc.body.appendChild(composer);
   const tools = [['upload-btn', 'Upload File', 'media.upload_file_title', 'Attach a file'],
-    ['composer-plus-btn', 'More', 'app.input_bar.plus_btn', 'Add']];
+    ['composer-plus-btn', 'More', 'app.input_bar.plus_btn', 'Add'],
+    ['emoji-btn', 'Emoji', 'app.input_bar.emoji_btn', 'Emoji, GIFs and stickers']];
   for (const [id, name, key] of tools) {
     composer.appendChild(el(doc, 'button', { id, title: name, 'aria-label': name,
       'data-i18n-title': key, 'data-i18n-aria-label': key }));
@@ -5808,7 +5812,7 @@ test('retrying Call on an open card gives the second DM request its full wait', 
   });
   const card = el(doc, 'div', {}, [el(doc, 'div', { class: 'profile-popup-actions' })]);
   doc.body.appendChild(card);
-  new HabitatLayout()._profileActions(card, 5, false);
+  new HabitatLayout()._profileActions(card, 5);
   const button = card.querySelector('[data-habitat-profile-action="call"]');
   button.isConnected = true;
   const video = card.querySelector('[data-habitat-profile-action="video"]');

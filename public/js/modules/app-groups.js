@@ -462,7 +462,8 @@ async _decryptGroupMessages(messages, ch) {
     this._groupDecrypted.add(msg);
     // Membership lines are drawn from ids by _groupNoticeText, never shown as
     // text, so they need no signature.
-    if (msg.type === 'notice') continue;
+    // Habitat fork: the server writes the call lines too, and draws them from numbers.
+    if (msg.type === 'notice' || msg.type === 'missed_call' || msg.type === 'call_summary') continue;
     if (this._isGroupEnvelope(msg.content)) {
       const r = await this._groupDecrypt(ch.code, msg.content, msg.user_id, msg.id || 0);
       msg.content = r.ok ? r.plaintext : fail(r, msg.user_id);

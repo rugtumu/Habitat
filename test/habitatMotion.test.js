@@ -111,7 +111,11 @@ test('the rail pill fades in and paints round ends at 8, 20 and 40px', () => {
   for (const [, , body] of rules.slice(1)) assert.match(body, /opacity: 1;/);
   const height = body => Number(body.match(/height: ([\d.]+)rem;/)?.[1] || .5) * 16;
   assert.deepEqual(rules.slice(1).map(([, , body]) => height(body)), [8, 20, 40]);
-  assert.match(theme, /\.server-bubble-face \{[^}]*radial-gradient\(circle closest-side[^}]*transition: opacity var\(--hb-fast\)/);
+  assert.match(theme, /\.server-bubble-face \{[^}]*radial-gradient\(circle 1\.5rem[^}]*transition: opacity var\(--hb-fast\)/);
+  // The face overhangs the jade tile by a pixel, so the tile's antialiased corners never show as brackets at rest.
+  const face = theme.match(/\[data-haven-region="server-rail"\] \.server-bubble-face \{([^}]+)\}/)[1];
+  assert.match(face, /inset: -\.0625rem;/);
+  assert.match(face, /border-radius: var\(--hb-radius-lg\);/);
   assert.match(theme, /\.server-icon:is\(:hover, :focus-within, \[aria-pressed="true"\][^{}]*> \.server-bubble-face \{\s*opacity: 0/);
   assert.match(theme, /@media \(min-width: 769px\) \{\s*html\[data-habitat-layout\] \[data-haven-region="server-rail"\] \{[^}]*width: 4\.5rem;[^}]*gap: \.5rem;[^}]*\}\s*[^{}]*\.server-icon \{\s*width: 3rem; height: 3rem;/);
   assert.match(theme, /\[data-haven-region="server-list"\] \{[^}]*gap: \.5rem;/);

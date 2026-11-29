@@ -29,6 +29,13 @@
           </div>
           <div class="voice-settings-divider"></div>
           <div class="voice-settings-row">
+            <label class="voice-settings-label">🔊 <span data-i18n="voice_settings.echo_cancellation">Block speaker sound</span></label>
+            <select id="voice-echo-mode" class="voice-settings-select" data-i18n-title="voice_settings.echo_cancellation_hint" title="All sounds = keep everything your computer plays (another tab, YouTube, music) out of your microphone where the browser can. Call audio only = remove just the call's voices; choose this if you route an app or a mixer into your microphone on purpose.">
+              <option value="all" data-i18n="voice_settings.echo_all">All sounds</option>
+              <option value="calls" data-i18n="voice_settings.echo_calls">Call audio only</option>
+            </select>
+          </div>
+          <div class="voice-settings-row">
             <label class="voice-settings-label">🤫 <span data-i18n="voice_settings.noise_reduction">Noise Reduction</span></label>
             <select id="voice-noise-mode" class="voice-settings-select" data-i18n-title="voice_settings.noise_mode_hint" title="Off = no processing, Gate = silence below threshold, Suppress = AI noise removal (RNNoise)">
               <option value="off" data-i18n="voice_settings.off">Off</option>

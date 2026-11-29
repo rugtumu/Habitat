@@ -366,9 +366,11 @@ test('search marks share the 20px drawing at their context heights', () => {
 });
 
 test('composer and account actions each share their box and mark sizes', () => {
-  assert.match(rule(theme, '#message-input-area > :is(.btn-send, .btn-composer-plus, #gif-btn, #habitat-sticker-btn, #emoji-btn)'),
+  assert.match(rule(theme, '#message-input-area > :is(.btn-send, .btn-composer-plus, #gif-btn, #emoji-btn)'),
     /width: 2\.75rem; height: 2\.75rem;/);
-  for (const selector of ['#habitat-sticker-btn::before', ':is(#emoji-btn, #send-btn, #gif-btn)::before',
+  // One expression button replaced the separate sticker shortcut.
+  assert.doesNotMatch(theme, /habitat-sticker-btn/);
+  for (const selector of [':is(#emoji-btn, #send-btn, #gif-btn)::before',
     '[data-haven-region="account"] > #mentions-btn::before']) {
     assert.match(rule(theme, selector), /width: var\(--hb-control-mark\); height: var\(--hb-control-mark\)/);
   }

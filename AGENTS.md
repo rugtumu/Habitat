@@ -45,11 +45,11 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - Grafit marks an unread channel with a short white pill at the sidebar edge and a semibold name. Muted channels omit the pill. Personal mentions and replies show their count. DMs and collapsed groups keep numeric badges. The quick switcher keeps its unread dot and groups text channels, voice rooms and DMs. Private text channels and voice rooms keep their kind's icon with a small lock in the lower right (`--hb-icon-hash-locked`, `--hb-icon-voice-locked`).
 - Escape closes the front surface before it closes a thread or jumps to the latest message. Shift+Escape uses the same bulk read as the channel and DM menus.
 - The main conversation and composer share a density-dependent text column. The thread feed and reply field share a narrower column in docked and floating views. The Settings sample follows Cozy’s avatar and gap. Keep date labels inside messages so pagination still counts the original rows.
-- At the start of loaded channel history, the title and hint scroll with the first message as list pseudo-elements. A DM introduction shows the partner’s face, display name, username and profile action, or the group’s name and mark. Put it inside the first message so pagination keeps its original rows. Empty introductions sit beside the list. The default composer’s Add menu starts with Upload. On phones the round Add and Send controls flank the pill containing the draft and emoji. Send keeps its place, muted until there is text or an upload. The typing row reserves 20px on phones and 24px elsewhere, plus the bottom safe area while the keyboard is closed. The opening unread banner overlays the top of the message list. Its button dismisses the count for the open conversation.
+- At the start of loaded channel history, the title and hint scroll with the first message as list pseudo-elements. A DM introduction shows the partner’s face, display name, username and profile action, or the group’s name and mark. Put it inside the first message so pagination keeps its original rows. Empty introductions sit beside the list. The default composer’s Add menu starts with Upload. One Emoji button opens the expression picker (Emoji first, then the last tab used); `#gif-btn` stays in the page, hidden, because the picker reads it for GIF permission. On phones the round Add and Send controls flank the pill containing the draft and emoji. Send keeps its place, muted until there is text or an upload. The typing row reserves 20px on phones and 24px elsewhere, plus the bottom safe area while the keyboard is closed. The opening unread banner overlays the top of the message list. Its button dismisses the count for the open conversation.
 - Channel, DM, member and message lists use one roving row stop. Preserve channel codes, user IDs and message IDs on redraw. The focused row’s own buttons stay reachable with Tab.
 - In the touch phone drawer, hold a channel, DM or list heading for its actions. Only the permitted Add button stays visible on a resting heading.
 - Every avatar is a circle, with its presence mark on the circle's edge (85.3553%). Edit Profile has no shape picker, and each avatar builder ignores the shape Haven still stores per account; the stored value stays untouched. `test/habitatCircleAvatars.test.js` covers the builders.
-- Member rows open profiles. Group online members by the highest visible role supplied for this channel that is shown separately (`list_separately`, a switch in the role editor; the server sends it as `listRole`), then show Online and Offline. Sort names alphabetically within each group and count only search matches. A member who chose Invisible sees their own row under Offline. Birthday marks appear beside member names and on profiles. On touch the profile carries the DM and moderation actions. Another member’s default card can show a personal note saved in this browser.
+- Member rows open profiles. Group online members by the highest visible role supplied for this channel that is shown separately (`list_separately`, a switch in the role editor; the server sends it as `listRole`), then show Online and Offline. Sort names alphabetically within each group and count only search matches. A member who chose Invisible sees their own row under Offline. Birthday marks appear beside member names and on profiles. On touch the profile carries the DM and moderation actions. User volume and Mute appear only on a card opened from a voice room participant or the call stage (`VOICE_PROFILE_OPENERS`). Another member’s default card can show a personal note saved in this browser.
 - The default message toolbar shows React, Reply, Edit on your own messages, and More. More opens the full message context menu, including Quote. Personal orders fill available slots. The message context menu offers four quick reactions and the full picker when reactions are available. Left and Right move within that row. Up and Down traverse the menu.
 - On touch phones a 450ms hold opens the message action sheet. Preserve scrolling, selection, media actions and the keyboard and screen-reader path through the dots. Show the dots on keyboard focus and use the freed trailing space for message text.
 - List placeholders use `.surface-state` on the status line. Keep interactive lists outside live regions. A read that waits for a server reply needs a deadline and a Retry action in its own panel.
@@ -166,8 +166,13 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   visible. The band, the DM header ("Aramada · 03:12") and the DM row's phone
   mark read `app._dmCallInfo`. `_syncDmCalls` in `app-calls.js` derives each
   call from Haven's voice counts. It runs from `_labelCallButton`, plays the
-  caller's ringback until a second person joins, and draws the closing line
-  for whoever has the DM open. The server stores only missed calls.
+  caller's ringback until a second person joins. The server stores the
+  closing line of an answered call as a `call_summary` message (author =
+  caller, content `{"durationSec":n}`) beside `missed_call`; the client
+  draws it from the number. A ring held back by the server's repeat-call
+  limit sends `dm-call-ring-held`, which stops the ringback and asks the
+  caller to wait. `dm-call-state` carries `answeredAt` and the server's
+  `now`, so a reloaded timer continues from the answer.
   The incoming card focuses Accept unless the member is typing. Escape puts
   it away without declining. Do Not Disturb silences the ring.
 
@@ -240,6 +245,10 @@ server's owner; the steps, checks and rollback are in
    place of real devices). Real cameras, real screen capture, more than two
    live participants and the six-button phone dock still need a real call.
    An automatic rejoin preserves and announces the current mute and deafen choices.
+   Each voice slot records the web tab that joined it (`tab` from
+   `getRelayClientInfo`). A `voice-rejoin` from a different tab of the same
+   member gets `voice-kicked` and the slot stays with the newer join; a
+   rejoin that does take over a live socket now tells it too.
    During a call the tab icon becomes Grafit's mic-off or voice-off drawing
    while you are muted or deafened (`_applyCallFavicon`); the title stays plain.
    Hiding your own shared screen detaches its preview until you show it again.

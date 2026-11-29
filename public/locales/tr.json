@@ -401,7 +401,9 @@
     "inviteLink": "Davet bağlantısı",
     "playSound": "{{name}} sesini çal",
     "cleanupConfirm": "Kayıtlı sınırlara göre temizliği şimdi başlatmak istiyor musun? Silinen mesajları ve dosyaları geri getiremezsin.",
-    "queuePosition": "{{total}} parça içinde {{current}}. sırada"
+    "queuePosition": "{{total}} parça içinde {{current}}. sırada",
+    "callRetryLater": "Biraz bekleyip tekrar ara.",
+    "expressions": "Emoji, GIF ve çıkartmalar"
   },
   "_comment_surface": "Habitat sürümünde profil düzenleme ekranında ve sık kullanılan diğer ekranlarda gösterilen durum mesajları. Henüz onaylanmamış medya değişiklikleri de buraya dahildir.",
   "surface": {
@@ -1969,7 +1971,12 @@
     "bitrate_unlimited": "Sınırsız",
     "camera_fallback": "Kamera {{n}}",
     "camera_quality": "Kamera kalitesi",
-    "camera_quality_hint": "Kaliteyi artırınca görüntü netleşir, ancak hem senin hem de izleyenlerin bağlantısında daha fazla bant genişliği kullanılır. En yüksek görüntü kalitesi kamerana bağlıdır."
+    "camera_quality_hint": "Kaliteyi artırınca görüntü netleşir, ancak hem senin hem de izleyenlerin bağlantısında daha fazla bant genişliği kullanılır. En yüksek görüntü kalitesi kamerana bağlıdır.",
+    "echo_all": "Tüm sesler",
+    "echo_limited_hint": "Bu tarayıcı başka uygulamalardan hoparlöre gelen sesi mikrofonundan tam olarak çıkaramayabilir. Hoparlör kullanıyorsan kulaklık tak ya da bas-konuş'u aç.",
+    "echo_cancellation": "Hoparlörden gelen sesi engelle",
+    "echo_calls": "Yalnızca arama sesi",
+    "echo_cancellation_hint": "Tüm sesler = bilgisayarın çaldığı her şey (başka sekme, YouTube, müzik) tarayıcının elverdiği ölçüde mikrofonundan çıkarılır. Yalnızca arama sesi = yalnızca aramadakilerin sesi çıkarılır; bir uygulamanın ya da mikserin sesini bilerek mikrofona veriyorsan bunu seç."
   },
   "notifications_runtime": {
     "title": "{{sender}} · {{channel}}",
