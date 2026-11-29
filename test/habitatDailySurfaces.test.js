@@ -2171,3 +2171,15 @@ test('pagination and throttling leave the same result and its controls above the
   assert.equal(list.firstChild.dataset.msgId, '50');
   assert.equal(loading.style.display, 'none');
 });
+
+test('a closed DM with messages that arrived while away comes back on the next channel list', () => {
+  const src = read('public/js/modules/app-socket-channels.js');
+  assert.match(src, /if \(ch\.is_dm && !_mutedChsAtSeed\.has\(ch\.code\) && \(this\.unreadCounts\[ch\.code\] \|\| 0\) > 0\) this\._revealHiddenDm\?\.\(ch\.code\);/);
+  assert.ok(src.indexOf('_revealHiddenDm?.(ch.code)') < src.indexOf('this._renderChannels();', src.indexOf('_revealHiddenDm?.(ch.code)') - 400));
+});
+
+test('staff see a connected invisible member as Invisible in All Members', () => {
+  const src = read('public/js/modules/app-members-admin.js');
+  assert.match(src, /_staffPresence\(m\) \{\s*const state = this\._statusDotClass\(m\);\s*return m\.status === 'invisible' && m\.online !== false && state === 'offline' \? 'invisible' : state;/);
+  assert.match(src, /const presence = m\.banned \? 'offline' : this\._staffPresence\(m\);/);
+});

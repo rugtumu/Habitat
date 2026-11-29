@@ -15,6 +15,9 @@ const cases = [
   { id: 8, online: false, status: 'offline', expected: 'offline' }
 ].map(u => ({ ...u, username: 'member' + u.id, displayName: 'Member ' + u.id, roles: [] }));
 
+// Staff are sent the real status, so a connected invisible member reads as Invisible to them.
+const staffView = u => (u.status === 'invisible' && u.online ? { ...u, expected: 'invisible' } : u);
+
 async function directory(ids) {
   global.t = key => key.startsWith('app.profile.') ? labels[key.split('.').pop()] : key;
   global.document = { getElementById: id => ids[id] };
@@ -28,7 +31,7 @@ async function directory(ids) {
   });
 }
 
-test('All Members and the online overlay label every dot and group invisible members under Offline', async () => {
+test('All Members shows staff an invisible member as Invisible while the online overlay groups them under Offline', async () => {
   const members = {}, overlay = {}, filter = {};
   const app = await directory({ 'all-members-list': members, 'online-overlay-list': overlay,
     'all-members-filter': filter, 'all-members-search': { value: '' }, 'all-members-count': {} });
@@ -37,7 +40,7 @@ test('All Members and the online overlay label every dot and group invisible mem
   const memberRows = members.innerHTML.split('<div class="aml-member-row">').slice(1);
   assert.equal(memberRows.length, cases.length);
   for (const [index, row] of memberRows.entries()) {
-    const { expected } = cases[index];
+    const { expected } = staffView(cases[index]);
     assert.match(row, new RegExp(`class="aml-status-dot aml-${expected}" role="img" aria-label="${labels[expected]}"`));
   }
   app._renderOnlineOverlay();
@@ -50,9 +53,9 @@ test('All Members and the online overlay label every dot and group invisible mem
   for (const mode of ['offline', 'online']) {
     filter.value = mode;
     app._filterAllMembers();
-    for (const { expected, displayName } of cases) {
+    for (const { expected, displayName } of cases.map(staffView)) {
       assert.equal(members.innerHTML.includes('title="' + displayName + '"'),
-        (mode === 'offline') === ['offline', 'invisible'].includes(expected));
+        (mode === 'offline') === (expected === 'offline'));
     }
   }
 });

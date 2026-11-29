@@ -87,6 +87,11 @@ _listenChannelsAndMessages() {
     }
     // Habitat fork: merge mention IDs after rotations and unread seeding, before drawing the badges.
     this._mentionsMerge?.(channels);
+    // Habitat fork: a closed DM that received messages while this member was
+    // away comes back, as it would for a message arriving live.
+    for (const ch of this.channels) {
+      if (ch.is_dm && !_mutedChsAtSeed.has(ch.code) && (this.unreadCounts[ch.code] || 0) > 0) this._revealHiddenDm?.(ch.code);
+    }
     this._renderChannels();
     // Habitat fork: a completed snapshot replaces inbox placeholders even when it contains no DMs.
     this._dmSnapshotState?.();

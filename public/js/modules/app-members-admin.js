@@ -5,6 +5,14 @@
 
 export default {
 
+// Habitat fork: staff see a connected invisible member as Invisible; everyone
+// else's presence follows the shared resolver.
+_staffPresence(m) {
+  const state = this._statusDotClass(m);
+  return m.status === 'invisible' && m.online !== false && state === 'offline' ? 'invisible' : state;
+},
+
+
 // Habitat fork: give moderation controls their own artwork and keep long member names available.
 _renderBanList(bans) {
   const list = document.getElementById('bans-list');
@@ -174,7 +182,7 @@ _filterAllMembers() {
   let filtered = this._allMembersData;
   // Habitat fork: the filters must agree with the presence shown beside each member.
   if (filter === 'online' || filter === 'offline') filtered = filtered.filter(m => {
-    const offline = ['invisible', 'offline'].includes(this._statusDotClass(m));
+    const offline = this._staffPresence(m) === 'offline';
     return !m.banned && offline === (filter === 'offline');
   });
   else if (filter === 'new') filtered = filtered.filter(m => m.createdAt && (now - new Date(m.createdAt).getTime()) < sevenDays);
@@ -392,8 +400,9 @@ _renderAllMembers(members) {
     ).join('');
     const adminBadge = m.isAdmin ? `<span class="aml-admin-badge">${t('settings.admin.badge_admin')}</span>` : '';
     const bannedBadge = m.banned ? `<span class="aml-banned-badge">${t('settings.admin.badge_banned')}</span>` : '';
-    // Habitat fork: staff receive the real status, but only the member sees their own Invisible label.
-    const presence = m.banned ? 'offline' : this._statusDotClass(m);
+    // Habitat fork: this window is for staff, who are sent the real status
+    // (socketHandlers/admin.js); an invisible member shows as Invisible here.
+    const presence = m.banned ? 'offline' : this._staffPresence(m);
     const presenceLabel = this._escapeHtml(t(`app.profile.${presence}`));
     const created = m.createdAt ? new Date(m.createdAt.endsWith('Z') ? m.createdAt : m.createdAt + 'Z') : null;
     const joinedStr = created ? this._fmtDate(created) : '';
