@@ -307,7 +307,8 @@ _bindEscapeShortcuts() {
     ['#emoji-dropdown, #slash-dropdown, #mention-dropdown, #channel-dropdown, #persona-dropdown, #ferry-dropdown',
       (_, e) => this._handleAutocompleteKeydown(e)],
     ['#gif-slash-picker', closeEvent],
-    ['#quick-switcher-overlay', remove],
+    // Habitat fork: dismissing the keyboard switcher returns to the control that opened it.
+    ['#quick-switcher-overlay', el => { remove(el); this._focusSurfaceOpener(el._opener); }],
     ['#video-lightbox', closeEvent],
     ['#image-lightbox', () => this._closeLightbox()],
     ['#user-context-menu', closeMenu],

@@ -227,14 +227,17 @@ _renderPermMatrix() {
         const pending = on !== (role.permissions || []).includes(perm);
         body += `<td${pending ? ' class="perm-pending"' : ''}><input type="checkbox" aria-label="${esc(role.name)} · ${esc(t(`permissions.${perm}`))}" data-role="${role.id}" data-perm="${perm}" ${on ? 'checked' : ''}></td>`;
       }
-      body += `<td><input type="checkbox" checked disabled></td></tr>`;
+      body += `<td><input type="checkbox" aria-label="${esc(adminName)} · ${esc(t(`permissions.${perm}`))}" checked disabled></td></tr>`;
     }
   }
 
+  // Habitat fork: a draft redraw replaces the focused switch, so keep its role and permission.
+  const focused = table.contains(document.activeElement) ? document.activeElement.dataset : null;
   table.innerHTML = `<thead><tr>${head}</tr></thead><tbody>${body}</tbody>`;
 
   table.querySelectorAll('input[data-role][data-perm]').forEach(box => {
     box.addEventListener('change', () => this._draftToggleRolePerm(parseInt(box.dataset.role, 10), box.dataset.perm, box.checked));
+    if (focused?.role === box.dataset.role && focused.perm === box.dataset.perm) box.focus({ preventScroll: true });
   });
   table.querySelectorAll('input[name="perm-auto-role"]').forEach(radio => {
     radio.addEventListener('change', () => {
@@ -371,7 +374,7 @@ _renderPermUserDetail() {
         ? `<span class="perm-user-exception" title="${esc(t('settings.admin.perm_matrix.exception_hint'))}">${esc(t(exceptions[perm] ? 'settings.admin.perm_matrix.exception_added' : 'settings.admin.perm_matrix.exception_removed'))}</span>`
         : '';
       rows += `<label class="perm-user-perm${exception ? ' is-exception' : ''}${draft.pending ? ' perm-pending' : ''}">
-        <input type="checkbox" data-user-perm="${perm}" ${on ? 'checked' : ''} ${locked ? 'disabled' : ''}>
+        <input type="checkbox" data-perm-member="${user.id}" data-user-perm="${perm}" ${on ? 'checked' : ''} ${locked ? 'disabled' : ''}>
         <span>${esc(t(`permissions.${perm}`))}</span>${tag}
       </label>`;
     }
@@ -382,6 +385,8 @@ _renderPermUserDetail() {
     : (self ? t('settings.admin.perm_matrix.user_is_you') : t('settings.admin.perm_matrix.user_hint'));
 
   const hasExceptions = !locked && Object.keys(exceptions).length > 0;
+  // Habitat fork: return keyboard focus to the same permission after editing a member's draft.
+  const focused = box.contains(document.activeElement) ? document.activeElement.dataset : null;
   box.innerHTML = `
     <div class="perm-user-head">
       <h4>${esc(user.displayName)}</h4>
@@ -398,6 +403,7 @@ _renderPermUserDetail() {
   box.querySelectorAll('[data-user-perm]').forEach(boxEl => {
     const perm = boxEl.dataset.userPerm;
     boxEl.addEventListener('change', () => this._draftSetUserPerm(user, perm, boxEl.checked, allOn || perms.includes(perm)));
+    if (focused?.userPerm === perm && focused.permMember === boxEl.dataset.permMember) boxEl.focus({ preventScroll: true });
   });
 },
 

@@ -437,7 +437,7 @@ test('every Habitat layout label resolves through the active catalog with its or
     const Layout = vm.runInNewContext(plugin + '\nHabitatLayout', { window, document: env.document });
     const layout = new Layout();
     const labels = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')).habitat;
-    const params = { name: "$& Jo", n: 8 };
+    const params = { name: "$& Jo", n: 8, query: 'wave' };
     for (const [key, fallback] of Object.entries(Layout.TEXT.en)) {
       const label = labels[key];
       assert.ok(label?.trim(), file + ' ' + key);
@@ -453,7 +453,7 @@ test('every Habitat layout label resolves through the active catalog with its or
       // table is the fallback when the catalog has no entry.
       env.document.documentElement.lang = 'tr';
       window.t = key => key;
-      assert.equal(layout._text('enlargeCamera', params), '$& Jo için kamerayı büyüt');
+      assert.equal(layout._text('enlargeCamera', params), 'Kamera görüntüsünü büyüt ($& Jo)');
     }
   }
 });

@@ -97,6 +97,25 @@ _handleMarkdownShortcuts(inputEl, event) {
 // @MENTION AUTOCOMPLETE
 // ═══════════════════════════════════════════════════════
 
+// Habitat fork: each list follows its composer. An inline edit can remove the shared list when it closes.
+_autocompletePopup(id, input) {
+  let menu = document.getElementById(id);
+  if (!menu) {
+    menu = document.createElement('div');
+    menu.id = id;
+    menu.className = id === 'channel-dropdown' ? 'mention-dropdown' : id;
+    menu.style.display = 'none';
+  }
+  const host = input?.parentElement;
+  if (host && menu.parentElement !== host) host.appendChild(menu);
+  return menu;
+},
+
+// Habitat fork: headings identify the results without joining the selectable rows.
+_autocompleteHeading(label) {
+  return `<div class="emoji-ac-section">${this._escapeHtml(label)}</div>`;
+},
+
 _checkMentionTrigger(inputEl) {
   const input = inputEl || document.getElementById('message-input');
   this._mentionInput = input;
@@ -116,11 +135,7 @@ _checkMentionTrigger(inputEl) {
 },
 
 _showMentionDropdown() {
-  const dropdown = document.getElementById('mention-dropdown');
-  // Re-parent so the absolute-positioned dropdown anchors above the active
-  // input (works for thread input + DM PiP input + main input). (#5296)
-  const host = (this._mentionInput && this._mentionInput.parentElement) || null;
-  if (host && dropdown.parentElement !== host) host.appendChild(dropdown);
+  const dropdown = this._autocompletePopup('mention-dropdown', this._mentionInput);
   const query = this.mentionQuery;
 
   // channelMembers is written in exactly one place (the 'channel-members'
@@ -187,13 +202,14 @@ _showMentionDropdown() {
   // for recognizability, with the @loginName suffix when it differs so
   // people know what'll actually be inserted. (#5290)
   const everyoneItems = everyoneOptions.map((opt, i) => {
-    const active = (i === 0 && filtered.length === 0) ? ' active' : '';
+    // Habitat fork: Enter needs an active row even when a broadcast and a member both match.
+    const active = i === 0 ? ' active' : '';
     return `<div class="mention-item${active}" data-username="${opt.name}" data-everyone="1"><strong>${opt.label}</strong> <span class="mention-item-handle">${this._escapeHtml(opt.desc)}</span></div>`;
   }).join('');
 
   const roleItems = roleOptions.map((r, i) => {
-    const active = (i === 0 && filtered.length === 0 && everyoneOptions.length === 0) ? ' active' : '';
-    const dot = r.color ? `<span class="mention-role-dot" style="background:${this._escapeHtml(r.color)}"></span>` : '';
+    const active = (i === 0 && everyoneOptions.length === 0) ? ' active' : '';
+    const dot = `<span class="mention-role-dot"${r.color ? ` style="background:${this._escapeHtml(r.color)}"` : ''}></span>`;
     return `<div class="mention-item${active}" data-username="${this._escapeHtml(r.name)}" data-role="1">${dot}<strong>@${this._escapeHtml(r.name)}</strong> <span class="mention-item-handle">${this._escapeHtml(t('settings.admin.mention_role_desc'))}</span></div>`;
   }).join('');
 
@@ -205,11 +221,14 @@ _showMentionDropdown() {
     const suffix = (login && display.toLowerCase() !== login.toLowerCase())
       ? ` <span class="mention-item-handle">@${this._escapeHtml(login)}</span>`
       : '';
-    // Habitat fork: member suggestions show live presence beside the name. Roles keep their colour swatch.
-    return `<div class="mention-item${isFirstMember ? ' active' : ''}" data-username="${this._escapeHtml(login)}"><span data-mention-presence="${this._escapeHtml(String(m.id))}" role="img"></span>${this._escapeHtml(display)}${suffix}</div>`;
+    // Habitat fork: the roster supplies the photo, while the directory supplies the account art and stable handle.
+    const id = this._escapeHtml(String(m.id));
+    const avatar = this._memberById(m.id)?.avatar;
+    const photo = avatar?.startsWith('/uploads/') ? `<img class="persona-dd-avatar" src="${this._escapeHtml(avatar)}" alt="">` : '';
+    return `<div class="mention-item${isFirstMember ? ' active' : ''}" data-username="${this._escapeHtml(login)}"><span class="mention-face" data-habitat-avatar-id="${id}">${photo}<span data-mention-presence="${id}" role="img"></span></span><strong>${this._escapeHtml(display)}</strong>${suffix}</div>`;
   }).join('');
 
-  dropdown.innerHTML = everyoneItems + roleItems + memberItems;
+  dropdown.innerHTML = this._autocompleteHeading(t('settings.nav.members')) + everyoneItems + roleItems + memberItems;
 
   dropdown.style.display = 'block';
   this._refreshMentionPresence();
@@ -253,6 +272,8 @@ _navigateMentionDropdown(direction) {
   if (next < 0) next = items.length - 1;
   if (next >= items.length) next = 0;
   items[next].classList.add('active');
+  // Habitat fork: keep the selected row visible above a phone keyboard.
+  items[next].scrollIntoView({ block: 'nearest' });
 },
 
 _insertMention(username) {
@@ -291,10 +312,7 @@ _checkChannelTrigger(inputEl) {
 },
 
 _showChannelDropdown() {
-  const dropdown = document.getElementById('channel-dropdown');
-  if (!dropdown) return;
-  const host = (this._channelAcInput && this._channelAcInput.parentElement) || null;
-  if (host && dropdown.parentElement !== host) host.appendChild(dropdown);
+  const dropdown = this._autocompletePopup('channel-dropdown', this._channelAcInput);
 
   const query = this.channelAcQuery || '';
   const queryNormalized = query.replace(/_/g, ' ');
@@ -323,9 +341,11 @@ _showChannelDropdown() {
     return;
   }
 
-  dropdown.innerHTML = filtered.map((c, i) => {
+  // Habitat fork: category names distinguish rooms that share a name.
+  dropdown.innerHTML = this._autocompleteHeading(t('channels.quick_switcher_channels')) + filtered.map((c, i) => {
     const insertName = String(c.name).replace(/\s+/g, '_');
-    return `<div class="mention-item${i === 0 ? ' active' : ''}" data-channel-insert="${this._escapeHtml(insertName)}"><strong>#${this._escapeHtml(c.name)}</strong></div>`;
+    const category = c.category ? `<span class="mention-item-handle">${this._escapeHtml(c.category)}</span>` : '';
+    return `<div class="mention-item${i === 0 ? ' active' : ''}" data-channel-insert="${this._escapeHtml(insertName)}"><span class="ac-channel-icon" aria-hidden="true">#</span><strong>${this._escapeHtml(c.name)}</strong>${category}</div>`;
   }).join('');
   dropdown.style.display = 'block';
   dropdown.querySelectorAll('.mention-item').forEach(item => {
@@ -352,6 +372,7 @@ _navigateChannelDropdown(direction) {
   if (next < 0) next = items.length - 1;
   if (next >= items.length) next = 0;
   items[next].classList.add('active');
+  items[next].scrollIntoView({ block: 'nearest' });
 },
 
 _insertChannelMention(insertName) {
@@ -399,24 +420,7 @@ _checkEmojiTrigger(inputEl) {
 },
 
 _showEmojiDropdown(query) {
-  // #emoji-dropdown is a single shared node re-parented next to the active
-  // input (#5296). Opening the suggestions inside an inline message-edit box
-  // parks it in that message; saving/cancelling the edit wipes the message's
-  // HTML and deletes the node, so every later `:emoji` throws on the null
-  // element and autocomplete dies until a refresh. The node holds no state
-  // (its contents are rebuilt below), so recreate it if it's missing.
-  let dd = document.getElementById('emoji-dropdown');
-  if (!dd) {
-    dd = document.createElement('div');
-    dd.id = 'emoji-dropdown';
-    dd.className = 'emoji-dropdown';
-    dd.style.display = 'none';
-  }
-  // Re-parent so the absolute-positioned dropdown anchors above the active
-  // input (works for thread input + DM PiP input + main input). (#5296)
-  const host = (this._emojiAcInput && this._emojiAcInput.parentElement) || null;
-  if (host && dd.parentElement !== host) host.appendChild(dd);
-  dd.innerHTML = '';
+  const dd = this._autocompletePopup('emoji-dropdown', this._emojiAcInput);
 
   let results = [];
 
@@ -433,7 +437,7 @@ _showEmojiDropdown(query) {
   if (this.customEmojis) {
     this.customEmojis.forEach(em => {
       if (em.name.toLowerCase().includes(query)) {
-        results.push({ type: 'custom', name: em.name, url: em.url });
+        results.push({ type: 'custom', name: em.name, url: em.url, category: 'Custom' });
       }
     });
   }
@@ -459,6 +463,9 @@ _showEmojiDropdown(query) {
   const stickers = this._stickerAcMatches(query);
   if (!results.length && !stickers.length) { this._hideEmojiDropdown(); return; }
 
+  // Habitat fork: identify the current search and its categories without changing emoji ranking or insertion.
+  dd.innerHTML = results.length ? this._autocompleteHeading(t('habitat.emojiMatching', { query })) : '';
+  const categories = Object.entries(this.emojiCategories || {});
   results.forEach((r, i) => {
     const item = document.createElement('div');
     item.className = 'emoji-ac-item' + (i === 0 ? ' active' : '');
@@ -479,6 +486,13 @@ _showEmojiDropdown(query) {
     nameSpan.textContent = ':' + r.name + ':';
     item.appendChild(preview);
     item.appendChild(nameSpan);
+    const category = r.category || categories.find(([, list]) => list.includes(r.char || nameSpan.textContent))?.[0];
+    if (category) {
+      const label = document.createElement('span');
+      label.className = 'mention-item-handle';
+      label.textContent = t(`emoji.categories.${category.toLowerCase()}`);
+      item.appendChild(label);
+    }
     item.addEventListener('click', () => {
       if (r.type === 'custom') {
         this._insertEmojiAc(':' + r.name + ':');
@@ -600,11 +614,7 @@ _checkSlashTrigger(inputEl) {
 },
 
 _showSlashDropdown(query) {
-  const dropdown = document.getElementById('slash-dropdown');
-  // Re-parent so the absolute-positioned dropdown anchors above the active
-  // input (works for thread input + DM PiP input + main input). (#5296)
-  const host = (this._slashInput && this._slashInput.parentElement) || null;
-  if (host && dropdown.parentElement !== host) host.appendChild(dropdown);
+  const dropdown = this._autocompletePopup('slash-dropdown', this._slashInput);
   const q = String(query || '').toLowerCase();
   // Bot commands carry the channel their bot is set up in and are only
   // offered there. Built-in commands have no channel and show everywhere (#5635).
@@ -625,21 +635,14 @@ _showSlashDropdown(query) {
     })
     .slice(0, 10);
 
-  if (filtered.length === 0 || (query === '' && filtered.length === offered.length)) {
-    // Show all on empty query
-    if (query === '') {
-      // show all
-    } else {
-      dropdown.style.display = 'none';
-      return;
-    }
-  }
-
   const shown = query === '' ? offered.slice(0, 12) : filtered;
+  // Habitat fork: a channel with no offered commands has no results to label.
+  if (!shown.length) { dropdown.style.display = 'none'; return; }
 
-  dropdown.innerHTML = shown.map((c, i) =>
-    `<div class="slash-item${i === 0 ? ' active' : ''}" data-cmd="${c.cmd}">
-      <span class="slash-cmd">/${c.cmd}</span>
+  // Habitat fork: keep the heading and command names separate from their arguments and descriptions.
+  dropdown.innerHTML = this._autocompleteHeading(t('format_picker.tab_commands')) + shown.map((c, i) =>
+    `<div class="slash-item${i === 0 ? ' active' : ''}" data-cmd="${this._escapeHtml(c.cmd)}">
+      <span class="slash-cmd">/${this._escapeHtml(c.cmd)}</span>
       ${c.args ? `<span class="slash-args">${this._escapeHtml(c.args)}</span>` : ''}
       <span class="slash-desc">${this._escapeHtml((c.descByChannel && c.descByChannel[this.currentChannel]) || c.desc)}</span>
     </div>`

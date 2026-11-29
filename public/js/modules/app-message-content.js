@@ -66,7 +66,8 @@ _formatContent(str, opts) {
     if (video || this._isImageUrl(rest) || /^\/uploads\//i.test(rest) || rest.startsWith('e2e-img:')) {
       const inner = this._formatContent(rest);
       const label = this._escapeHtml(t('app.messages.spoiler'));
-      return `<div class="spoiler-media" role="button" tabindex="0" title="${label}"><span class="spoiler-media-tag">\u{1F441}️ ${label}</span>${inner}</div>`;
+      // Habitat fork: the theme draws the eye beside the translated spoiler label.
+      return `<div class="spoiler-media" role="button" tabindex="0" title="${label}"><span class="spoiler-media-tag">${label}</span>${inner}</div>`;
     }
   }
 
@@ -95,12 +96,13 @@ _formatContent(str, opts) {
         // decrypts it into a player (#5665).
         const voiceDur = this._voiceMessageLength(name);
         const label = voiceDur !== null ? t('app.messages.voice_message') : name;
+        // Habitat fork: the decrypt button reads the file name and size without announcing its decorative marks.
         return `<div class="file-attachment e2e-file-pending${voiceDur !== null ? ' voice-message' : ''}" data-e2e-url="${url}" data-e2e-mime="${mime}" data-e2e-name="${name}" title="${t('app.messages.e2e_file_title')}">
           <button type="button" class="file-download-link e2e-file-download">
-            <span class="file-icon">${voiceDur !== null ? '🎤' : '🔒'}</span>
+            <span class="file-icon" aria-hidden="true">${voiceDur !== null ? '🎤' : '🔒'}</span>
             <span class="file-name">${label}</span>
             <span class="file-size">(${voiceDur !== null ? voiceDur : sizeStr})</span>
-            <span class="file-download-arrow">⬇</span>
+            <span class="file-download-arrow" aria-hidden="true">⬇</span>
           </button>
         </div>`;
       }
@@ -219,12 +221,13 @@ _formatContent(str, opts) {
         </div>
       </div>`;
     }
+    // Habitat fork: both ends of the card download the same file, so the name and size label one link.
     return `<div class="file-attachment">
       <a href="${fileUrl}" target="_blank" rel="noopener noreferrer" class="file-download-link${RISKY_EXTS.has(ext) ? ' risky-file' : ''}" download="${fileName}"${RISKY_EXTS.has(ext) ? ' data-risky="true"' : ''}>
-        <span class="file-icon">${icon}</span>
+        <span class="file-icon" aria-hidden="true">${icon}</span>
         <span class="file-name">${fileName}</span>
         <span class="file-size">(${fileSize})</span>
-        <span class="file-download-arrow">⬇</span>
+        <span class="file-download-arrow" aria-hidden="true">⬇</span>
       </a>
     </div>`;
   }
@@ -885,7 +888,8 @@ _renderReactions(msgId, reactions, showAdd = false) {
       const ce = this._findNamedEmoji(customMatch[1]);
       if (ce) emojiDisplay = `<img src="${this._escapeHtml(ce.url)}" alt=":${this._escapeHtml(ce.name)}:" class="custom-emoji reaction-custom-emoji">`;
     }
-    return `<button class="reaction-badge${isOwn ? ' own' : ''}" data-emoji="${this._escapeHtml(g.emoji)}" data-users="${usersJson}" title="${this._escapeHtml(names)}"><span class="reaction-emoji">${emojiDisplay}</span> ${g.users.length}</button>`;
+    // Habitat fork: the jade state also identifies the reader's reaction to assistive technology.
+    return `<button class="reaction-badge${isOwn ? ' own' : ''}" data-emoji="${this._escapeHtml(g.emoji)}" data-users="${usersJson}" aria-pressed="${isOwn}" title="${this._escapeHtml(names)}"><span class="reaction-emoji">${emojiDisplay}</span> ${g.users.length}</button>`;
   }).join('');
 
   if (!badges) return '';
@@ -932,7 +936,8 @@ _maskSpoilers(text) {
   return String(text ?? '').replace(/(```[\s\S]*?```|`[^`\n]+`)|\|\|.+?\|\|/g, (m, code) => code || '▒▒▒');
 },
 
-_replyPreviewText(content) {
+// Habitat fork: the in-message excerpt uses the localized media label on its own.
+_replyPreviewText(content, withIcons = true) {
   const isPicture = (l) => this._isImageUrl(l) || /^\/uploads\/\S+$/i.test(l);
   let text = this._maskSpoilers(content || '');
   // A reply can carry only the start of a long message, which may cut off the
@@ -944,21 +949,22 @@ _replyPreviewText(content) {
       if (i > 0 && isPicture(lines[i - 1])) return null;
       let n = 1;
       while (i + n < lines.length && isPicture(lines[i + n])) n++;
-      return n > 1 ? `🖼️ ${t('messages.preview_pictures', { count: n })}` : `🖼️ ${t('messages.preview_picture')}`;
+      const label = n > 1 ? t('messages.preview_pictures', { count: n }) : t('messages.preview_picture');
+      return (withIcons ? '🖼️ ' : '') + label;
     }
     const file = /^(?:spoiler-img:)?\[file:([^\]]*)\]\(/.exec(l);
-    if (file) return `📎 ${file[1] || t('messages.preview_file')}`;
+    if (file) return (withIcons ? '📎 ' : '') + (file[1] || t('messages.preview_file'));
     if (l.startsWith('e2e-file:')) {
       let name = '';
       try { name = JSON.parse(l.slice(9)).name || ''; } catch { /* unreadable marker: plain label */ }
-      return `📎 ${name || t('messages.preview_file')}`;
+      return (withIcons ? '📎 ' : '') + (name || t('messages.preview_file'));
     }
     return l;
   }).filter(l => l !== null).join(' ');
 },
 
 _renderReplyBanner(replyCtx, authorId = null, row = null) {
-  const text = this._replyPreviewText(replyCtx.content);
+  const text = this._replyPreviewText(replyCtx.content, false);
   const previewText = text.length > 80 ? text.substring(0, 80) + '…' : text;
   // The same color the name has on the message itself: the role's color in
   // "colored name" mode, otherwise the color made from the username.
@@ -980,13 +986,14 @@ _renderReplyBanner(replyCtx, authorId = null, row = null) {
   const toSelf = this.user?.id != null && replyCtx.user_id === this.user.id && authorId !== this.user.id;
   // Habitat fork: when the body changes, a visible reply still addresses its original reader.
   if (toSelf && row?.localName === 'li') row.dataset.mentionsMe = 'reply';
+  // Habitat fork: keyboard activation uses the same jump handler as a click.
   return `
-    <div class="reply-banner${toSelf ? ' reply-to-self' : ''}" data-reply-msg-id="${replyCtx.id}">
+    <button type="button" class="reply-banner${toSelf ? ' reply-to-self' : ''}" data-reply-msg-id="${replyCtx.id}">
       <span class="reply-line" style="background:${color}"></span>
       <span class="reply-avatar"${faceId} aria-hidden="true">${avatar}</span>
       <span class="reply-author" style="color:${color}">${nameHtml}</span>
       <span class="reply-preview">${this._escapeHtml(previewText)}</span>
-    </div>
+    </button>
   `;
 },
 

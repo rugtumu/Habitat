@@ -5,6 +5,34 @@
 
 export default {
 
+// Habitat fork: The preview reads the same unsaved text as Save, including a cleared bio.
+_refreshProfileEditorText() {
+  const card = document.getElementById('profile-editor-card');
+  if (!card) return;
+  card.querySelector('.profile-popup-displayname').textContent =
+    document.getElementById('rename-input').value.trim() || this.user.username;
+  card.querySelector('.profile-popup-username').textContent = '@' + this.user.username;
+  card.querySelector('.profile-popup-bio').textContent = document.getElementById('edit-profile-bio').value.trim();
+},
+
+// Habitat fork: The frame preview uses the crop and animation policy that will be saved.
+_refreshProfileEditorFrame() {
+  const face = document.getElementById('profile-editor-card')?.querySelector('.profile-editor-face');
+  if (!face) return;
+  face.dataset.habitatAvatarId = this.user.id;
+  const dot = face.querySelector('.profile-popup-status-dot');
+  const status = this._statusDotClass(this._ownPresence());
+  dot.className = 'profile-popup-status-dot ' + status;
+  dot.setAttribute('aria-label', t(`app.profile.${status}`));
+  const border = this._pendingBorderRemoved ? null : this._pendingBorderPreviewUrl || this.user.border;
+  const old = face.querySelector('.pfp-border');
+  const ops = this._borderOps || [];
+  if (old && old.dataset.border === border && old.dataset.bt === JSON.stringify(ops)
+      && old.dataset.animate === this._pendingAnimateProfile) return;
+  old?.remove();
+  if (border) face.insertAdjacentHTML('beforeend', this._pfpBorderMarker(border, ops, this._pendingAnimateProfile));
+},
+
 // A profile theme from the server: both colors exact, or no theme.
 _cleanProfileTheme(theme) {
   const top = this._safeHexColor(theme?.top), bottom = this._safeHexColor(theme?.bottom);

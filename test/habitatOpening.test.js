@@ -10,6 +10,8 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const main = read('public/js/modules/app-channels.js');
 const socket = read('public/js/modules/app-socket-channels.js');
 const pip = read('public/js/modules/app-pip-panels.js').replace(/^import .*;$/m, '');
+const platform = read('public/js/modules/app-platform.js');
+const unread = read('public/js/modules/app-channel-unread.js');
 const html = read('public/app.html');
 const layout = read('plugins/HabitatLayout.plugin.js');
 const css = read('public/css/style-messages.css');
@@ -57,6 +59,7 @@ function client({ localStorage = storage(), search = '', user = { id: 7 }, touch
   let pickerOpens = 0;
   const app = {
     ...methods(main), ...methods(socket), ...methods(pip),
+    _markRead: methods(platform)._markRead, _applyChannelRead: methods(unread)._applyChannelRead,
     _refreshDMPipHeader: noop, _openDMPiPBody: noop,
     user, currentChannel: null, channels: [], unreadCounts: {}, serverSettings: {},
     socket: { on: (event, fn) => events.set(event, fn), emit: (event, data) => sent.push([event, data]) },
@@ -311,11 +314,61 @@ test('a DM left during key lookup keeps its read receipt and cannot replace the 
   c.list([room, dm]);
   let finish;
   c.app._fetchDMPartnerKey = () => new Promise(resolve => { finish = resolve; });
+  c.app.unreadCounts[dm.code] = 2;
   const switching = c.app.switchChannel(dm.code);
   await c.app.switchChannel(room.code);
   finish();
   await switching;
   assert.deepEqual(c.sent.filter(([ev]) => ev === 'mark-read').map(([, d]) => d.code), [room.code, dm.code]);
+  // The local count follows the receipt, so the DM badge cannot disagree with the server.
+  assert.equal(c.app.unreadCounts[dm.code], 0);
   assert.deepEqual(c.sent.filter(([ev]) => ev === 'get-messages').map(([, d]) => d.code), [room.code]);
   assert.equal(c.app._pendingChannelHistoryCode, room.code);
+});
+
+test('leaving the main DM clears its private view and saves Welcome or the remaining pop-out', async () => {
+  const other = { ...dm, id: 9, code: 'dddddddd' };
+  for (const pipOpen of [false, true]) {
+    const c = client({ touch: false });
+    const active = { ...dm };
+    c.list([room, active, other]);
+    const cleanup = [];
+    Object.assign(c.app, {
+      _draftStash(code) { if (code) cleanup.push(['draft', code]); },
+      _closeThread({ restoreFocus }) { cleanup.push(['thread', restoreFocus]); },
+      _closePinsPiP() { cleanup.push(['pins']); },
+      _searchClose() { cleanup.push(['search', this.currentChannel]); },
+      _renderOnlineUsers(users) { cleanup.push(['members', users.length]); },
+      _renderVoiceUsers(users) { cleanup.push(['roster', users.length]); },
+    });
+    c.el('messages').replaceChildren = () => { c.el('messages').innerHTML = ''; };
+    c.el('message-input').focus = () => assert.fail('the closed DM stole focus');
+    let finishKey;
+    c.app._fetchDMPartnerKey = () => new Promise(resolve => { finishKey = resolve; });
+    const opening = c.app.switchChannel(active.code);
+    if (pipOpen) c.app._openDMPiP(other.code);
+    cleanup.length = 0;
+    c.el('messages').innerHTML = 'private history';
+    c.app._markRead(active.latestMessageId);
+    c.app._leaveDmForWelcome();
+    active.latestMessageId++;
+    c.app.unreadCounts[active.code] = 1;
+    finishKey();
+    await opening;
+    await c.history([{ id: 15 }], { channelCode: active.code });
+    c.tick(5000);
+    assert.deepEqual(cleanup, [['draft', active.code], ['thread', false], ['pins'], ['search', active.code], ['members', 0], ['roster', 0]]);
+    assert.equal(c.el('messages').innerHTML, '');
+    assert.equal(c.el('message-area').style.display, 'none');
+    assert.equal(c.el('no-channel-msg').style.display, 'flex');
+    assert.equal(c.app.currentChannel, null);
+    assert.deepEqual(c.rendered, []);
+    assert.equal(c.app.unreadCounts[active.code], 1);
+    const receipt = c.sent.filter(([event, data]) => event === 'mark-read' && data.code === active.code);
+    assert.deepEqual(receipt.map(([, data]) => data.messageId), [dm.latestMessageId, dm.latestMessageId]);
+    assert.equal(c.localStorage.getItem('habitat_last_conversation_7'), pipOpen ? String(other.id) : null);
+    const reload = client({ localStorage: c.localStorage });
+    reload.list([room, active, other]);
+    assert.equal(reload.app.currentChannel, pipOpen ? other.code : null);
+  }
 });

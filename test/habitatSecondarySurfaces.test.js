@@ -33,12 +33,25 @@ test('search and both pin lists share keyboard rows, with separate permission-ga
     hasRule(row, ['padding: .75rem', 'border-radius: var(--radius)']);
     hasRule(row, ['outline: .125rem solid var(--accent)']);
   }
-  assert.match(search, /class="search-result-item" role="link" tabindex="0"/);
-  assert.match(pins, /class="pinned-item" role="link" tabindex="0"/);
+  assert.match(search, /<article class="search-result-item"[^>]*>\s*<button type="button" class="search-result-jump">/);
+  assert.match(pins, /<article class="pinned-item" data-msg-id=/);
+  assert.match(pins, /<button class="pinned-jump-btn btn-xs" type="button"/);
   assert.match(pins, /canUnpin \? `<button class="pinned-unpin-btn/);
-  hasRule('.pinned-item:is(:hover, :focus-within) .pinned-unpin-btn', ['opacity: 1']);
+  hasRule('.pinned-item:is(:hover, :focus-within) .pinned-item-actions', ['opacity: 1']);
   hasRule('#search-filter-popover .sfp-sort-btn.active', ['color: var(--accent)']);
   hasRule('#search-panel .search-result-content mark', ['background: var(--accent-glow)']);
+});
+
+test('pins and threads use bounded header popouts in both Grafit palettes', () => {
+  hasRule('#message-area > #pinned-panel', ['width: min(26rem, calc(100% - .75rem))', 'position-anchor: --hb-pins',
+    'inset-inline-end: .375rem', 'var(--hb-popover-edge)', 'box-shadow: var(--hb-elev-popover)']);
+  hasRule('#pinned-count[data-count]::after', ['content: attr(data-count)']);
+  hasRule('.pinned-list > .surface-state.muted-text::before', ['mask: var(--hb-icon-pin)']);
+  hasRule('.pinned-item-actions > button', ['min-height: 2.5rem', 'min-width: 2.5rem']);
+  hasRule('#threads-list-modal > .media-gallery-modal', ['width: min(26rem, calc(100% - 1rem))',
+    'position-anchor: --hb-threads', 'max-height: calc(100dvh', 'env(safe-area-inset-bottom']);
+  hasRule('#threads-list-body .thread-list-name::before', ['mask: var(--hb-icon-thread)']);
+  hasRule('#threads-list-modal #threads-list-search', ['flex-basis: 100%']);
 });
 
 test('gallery tiles keep the size preference, filename caption and selection outline', () => {
@@ -47,6 +60,14 @@ test('gallery tiles keep the size preference, filename caption and selection out
   hasRule('.media-grid-item.selected', ['outline: .125rem solid var(--accent)']);
   hasRule('.media-grid-item:not(:hover, :focus-within) .media-grid-name', ['display: none']);
   assert.equal(read('public/js/modules/app-media-gallery.js').match(/class="media-grid-name">\$\{esc\(fileName\(it\)\)\}/g).length, 2);
+});
+
+test('search cards expose Jump on keyboard focus and touch, and only desktop floats the Inbox', () => {
+  hasRule('#search-panel-list .search-result-item', ['background: var(--bg-secondary)', 'border: .0625rem solid var(--border)']);
+  assert.match(css, /@media \(hover: hover\) and \(pointer: fine\)\s*\{\s*#search-panel-list \.search-result-item:not\(:hover, :focus-within\) \.search-result-jump \{ opacity: 0/);
+  hasRule('[data-habitat-fixed-members="desktop"] > #search-panel[data-search-view="mentions"]', ['width: min(26rem', 'box-shadow: var(--hb-elev-popover)']);
+  hasRule('#search-panel .sfp-sort-btn[aria-pressed="true"]', ['background: var(--bg-active)']);
+  assert.match(read('plugins/HabitatLayout.plugin.js'), /#search-panel:not\(\[data-search-view="public"\]\) > #sfp-sort \{ display: none/);
 });
 
 test('both palettes give every popover one surface, hairline, elevation and directional entrance', () => {
@@ -74,7 +95,7 @@ test('the emoji, reaction and GIF pickers adapt their targets to touch', () => {
   }
   assert.match(css, /@media \(pointer: coarse\)\s*\{\s*:is\(#emoji-picker,[^{]+\{ --picker-cell: 2.5rem/);
   hasRule('.reaction-picker .reaction-pick-btn', ['width: var(--picker-cell)', 'border-radius: var(--radius-sm)']);
-  hasRule('#gif-grid', ['grid-template-columns: repeat(2, minmax(0, 1fr))', 'gap: .5rem']);
+  hasRule('#gif-grid', ['columns: 2', 'column-gap: .5rem']);
   hasRule('[data-habitat-sheet]:is(#emoji-picker, #gif-picker)', ['height: min(50dvh, 24rem)']);
   hasRule(':is(#status-picker, [data-habitat-sheet])[data-habitat-sheet]', ['max-height: 70dvh', 'overscroll-behavior: contain']);
 });
@@ -162,4 +183,19 @@ test('the disclosure and empty thread labels use English fallbacks from the cata
   assert.match(app, /class="thread-empty" data-i18n="thread_runtime.no_replies">No replies yet\.<\/span>/);
   assert.equal(en.auth.login.other_ways, 'Other ways to sign in');
   assert.equal(en.thread_runtime.no_replies, 'No replies yet.');
+});
+
+test('side panel labels and switcher hints match both layout fallbacks in every catalog', () => {
+  const { TEXT } = require('../plugins/HabitatLayout.plugin.js');
+  const directory = path.join(__dirname, '../public/locales');
+  const keys = ['panelJump', 'searchPlaceholder', 'clearSearch', 'searchResultOne', 'searchResultMany', 'inboxTitle',
+    'activeThreads', 'otherThreads', 'switcherPrompt', 'switcherTip'];
+  for (const file of fs.readdirSync(directory).filter(name => name.endsWith('.json'))) {
+    const labels = JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8')).habitat;
+    const fallback = file === 'tr.json' ? TEXT.tr : TEXT.en;
+    for (const key of keys) {
+      assert.ok(fallback[key], key);
+      assert.equal(labels[key], fallback[key].replace('{n}', '{{n}}'), file + ' ' + key);
+    }
+  }
 });

@@ -21,6 +21,16 @@ const SEARCH_HAS_OPTIONS = ['image', 'file', 'link', 'video', 'audio'];
 
 import { keepInColumn } from './keep-in-column.js?v=4.29.18';
 
+// Habitat fork: group one server page by channel code, retaining the server's order within each channel.
+function groupSearchPage(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (!groups.has(row.channel_code)) groups.set(row.channel_code, []);
+    groups.get(row.channel_code).push(row);
+  }
+  return [...groups.values()].flat();
+}
+
 export default {
 
 _searchInit() {
@@ -71,6 +81,10 @@ _searchInit() {
   });
 
   this._searchFilterInit();
+  // Habitat fork: the counted heading and Jump labels follow a language change on the open panel.
+  document.addEventListener('haven:localechange', () => {
+    if (panel.style.display === 'flex') this._searchRenderPanel();
+  });
 },
 
 // Which context the open channel belongs to.
@@ -110,6 +124,8 @@ _searchToggle() {
 // User-initiated close (the only real close).
 _searchClose() {
   const key = this._searchContextKey();
+  // Habitat fork: Escape from results also releases the compact drawer and its scrim.
+  if (document.getElementById('app-body')?.classList.contains('mobile-right-open')) this._closeMobilePanels?.();
   // Habitat fork: a pending query or a late public reply must not reopen a dismissed search.
   clearTimeout(this._searchInputTimer);
   if (key === '__public__') { this._searchNextToken(); clearTimeout(this._searchTimer); }
@@ -125,14 +141,19 @@ _searchClose() {
   const pop = document.getElementById('search-filter-popover');
   if (pop) pop.style.display = 'none';
   // Habitat fork: the search header button opens the same field on every layout.
-  document.getElementById('search-toggle-btn')?.focus();
+  const toggle = document.getElementById('search-toggle-btn');
+  (toggle?.closest?.('details:not([open])') ? document.querySelector('[data-habitat-channel-title]') : toggle)?.focus();
 },
 
 // Kick off a query for the current context. Public channels hit the server
 // (global FTS, one page at a time); DMs walk the local decrypted cache.
 _searchRun(query, page = 1) {
   const key = this._searchContextKey();
+  // Habitat fork: the Inbox must not show the last search's cards or run its delayed keystroke.
+  clearTimeout(this._searchInputTimer);
+  const fresh = this._searchGetState(key)?.query !== query;
   const st = this._searchSetState(key, { open: true, query, stale: false });
+  if (fresh) Object.assign(st, { results: [], total: 0, filters: null, page: 1, scrollTop: 0 });
   const ch = (this.channels || []).find(c => c.code === this.currentChannel);
   if (ch && ch.is_dm) {
     this._searchDmCacheLocally(query);
@@ -287,9 +308,13 @@ _searchRerun() {
 // history loads (same pattern as the ?channel=&message= deep link).
 _searchJumpTo(code, msgId) {
   if (!msgId) return;
+  // Habitat fork: reveal the destination behind the Inbox or the compact results drawer.
+  if (document.getElementById('search-panel')?.dataset.searchView === 'mentions') this._searchClose();
+  else if (document.getElementById('app-body')?.classList.contains('mobile-right-open')) this._closeMobilePanels?.();
   if (code && code !== this.currentChannel) {
     this.switchChannel(code);
-    setTimeout(() => this._jumpToMessage(msgId), 600);
+    // Habitat fork: a second navigation during the history load cancels this jump.
+    setTimeout(() => { if (this.currentChannel === code) this._jumpToMessage(msgId); }, 600);
   } else {
     this._jumpToMessage(msgId);
   }
@@ -383,7 +408,8 @@ _searchFilterInit() {
       else this._sfpOpenPicker(f);
     });
   });
-  pop.querySelectorAll('.sfp-sort-btn').forEach(b => {
+  // Habitat fork: the layout places the original sort controls above the results.
+  document.getElementById('sfp-sort')?.querySelectorAll('.sfp-sort-btn').forEach(b => {
     b.addEventListener('click', () => this._searchSetSort(b.dataset.sort));
   });
   document.getElementById('sfp-back')?.addEventListener('click', () => this._sfpShowRoot());
@@ -431,7 +457,8 @@ _sfpSync() {
   const show = open && !(ch && ch.is_dm);
   const btn = document.getElementById('search-filter-btn');
   if (btn) btn.style.display = show ? '' : 'none';
-  if (show) { this._sfpShowRoot(); pop.style.display = 'flex'; keepInColumn(pop); }
+  // Habitat fork: opening the Inbox shows its messages without covering them with search filters.
+  if (show && document.getElementById('search-panel')?.dataset.searchView !== 'mentions') { this._sfpShowRoot(); pop.style.display = 'flex'; keepInColumn(pop); }
   else pop.style.display = 'none';
 },
 
@@ -489,7 +516,7 @@ _searchSetSort(sort) {
 _sfpRenderSort() {
   const st = this._searchGetState(this._searchContextKey());
   const cur = (st && st.sort) || 'newest';
-  document.querySelectorAll('#sfp-sort .sfp-sort-btn').forEach(b => {
+  document.getElementById('sfp-sort')?.querySelectorAll('.sfp-sort-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.sort === cur);
     b.setAttribute('aria-pressed', String(b.dataset.sort === cur));
   });
@@ -625,6 +652,10 @@ _searchRenderPanel() {
   const key = this._searchContextKey();
   const st = this._searchGetState(key);
   if (!st || !st.open) { panel.style.display = 'none'; this._searchRestoreSidebar(); return; }
+  // Habitat fork: the Inbox shares the authorized mentions query, pager, deadline and Retry.
+  const inbox = key === '__public__' && st.query.trim().toLowerCase() === 'mentions:me';
+  panel.dataset.searchView = inbox ? 'mentions' : key === '__public__' ? 'public' : 'dm';
+  const title = inbox ? t('habitat.inboxTitle') : t('header.results');
   panel.style.display = 'flex';
   this._searchEnsureVisible();
 
@@ -647,7 +678,7 @@ _searchRenderPanel() {
     if (!st.results.length) {
       list._shownResults = null;
       list.replaceChildren();
-      count.textContent = t('header.results');
+      count.textContent = title;
       if (pager) pager.style.display = 'none';
       if (banner) banner.style.display = 'none';
     }
@@ -662,7 +693,7 @@ _searchRenderPanel() {
     list._shownResults = null;
     if (banner) banner.style.display = 'flex';
     list.innerHTML = '';
-    count.textContent = '';
+    count.textContent = title;
     if (pager) pager.style.display = 'none';
     return;
   }
@@ -681,7 +712,6 @@ _searchRenderPanel() {
   document.querySelectorAll('#search-filter-popover [data-sfp-filter]').forEach(chip => {
     chip.classList.toggle('active', !!st.filters?.[chip.dataset.sfpFilter]);
   });
-  const qHtml = this._escapeHtml(st.query || '');
   let filterInfo = '';
   if (st.filters) {
     const tags = [];
@@ -697,7 +727,9 @@ _searchRenderPanel() {
     if (tags.length) filterInfo = `<div class="search-filter-tags">${tags.join(' ')}</div>`;
   }
   const localTag = st.isDM ? ` <span class="search-filter-tag">${t('header.search_dm_local_tag')}</span>` : '';
-  count.innerHTML = `${t(total === 1 ? 'header.search_results_one' : 'header.search_results_other', { count: total, query: qHtml })}${localTag}${filterInfo}`;
+  const resultCount = t(total === 1 ? 'habitat.searchResultOne' : 'habitat.searchResultMany', { n: total });
+  count.innerHTML = inbox ? `${title}<span class="search-inbox-tab">${t('habitat.tabMentions')} · ${total}</span>`
+    : `${st.query ? resultCount : title}${localTag}${filterInfo}`;
 
   // Highlight the plain text (all filter tokens stripped).
   const highlightQuery = (st.query || '')
@@ -705,13 +737,14 @@ _searchRenderPanel() {
     .replace(/\b(?:from|in|has|pinned|before|after|during|tag|mentions):\S+/gi, '')
     .trim();
 
+  // Habitat fork: mentions keep their time order and identify every destination.
+  const ordered = inbox || !st.serverPaged ? pageRows : groupSearchPage(pageRows);
+  const server = this.serverSettings?.server_name || this.serverSettings?.server_name_effective || 'Habitat';
   list.innerHTML = total === 0
-    ? `<p class="surface-state muted-text" role="status">${t(!st.query ? 'surface.search_prompt' : st.query === 'mentions:me' ? 'surface.mentions_empty' : 'header.search_no_results')}</p>`
-    : pageRows.map(r => {
-        // Channel header per result (public/global search). DM local results
-        // have no channel, so it's omitted there.
-        const chan = r.channel_code
-          ? `<div class="search-result-channel">#${this._escapeHtml(r.channel_name || r.channel_code)} <span class="search-result-channel-code">(${this._escapeHtml(r.channel_code)})</span></div>`
+    ? `<p class="surface-state muted-text" role="status">${t(!st.query ? 'surface.search_prompt' : inbox ? 'surface.mentions_empty' : 'header.search_no_results')}</p>`
+    : ordered.map((r, index, rows) => {
+        const chan = key === '__public__' && r.channel_code && (inbox || rows[index - 1]?.channel_code !== r.channel_code)
+          ? `<h3 class="search-result-channel" title="#${this._escapeHtml(r.channel_code)}">#${this._escapeHtml(r.channel_name || r.channel_code)}${inbox ? ` <small>${this._escapeHtml(server)}</small>` : ''}</h3>`
           : '';
         // Display-only thread badge on results that are thread parents. The
         // server attaches thread_count (a grouped COUNT); users open it by
@@ -725,14 +758,14 @@ _searchRenderPanel() {
         // and lets _fetchLinkPreviews find its links. Content is deferred-embed
         // marked below so page links don't auto-fetch. (search-overhaul phase 3)
         return `
-        <div class="search-result-item" role="link" tabindex="0" data-msg-id="${r.id}" data-user-id="${this._escapeHtml(String(r.user_id ?? ''))}" data-channel-code="${this._escapeHtml(r.channel_code || '')}">
-          ${chan}
+        ${chan}<article class="search-result-item" data-msg-id="${r.id}" data-user-id="${this._escapeHtml(String(r.user_id ?? ''))}" data-channel-code="${this._escapeHtml(r.channel_code || '')}">
+          <button type="button" class="search-result-jump">${t('habitat.panelJump')}</button>
           <span class="search-result-author" title="${this._escapeHtml(this._getNickname(r.user_id, r.username))}" style="color:${this._getUserColor(r.username)}">${this._escapeHtml(this._getNickname(r.user_id, r.username))}</span>
           <span class="search-result-time"${this._timeAttr(r.created_at)}>${this._formatTime(r.created_at)}</span>
           ${thread}
           <div class="message-content search-result-content">${this._formatContent(r.content)}</div>
           ${this._renderAttachmentTags ? this._renderAttachmentTags(r.attachmentTags) : ''}
-        </div>`;
+        </article>`;
       }).join('');
 
   // Post-render passes: highlight matched text, defer link embeds behind Load

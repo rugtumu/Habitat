@@ -97,6 +97,8 @@ _bindSettings() {
     if (dmMode) dmMode.checked = this._dmOpensInMain();
     this._renderComposerButtons?.();
     this._snapshotAdminSettings();
+    // Habitat fork: a fresh snapshot starts with nothing unsaved.
+    this._spClearUnsaved?.();
     settingsModal.style.display = 'flex';
     this._syncSettingsNav();
     // Always open on User tab

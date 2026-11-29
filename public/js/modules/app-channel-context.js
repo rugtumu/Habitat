@@ -7,6 +7,14 @@ function rtlSubmenus() {
   return root?.lang === 'fa' || root?.dir === 'rtl';
 }
 
+// Habitat fork: closed DMs belong to an account and keep their stable IDs through code rotations.
+function closedDmKey(app) { return 'habitat_closed_dms_' + app.user.id; }
+
+function sidebarPreference(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+  catch { return fallback; }
+}
+
 export default {
 
 /* ── Channel context menu helpers ─────────────────────── */
@@ -187,11 +195,71 @@ _openChannelCtxMenu(code, btnEl) {
    membership or affects anyone else, and the channel stays fully accessible
    via the "N hidden channels" restore bar. */
 _getHiddenChannels() {
-  try { return JSON.parse(localStorage.getItem('haven_hidden_channels') || '[]'); }
-  catch { return []; }
+  // Habitat fork: Haven's sidebar and restore dialog consume codes for both kinds of hidden row.
+  const codes = sidebarPreference('haven_hidden_channels', []);
+  if (this.user?.id == null) return codes;
+  const closed = sidebarPreference(closedDmKey(this), {});
+  for (const ch of this.channels || []) {
+    if (ch.is_dm && Object.hasOwn(closed, ch.id)) codes.push(ch.code);
+  }
+  return codes;
 },
 _setHiddenChannels(list) {
-  localStorage.setItem('haven_hidden_channels', JSON.stringify([...new Set(list)]));
+  // Habitat fork: record the latest known message at close, including history loaded since the snapshot.
+  const codes = new Set(list);
+  if (this.user?.id != null) {
+    const key = closedDmKey(this);
+    const closed = sidebarPreference(key, {});
+    for (const ch of this.channels || []) {
+      if (!ch.is_dm) continue;
+      if (codes.delete(ch.code)) {
+        const historyId = ch.code === this.currentChannel ? this._newestMsgId : 0;
+        closed[ch.id] ??= Math.max(ch.latestMessageId || 0, this._latestDmIds?.get(ch.id) || 0, historyId || 0);
+      } else delete closed[ch.id];
+    }
+    localStorage.setItem(key, JSON.stringify(closed));
+  }
+  localStorage.setItem('haven_hidden_channels', JSON.stringify([...codes]));
+},
+
+// Habitat fork: a later snapshot can be older than a delivery or a page of DM history already shown.
+_noteDmMessageId(ch, id) {
+  if (!ch?.is_dm || !id) return;
+  const known = this._latestDmIds ??= new Map();
+  if (id > (known.get(ch.id) || 0)) known.set(ch.id, id);
+},
+
+// Habitat fork: seed and live delivery share the close boundary. A replay or muted delivery keeps the row closed.
+_syncClosedDms(channels, muted, message) {
+  if (this.user?.id == null) return;
+  const key = closedDmKey(this);
+  const closed = sidebarPreference(key, {});
+  const previous = sidebarPreference('haven_hidden_channels', []);
+  const legacy = new Set(previous);
+  let changed = false;
+  let delivery;
+  for (const ch of channels) {
+    if (!ch.is_dm) continue;
+    const latest = message ? message.id : ch.latestMessageId;
+    this._noteDmMessageId(ch, latest);
+    // Older clients saved only a code. Keep that decision and use the first snapshot as its boundary.
+    if (legacy.delete(ch.code)) closed[ch.id] ??= ch.latestMessageId || 0;
+    if (!Object.hasOwn(closed, ch.id)) continue;
+    if (!(latest > closed[ch.id])) {
+      delivery = 'stale';
+      continue;
+    }
+    const incoming = message ? message.user_id !== this.user.id : ch.unreadCount > 0;
+    if (incoming && !muted.has(ch.code)) {
+      delete closed[ch.id];
+      if (!message) this.unreadCounts[ch.code] = ch.unreadCount;
+      delivery = 'reopened';
+    } else closed[ch.id] = latest;
+    changed = true;
+  }
+  if (changed || legacy.size !== previous.length) localStorage.setItem(key, JSON.stringify(closed));
+  if (legacy.size !== previous.length) localStorage.setItem('haven_hidden_channels', JSON.stringify([...legacy]));
+  return delivery;
 },
 _hideChannel(code) {
   const hidden = this._getHiddenChannels();

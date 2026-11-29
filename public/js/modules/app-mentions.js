@@ -145,8 +145,16 @@ async _mentionsOpen() {
   if (sc) sc.style.display = 'flex';
   const input = document.getElementById('search-input');
   if (input) input.value = token;
+  // Habitat fork: open chronological mentions in the same results drawer on tablets and phones.
+  this._searchSetState?.('__public__', { sort: 'newest' });
   this._searchRun(token);
   this._sfpSync?.();
+  const compact = document.getElementById('right-sidebar')?.dataset.habitatFixedMembers === 'compact';
+  if (compact && !document.getElementById('app-body')?.classList.contains('mobile-right-open')) {
+    document.getElementById('mobile-users-btn')?.click();
+  }
+  const close = document.getElementById('search-panel-close');
+  if (close) queueMicrotask(() => close.focus());
 },
 
 };

@@ -63,7 +63,7 @@ function createDocument() {
         if (typeof node.onload === 'function') Promise.resolve().then(() => node.onload());
       },
     },
-    createElement(tag) { return { tagName: tag.toUpperCase(), remove() {} }; },
+    createElement(tag) { return { tagName: tag.toUpperCase(), remove() {}, getAttribute(name) { return this[name] ?? null; } }; },
     getElementById() { return null; },
     querySelector(selector) {
       if (selector === 'meta[name="theme-color"]') return themeColor;
@@ -696,8 +696,9 @@ test('only a verified Grafit app uses its header color and its first-frame fonts
       assert.equal(boot.statusBar.content, file === base ? 'black-translucent' : 'default');
       assert.deepEqual(boot.links.filter(l => l.as === 'style').map(l => [l.rel, l.href]), basePreload);
       assert.equal(boot.links.find(l => l.rel === 'stylesheet').href, '/themes/' + file);
+      // Turkish is the default language, so its letters' subset starts with the page.
       assert.deepEqual(boot.links.filter(l => l.as === 'font').map(l => [l.rel, l.href, l.type, l.crossOrigin]),
-        latin.map(url => ['preload', url, 'font/woff2', 'anonymous']));
+        [...latin, '/themes/habitat-fonts/figtree-latin-ext.woff2'].map(url => ['preload', url, 'font/woff2', 'anonymous']));
     }
     for (const options of [
       { theme: 'haven', serverTheme: theme }, { search: '?haven-safe-mode=1' }, { appPage: false },
@@ -1139,4 +1140,62 @@ test('existing invalid theme settings are hidden without rewriting stored data',
     db.prepare("SELECT value FROM server_settings WHERE key = 'default_theme'").get().value,
     'file:missing.theme.css'
   );
+});
+
+test('Figtree latin-ext is preloaded for Turkish and automatic language, not for another chosen one', () => {
+  const file = 'habitat-grafit.theme.css';
+  const cache = [readThemeMetadataFile(path.join(ROOT, 'themes'), file)];
+  const ext = '/themes/habitat-fonts/figtree-latin-ext.woff2';
+  assert.ok(fs.existsSync(path.join(ROOT, 'themes/habitat-fonts/figtree-latin-ext.woff2')));
+  assert.match(fs.readFileSync(path.join(ROOT, 'themes', file), 'utf8'), /url\("habitat-fonts\/figtree-latin-ext\.woff2"\)/);
+  for (const [locale, expected] of [[undefined, true], ['auto', true], ['tr', true], ['en', false], ['de', false]]) {
+    const stored = locale === undefined ? {} : { haven_locale: locale };
+    const boot = runThemeInit({ theme: 'file:' + file, cache, stored });
+    const fonts = boot.links.filter(l => l.as === 'font').map(l => l.href);
+    assert.equal(fonts.includes(ext), expected, String(locale));
+    assert.equal(fonts.length, expected ? 3 : 2, String(locale));
+  }
+});
+
+test('the selected published theme adopts the sheet that painted the page instead of downloading it again', async () => {
+  const file = 'grafit.theme.css';
+  const meta = { file, published: true, compatible: true, compatibility: 'compatible', themeApi: 1 };
+  const boot = runThemeInit({ theme: 'file:' + file, cache: [meta] });
+  const early = boot.links.find(link => link.id === 'haven-theme-file-early');
+  assert.equal(early.href, '/themes/' + file);
+
+  const adopted = await runPluginLoader({ boot, theme: 'file:' + file, enabledThemes: [file], themes: [meta] });
+  assert.deepEqual(adopted.links.map(link => link.href), ['/themes/' + file], 'only applyFileTheme touches the sheet');
+  assert.equal(adopted.fetches.some(url => url.startsWith('/themes/')), false);
+  assert.equal(adopted.localStorage.getItem('haven_theme'), 'file:' + file);
+
+  // Without a pre-paint sheet (or for another file) the loader still injects its own.
+  const fresh = await runPluginLoader({ theme: 'file:' + file, enabledThemes: [file], themes: [meta] });
+  assert.match(fresh.links[0].href, /^\/themes\/grafit\.theme\.css\?_=\d+$/);
+  const other = await runPluginLoader({ boot, theme: 'file:other.theme.css', enabledThemes: ['other.theme.css'],
+    themes: [meta, { ...meta, file: 'other.theme.css' }] });
+  assert.match(other.links[0].href, /^\/themes\/other\.theme\.css\?_=\d+$/);
+});
+
+test('the remaining plugins download side by side and still start in server order', async () => {
+  const files = ['one.plugin.js', 'two.plugin.js', 'three.plugin.js'];
+  const gates = new Map();
+  const result = await runPluginLoader({
+    enabledPlugins: files, plugins: files.map(file => ({ file })),
+    pluginSource(url) {
+      const name = url.split('/').pop().split('.')[0];
+      return new Promise(resolve => gates.set(name, () =>
+        resolve(`_win.${name} = class { start() { HavenApi.Data.save('started', '${name}', true); } };`)));
+    },
+  });
+  // Every file was requested before any of them answered.
+  assert.deepEqual([...gates.keys()], ['one', 'two', 'three']);
+  const starts = () => Object.keys(JSON.parse(result.localStorage.getItem('haven_plugin_data') || '{"started":{}}').started || {});
+  gates.get('three')();
+  gates.get('two')();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(starts(), []);
+  gates.get('one')();
+  for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(starts(), ['one', 'two', 'three']);
 });

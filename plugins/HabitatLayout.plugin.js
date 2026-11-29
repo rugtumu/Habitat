@@ -195,6 +195,40 @@ class HabitatLayout {
     }
   }
 
+  _buildComposerSticker() {
+    const composer = this._region('composer');
+    const emoji = document.getElementById('emoji-btn');
+    const gif = document.getElementById('gif-btn');
+    if (!composer || !emoji || !gif) return;
+    const key = 'emoji.section_sticker';
+    const sticker = this._make('button', { type: 'button', id: 'habitat-sticker-btn', 'aria-controls': 'emoji-picker',
+      'data-i18n': key, 'data-i18n-title': key });
+    this._on(sticker, 'click', () => window.app?._toggleComposerSection('sticker', sticker));
+    const remove = () => {
+      sticker.remove();
+      const picker = document.getElementById('emoji-picker');
+      if (picker?._opener === sticker) picker._opener = emoji;
+    };
+    const place = () => {
+      // Haven moves the two native buttons on a resize, a channel change or a saved tool order.
+      if (emoji.parentNode === composer && gif.parentNode === composer && emoji.style.display !== 'none') {
+        if (sticker.nextSibling !== emoji) {
+          sticker.textContent = window.t(key);
+          sticker.setAttribute('title', sticker.textContent);
+          composer.insertBefore(sticker, emoji);
+        }
+      } else remove();
+    };
+    const observer = new MutationObserver(place);
+    observer.observe(composer, { childList: true });
+    observer.observe(emoji, { attributes: true, attributeFilter: ['style'] });
+    this._stopComposerSticker = () => {
+      observer.disconnect();
+      remove();
+    };
+    place();
+  }
+
   _applyDesktop(mode = 'desktop') {
     if (this._placements.length || this._built.length) return;
     const navigation = this._region('navigation-sidebar');
@@ -215,6 +249,7 @@ class HabitatLayout {
 
     try {
       this._labelComposerTools();
+      this._buildComposerSticker();
       this._buildAccountTools(account, actions);
       this._buildMenu(header, actions);
       this._buildAccountMenu(account);
@@ -306,7 +341,8 @@ class HabitatLayout {
       button.addEventListener('click', () => {
         const query = box.querySelector('#quick-switcher-input')?.value || '';
         box.parentNode.remove();
-        start(jump, query);
+        // The recipient picker searches usernames directly, including after a switcher @ search.
+        start(jump, query.trimStart().replace(/^@\s*/, ''));
       });
     });
     const shortcut = (mark, key, fallback, action) => {
@@ -534,9 +570,19 @@ class HabitatLayout {
     const close = code => {
       const app = window.app;
       if (!code || !app?.channels?.some(ch => ch.code === code && ch.is_dm)) return;
+      const visibleRows = () => [...list.querySelectorAll('.dm-item')].filter(row => row.getClientRects().length);
+      const index = visibleRows().findIndex(row => row.dataset.code === code);
       app._setHiddenChannels([...app._getHiddenChannels(), code]);
+      if (app._activeDMPip === code) app._closeDMPiP();
+      if (app.currentChannel === code) {
+        app._leaveDmForWelcome();
+        this._selectList('messages');
+      }
       app._renderChannels();
-      if (!list.querySelector('.dm-item')) document.querySelector('[data-habitat-new-dm]')?.focus();
+      const remaining = visibleRows();
+      const next = remaining[Math.max(0, index)] || remaining.at(-1);
+      if (next) list.dispatchEvent(new CustomEvent('habitat:focus-dm-row', { detail: next }));
+      else document.querySelector('[data-habitat-new-dm]')?.focus();
     };
     const menu = document.getElementById('dm-ctx-menu');
     if (menu) {
@@ -1016,7 +1062,7 @@ class HabitatLayout {
       });
     }
     listen(window, 'keydown', event => {
-      if (!plainEscape(event) || !side() || this._phoneFrontSurface()) return;
+      if (!plainEscape(event) || !side() || this._frontSurface()) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       close();
@@ -1126,7 +1172,7 @@ class HabitatLayout {
     return cancel;
   }
 
-  _phoneFrontSurface() {
+  _frontSurface(stage) {
     const full = document.fullscreenElement || document.webkitFullscreenElement;
     const visible = el => el && !el.closest('[inert], [hidden]') && el.getClientRects().length &&
       getComputedStyle(el).visibility !== 'hidden';
@@ -1146,8 +1192,11 @@ class HabitatLayout {
       '#gif-slash-picker, .emoji-chooser, .lang-picker-list, .lp-size-menu, .tag-editor-popup, #tag-popup, ' +
       '.emoji-skin-menu, .quick-emoji-editor, .reaction-full-picker, .reaction-picker, #emoji-picker, #gif-picker, ' +
       '#format-picker, #e2e-dropdown, #composer-plus-btn[aria-expanded="true"]');
-    return menu || find('.modal-overlay, [data-habitat-dialog], #quick-switcher-overlay, #image-lightbox, #video-lightbox') ||
-      find('#voice-settings-panel, #search-container, #search-panel, #pinned-panel, #pins-pip-panel, .edit-textarea') || full ||
+    const overlay = menu || find('.modal-overlay, [data-habitat-dialog], #quick-switcher-overlay, #image-lightbox, #video-lightbox');
+    if (overlay) return overlay;
+    // Search, pins and a docked thread can stay open behind the call.
+    if (stage) return find('#voice-settings-panel') || full || (visible(stage) ? stage : null);
+    return find('#voice-settings-panel, #search-container, #search-panel, #pinned-panel, #pins-pip-panel, .edit-textarea') || full ||
       find('#thread-panel, #dm-pip-panel, [data-habitat-call-stage][data-habitat-focus]');
   }
 
@@ -1200,7 +1249,7 @@ class HabitatLayout {
       if (event.state?.[marker] === true) { armed = true; return; }
       if (!armed || window.app?._isMobileApp) return;
       armed = false;
-      const surface = this._phoneFrontSurface();
+      const surface = this._frontSurface();
       if (surface) {
         this._dismissPhoneSurface(surface);
         arm();
@@ -1216,7 +1265,7 @@ class HabitatLayout {
     });
   }
 
-  _wireVoiceMoves(rooms) {
+  _wireVoiceMoves(list) {
     let drag = null;
     let highlight = null;
     const mark = row => {
@@ -1231,31 +1280,32 @@ class HabitatLayout {
       return drag && row?.hasAttribute('data-habitat-room-row') && row.dataset.code !== drag.from &&
         window.app.channels.some(ch => ch.code === row.dataset.code && ch.canMoveVoiceMembers) ? row : null;
     };
-    this._on(rooms, 'dragstart', event => {
+    // Haven's channel rearranger listens on this same list. Only participant drags belong to the call.
+    this._on(list, 'dragstart', event => {
       const row = event.target.closest('.channel-voice-user[draggable="true"]');
       if (!row) return;
-      event.stopPropagation();
+      event.stopImmediatePropagation();
       drag = { from: row.parentElement.previousElementSibling.dataset.code, userId: Number(row.dataset.userId) };
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData('text/plain', row.dataset.username);
-    });
-    this._on(rooms, 'dragover', event => {
+    }, true);
+    this._on(list, 'dragover', event => {
       if (!drag) return;
-      event.stopPropagation();
+      event.stopImmediatePropagation();
       const target = destination(event);
       mark(target);
       if (target) event.preventDefault();
-    });
-    this._on(rooms, 'dragleave', event => { if (!rooms.contains(event.relatedTarget)) mark(null); });
-    this._on(rooms, 'drop', event => {
+    }, true);
+    this._on(list, 'dragleave', event => { if (!list.contains(event.relatedTarget)) mark(null); });
+    this._on(list, 'drop', event => {
       if (!drag) return;
       event.preventDefault();
-      event.stopPropagation();
+      event.stopImmediatePropagation();
       const target = destination(event);
       if (target) window.app.socket.emit('voice-move-member', { ...drag, to: target.dataset.code });
       mark(null);
       drag = null;
-    });
+    }, true);
     this._on(document, 'dragend', () => { mark(null); drag = null; });
     this._on(document, 'dragstart', () => {
       mark(null);
@@ -1481,6 +1531,17 @@ class HabitatLayout {
     if (voices) voices.insertBefore(tools, voices.children[0]);
     else box.insertBefore(tools, box.children[0]);
     const pins = document.getElementById('pinned-toggle-btn');
+    const pinPanel = document.getElementById('pinned-panel');
+    if (pins && pinPanel) {
+      this._on(pins, 'click', () => {
+        if (pinPanel.style.display === 'block') document.getElementById('pinned-close')?.focus();
+      });
+      this._on(document, 'pointerdown', event => {
+        if (pinPanel.style.display !== 'block' || pinPanel.contains(event.target) || pins.contains(event.target)) return;
+        // An unpin confirmation or media viewer owns the next dismissal.
+        if (!event.target.closest?.('.modal-overlay, .image-lightbox, [role="dialog"]')) pinPanel.style.display = 'none';
+      });
+    }
     const threads = document.getElementById('threads-toggle-btn');
     move('gallery-toggle-btn', panel);
     // Record each native button's home just once, even across phone rotations.
@@ -1522,29 +1583,56 @@ class HabitatLayout {
       const input = document.getElementById('search-input');
       const results = document.getElementById('search-panel');
       if (results && input) {
+        // The header field is too narrow for Haven's filter example. The filter popup lists the same filters.
+        this._setAttr(input, 'data-i18n-placeholder', 'habitat.searchPlaceholder');
+        this._setAttr(input, 'placeholder', this._text('searchPlaceholder'));
+        // Keep Haven's sort handlers and translation bindings when moving them to the results.
+        const sort = document.getElementById('sfp-sort');
+        const banner = document.getElementById('search-panel-banner');
+        if (sort && banner) this._move(sort, results, banner);
+        const chips = search.querySelector('.sfp-chips');
+        if (chips) {
+          const mine = this._make('button', { type: 'button', class: 'sfp-chip', 'data-habitat-mention-filter': '' });
+          mine.textContent = 'mentions:me';
+          chips.appendChild(mine);
+          this._on(mine, 'click', () => window.app?._sfpAppend('mentions:me'));
+        }
+        // Clearing uses the input's ordinary cancellation path and keeps the field ready for the next query.
+        const clear = this._make('button', { type: 'button', class: 'icon-btn small', 'data-habitat-clear-search': '',
+          'data-i18n-aria-label': 'habitat.clearSearch', 'aria-label': this._text('clearSearch') });
+        this._make('span', { 'data-habitat-mark': 'close', 'aria-hidden': 'true' }, clear).textContent = '×';
+        search.appendChild(clear);
+        this._on(clear, 'click', () => {
+          input.value = '';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.focus();
+        });
         const submit = this._make('button', { type: 'button', 'data-habitat-show-results': '' });
         this._make('span', { 'data-habitat-mark': 'search', 'aria-hidden': 'true' }, submit).textContent = '⌕';
         const label = () => submit.setAttribute('aria-label', this._text('showSearchResults'));
         label();
         this._on(document, 'haven:localechange', label);
         const place = () => {
-          if (this._phone.matches) search.insertBefore(submit, input.nextSibling);
+          if (!this._media.matches) search.insertBefore(submit, input.nextSibling);
           else submit.remove();
         };
         place();
         this._on(this._phone, 'change', place);
         const showResults = () => {
-          if (!this._phone.matches || results.style.display !== 'flex') return;
+          if (this._media.matches || results.style.display !== 'flex') return;
+          // The filter picker lives behind the drawer. Escape should close the visible results.
+          const filters = document.getElementById('search-filter-popover');
+          if (filters) filters.style.display = 'none';
           if (!document.getElementById('app-body')?.classList.contains('mobile-right-open')) document.getElementById('mobile-users-btn')?.click();
-          document.getElementById('search-panel-close')?.focus();
+          queueMicrotask(() => document.getElementById('search-panel-close')?.focus());
         };
         this._on(submit, 'click', showResults);
         this._on(input, 'keydown', event => { if (!event.isComposing && event.key === 'Enter') showResults(); });
         const closeSearch = document.getElementById('search-panel-close');
         if (closeSearch) this._on(closeSearch, 'click', () => {
-          if (!this._phone.matches) return;
+          if (this._media.matches) return;
           window.app?._closeMobilePanels?.();
-          queueMicrotask(() => { if (title.isConnected) title.focus({ preventScroll: true }); });
+          queueMicrotask(() => { (title.isConnected ? title : searchButton).focus({ preventScroll: true }); });
         });
       }
       // The idle desktop input shares Haven's open, close and per-channel search state.
@@ -1609,6 +1697,12 @@ class HabitatLayout {
     this._on(panel, 'click', event => {
       if (event.target.closest('button')) details.open = false;
     });
+    this._on(panel, 'click', event => {
+      const id = event.target.closest('button')?.id;
+      if (!details.open || !window.app?.currentChannel || (id !== 'gallery-toggle-btn' && id !== 'threads-toggle-btn')) return;
+      // The dialog records focus when Haven opens it. This menu row will be hidden by then.
+      opener.focus({ preventScroll: true });
+    }, true);
     if (topicBar) this._on(topicBar, 'click', event => {
       if (this._phone.matches) event.stopImmediatePropagation();
     }, true);
@@ -2105,7 +2199,8 @@ class HabitatLayout {
       const channel = HavenApi.currentChannel;
       if (channel !== this._lastConversation) {
         this._lastConversation = channel;
-        this._selectList?.(dm ? 'messages' : 'channels');
+        // Welcome has no channel of its own. Keep the list the member is browsing.
+        if (channel) this._selectList?.(dm ? 'messages' : 'channels');
       }
       // A voice room is not a text channel: its title carries a speaker, not a hash.
       const voiceRoom = !dm && !!window.app?._isVoiceOnlyChannel?.(channel);
@@ -2385,7 +2480,12 @@ class HabitatLayout {
     indicator.parentNode.insertBefore(button, indicator);
     button.appendChild(this._icon('M3 4h8v7H3zM14 4h7v7h-7zM3 14h8v6H3zM14 14h7v6h-7z'));
     const users = document.getElementById('voice-users');
-    const stage = this._make('div', { 'data-habitat-call-stage': '' });
+    const stage = this._make('div', { 'data-habitat-call-stage': '', tabindex: '-1' });
+    const header = roster.querySelector('.voice-panel-header') || this._make('div', { class: 'voice-panel-header' }, stage);
+    const stageBar = this._make('div', { 'data-habitat-stage-bar': '' });
+    const heading = this._make('h3', { 'data-habitat-stage-title': '' }, stageBar);
+    this._make('span', { 'data-habitat-mark': 'voice', 'aria-hidden': 'true' }, heading);
+    const stageName = this._make('span', {}, heading);
     const media = [this._region('webcams'), this._region('screen-shares')].filter(box => box?.parentNode === area);
     const homes = new Map();
     const marks = ['data-habitat-focused', 'data-habitat-on-camera', 'data-habitat-paired', 'data-habitat-offer',
@@ -2420,9 +2520,9 @@ class HabitatLayout {
     const spreadButton = this._make('button', {
       type: 'button', 'data-habitat-stage-spread': '', 'aria-pressed': 'false',
       'aria-label': spreadLabel, title: spreadLabel, hidden: ''
-    }, stage);
+    }, stageBar);
     spreadButton.appendChild(this._icon('M3 5h8v14H3zM13 5h8v14h-8z'));
-    const fullscreen = this._make('button', { type: 'button', 'data-habitat-stage-fullscreen': '' }, stage);
+    const fullscreen = this._make('button', { type: 'button', 'data-habitat-stage-fullscreen': '' }, stageBar);
     const fullscreenMark = this._make('span', { 'aria-hidden': 'true' }, fullscreen);
     const fullElement = () => document.fullscreenElement || document.webkitFullscreenElement;
     const tileFullscreen = () => {
@@ -3040,6 +3140,7 @@ class HabitatLayout {
       if (open === roster.hasAttribute('data-habitat-stage')) return;
       if (open) {
         area.insertBefore(stage, area.firstChild);
+        header.insertBefore(stageBar, header.firstChild);
         carry(roster, stage, null);
         roster.setAttribute('data-habitat-stage', '');
         // Haven's own enlarge and minimise states belong to its panels; left on,
@@ -3124,6 +3225,7 @@ class HabitatLayout {
         }
         homes.clear();
         carry(roster, anchor.parentNode, anchor.nextSibling);
+        stageBar.remove();
         roster.removeAttribute('data-habitat-stage');
         stage.remove();
         stage.removeAttribute('data-habitat-focus');
@@ -3153,13 +3255,25 @@ class HabitatLayout {
       if (!tile || tileFullscreen() || isTileControl(event.target)) return;
       toggleTile(tile);
     });
+    // A pointer may leave focus on the body. Window capture runs before
+    // Haven's document shortcut can close the thread or jump in chat.
+    this._on(window, 'keydown', event => {
+      if (!plainEscape(event) || event.defaultPrevented || tileFullscreen() || !stage.hasAttribute('data-habitat-focus')) return;
+      const target = event.target;
+      const inCall = stage.contains(target) || controls?.contains(target) || target === closeSettings;
+      if (!inCall && target !== document && target !== document.body) return;
+      const front = this._frontSurface(stage);
+      if (front === stage) {
+        showGrid();
+        if (document.activeElement === stripButton) stage.querySelector('[data-habitat-enlarge]')?.focus();
+      } else if (front?.id === 'voice-settings-panel') closeSettings.click();
+      else return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
     this._on(stage, 'keydown', event => {
       if (tileFullscreen() || event.defaultPrevented) return;
-      if (plainEscape(event) && stage.hasAttribute('data-habitat-focus')
-          && (event.target === stripButton || event.target.closest?.(tiles))) {
-        showGrid();
-        if (event.target === stripButton) stage.querySelector('[data-habitat-enlarge]')?.focus();
-      } else if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.voice-stream-badge.live') && labelAttrs.has(event.target)) {
+      if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.voice-stream-badge.live') && labelAttrs.has(event.target)) {
         if (!event.repeat) event.target.click();
       } else if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-habitat-enlarge]')) {
         if (!event.repeat) toggleTile(event.target.parentNode);
@@ -3227,7 +3341,8 @@ class HabitatLayout {
         roomName.textContent = name;
         room.setAttribute('aria-label', this._text('returnToCall', { name }));
         const muted = !!app.voice.isMuted;
-        mic.setAttribute('aria-label', this._text(muted ? 'unmute' : 'mute'));
+        // Your own microphone has its own label: "mute" is muting someone else for you.
+        mic.setAttribute('aria-label', this._text(muted ? 'unmuteMic' : 'muteMic'));
         mic.setAttribute('aria-pressed', String(muted));
         mark.setAttribute('data-habitat-mark', muted ? 'mic-off' : 'mic');
       };
@@ -3238,6 +3353,12 @@ class HabitatLayout {
       const app = window.app;
       const voice = app?.voice;
       button.hidden = voice ? !(voice.inVoice && voice.currentChannel === app.currentChannel) : indicator.style.display === 'none';
+      if (!button.hidden) {
+        // Haven updates the open room's heading before the renamed channel reaches the cached list.
+        const name = (title?.dataset.originalText || title?.textContent || app?._getVoiceChannelLabel?.() || voice?.currentChannel || label)
+          .replace(/^(?:[#@]|👥) /u, '').trim();
+        if (stageName.textContent !== name) stageName.textContent = name;
+      }
       if (button.hidden) closedByHand = false;
       const room = !button.hidden && app?._isVoiceOnlyChannel?.(app.currentChannel) ? app.currentChannel : null;
       flag(stage, 'data-habitat-voice-room', !!room);
@@ -3333,11 +3454,13 @@ class HabitatLayout {
       return;
     }
     const app = window.app;
+    const lastAction = row.querySelector('.profile-gear-btn') || row.querySelector('.profile-dm-btn');
     const add = (key, label, icon, activate) => {
       const button = this._make('button', { type: 'button', class: 'profile-popup-action-btn',
         'data-habitat-profile-action': key, title: label, 'aria-label': label }, row);
       button.textContent = icon;
       button.addEventListener('click', activate);
+      if (lastAction) row.insertBefore(button, lastAction);
       return button;
     };
     if (!app.user.isGuest && (app.user.isAdmin || app._hasPerm?.('use_voice'))) {
@@ -3361,11 +3484,19 @@ class HabitatLayout {
         app.socket.emit('start-dm', { targetUserId: userId });
       });
     }
-    const noteLabel = window.t('mod_cases.add_note');
     const noteKey = () => 'habitat_profile_note_' + app.user.id + '_' + userId;
     const limit = 500;
     const readNote = key => (localStorage.getItem(key) || '').trim().slice(0, limit);
-    const note = add('note', noteLabel, '📝', async () => {
+    let saved = '';
+    try { saved = readNote(noteKey()); } catch { /* The rest of the card also works without storage. */ }
+    const noteLabel = saved ? this._text('editProfileNote') : window.t('mod_cases.add_note');
+    const details = card.querySelector('.profile-popup-details');
+    const section = this._make('div', { 'data-habitat-profile-note': '' }, details || row.parentNode);
+    if (!details) row.parentNode.insertBefore(section, row);
+    this._make('div', { class: 'profile-popup-section-label' }, section).textContent = this._text('noteHeading');
+    const note = this._make('button', { type: 'button', 'data-habitat-profile-action': 'note', 'data-user-content': '', title: noteLabel }, section);
+    note.textContent = saved || noteLabel;
+    note.addEventListener('click', async () => {
       const key = noteKey();
       app._closeProfilePopup();
       try {
@@ -3378,15 +3509,6 @@ class HabitatLayout {
         app._showToast(window.t('badges.save_failed'), 'error');
       }
     });
-    let saved = '';
-    try { saved = readNote(noteKey()); } catch { /* The rest of the card also works without storage. */ }
-    note.setAttribute('aria-pressed', String(Boolean(saved)));
-    if (saved) {
-      const section = this._make('div', { 'data-habitat-profile-note': '' }, row.parentNode);
-      this._make('div', { class: 'profile-popup-section-label' }, section).textContent = this._text('noteHeading');
-      this._make('div', {}, section).textContent = saved;
-      row.parentNode.insertBefore(section, row);
-    }
     const volume = add('volume', this._text('volume'), '🔊', () => {
       const tools = card.querySelector('[data-habitat-voice-tools]');
       tools.hidden = !tools.hidden;
@@ -3395,9 +3517,6 @@ class HabitatLayout {
     });
     volume.setAttribute('aria-expanded', 'true');
     volume.hidden = !inVoice;
-    // Keep More last and the native buttons in their original relative order.
-    const gear = row.querySelector('.profile-gear-btn');
-    if (gear) row.appendChild(gear);
     app._positionProfilePopup?.(card);
   }
 
@@ -4488,6 +4607,8 @@ class HabitatLayout {
   }
 
   _restoreDesktop() {
+    this._stopComposerSticker?.();
+    this._stopComposerSticker = null;
     this._releasePhoneDrawers?.();
     this._releasePhoneDrawers = null;
     this._stopPhoneSheets?.();
@@ -4591,6 +4712,16 @@ class HabitatLayout {
 
 HabitatLayout.TEXT = Object.freeze({
   en: Object.freeze({
+    panelJump: 'Jump',
+    searchPlaceholder: 'Search',
+    clearSearch: 'Clear search',
+    searchResultOne: '{n} Result',
+    searchResultMany: '{n} Results',
+    inboxTitle: 'Inbox',
+    activeThreads: 'Active threads',
+    otherThreads: 'Other threads',
+    switcherPrompt: 'Where would you like to go?',
+    switcherTip: 'PROTIP: Start with @ for DMs, # for text channels, ! for voice rooms, or * for unread conversations.',
     swipePanels: 'Swipe to open panels',
     watchStream: 'Watch stream', liveStream: 'LIVE', showParticipants: 'Show participants',
     stageFullscreen: 'Full screen', exitStageFullscreen: 'Exit full screen', cameraOn: 'Camera on',
@@ -4618,6 +4749,14 @@ HabitatLayout.TEXT = Object.freeze({
     callView: 'Call view', find: 'Find a conversation', messages: 'Messages',
     findOrStart: 'Find or start a conversation', newConversation: 'New direct message', closeConversation: 'Hide conversation',
     attachFile: 'Attach a file', addTool: 'Add', slowModeOn: 'Slow mode is on',
+    emojiMatching: 'Emoji matching :{query}', editShortcuts: 'Escape to cancel • Enter to save',
+    favoritesHintTouch: 'Press and hold an emoji to keep it here.',
+    aboutMe: 'About Me',
+    messageProfile: 'Message @{name}',
+    editProfileNote: 'Edit note',
+    profilePreview: 'Profile preview',
+    statusDndHint: 'Mute notification sounds and pop-ups.',
+    statusInvisibleHint: 'Appear offline in the member list.',
     noteHeading: 'Note', noteHint: 'This note is kept in this browser only (500 characters maximum).',
     tools: 'Channel actions', channelOptions: 'Channel options, {name}', copyMessageText: 'Copy text', showSearchResults: 'Show search results',
     noDM: 'No conversations yet. Open a member’s profile to send a message.',
@@ -4628,7 +4767,7 @@ HabitatLayout.TEXT = Object.freeze({
     dmStart: 'This is the beginning of your direct message history with {name}.',
     olderMessages: 'You’re viewing older messages', jumpPresent: 'Jump to present',
     oneUnread: '1 new message', manyUnread: '{n} new messages', markRead: 'Mark as read',
-    volume: 'User volume', mute: 'Mute', unmute: 'Unmute', connection: 'Connection details',
+    volume: 'User volume', mute: 'Mute', unmute: 'Unmute', muteMic: 'Mute', unmuteMic: 'Unmute', connection: 'Connection details',
     good: 'Connection is good', fair: 'Connection is unsteady', poor: 'Connection is poor',
     people: 'Connected to', alone: 'No one else here yet', serverPing: 'Server ping', voicePing: 'Voice delay',
     loss: 'Packet loss', jitter: 'Jitter', route: 'Route', server: 'Server',
@@ -4644,56 +4783,74 @@ HabitatLayout.TEXT = Object.freeze({
     sfu: 'Through the server (voice relay)', hardware: 'hardware', software: 'software'
   }),
   tr: Object.freeze({
+    panelJump: 'Mesaja git',
+    searchPlaceholder: 'Ara',
+    clearSearch: 'Aramayı temizle',
+    searchResultOne: '{n} sonuç',
+    searchResultMany: '{n} sonuç',
+    inboxTitle: 'Gelen Kutusu',
+    activeThreads: 'Etkin alt başlıklar',
+    otherThreads: 'Diğer alt başlıklar',
+    switcherPrompt: 'Nereye gitmek istersin?',
+    switcherTip: 'İPUCU: Özel mesajlar için @, metin kanalları için #, sesli kanallar için !, okunmamış sohbetler için * ile başla.',
     swipePanels: 'Panelleri açmak için kaydır',
     watchStream: 'Yayını izle', liveStream: 'CANLI', showParticipants: 'Katılımcıları göster',
     stageFullscreen: 'Tam ekran', exitStageFullscreen: 'Tam ekrandan çık', cameraOn: 'Kamera açık',
     create: 'Oluştur', joinCode: 'Kodla katıl', join: 'Katıl', cancel: 'İptal', advanced: 'Gelişmiş',
-    textChannel: 'Metin kanalı', voiceRoom: 'Ses odası', textHint: 'Mesajlar, dosyalar ve konu dizileri',
+    textChannel: 'Metin kanalı', voiceRoom: 'Sesli kanal', textHint: 'Mesajlar, dosyalar ve alt başlıklar',
     voiceHint: 'Sesli sohbet, kamera ve ekran paylaşımı', channelKind: 'Kanal türü', channelName: 'Kanal adı',
     channelCode: 'Kanal kodu', joinHint: 'Katılmak istediğin kanalın kodunu bir üyeden iste.',
-    messagesHint: 'Üyeler mesaj gönderebilir.', uploadsHint: 'Dosya ve resim paylaşılabilir.',
-    callsHint: 'Üyeler sesli sohbete katılabilir.', slowHint: 'İki mesaj arasındaki en kısa süre.',
-    expiryHours: 'Sona erme süresi (saat)', temporaryHint: 'Seçtiğin süre dolunca silinir.', waiting: 'Sunucudan yanıt bekleniyor…',
-    privateHint: 'Yalnızca davet edilen üyeler katılabilir.', template: 'Şablon', channelTopic: 'Konu',
-    createRoom: 'Oda oluştur', joining: 'Katılınıyor…', creating: 'Oluşturuluyor…',
-    noReply: 'Henüz yanıt gelmedi. Tekrar denemeden önce kanal listesine bak.',
+    messagesHint: 'Üyelerin mesaj göndermesine izin ver.', uploadsHint: 'Dosya ve görsel yüklemeye izin ver.',
+    callsHint: 'Üyelerin sesli sohbete katılmasına izin ver.', slowHint: 'İki mesaj arasında geçmesi gereken en kısa süre.',
+    expiryHours: 'Geçerlilik süresi (saat)', temporaryHint: 'Seçtiğin süre dolunca kanal silinir.', waiting: 'Sunucudan yanıt bekleniyor…',
+    privateHint: 'Yalnızca davet edilen üyeler katılabilir.', template: 'Şablon', channelTopic: 'Kanal konusu',
+    createRoom: 'Sesli kanal oluştur', joining: 'Katılınıyor…', creating: 'Oluşturuluyor…',
+    noReply: 'Henüz yanıt gelmedi. Tekrar denemeden önce kanal listesini kontrol et.',
     needCode: 'Bir kanal kodu gir.', needName: 'Bir kanal adı gir.',
-    connectionLost: 'Bağlantı kesildi. Yeniden bağlanıp kanalı kontrol ettikten sonra tekrar dene.',
+    connectionLost: 'Bağlantı kesildi. Yeniden bağlan, kanalı kontrol et ve tekrar dene.',
     menu: 'Sunucu menüsü', add: 'Kanal ekle', close: 'Kapat', accountMenu: 'Hesap menüsü', editProfile: 'Profili düzenle',
     serverActions: 'Sunucu listesi işlemleri', serverSettings: 'Sunucu ayarları', createChannel: 'Kanal oluştur',
-    notifications: 'Sunucu bildirimleri', topic: 'Kanal konusunu düzenle', rotate: 'Kanal kodunu yenile',
-    joinRoom: 'Ses odasına katıl', moveMember: 'Ses odasına taşı…', permissions: 'Roller ve yetkiler', speaking: 'Konuşuyor', voiceRooms: 'Sesli odalar', emptyVoice: 'Henüz sesli oda yok.', addVoice: 'Sesli oda oluştur',
-    callActions: 'Diğer arama işlemleri', voiceSettings: 'Ses ayarları', soundboard: 'Ses panosu', listenTogether: 'Birlikte dinle',
-    participant: 'Katılımcı', enlargePerson: '{name} için kutucuğu büyüt', enlargeCamera: '{name} için kamerayı büyüt',
-    enlargeScreen: '{name} için ekranı büyüt', popCamera: '{name} için kamerayı ayrı pencerede aç', popScreen: '{name} için ekranı ayrı pencerede aç',
-    returnCamera: '{name} için kamerayı geri getir', returnScreen: '{name} için ekranı geri getir', minimizeStreams: 'Yayınları küçült',
-    showGrid: 'Izgaraya dön', closeCameras: 'Kameraları kapat', closeStreams: 'Yayınları kapat',
-    callView: 'Arama görünümü', find: 'Sohbet bul', messages: 'Mesajlar',
-    findOrStart: 'Konuşma bul veya başlat', newConversation: 'Yeni özel mesaj', closeConversation: 'Konuşmayı gizle',
+    notifications: 'Sunucu bildirimleri', topic: 'Kanal konusunu belirle veya düzenle', rotate: 'Kanal kodunu yenile',
+    joinRoom: 'Sesli sohbete katıl', moveMember: 'Sesli kanala taşı…', permissions: 'Roller ve izinler', speaking: 'Konuşuyor', voiceRooms: 'Sesli kanallar', emptyVoice: 'Henüz sesli kanal yok.', addVoice: 'Sesli kanal oluştur',
+    callActions: 'Diğer arama seçenekleri', voiceSettings: 'Ses ayarları', soundboard: 'Ses panosu', listenTogether: 'Birlikte dinle',
+    participant: 'Katılımcı', enlargePerson: 'Katılımcı kutusunu büyüt ({name})', enlargeCamera: 'Kamera görüntüsünü büyüt ({name})',
+    enlargeScreen: 'Paylaşılan ekranı büyüt ({name})', popCamera: 'Kamerayı ayrı pencerede aç ({name})', popScreen: 'Paylaşılan ekranı ayrı pencerede aç ({name})',
+    returnCamera: 'Kamerayı arama penceresine geri al ({name})', returnScreen: 'Paylaşılan ekranı arama penceresine geri al ({name})', minimizeStreams: 'Yayınları küçült',
+    showGrid: 'Izgara görünümüne dön', closeCameras: 'Kameraları kapat', closeStreams: 'Yayınları kapat',
+    callView: 'Arama ekranı', find: 'Sohbet bul', messages: 'Mesajlar',
+    findOrStart: 'Sohbet bul veya başlat', newConversation: 'Yeni özel mesaj', closeConversation: 'Sohbeti gizle',
     tabServers: 'Sunucular', tabMentions: 'Etiketler', tabYou: 'Sen', drawerNavigation: 'Gezinme menüsü',
-    returnToCall: '{name} aramasına dön',
+    returnToCall: 'Aramaya dön: {name}',
     attachFile: 'Dosya ekle', addTool: 'Ekle', slowModeOn: 'Yavaş mod açık',
+    emojiMatching: ':{query} ile eşleşen emojiler', editShortcuts: 'İptal etmek için Esc, kaydetmek için Enter',
+    favoritesHintTouch: 'Bir emojiyi burada saklamak için üzerine basılı tut.',
+    aboutMe: 'Hakkımda',
+    messageProfile: '@{name} ile mesajlaş',
+    editProfileNote: 'Notu düzenle',
+    profilePreview: 'Profil önizlemesi',
+    statusDndHint: 'Bildirim seslerini ve masaüstü bildirimlerini almazsın.',
+    statusInvisibleHint: 'Üye listesinde çevrimdışı görünürsün.',
     noteHeading: 'Not', noteHint: 'Bu not yalnızca bu tarayıcıda saklanır (en fazla 500 karakter).',
     tools: 'Kanal işlemleri', channelOptions: '{name} kanalının seçenekleri', copyMessageText: 'Metni kopyala', showSearchResults: 'Arama sonuçlarını göster',
-    noDM: 'Henüz sohbet yok. Mesaj göndermek için bir üyenin profilini aç.',
-    callAsk: 'Bu kişiyi aramak istiyor musun?', callLeaves: 'İçinde olduğun çağrıdan çıkacaksın.',
-    roomEmpty: 'Henüz kimse yok. İlk sen katıl.', roomOne: '1 kişi burada', roomMany: '{n} kişi burada',
+    noDM: 'Henüz sohbetin yok. Mesaj göndermek için bir üyenin profilini aç.',
+    callAsk: 'Bu kişiyi aramak istiyor musun?', callLeaves: 'Şu anki aramadan ayrılacaksın.',
+    roomEmpty: 'Henüz kimse yok. İlk sen katıl.', roomOne: 'Burada 1 kişi var', roomMany: 'Burada {n} kişi var',
     dmMemberOne: '1 üye', dmMemberMany: '{n} üye',
-    channelWelcome: '#{name} kanalına hoş geldin!', channelStart: '#{name} kanalının başlangıcı.',
-    dmStart: '{name} ile doğrudan mesaj geçmişinin başlangıcı.',
-    olderMessages: 'Eski mesajları görüntülüyorsun', jumpPresent: 'Son mesaja git',
-    oneUnread: '1 yeni mesaj', manyUnread: '{n} yeni mesaj', markRead: 'Okundu işaretle',
-    volume: 'Ses düzeyi', mute: 'Sustur', unmute: 'Sesini aç', connection: 'Bağlantı ayrıntıları',
+    channelWelcome: '#{name} kanalına hoş geldin!', channelStart: '#{name} kanalının başındasın.',
+    dmStart: '{name} adlı üyeyle özel mesaj geçmişin burada başlıyor.',
+    olderMessages: 'Eski mesajlara bakıyorsun', jumpPresent: 'En yeniye git',
+    oneUnread: '1 yeni mesaj', manyUnread: '{n} yeni mesaj', markRead: 'Okundu olarak işaretle',
+    volume: 'Kullanıcının ses düzeyi', mute: 'Sustur', unmute: 'Susturmayı kaldır', muteMic: 'Mikrofonu kapat', unmuteMic: 'Mikrofonu aç', connection: 'Bağlantı ayrıntıları',
     good: 'Bağlantı iyi', fair: 'Bağlantı dalgalı', poor: 'Bağlantı zayıf',
     people: 'Bağlı kişiler', alone: 'Henüz başka kimse yok', serverPing: 'Sunucu gecikmesi', voicePing: 'Ses gecikmesi',
-    loss: 'Paket kaybı', jitter: 'Seğirme', route: 'Yol', server: 'Sunucu',
-    direct: 'Doğrudan', relay: 'Aktarıcı (TURN)', mixed: 'Doğrudan ve aktarıcı',
-    sideBySide: 'Paylaşılan ekranları birlikte göster',
+    loss: 'Paket kaybı', jitter: 'Gecikme dalgalanması', route: 'Bağlantı yolu', server: 'Sunucu',
+    direct: 'Doğrudan', relay: 'TURN aktarıcısı', mixed: 'Doğrudan ve TURN üzerinden',
+    sideBySide: 'Paylaşılan tüm ekranları bir arada göster',
     showMemberList: 'Üye listesini göster', hideMemberList: 'Üye listesini gizle',
-    musicResize: 'Oynatıcıyı boyutlandır',
-    aloneTitle: 'Buraya ilk gelen sensin', aloneHint: 'Katılanlar burada görünür.', invite: 'Davet et',
-    upload: 'Yükleme', download: 'İndirme', video: 'Gönderdiğin görüntü',
-    limitBandwidth: 'bağlantı sınırlıyor', limitCpu: 'bilgisayar sınırlıyor',
+    musicResize: 'Oynatıcının boyutunu değiştir',
+    aloneTitle: 'İlk gelen sensin', aloneHint: 'Katılanları burada göreceksin.', invite: 'Davet et',
+    upload: 'Yükleme hızı', download: 'İndirme hızı', video: 'Gönderdiğin görüntü',
+    limitBandwidth: 'bağlantı hızıyla sınırlı', limitCpu: 'bilgisayarın işlem gücüyle sınırlı',
     sfu: 'Sunucu üzerinden (ses aktarıcısı)', hardware: 'donanım', software: 'yazılım'
   })
 });
@@ -5195,7 +5352,7 @@ html[data-habitat-layout="compact"] [data-habitat-fixed-members] {
   display: none;
 }
 [data-habitat-call-stage] {
-  --hb-stage-top: var(--hb-stage-pad);
+  --hb-stage-top: 3rem;
   --hb-stage-bottom: var(--hb-stage-pad);
   --hb-strip-space: 0rem;
   position: relative; flex: none; height: clamp(11rem, 42dvh, 30rem); min-height: 0; overflow: hidden;
@@ -5205,10 +5362,6 @@ html[data-habitat-layout="compact"] [data-habitat-fixed-members] {
   padding: var(--hb-stage-top) var(--hb-stage-pad) var(--hb-stage-bottom);
   background: var(--hb-stage-surface); border-bottom: 1px solid var(--border);
 }
-/* A phone shows its own mute and deafen buttons in the roster header; they
-   get a row of their own so they never sit on someone's picture. */
-html:not([data-habitat-layout-desktop="1"]) [data-habitat-call-stage]:has(.voice-header-actions > :not([style*="none"])) { --hb-stage-top: 2.75rem; }
-[data-habitat-call-stage]:has(> :is([data-habitat-stage-spread], [data-habitat-stage-fullscreen], [data-habitat-strip-in-header]):not([hidden])) { --hb-stage-top: 3rem; }
 [data-habitat-call-stage][data-habitat-focus] { height: clamp(14rem, 60dvh, 44rem); align-content: end; }
 [data-habitat-call-stage][data-habitat-focus]:not([data-habitat-strip-collapsed]) {
   --hb-strip-space: calc(var(--hb-tile-h, 0rem) + var(--hb-stage-gap) + var(--hb-stage-pad));
@@ -5233,7 +5386,18 @@ html:not([data-habitat-layout-desktop="1"]) [data-habitat-call-stage]:has(.voice
 [data-habitat-call-stage] > :is([data-habitat-stage], #webcam-container, #screen-share-container) { display: contents !important; }
 [data-habitat-call-stage] :is(.webcam-popped-out, .stream-popped-out) { height: auto !important; }
 [data-habitat-call-stage] :is(.webcam-header, .screen-share-header, .panel-title, .webcam-tile .stream-minimize-btn) { display: none; }
-[data-habitat-call-stage] .voice-panel-header { position: absolute; inset: .375rem auto auto var(--hb-stage-pad); z-index: 3; margin: 0; padding: 0; }
+[data-habitat-call-stage] .voice-panel-header {
+  position: absolute; inset: .375rem .5rem auto var(--hb-stage-pad); z-index: 3;
+  display: flex; align-items: center; gap: .5rem; height: 2.25rem; margin: 0; padding: 0;
+}
+[data-habitat-call-stage]:has(> [data-habitat-strip-in-header]:not([hidden])) .voice-panel-header { margin-inline-start: 3rem; }
+[data-habitat-stage-bar] { display: contents; }
+[data-habitat-stage-title] {
+  display: flex; flex: 1; align-items: center; gap: .5rem; min-width: 0; margin: 0;
+  color: var(--text-primary); font: 600 var(--hb-text-md)/1.25 var(--font-main);
+}
+[data-habitat-stage-title] > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-habitat-call-stage]:is(:fullscreen, :-webkit-full-screen) [data-habitat-stage-title] { color: var(--hb-on-media); }
 [data-habitat-call-stage] #voice-users > :not(.voice-user-item) { grid-column: 1 / -1; margin: 0; text-align: center; }
 [data-habitat-call-stage] :is(.voice-user-item, .webcam-tile, .screen-share-tile) {
   position: relative; box-sizing: border-box; width: auto; height: auto; min-width: 0; min-height: 0; margin: 0;
@@ -5300,11 +5464,9 @@ html[data-habitat-layout="compact"] [data-habitat-alone] { bottom: 1.25rem; }
 html[data-habitat-layout="compact"] [data-habitat-call-stage]:is(:fullscreen, :-webkit-full-screen) [data-habitat-alone] { bottom: calc(var(--hb-stage-bottom) + .5rem); }
 [data-habitat-leave] { pointer-events: none; }
 :is([data-habitat-stage-spread], [data-habitat-stage-fullscreen]) {
-  position: absolute; inset: .375rem .5rem auto auto; z-index: 3;
-  display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0;
+  display: grid; flex: none; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0;
   border: 0; border-radius: var(--radius); color: var(--hb-on-media); background: var(--hb-media-plate); cursor: pointer;
 }
-[data-habitat-call-stage]:has(> [data-habitat-stage-fullscreen]:not([hidden])) > [data-habitat-stage-spread] { right: 3.125rem; }
 :is([data-habitat-stage-spread], [data-habitat-stage-fullscreen])[hidden] { display: none; }
 [data-habitat-call-stage]:has(> [data-habitat-stage-controls])::after {
   content: ''; position: absolute; inset: auto 0 var(--hb-strip-space); height: 6rem; z-index: 3; pointer-events: none;
@@ -5371,12 +5533,12 @@ html[data-habitat-layout] .voice-bar-status :is([role="button"], [role="link"]),
 html[data-habitat-layout] .voice-bar-icon { cursor: pointer; }
 html[data-habitat-layout] #channel-list .channel-voice-user { cursor: pointer; }
 [data-habitat-profile-note] { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-[data-habitat-profile-action="note"][aria-pressed="true"] { outline: .125rem solid var(--accent); outline-offset: -.125rem; }
 [data-habitat-voice-tools] {
   display: grid; gap: .5rem; margin-block: .75rem; padding-block: .75rem; border-block: 1px solid var(--border);
 }
 [data-habitat-voice-tools][hidden],
-.profile-popup-hover:not(.has-profile-theme) [data-habitat-voice-tools] { display: none; }
+.profile-popup-hover [data-habitat-voice-tools],
+.profile-popup-hover [data-habitat-profile-note] { display: none; }
 [data-habitat-voice-tools] label {
   display: grid; grid-template-columns: auto minmax(0, 1fr) 3rem; align-items: center; gap: .5rem;
   color: var(--text-secondary); font-size: var(--hb-text-sm);
@@ -5395,6 +5557,7 @@ html[data-habitat-layout] #channel-list .channel-voice-user { cursor: pointer; }
   display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%;
   position: relative; color: var(--accent-text); font: 700 1.25rem/1 var(--font-main);
 }
+#channel-list > [data-habitat-room-row] ~ [data-habitat-voice-section]:has(> [data-habitat-rooms]:empty),
 [data-habitat-rooms]:not(:empty) + [data-habitat-no-rooms],
 [data-habitat-rooms][hidden] + [data-habitat-no-rooms],
 [data-habitat-speaking] { display: none; }
@@ -5462,6 +5625,9 @@ body.is-guest [data-habitat-inbox] { display: none; }
 /* Haven forces its mobile button visible even when the roster already has a trigger. */
 #mobile-users-btn[data-habitat-replaced] { display: none !important; }
 [data-habitat-reading-tools], [data-habitat-header-search] { display: flex; align-items: center; }
+#search-container:has(#search-input:placeholder-shown) > [data-habitat-clear-search],
+#search-container:has([data-habitat-clear-search]):has(#search-input:not(:placeholder-shown)) > #search-close-btn,
+#search-panel:not([data-search-view="public"]) > #sfp-sort { display: none; }
 [data-habitat-reading-tools]:empty,
 .channel-header:has(#header-actions-box[style*="none"]) [data-habitat-reading-tools] { display: none; }
 [data-habitat-face] {

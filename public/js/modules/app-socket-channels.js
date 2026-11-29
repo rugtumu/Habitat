@@ -87,11 +87,8 @@ _listenChannelsAndMessages() {
     }
     // Habitat fork: merge mention IDs after rotations and unread seeding, before drawing the badges.
     this._mentionsMerge?.(channels);
-    // Habitat fork: a closed DM that received messages while this member was
-    // away comes back, as it would for a message arriving live.
-    for (const ch of this.channels) {
-      if (ch.is_dm && !_mutedChsAtSeed.has(ch.code) && (this.unreadCounts[ch.code] || 0) > 0) this._revealHiddenDm?.(ch.code);
-    }
+    // Habitat fork: reconcile missed DM activity against the close boundary before drawing the inbox once.
+    this._syncClosedDms?.(this.channels, _mutedChsAtSeed);
     this._renderChannels();
     // Habitat fork: a completed snapshot replaces inbox placeholders even when it contains no DMs.
     this._dmSnapshotState?.();
@@ -239,6 +236,9 @@ _listenChannelsAndMessages() {
       if (data?.channelCode && data.channelCode === this.currentChannel) this._setHistoryState('failed');
       return;
     }
+    // Habitat fork: the newest ID in main or pop-out history may precede its channel snapshot.
+    const historyChannel = this.channels?.find(ch => ch.code === data.channelCode);
+    this._noteDmMessageId?.(historyChannel, data.messages.at(-1)?.id);
     // (#post-sleep-channel-desync round 2) Clear the switch-channel safety
     // timer as soon as history arrives for the channel we last switched to.
     // This is what tells us the get-messages round-trip actually completed.
@@ -256,9 +256,8 @@ _listenChannelsAndMessages() {
     // then opened the PiP; issue: SerChiz v3.10.3).
     if (this._activeDMPip && data.channelCode === this._activeDMPip) {
       // E2E: ensure partner key is fetched before decrypting (self-DMs included)
-      const pipCh = this.channels.find(c => c.code === data.channelCode);
-      if (pipCh && pipCh.is_dm && pipCh.dm_target && !this._dmPublicKeys[pipCh.dm_target.id]) {
-        await this._fetchDMPartnerKey(pipCh);
+      if (historyChannel?.is_dm && historyChannel.dm_target && !this._dmPublicKeys[historyChannel.dm_target.id]) {
+        await this._fetchDMPartnerKey(historyChannel);
       }
       await this._decryptMessages(data.messages, data.channelCode);
       this._renderDMPiPHistory?.(data.messages);
@@ -449,8 +448,15 @@ _listenChannelsAndMessages() {
     this._noteChannelDelivery?.(data?.channelCode);
     // E2E: ensure partner key is available before decrypting
     const msgCh = this.channels.find(c => c.code === data.channelCode);
-    // Habitat fork: new activity returns a closed conversation to the sidebar without opening it.
-    if (msgCh?.is_dm) this._revealHiddenDm?.(msgCh.code);
+    // Habitat fork: a second close during key fetch or decryption must include this delivery.
+    const newDmActivity = msgCh?.is_dm && data.message.id > (msgCh.latestMessageId || 0);
+    if (msgCh?.is_dm) {
+      const muted = new Set(JSON.parse(localStorage.getItem('haven_muted_channels') || '[]'));
+      const delivery = this._syncClosedDms?.([msgCh], muted, data.message);
+      if (newDmActivity) msgCh.latestMessageId = data.message.id;
+      if (delivery === 'stale' && msgCh.code !== this.currentChannel && msgCh.code !== this._activeDMPip) return;
+      if (delivery === 'reopened') this._renderChannels();
+    }
     if (msgCh && msgCh.is_dm && msgCh.dm_target && !this._dmPublicKeys[msgCh.dm_target.id]) {
       await this._fetchDMPartnerKey(msgCh);
     }
@@ -626,8 +632,9 @@ _listenChannelsAndMessages() {
 
     // Update latestMessageId for dynamic sort
     const msgChannel = this.channels.find(c => c.code === data.channelCode);
-    if (msgChannel && data.message.id > (msgChannel.latestMessageId || 0)) {
-      msgChannel.latestMessageId = data.message.id;
+    // Habitat fork: DM activity was recorded before decryption; a later delivery may already have advanced it.
+    if (msgChannel && (newDmActivity || data.message.id > (msgChannel.latestMessageId || 0))) {
+      msgChannel.latestMessageId = Math.max(msgChannel.latestMessageId || 0, data.message.id);
       // Re-sort sidebar if this channel's parent uses dynamic sort, or it
       // is a DM and your DMs show the latest message first (app-dm-sort.js)
       const parent = msgChannel.parent_channel_id

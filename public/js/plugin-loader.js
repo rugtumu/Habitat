@@ -337,17 +337,20 @@ window.HavenPluginLoader = (function () {
     'FocusLayout.plugin.js', 'HabitatLayout.plugin.js', 'HavenGlyphs.plugin.js', 'MessageTimestamps.plugin.js',
   ]);
 
-  async function loadPlugin(meta) {
+  function fetchPluginSource(meta) {
+    // Habitat fork: use the same request as the head preload and retain cache busting for third-party plugins.
+    const query = bundledPlugins.has(meta.file) ? window.habitatPluginQuery || '' : `?_=${Date.now()}`;
+    return fetch(`/plugins/${meta.file}${query}`).then(resp => resp.text());
+  }
+
+  async function loadPlugin(meta, source = null) {
     if (loadedPlugins.has(meta.file)) return;
     if (suppressExtensions) {
       registerSuppressedPlugin(meta);
       return;
     }
     try {
-      // Habitat fork: use the same request as the head preload and retain cache busting for third-party plugins.
-      const query = bundledPlugins.has(meta.file) ? window.habitatPluginQuery || '' : `?_=${Date.now()}`;
-      const resp = await fetch(`/plugins/${meta.file}${query}`);
-      const code = await resp.text();
+      const code = source ? await source : await fetchPluginSource(meta);
 
       // Execute in a Function scope so plugins can define classes
       // Pass globalThis as _win so plugins can register classes via _win.ClassName = ...
@@ -421,6 +424,15 @@ window.HavenPluginLoader = (function () {
   }
 
   // ── Load a theme ──
+  // Habitat fork: theme-init.js already loaded the selected published sheet
+  // before first paint, and applyFileTheme() adopts it. A second cache-busted
+  // copy downloaded the 300 KB Grafit sheet again and restyled the page twice.
+  function earlySheetFor(meta) {
+    if (getActiveFileTheme() !== meta.file || !isExclusiveMeta({ ...meta, file: meta.file })) return null;
+    const early = document.getElementById('haven-theme-file-early');
+    return early?.getAttribute?.('href') === `/themes/${encodeURIComponent(meta.file)}` ? early : null;
+  }
+
   function loadTheme(meta) {
     const compatible = isThemeCompatible(meta);
     const existing = loadedThemes.get(meta.file);
@@ -435,6 +447,8 @@ window.HavenPluginLoader = (function () {
         existing.linkEl = null;
       }
       if (shouldInject && !existing.linkEl) {
+        const early = earlySheetFor(meta);
+        if (early) { existing.linkEl = early; return; }
         const linkEl = document.createElement('link');
         linkEl.rel = 'stylesheet';
         linkEl.href = `/themes/${encodeURIComponent(meta.file)}?_=${Date.now()}`;
@@ -450,8 +464,8 @@ window.HavenPluginLoader = (function () {
     const configured = getEnabledThemes().includes(meta.file)
       && (!isExclusiveMeta({ ...meta, file: meta.file }) || getActiveFileTheme() === meta.file);
     const shouldInject = configured && compatible && !suppressExtensions;
-    let linkEl = null;
-    if (shouldInject) {
+    let linkEl = shouldInject ? earlySheetFor(meta) : null;
+    if (shouldInject && !linkEl) {
       linkEl = document.createElement('link');
       linkEl.rel = 'stylesheet';
       linkEl.href = `/themes/${encodeURIComponent(meta.file)}?_=${Date.now()}`;
@@ -811,7 +825,18 @@ window.HavenPluginLoader = (function () {
 
       // loadPlugin() only records metadata while extensions are suppressed, so
       // no plugin file is fetched or evaluated in safe/recovery mode.
-      for (const p of pluginRes || []) await loadPlugin(p);
+      // Habitat fork: the remaining files download side by side instead of one
+      // round trip each, and still run one at a time in the server's order.
+      const sources = new Map();
+      if (!suppressExtensions) {
+        for (const p of pluginRes || []) {
+          if (loadedPlugins.has(p.file)) continue;
+          const source = fetchPluginSource(p);
+          source.catch(() => {}); // reported by loadPlugin() when its turn comes
+          sources.set(p, source);
+        }
+      }
+      for (const p of pluginRes || []) await loadPlugin(p, sources.get(p));
 
       if (!suppressExtensions && authoritativeThemes) {
         const requested = pendingFileTheme || (getActiveFileTheme()

@@ -146,7 +146,8 @@ _toggleGifPicker(target, anchor) {
   const wasOpen = picker.style.display === 'flex' && this._gifTarget === target;
   this._closeGifPicker();
   if (wasOpen) return;
-  document.getElementById('emoji-picker').style.display = 'none';
+  // Habitat fork: return a floating emoji picker to its composer before switching to GIFs.
+  if (document.getElementById('emoji-picker')?.style.display === 'flex') this._toggleEmojiPicker();
   // Habitat fork: Escape returns to the composer that opened this picker.
   picker._opener = anchor || document.getElementById('gif-btn');
   this._gifTarget = target;

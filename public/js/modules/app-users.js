@@ -824,6 +824,15 @@ _showProfilePopup(profile) {
   if (hoverTarget) this._hoverTarget = hoverTarget;
 
   const isSelf = profile.id === this.user.id;
+  // Habitat fork: the theme is applied first so a default card gets Discord's order
+  // while a member's own theme keeps Haven's markup.
+  const popup = document.createElement('div');
+  popup.id = 'profile-popup';
+  // Habitat fork: the default avatar follows the account across views and renames.
+  popup.dataset.habitatAvatarId = profile.id;
+  popup.className = 'profile-popup';
+  this._applyProfileTheme(popup, profile.profileTheme);
+  const defaultCard = !popup.classList.contains('has-profile-theme');
   const currentNick = !isSelf ? (this._nicknames[profile.id] || '') : '';
   const color = this._getUserColor(profile.username);
   const initial = this._escapeHtml(profile.username.charAt(0).toUpperCase());
@@ -840,7 +849,9 @@ _showProfilePopup(profile) {
   // Roles
   const rolesHtml = (profile.roles && profile.roles.length > 0)
     ? profile.roles.map(r => {
-        const rIcon = r.icon ? `<img class="role-icon" src="${this._escapeHtml(r.icon)}" alt="">` : `<span class="profile-role-dot" style="background:${this._roleFill(r, 'var(--text-muted)')}"></span>`;
+        // Habitat fork: a default card keeps the colour dot beside an uploaded role icon.
+        const dot = defaultCard || !r.icon ? `<span class="profile-role-dot" style="background:${this._roleFill(r, 'var(--text-muted)')}"></span>` : '';
+        const rIcon = dot + (r.icon ? `<img class="role-icon" src="${this._escapeHtml(r.icon)}" alt="">` : '');
         // Shown only to role managers, dimmed, when the role is off for profiles (#5822).
         const hidden = r.hiddenOnProfile ? ` profile-popup-role-hidden" title="${this._escapeHtml(t('settings.admin.role_form.hidden_on_profile_title'))}` : '';
         return `<span class="profile-popup-role${hidden}" style="border-color:${this._safeColor(r.color, 'var(--border-light)')}; color:${this._safeColor(r.color, 'var(--text-secondary)')}">${rIcon}${this._roleNameHtml(r, r.name)}</span>`;
@@ -864,6 +875,8 @@ _showProfilePopup(profile) {
   const joinDate = profile.createdAt ? this._fmtDate(profile.createdAt, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
   const birthdayLabel = this._birthdayLabel(profile.birthday);
   const birthdayHtml = birthdayLabel ? `<div class="profile-popup-birthday">🎂 ${this._escapeHtml(birthdayLabel)}</div>` : '';
+  const since = joinDate ? `<div class="profile-popup-section-label">${t('users.member_since_label')}</div><div class="profile-popup-join-date">${joinDate}${birthdayHtml}</div>` : '';
+  const badges = this._badgeRowHtml(profile);
 
   // Action buttons. Nickname lives in the unified menu; the gear opens that
   // menu for anyone with mod powers over this user.
@@ -876,19 +889,18 @@ _showProfilePopup(profile) {
     : '';
   const actionsHtml = isSelf
     ? `<button class="profile-popup-action-btn profile-edit-btn" id="profile-popup-edit-btn">✏️ ${t('users.edit_profile')}</button><button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}" title="${t('users.notes_to_self')}">📝 ${t('users.notes_to_self')}</button>`
-    : `<button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}">💬 ${t('users.message_btn')}</button>${gearBtnHtml}`;
+    : defaultCard
+      // Habitat fork: Message names the recipient and comes last, after the quiet actions.
+      ? `${gearBtnHtml}<button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}">💬 ${this._escapeHtml(t('habitat.messageProfile', { name: profile.username }))}</button>`
+      : `<button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}">💬 ${t('users.message_btn')}</button>${gearBtnHtml}`;
 
   // Habitat fork: member cards show account badges and omit game scores.
-  const popup = document.createElement('div');
-  popup.id = 'profile-popup';
-  // Habitat fork: the default avatar follows the account across views and renames.
-  popup.dataset.habitatAvatarId = profile.id;
-  popup.className = 'profile-popup';
   popup.innerHTML = `
     <div class="profile-popup-banner">
       <button class="profile-popup-close" title="${t('modals.common.close')}">&times;</button>
     </div>
     <div class="profile-popup-avatar-wrapper">
+      ${defaultCard ? `<span class="profile-popup-avatar-ring ${shapeClass}" aria-hidden="true"></span>` : ''}
       ${avatarHtml}
       ${this._pfpBorderMarker(profile.border, profile.borderTransform, profile.animateProfile)}
       <span class="profile-popup-status-dot ${statusClass}" role="img" aria-label="${statusLabel}" title="${statusLabel}"></span>
@@ -897,15 +909,17 @@ _showProfilePopup(profile) {
       <div class="profile-popup-names">
         ${currentNick ? `<span class="profile-popup-nickname">🏷️ ${this._escapeHtml(currentNick)}</span>` : ''}
         <span class="profile-popup-displayname">${this._birthdayMarkHtml(profile.birthday)}${this._escapeHtml(profile.displayName)}</span>
-        <span class="profile-popup-username">@${this._escapeHtml(profile.username)}</span>
+        <span class="profile-popup-username">@${this._escapeHtml(profile.username)}${defaultCard && profile.pronouns ? ' · ' + this._escapeHtml(profile.pronouns) : ''}</span>
       </div>
+      ${defaultCard ? badges : ''}
       <div id="profile-popup-status-slot">${statusTextHtml}</div>
+      ${defaultCard ? '<div class="profile-popup-details">' : ''}
+      ${defaultCard && bioHtml ? `<div class="profile-popup-section-label">${t('habitat.aboutMe')}</div>` : ''}
       ${bioHtml}
-      <div class="profile-popup-divider"></div>
+      ${defaultCard ? since : '<div class="profile-popup-divider"></div>'}
       <div id="profile-popup-activity-slot">${this._profileActivityHtml(profile.activity)}</div>
       ${rolesHtml ? `<div class="profile-popup-section-label">${t('users.profile_roles_label')}</div><div class="profile-popup-roles">${rolesHtml}</div>` : ''}
-      ${this._badgeRowHtml(profile)}
-      ${joinDate ? `<div class="profile-popup-section-label">${t('users.member_since_label')}</div><div class="profile-popup-join-date">${joinDate}${birthdayHtml}</div>` : ''}
+      ${defaultCard ? '</div>' : badges + since}
       <div class="profile-popup-actions">${actionsHtml}</div>
     </div>
   `;
@@ -915,19 +929,6 @@ _showProfilePopup(profile) {
   const bannerEl = popup.querySelector('.profile-popup-banner');
   this._paintProfileBanner(bannerEl, this._safeHexColor(profile.bannerColor) || color);
   this._setProfileBannerImage(bannerEl, profile.banner, profile.animateProfile);
-  this._applyProfileTheme(popup, profile.profileTheme);
-
-  // Habitat fork: add the bio heading and optional pronouns only to default cards.
-  if (!popup.classList.contains('has-profile-theme')) {
-    const bio = popup.querySelector('.profile-popup-bio');
-    if (bio) {
-      const heading = document.createElement('div');
-      heading.className = 'profile-popup-section-label';
-      heading.textContent = t('modals.edit_profile.bio_label');
-      bio.before(heading);
-    }
-    if (profile.pronouns) popup.querySelector('.profile-popup-username').append(' · ' + profile.pronouns);
-  }
 
   // Hover mode: translucent, non-interactive preview (pointer-events:none via CSS)
   if (this._isHoverPopup) popup.classList.add('profile-popup-hover');

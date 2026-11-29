@@ -127,7 +127,7 @@ test('Grafit Settings fills the desktop and keeps its close shortcut beside the 
     'border-radius: 0', '--nav-width: 13.5rem', '--hb-settings-content: 46rem',
     'grid-template-columns: var(--nav-end) minmax(0, 1fr)']) assert.ok(frame.includes(declaration), declaration);
   assert.match(desktop, /\.settings-body \{[^}]*padding: 2\.5rem /);
-  assert.match(desktop, /\.admin-save-bar > \* \{ width: min\(100%, var\(--hb-settings-content\)\)/);
+  assert.match(desktop, /\.admin-save-bar\[data-habitat-unsaved\] \{[^}]*width: min\(calc\(100% - var\(--page-inset\) - var\(--close-clearance\)\), var\(--hb-settings-content\)\)/);
   assert.match(desktop, /\.sp-single > #admin-mod-panel > \.admin-settings\[id\]:not\(\.sp-off\) \{\s*padding-top: 0 !important/);
   assert.match(desktop, /\.settings-close-btn \{[^}]*inset-inline-start:[^;]*var\(--hb-settings-content\)[^}]*border-radius: 50%/);
   assert.match(desktop, /\.settings-close-btn::after \{[^}]*content: "ESC"/);

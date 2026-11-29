@@ -11,6 +11,8 @@ _requestPins() {
   const code = this.currentChannel;
   if (!code) return;
   this._lastPins = null;
+  // Habitat fork: a new channel keeps the title while its own count loads.
+  document.getElementById('pinned-count')?.removeAttribute('data-count');
   const retry = () => this._requestPins();
   for (const id of ['pinned-list', 'pins-pip-list']) {
     HabitatSurface.wait(document.getElementById(id), 'surface.pins_failed', retry, this.socket);
@@ -27,29 +29,9 @@ _renderPinnedPanel(pins) {
   const list = document.getElementById('pinned-list');
   const count = document.getElementById('pinned-count');
 
-  // Habitat fork: the header draws its pin independently of the changing count.
-  count.textContent = t(pins.length !== 1 ? 'pinned_panel.count_other' : 'pinned_panel.count_one', { count: pins.length });
-
-  // Habitat fork: both pin lists expose the message jump separately from its permission-gated action.
-  const canUnpin = this.user?.isAdmin || this._hasPerm('pin_message');
-
-  if (pins.length === 0) {
-    list.innerHTML = `<p class="surface-state muted-text" role="status">${t('pinned_panel.no_messages')}</p>`;
-  } else {
-    list.innerHTML = pins.map(p => `
-      <div class="pinned-item" role="link" tabindex="0" data-msg-id="${p.id}">
-        <div class="pinned-item-header">
-          <span class="pinned-item-author" title="${this._escapeHtml(this._getNickname(p.user_id, p.username))}" style="color:${this._getUserColor(p.username)}">${this._escapeHtml(this._getNickname(p.user_id, p.username))}</span>
-          <span class="pinned-item-time">${this._formatTime(p.created_at)}</span>
-        </div>
-        <div class="pinned-item-content">${this._formatContent(p.content)}</div>
-        <div class="pinned-item-footer" style="display:flex;align-items:center;justify-content:space-between">
-          <span>${t('pinned_panel.pinned_by', { user: this._escapeHtml(p.pinned_by) })}</span>
-          ${canUnpin ? `<button class="pinned-unpin-btn btn-xs" data-msg-id="${p.id}" title="${this._escapeHtml(t('msg_toolbar.unpin'))}">${this._escapeHtml(t('msg_toolbar.unpin'))}</button>` : ''}
-        </div>
-      </div>
-    `).join('');
-  }
+  // Habitat fork: keep the translated heading and its live count separate.
+  count.dataset.count = String(pins.length);
+  list.innerHTML = this._pinnedCardsHtml(pins);
 
   // Habitat fork: the opener owns visibility, so a late receipt cannot reopen a closed panel.
   if (panel.style.display === 'block') this._rewirePinnedSidebarHandlers(list, panel);
@@ -133,24 +115,30 @@ _focusPinsToggle() {
 _renderPinsPiPList(pins) {
   const list = document.getElementById('pins-pip-list');
   if (!list) return;
-  // Habitat fork: both pin lists expose the message jump separately from its permission-gated action.
+  list.innerHTML = this._pinnedCardsHtml(pins);
+},
+
+// Habitat fork: the popout and float share one card and the same authorized actions.
+_pinnedCardsHtml(pins) {
   const canUnpin = this.user?.isAdmin || this._hasPerm('pin_message');
   if (!pins || pins.length === 0) {
-    list.innerHTML = `<p class="surface-state muted-text" role="status">${t('pinned_panel.no_messages')}</p>`;
-    return;
+    return `<p class="surface-state muted-text" role="status">${t('pinned_panel.no_messages')}</p>`;
   }
-  list.innerHTML = pins.map(p => `
-    <div class="pinned-item" role="link" tabindex="0" data-msg-id="${p.id}">
+  return pins.map(p => `
+    <article class="pinned-item" data-msg-id="${p.id}">
       <div class="pinned-item-header">
         <span class="pinned-item-author" title="${this._escapeHtml(this._getNickname(p.user_id, p.username))}" style="color:${this._getUserColor(p.username)}">${this._escapeHtml(this._getNickname(p.user_id, p.username))}</span>
         <span class="pinned-item-time">${this._formatTime(p.created_at)}</span>
       </div>
       <div class="pinned-item-content">${this._formatContent(p.content)}</div>
-      <div class="pinned-item-footer" style="display:flex;align-items:center;justify-content:space-between">
+      <div class="pinned-item-footer">
         <span>${t('pinned_panel.pinned_by', { user: this._escapeHtml(p.pinned_by) })}</span>
-        ${canUnpin ? `<button class="pinned-unpin-btn btn-xs" data-msg-id="${p.id}" title="${this._escapeHtml(t('msg_toolbar.unpin'))}">${this._escapeHtml(t('msg_toolbar.unpin'))}</button>` : ''}
+        <span class="pinned-item-actions">
+          <button class="pinned-jump-btn btn-xs" type="button">${this._escapeHtml(t('habitat.panelJump'))}</button>
+          ${canUnpin ? `<button class="pinned-unpin-btn btn-xs" type="button" data-msg-id="${p.id}" title="${this._escapeHtml(t('msg_toolbar.unpin'))}" aria-label="${this._escapeHtml(t('msg_toolbar.unpin'))}"><span data-habitat-mark="close" aria-hidden="true">×</span></button>` : ''}
+        </span>
       </div>
-    </div>
+    </article>
   `).join('');
 },
 

@@ -21,6 +21,8 @@
 
   --hb-rail:       #e0e5e4;
   --hb-stage-surface: var(--bg-tertiary);
+  --hb-video-track: #858e8c;
+  --hb-video-danger: #ffaaa0;
   --hb-menu-fill: var(--accent);
   --hb-menu-danger: var(--danger);
   --hb-rail-mark-edge: var(--text-muted);
@@ -50,25 +52,34 @@
   --accent-hover:  #0f5645;
   --accent-glow:   rgba(20, 106, 85, .14);
   --accent-text:   #ffffff;
+  /* Haven uses these names in the import wizard, role editor and active header buttons. */
+  --accent-color:  var(--accent);
+  --accent-rgb:    20, 106, 85;
+  --bg-floating:   var(--bg-tertiary);
+  --text-dim:      var(--text-muted);
+  --green:         var(--success);
+  --error:         var(--danger);
 
   --text-primary:  #1a2120;
   --text-secondary: #414c49;
-  --text-muted:    #55605d;
+  --text-muted:    #4e5956;
   --hb-name-weight: 27%;
+  --hb-mention-gold: #facb49;
   --text-link:     #0b6470;
 
   --border:        #d9dfde;
   --border-light:  #bcc6c4;
   --border-color:  var(--border);
+  --hb-control-edge: #657370;
 
   --success:       #1a6b2b;
   --success-text:  #ffffff;
   --danger:        #b02a21;
   --danger-text:   #ffffff;
-  --warning:       #855600;
+  --warning:       #774d00;
   --warning-text:  #ffffff;
   --led-on:        #228b3b;
-  --led-off:       #737f7c;
+  --led-off:       #687470;
   --led-glow:      rgba(34, 139, 59, .22);
 }
 
@@ -83,9 +94,73 @@
 [data-haven-region="account"] > #user-status-btn { --bg-tertiary: var(--hb-rail); }
 [data-haven-page="app"] [data-haven-region="status-bar"] { border-top-color: var(--border-light); }
 [data-haven-page="app"] .server-separator { background: var(--border-light); }
+[data-habitat-menu="rail"] > .server-icon:is(:hover, :focus-visible) > .server-icon-text { color: inherit; }
+[data-habitat-menu="account"] > :is(#voice-mute-btn, #voice-deafen-btn).muted:not(:hover, :focus-visible) { color: var(--danger); }
+/* Grafit's resting danger ink carries #status-picker's id weight and outranks
+   its own filled hover row, leaving red letters on the red fill. */
+[data-haven-page] :is(.channel-ctx-menu, .user-context-menu, .voice-user-menu, [data-habitat-menu], .msg-toolbar-overflow, .thread-msg-overflow, #status-picker)
+    :is(.danger, .user-ctx-danger, #logout-btn, [data-action="delete"]):is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"]) {
+  background: var(--hb-menu-danger); color: var(--danger-text);
+}
+
+/* Both the directory and a category contain the original channel row. */
+#channel-list .channel-item[data-habitat-room-row][data-voice-connected] > .channel-hash { color: var(--success); }
+#channel-list .ch-disabled-badge::after { background: var(--danger); }
+#dm-list .dm-item[data-muted] > .channel-name { color: inherit; opacity: 1; }
+/* Haven dims the restore action and the untagged DM heading inline. */
+#channel-list .hidden-channels-bar, #dm-list .dm-category-header { opacity: 1 !important; }
+[data-haven-region="member-list"] .user-role-dot { border-color: var(--text-muted); }
+.mobile-panel-close { background: var(--bg-tertiary); }
+.mobile-panel-close:hover { background: var(--bg-hover); }
+
+.header-actions-box > #thread-mentions-pill, .disk-low-banner {
+  background: var(--warning); color: var(--warning-text); border-color: var(--warning); opacity: 1;
+}
+.header-actions-box > #thread-mentions-pill:hover { background: color-mix(in srgb, var(--warning) 80%, var(--text-primary)); }
+.disk-low-dot { background: currentColor; }
+.channel-info .channel-topic-toggle { opacity: 1; }
 
 [data-haven-page="app"] .main.has-banner:not(.banner-mode-shaded):not(.banner-mode-minimal):not(.banner-mode-transparent) > .server-banner-display > .server-banner-img,
 .dm-pip-banner { opacity: .14; }
+
+/* The banner extends below the header into the first messages and the Welcome text. */
+.main.has-banner:is(.banner-mode-shaded, .banner-mode-minimal, .banner-mode-transparent)
+    > :is([data-haven-region="message-area"], [data-haven-region="welcome"]) {
+  background-color: color-mix(in srgb, var(--bg-primary) 86%, transparent);
+}
+
+/* The shaded bar must still carry white letters over a white banner. Minimal
+   keeps the banner visible between the title and the two groups of controls. */
+.main.banner-mode-shaded > .channel-header { background-color: var(--hb-scrim) !important; }
+.main.banner-mode-minimal > .channel-header > :is(.channel-info, .voice-controls, .header-actions-box, .mobile-menu-btn) {
+  background-color: var(--hb-media-plate); border-radius: var(--radius);
+}
+.main:is(.banner-mode-shaded, .banner-mode-minimal) .channel-info {
+  --text-secondary: var(--hb-on-media);
+}
+.main:is(.banner-mode-shaded, .banner-mode-minimal) .channel-info #dm-private-tag { --accent: var(--hb-on-media); }
+.main:is(.banner-mode-shaded, .banner-mode-minimal) .voice-controls > [data-habitat-call-view] { color: var(--hb-on-media); }
+.main:is(.banner-mode-shaded, .banner-mode-minimal) .voice-controls > [data-habitat-call-view][aria-pressed="true"] { background: var(--accent); }
+.main:is(.banner-mode-shaded, .banner-mode-minimal) :is([data-habitat-channel-menu], [data-habitat-header-search], .e2e-dropdown) {
+  text-shadow: none;
+}
+/* The phone moves Haven's glass topic bar onto the paper channel sheet. */
+.main:is(.banner-mode-shaded, .banner-mode-minimal) [data-habitat-channel-menu] > #channel-topic-bar {
+  background: transparent !important; color: var(--text-secondary); text-shadow: none;
+}
+.main:is(.banner-mode-shaded, .banner-mode-minimal) .channel-header :is(.channel-info :focus-visible,
+    .voice-controls :focus-visible, .mobile-menu-btn:focus-visible, .header-actions-box > .icon-btn:focus-visible,
+    .e2e-menu-wrapper > .icon-btn:focus-visible, [data-habitat-channel-tools] > summary:focus-visible) {
+  outline-color: var(--hb-on-media) !important; outline-offset: -.125rem !important;
+}
+/* A paper outline follows the lettering and marks on a fully clear banner. */
+.main.banner-mode-transparent :is(.channel-header, #channel-topic-bar) { text-shadow: none; }
+.main.banner-mode-transparent .channel-header :is(.channel-info, .mobile-menu-btn, .voice-controls > button,
+    [data-habitat-reading-tools] > button, .header-actions-box > .icon-btn, .e2e-menu-wrapper > .icon-btn,
+    [data-habitat-channel-tools] > summary) {
+  filter: drop-shadow(-.0625rem 0 0 var(--bg-primary)) drop-shadow(.0625rem 0 0 var(--bg-primary))
+    drop-shadow(0 -.0625rem 0 var(--bg-primary)) drop-shadow(0 .0625rem 0 var(--bg-primary));
+}
 
 /* The shaded header has light cards and inputs of its own. Only lettering
    directly on the glass gets the media ink. */
@@ -98,6 +173,30 @@
   color: var(--hb-on-media);
 }
 #messages .spoiler { --hb-spoiler-fill: color-mix(in srgb, var(--text-muted) 70%, var(--bg-primary)); }
+/* Role names can paint through transparent text with a fill or a clipped gradient. */
+.spoiler:not(.revealed) .mention-role { visibility: hidden; }
+
+/* Only the wash changes. Grafit keeps the amber edge and the space above a dated row. */
+#messages > :is(.message, .message-compact)[data-mentions-me]:where(:not(.msg-selected, .highlight-flash, .editing[data-mentions-me="body"])) {
+  background-image: linear-gradient(var(--warning) 0 0),
+    linear-gradient(color-mix(in srgb, var(--hb-mention-gold) var(--hb-mention-wash, 18%), transparent) 0 0);
+}
+#messages > [data-mentions-me]:hover { --hb-mention-wash: 26%; }
+
+/* Threads and floating DMs use the same preview markup outside the main message list. */
+.link-preview .lp-site { color: var(--text-muted); }
+/* Like Discord's light embed: a grey card on the paper, edged only by its bar. */
+[data-haven-page] :is(#messages, #thread-messages, .dm-pip-messages, .search-result-content) .link-preview:is(.link-preview--rich, .link-preview--yt) {
+  background: var(--bg-secondary); border: 0; border-inline-start: .25rem solid var(--lp-accent, var(--border-light));
+}
+[data-haven-page] :is(#messages, #thread-messages, .dm-pip-messages, .search-result-content) .link-preview:is(.link-preview--rich, .link-preview--yt):hover {
+  background: var(--bg-tertiary);
+}
+.lp-size-menu { background: var(--hb-popover-surface); border-color: var(--hb-popover-edge); box-shadow: var(--hb-elev-popover); }
+.file-download-arrow { opacity: 1; }
+.chat-timestamp { background: var(--bg-tertiary); }
+.reaction-badge:hover { background: var(--bg-hover); }
+.reaction-badge.own { background: color-mix(in srgb, var(--accent) 15%, var(--bg-primary)); color: var(--accent-hover); }
 
 /* The room title and unfilled tools share the readable ink on a shaded banner. */
 .main:is(.banner-mode-shaded, .banner-mode-minimal) .channel-header :is(.channel-info, .voice-controls, [data-habitat-channel-tools] > summary) {
@@ -110,13 +209,17 @@
    so badges keep their background and scrolling needs no per-name filter. */
 :is(.message-author, .reply-author, .thread-msg-author, .pinned-item-author, .search-result-author,
     [data-haven-region="member-list"] .user-item-name[style], .user-role-badge, .role-member-badge,
-    .aml-role-badge, .profile-popup:not(.has-profile-theme) .profile-popup-role, .mention-role) {
+    .aml-role-badge, .role-style-preview-name, .profile-popup:not(.has-profile-theme) .profile-popup-role, .mention-role, .msg-highlight-badge) {
   -webkit-text-fill-color: color-mix(in srgb, currentColor var(--hb-name-weight), var(--text-primary));
+  /* Where relative colours work, only a light role is darkened, to the OKLCH
+     lightness that keeps 4.5:1 on the selected row; admin red stays red. A
+     literal, not a token: var() here would void the fallback above. */
+  -webkit-text-fill-color: oklch(from currentColor min(l, .43) c h);
 }
 /* The gradient is already clipped to the letters. Multiply its stops by
    the lightest allowed ink, preserving the role's shimmer and colour emoji. */
 :is(.message-author, .reply-author, .thread-msg-author, [data-haven-region="member-list"] .user-item-name,
-    .user-role-badge, .role-member-badge, .aml-role-badge, .profile-popup:not(.has-profile-theme) .profile-popup-role, .mention-role) > .role-gradient {
+    .user-role-badge, .role-member-badge, .aml-role-badge, .role-style-preview-name, .profile-popup:not(.has-profile-theme) .profile-popup-role, .mention-role, .msg-highlight-badge) > .role-gradient {
   background-color: color-mix(in srgb, var(--bg-primary) var(--hb-name-weight), var(--text-primary));
   background-blend-mode: multiply;
 }
@@ -135,6 +238,36 @@
 .donor-chip { background: var(--bg-hover); }
 .rac-perm-item:not(.checked, :has(:checked), .disabled):hover { background: var(--bg-hover); }
 
+/* A dashed edge identifies hidden items without fading the name or artwork. */
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) :is(.profile-popup-role-hidden, .profile-badge.is-hidden) { opacity: 1; }
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) :is(.profile-popup-role-hidden, .profile-badge.is-hidden:not(.is-open)) {
+  outline: .0625rem dashed var(--text-muted); outline-offset: -.0625rem;
+}
+.badge-admin-row.is-off { border-style: dashed; }
+.badge-admin-row.is-off > :is(.badge-icon, .badge-admin-text) { opacity: 1; }
+
+#settings-modal .settings-hint.success, .rac-state-held { color: var(--success); }
+#settings-modal .settings-hint.error, .rac-state-removed, .channel-roles-badge.badge-admin { color: var(--danger); }
+.rac-state-added { color: var(--text-link); }
+.rac-state-edited { color: var(--warning); }
+.rac-state-badge, .channel-roles-badge.badge-admin {
+  background: color-mix(in srgb, currentColor 10%, var(--bg-card));
+}
+/* Haven writes the self-admin badge colour and the initials' fill inline. */
+#channel-roles-current-roles > .channel-roles-badge[style] { -webkit-text-fill-color: var(--danger); }
+:is(span.channel-roles-member-avatar, .rac-user-avatar:not(img)):not(:has(img)) {
+  background-image: linear-gradient(var(--hb-on-media-fill) 0 0); -webkit-text-fill-color: var(--text-primary);
+}
+.channel-roles-badge .badge-scope { opacity: 1; color: var(--text-muted); }
+.rac-role-card.rac-card-dirty { border-color: var(--warning); }
+.rac-role-card.rac-card-removed, .rac-inherited-section .rac-role-card,
+.rac-card-level, .rac-card-locked, .role-sidebar-level, .role-sidebar-section-label { opacity: 1; }
+.rac-card-level, .rac-card-locked, .role-sidebar-section-label, .role-sidebar-item:not(.active) .role-sidebar-level {
+  color: var(--text-muted);
+}
+.rac-user-item.active, .rac-channel-item.active, .channel-roles-member.selected,
+.channel-roles-role-item.active { background: var(--bg-active); }
+
 .thread-message:hover { background: color-mix(in srgb, var(--bg-hover) 55%, transparent); }
 @media (hover: none) and (pointer: coarse) {
   #messages > :is(.message, .message-compact).msg-selected { background: var(--bg-hover); }
@@ -142,8 +275,13 @@
 
 .mic-meter, .music-pip-vol, .toast-action-btn:hover, .music-search-picker-cancel:hover,
 .music-pip-btn:hover, .donor-chip:hover { background: var(--bg-active); }
-.cfn-badge.cfn-on { color: var(--success); }
+.cfn-badge.cfn-on { color: var(--success); background: color-mix(in srgb, var(--success) 12%, var(--bg-card)); }
+[data-haven-page] :is(.user-ctx-arrow, .cfn-arrow) { color: inherit; opacity: 1; }
+[data-haven-page] :is(.emoji-tab, .emoji-section-tab, .sticker-pack-btn, .reaction-gear-btn) { opacity: 1; }
+.mention-item:is(:hover, .active) .mention-item-handle { opacity: 1; }
+.slash-item:is(:hover, .active) :is(.slash-args, .slash-desc) { color: var(--accent-text); }
 .music-search-picker-play, .music-search-picker-more { color: var(--accent-text); }
+.music-activity-hint { opacity: 1; }
 
 :is(.audit-log-row, .organize-item, .merge-repost, .music-search-picker-item) {
   border-bottom-color: var(--border);
@@ -152,14 +290,63 @@
 .modal-expand-btn:hover, .toast-action-btn, .music-pip-vol, .donor-chip:hover { border-color: var(--border-light); }
 .donors-sponsor-title, .donors-donor-title, .donor-chip.donor-sponsor { color: var(--warning); }
 .donors-tier-title::before, .donors-tier-title::after { background: var(--border); }
-.donors-tiers, .donors-grid { scrollbar-color: var(--border-light) transparent; }
+.donors-tiers, .donors-grid, #channel-list, #dm-list, #online-users, #dm-pip-messages, #thread-messages,
+#messages, #settings-modal .sp-body { scrollbar-color: var(--hb-control-edge) transparent; }
+@supports selector(::-webkit-scrollbar) {
+  #messages { scrollbar-color: auto; }
+  #messages::-webkit-scrollbar-thumb { background-color: var(--hb-control-edge); }
+}
+
+/* Fields and switches use their own edge so the surrounding cards keep their fine lines. */
+:where(input, select, textarea, .plugin-toggle-slider, .forum-state-switch, #search-container, [data-habitat-jump],
+    [data-habitat-dialog] [role="radio"], .settings-close-btn, .toast-action-btn, [data-habitat-music-resize]):not(:where(.has-profile-theme *)) {
+  --border: var(--hb-control-edge);
+  --border-light: var(--hb-control-edge);
+  --border-color: var(--hb-control-edge);
+}
+/* Dialogs draw the focus ring inside the checked jade track. */
+:where(.modal, [role="dialog"], dialog) :is(.plugin-toggle input:checked:focus-visible + .plugin-toggle-slider,
+    .forum-state-switch input:checked:focus-visible + span),
+html[data-toggle-style="switch"] :where(.modal, [role="dialog"], dialog)
+    :is(.toggle-row, .checkbox-row, .status-activity-toggle) > input[type="checkbox"]:not(.backup-include):checked:focus-visible {
+  outline-color: var(--accent-text) !important;
+}
+
+#message-input-area:where(:not(:focus-within, :has(> [data-blocked]))), #thread-panel .thread-input-area {
+  outline: .0625rem solid var(--hb-control-edge); outline-offset: -.0625rem;
+}
+#message-input-area:focus-within { outline-offset: -.1875rem; }
+@media (min-width: 769px) {
+  [data-habitat-header-search]:has(> #search-container[style*="none"]) {
+    outline: .0625rem solid var(--hb-control-edge); outline-offset: -.0625rem;
+  }
+}
+/* The phone field is the pill between Add and Send. */
+@media (max-width: 768px) {
+  html[data-habitat-layout="compact"] #message-input-area { outline: none; }
+  html[data-habitat-layout="compact"] #message-input-area:not(:has(> [data-blocked]))::before {
+    outline: .0625rem solid var(--hb-control-edge); outline-offset: -.0625rem;
+  }
+  html[data-habitat-layout="compact"] #message-input-area:has(> textarea:focus)::before {
+    outline-color: var(--hb-field-focus); outline-offset: -.1875rem;
+  }
+}
+
+/* Haven's generic range rule outranks the individual slider classes. Video has its own dark controls. */
+input[type="range"]:not(:where(.stream-audio-controls *, .fullscreen-stream-cell-volume, .has-profile-theme *)) {
+  --track-bg: var(--bg-active);
+  --track-border: .0625rem solid var(--hb-control-edge);
+}
+.lp-volume input[type="range"] {
+  --track-bg: linear-gradient(to right, var(--accent) var(--fill), var(--bg-active) var(--fill));
+}
 
 /* A browser ignores the entire selector list if it cannot parse the other engine's pseudo-element. */
-:is(.volume-slider, .slider-sm)::-webkit-slider-runnable-track {
-  background: var(--bg-active); border-color: var(--border-light);
+.slider-sm.rgb-slider::-webkit-slider-runnable-track {
+  background: var(--track-bg); border-color: var(--hb-control-edge);
 }
-:is(.volume-slider, .slider-sm)::-moz-range-track {
-  background: var(--bg-active); border-color: var(--border-light);
+.slider-sm.rgb-slider::-moz-range-track {
+  background: var(--track-bg); border-color: var(--hb-control-edge);
 }
 
 .manage-server-actions button.danger-action:hover {
@@ -172,27 +359,81 @@
 }
 [data-haven-page="app"] .dm-pip-panel { background-color: var(--bg-primary); }
 .dm-pip-panel::after { content: none; }
+.dm-pip-messages .message-time { opacity: 1; }
 
 .toast.error, .toast.info { background: var(--bg-card); color: var(--text-primary); }
 .toast, .image-context-menu, .voice-user-menu, .format-picker, .reaction-popout, .emoji-skin-menu,
 .group-invite, .haven-tooltip, .dm-pip-panel, .music-pip-overlay, .music-search-picker {
   box-shadow: var(--hb-elev-popover);
 }
-.modal:not(.has-profile-theme), .donors-modal-box { box-shadow: var(--hb-elev-dialog); }
+.modal:not(.has-profile-theme), .donors-modal-box, .risky-download-modal { box-shadow: var(--hb-elev-dialog); }
+
+/* The fullscreen canvas surrounds the same tiles as the inline stage. */
+[data-haven-page="app"] [data-haven-region="message-area"] > [data-habitat-call-stage]:is(:fullscreen, :-webkit-full-screen) {
+  background: var(--hb-stage-surface);
+}
+[data-haven-page="app"] [data-habitat-call-stage]:is(:fullscreen, :-webkit-full-screen) #voice-users > .surface-state {
+  color: var(--text-muted);
+}
 
 /* These controls and labels can land on a white or black video frame. */
+.stream-audio-controls { --danger: var(--hb-video-danger); }
+.stream-audio-controls .stream-vol-slider, .fullscreen-stream-cell-volume {
+  --accent: var(--hb-on-media);
+  --track-bg: var(--hb-video-track);
+  --track-border: .0625rem solid var(--track-bg);
+}
+.fullscreen-stream-cell-volume { background: var(--hb-media-plate); }
+.stream-audio-controls .stream-vol-pct { color: var(--hb-on-media); }
+/* The shared focus rule forces both outline properties. An inset ring stays
+   on the control's own backing even over a white frame. */
+html[data-haven-theme-api] :is([data-habitat-stage-controls] > button, [data-habitat-stage-fullscreen],
+    [data-habitat-stage-spread], [data-habitat-strip-toggle], [data-habitat-on-camera] .voice-user-menu-btn,
+    [data-habitat-call-stage] :is(.stream-close-btn, .stream-popout-btn, .stream-fullscreen-btn, .stream-minimize-btn),
+    .stream-audio-controls .stream-mute-btn, .fullscreen-call-control:not(.fullscreen-call-streams), .fullscreen-stream-cell-remove,
+    .image-lightbox :is(.lightbox-bar button, .lightbox-zoom button, .lightbox-nav),
+    .media-grid-item .media-grid-jump, #image-queue-bar :is(.image-queue-remove, .image-queue-spoiler)):focus-visible {
+  outline-color: var(--hb-on-media) !important; outline-offset: -.1875rem !important;
+}
+[data-habitat-call-stage] :is(.webcam-tile, .screen-share-tile) > [data-habitat-enlarge]:focus-visible,
+html[data-haven-theme-api] .fullscreen-stream-cell-focus:focus-visible {
+  border: .125rem solid var(--hb-media-surface);
+  outline-color: var(--hb-on-media) !important; outline-offset: -.25rem !important;
+}
+/* Grafit's pale panel-button fill outranks the dock plate on More, the one
+   dock button that is a .voice-panel-btn. It joins its dark round siblings. */
+[data-haven-page="app"] [data-habitat-stage-controls] > .voice-panel-btn[data-habitat-call-more] {
+  border-radius: 50%; color: var(--hb-on-media); background-color: var(--hb-media-plate);
+}
+[data-haven-page="app"] [data-habitat-stage-controls] > .voice-panel-btn[data-habitat-call-more]:enabled:hover {
+  color: var(--hb-on-media); background-color: var(--hb-media-plate-hover);
+}
 [data-habitat-call-stage] [data-habitat-on-camera] .voice-user-menu-btn {
   background: var(--hb-media-plate); color: var(--hb-on-media);
 }
 [data-habitat-call-stage] [data-habitat-on-camera] .voice-user-menu-btn:hover {
   background: var(--hb-media-plate-hover);
 }
+[data-habitat-call-stage] [data-habitat-on-camera] .voice-stream-badge.watching {
+  padding: .125rem .25rem; border-radius: var(--radius-sm);
+  color: var(--hb-on-media); background: var(--hb-media-plate);
+}
+[data-habitat-call-stage] .voice-status-icon:is(.is-muted, .is-deafened)::after { background: var(--hb-video-danger); }
 [data-habitat-call-stage] [data-habitat-on-camera] .voice-status-icons,
 .stream-no-audio-badge, .stream-audio-badge,
 #image-lightbox .lightbox-error { color: var(--hb-on-media); }
 
 /* The core away dot forces its own background. */
 .user-dot.away { background-color: var(--warning) !important; box-shadow: none; }
+
+/* Success lettering and the small green presence indicator have different contrast needs. */
+:where(.user-status-dot, .profile-popup-status-dot, .dm-pip-status-dot, .aml-status-dot,
+    .habitat-presence-dot, #user-status-dot):not(:where(.has-profile-theme *)) {
+  --hb-presence-ink: var(--led-on);
+  --hb-presence-offline: var(--led-off);
+}
+#status-picker .status-option[data-status="online"] > .user-dot { background: var(--led-on); }
+#status-picker .status-option:is(:hover, :focus-visible) > .user-dot { outline: .0625rem solid var(--accent-text); }
 
 /* The home bubble is filled with the accent, so its letter takes the ink
    meant for accent fills rather than the page's text colour. */

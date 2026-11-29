@@ -30,7 +30,9 @@ test('the account avatar shows one dot while the connection is fine', () => {
 test('tile menus clear the corner and mute marks use the nameplate text size', () => {
   const theme = read('themes/habitat-grafit.theme.css');
   assert.match(theme, /\[data-habitat-call-stage\] \.voice-user-menu-btn \{\s*position: absolute; inset: 1\.75rem \.75rem auto auto; width: 2rem; height: 2rem;/);
-  assert.match(theme, /\.voice-user-item \.voice-status-icon \{ font-size: var\(--hb-text-sm\); \}/);
+  assert.match(theme, /\.voice-user-item \.voice-status-icon \{\s*width: var\(--hb-text-sm\); height: var\(--hb-text-sm\); font-size: 0;[^}]+mask: var\(--hb-status-mark, var\(--hb-icon-mic-off\)\)/);
+  assert.match(theme, /\.voice-status-icon\.is-deafened \{ --hb-status-mark: var\(--hb-icon-voice-off\); \}/);
+  assert.match(theme, /\.voice-status-icon > :is\(\.haven-glyph, svg\),\s*\[data-habitat-call-stage\] \.voice-status-icon::after \{ display: none; \}/);
   assert.match(theme, /\.voice-user-item \.user-item-name,[^{]+\{[^}]+background: var\(--hb-media-plate\)/);
   assert.match(theme, /\.voice-user-item:not\(\[data-habitat-on-camera\]\) \{[^}]+var\(--hb-face-bg, var\(--accent\)\) 28%/);
   assert.match(theme, /:has\(\[data-habitat-call-photo\]\) \{\s*background: var\(--bg-secondary\)/);
@@ -110,7 +112,7 @@ test('the sound tile hide mark is drawn, and native controls take the accent', (
 test('the profile card gives the main action its own row and keeps every label inside its box', () => {
   const theme = read('themes/habitat-grafit.theme.css');
   assert.match(theme, /\.profile-popup-actions \{\s*display: flex; flex-wrap: wrap; gap: \.5rem;/);
-  assert.match(theme, /\.profile-popup-action-btn\.profile-dm-btn \{ flex: 1 0 100%; \}/);
+  assert.match(theme, /\.profile-popup-action-btn\.profile-dm-btn \{\s*flex: 1 0 100%;[^}]*overflow-wrap: anywhere;/);
   assert.match(theme, /#profile-popup-edit-btn \{\s*flex: 1 0 100%;[^}]*font-size: var\(--hb-text-sm\);/);
   assert.match(theme, /\[data-habitat-voice-tools\] button \{\s*width: auto; min-width: 0;[^}]*white-space: nowrap;/);
   // A role chip is neutral with its colour in the dot, so a green role is not green on green.

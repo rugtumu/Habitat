@@ -1452,8 +1452,9 @@ async _renderAdminThemeList() {
 
   container.innerHTML = '';
   for (const theme of themes) {
+    // Habitat fork: keep a published theme's description with its name in the same clickable setting.
     const label = document.createElement('label');
-    label.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:0.8125rem;cursor:pointer';
+    label.className = 'toggle-row';
     const cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.dataset.file = theme.file;
@@ -1461,8 +1462,8 @@ async _renderAdminThemeList() {
     cb.disabled = theme.compatible === false;
     const nameSpan = document.createElement('span');
     nameSpan.textContent = theme.name || theme.file;
-    const descSpan = document.createElement('span');
-    descSpan.style.cssText = 'font-size:0.6875rem;color:var(--text-muted)';
+    const descSpan = document.createElement('small');
+    descSpan.className = 'settings-hint';
     const compatibility = theme.compatible === false
       ? ` [${t('settings.plugins_section.incompatible_theme')}]`
       : '';
@@ -1471,8 +1472,8 @@ async _renderAdminThemeList() {
       label.style.opacity = '0.65';
       label.title = t('settings.plugins_section.incompatible_theme_hint');
     }
-    label.append(cb, nameSpan);
-    if (theme.description || theme.compatible === false) label.append(descSpan);
+    if (theme.description || theme.compatible === false) nameSpan.append(descSpan);
+    label.append(nameSpan, cb);
     container.appendChild(label);
   }
 
@@ -1509,7 +1510,8 @@ async _renderAdminThemeList() {
         for (const theme of seasonal) {
           const opt = document.createElement('option');
           opt.value = `file:${theme.file}`;
-          opt.textContent = `${theme.icon ? theme.icon + ' ' : ''}${theme.name || theme.file}`;
+          // Habitat fork: the theme name sits beside the Settings selection mark.
+          opt.textContent = theme.name || theme.file;
           opt.setAttribute('data-custom-theme', '1');
           dtSelect.appendChild(opt);
         }

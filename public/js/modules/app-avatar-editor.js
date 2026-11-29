@@ -29,6 +29,9 @@ _applyAvatarPreviewShape() {
   const shape = this._pendingAvatarShape || this.user.avatarShape || 'circle';
   preview.classList.remove('avatar-circle', 'avatar-rounded', 'avatar-squircle', 'avatar-hex', 'avatar-diamond');
   preview.classList.add('avatar-' + shape);
+  // Habitat fork: A matching backing gives clipped pictures the same card-coloured ring.
+  const ring = preview.parentElement.querySelector('.profile-popup-avatar-ring');
+  if (ring) ring.className = 'profile-popup-avatar-ring avatar-' + shape;
 },
 
 // Border preview mirrors the avatar preview; the empty state is a muted dot
@@ -1137,6 +1140,8 @@ _setupAvatarUpload() {
         this._applyAvatarEdits();
       } else {
         this._commitBorderDraft();
+        // Habitat fork: Done returns to a preview of the newly fitted frame.
+        this._refreshProfileEditorFrame();
       }
       const modal = document.getElementById('border-crop-modal');
       if (modal) modal.style.display = 'none';
@@ -1252,6 +1257,8 @@ async _pendingAvatarColor() {
 },
 
 _markAvatarUnsaved() {
+  // Habitat fork: The card shows the staged border, including a cleared frame or a new crop.
+  this._refreshProfileEditorFrame();
   const status = document.getElementById('avatar-save-status');
   if (status) { status.textContent = t('media_runtime.avatar.unsaved'); status.style.color = 'var(--warning, orange)'; }
 },

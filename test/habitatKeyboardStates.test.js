@@ -121,7 +121,7 @@ function navigation() {
     constructor(type, init) { this.type = type; Object.assign(this, init); }
   }
   vm.runInNewContext(read('public/js/list-navigation.js'), { document: doc, MutationObserver: Observer, NodeFilter,
-    CSS: { escape: String }, window: { getSelection: () => ({ isCollapsed: true }) }, MouseEvent });
+    CSS: { escape: String }, window: { app: {}, getSelection: () => ({ isCollapsed: true }) }, MouseEvent });
   return { doc, element, observers };
 }
 
@@ -188,6 +188,53 @@ test('member headings introduce named lists while the keyboard moves between gro
   assert.deepEqual(members.children, [status]);
 });
 
+test('the same row stop joins and expands voice rooms in a category and in Voice Rooms', () => {
+  const { doc, element, observers } = navigation();
+  const list = doc.getElementById('channel-list');
+  const section = element('section');
+  section.setAttribute('data-habitat-rooms', '');
+  const joined = [];
+  function room(code, parent) {
+    const row = element('div');
+    row.setAttribute('role', 'listitem');
+    row.setAttribute('data-code', code);
+    row.setAttribute('data-habitat-room-row', '');
+    row.setAttribute('data-habitat-voice-room', '');
+    const name = element('button');
+    row.append(name);
+    const people = element('div');
+    people.className = 'channel-voice-users';
+    parent.append(row, people);
+    row.addEventListener('click', () => joined.push(code));
+    return { row, name, people };
+  }
+  const filed = room('studio', list);
+  const loose = room('lobby', section);
+  list.append(section);
+  list.dispatch('focusin');
+  const press = key => list.dispatch('keydown', { key, target: doc.activeElement });
+  for (const { row, name, people } of [filed, loose]) {
+    assert.equal(doc.activeElement, row);
+    assert.equal(name.tabIndex, 0);
+    press('ArrowLeft');
+    assert.equal(people.hidden, true);
+    assert.equal(row.getAttribute('aria-expanded'), 'false');
+    press('ArrowRight');
+    assert.equal(people.hidden, false);
+    assert.equal(row.getAttribute('aria-expanded'), 'true');
+    press('Enter');
+    press('ArrowDown');
+  }
+  assert.deepEqual(joined, ['studio', 'lobby']);
+  assert.equal(filed.name.tabIndex, -1);
+  loose.row.remove();
+  loose.people.remove();
+  const recategorized = room('lobby', list);
+  doc.activeElement = doc.body;
+  observers.get(list)();
+  assert.equal(doc.activeElement, recategorized.row);
+});
+
 for (const [listId, attr] of [['channel-list', 'data-code'], ['dm-list', 'data-code'],
   ['online-users', 'data-user-id'], ['messages', 'data-msg-id']]) {
   test(listId + ' moves across visible rows, preserves shortcuts, invokes native actions and restores by identity', () => {
@@ -232,6 +279,27 @@ for (const [listId, attr] of [['channel-list', 'data-code'], ['dm-list', 'data-c
     assert.equal(key('x').defaultPrevented, false);
   });
 }
+
+test('the neighbour focused after a pointer closes a DM owns the next arrow key and its row buttons', () => {
+  const { doc, element } = navigation();
+  const list = doc.getElementById('dm-list');
+  const pair = ['a', 'b'].map(code => {
+    const row = element('div');
+    row.setAttribute('role', 'listitem');
+    row.setAttribute('data-code', code);
+    row.append(element('button'));
+    return row;
+  });
+  list.append(...pair);
+  doc.listeners.pointerdown.forEach(listener => listener());
+  list.dispatch('habitat:focus-dm-row', { detail: pair[1] });
+  assert.equal(doc.activeElement, pair[1]);
+  assert.equal(pair[1].firstElementChild.tabIndex, 0);
+  assert.equal(list.tabIndex, -1);
+  list.dispatch('keydown', { key: 'ArrowUp', target: pair[1] });
+  assert.equal(doc.activeElement, pair[0]);
+  assert.equal(pair[1].firstElementChild.tabIndex, -1);
+});
 
 test('message keys use the available toolbar action and never delete without asking', () => {
   const { doc, element } = navigation();

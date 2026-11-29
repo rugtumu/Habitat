@@ -50,9 +50,10 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - The default message toolbar shows React, Reply, Edit on your own messages, and More. Quote is under More. Personal orders fill available slots.
 - On touch phones a 450ms hold opens the message action sheet. Preserve scrolling, selection, media actions and the keyboard and screen-reader path through the dots. Show the dots on keyboard focus and use the freed trailing space for message text.
 - List placeholders use `.surface-state` on the status line. Keep interactive lists outside live regions. A read that waits for a server reply needs a deadline and a Retry action in its own panel.
+- Group a public search page by channel. The Mentions inbox keeps time order and identifies the channel and server on each result. Threads use known forum titles and closed state. Opening the list must not fetch replies and mark a thread read.
 - Popovers use the Grafit surface, edge, shadow and directional entrance tokens. Keep tooltip timing and title ownership in Haven’s tooltip module, and context-menu navigation in the shared keyboard handler.
 - Touch phones use bottom sheets for action menus, status, profiles and pickers. Keep the sheet above the drawer and its dismissing scrim, with room for the home indicator and landscape cutouts. Opening emoji, GIF or full reaction search focuses the panel. Tapping its search field brings up the keyboard.
-- Desktop Settings fills the viewport. Keep its five member pages, four admin pages, permission filtering and native phone category picker.
+- Desktop Settings fills the viewport. Keep its five member pages, four admin pages, permission filtering and native phone category picker. Profile & account opens with the member's card. The admin save bar, with Reset, appears only after an edit to a field Save applies (`ADMIN_SAVED_FIELDS` in `app-settings-pages.js`).
 - Prompts focus the input. Confirmations focus the primary action, or Cancel for a destructive action or an external-link warning. Defer focus until the opening keystroke has finished and restore it on dismissal.
 - Layout labels belong under `habitat` in all thirteen locale catalogs. The new Messages labels ship in English and Turkish. The other eleven catalogs use the English wording until translated. The plugin keeps English and Turkish fallbacks.
 - Turkish (`public/locales/tr.json`) is Habitat's own locale and the default when the server has not chosen a language; an admin can choose another, and each member can choose their own. At the owner's request this is the one place the fork touches the server: `tr` is accepted in the two `default_locale` lists in `src/`.
@@ -104,6 +105,7 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   Tablets use the header call button. Topic editing lives in the channel menu
   above code and move actions.
 - In Messages the shared search field reads “Find or start a conversation”. Mentions and replies and Notes to self precede Direct Messages. The heading’s + opens the recipient picker for a DM or a group. Rows keep a 2rem avatar, room for presence, an optional custom status or group count, and a numeric unread badge beside the edge pill. DM rows and headers use Haven’s DM roster and the same status dots and labels as Members. Closing a row hides the conversation and preserves its history.
+  Closing the main DM returns to Messages with nothing selected. Each account remembers the latest message ID at close in this browser. Only newer incoming activity in an unmuted DM brings the row back automatically.
 - A DM header identifies the partner or group in both the main pane and pop-out. The partner’s avatar opens their profile. Pins and Search in the pop-out’s More menu open that DM in the main pane. Haven supplies a participant list for DMs, so the Members toggle uses the same dock or compact drawer as a channel.
 - The header’s Members icon reflects the list’s open state.
 - The connected voice bar, header title and voice indicator trigger a check
@@ -119,7 +121,8 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   their buttons and handlers keep working. `HabitatLayout.stageGrid` picks the
   largest tile that fits. Regular tiles use 16:9 and may narrow to 4:3
   below 30rem of usable stage width. Enter and Space enlarge a tile. Escape
-  returns to the grid. A camera with its owner's name plate has one enlargement
+  dismisses a menu or popover before it returns an enlarged tile to the grid.
+  A camera with its owner's name plate has one enlargement
   tab stop. The participant strip can be collapsed and reopened. Whole-stage
   fullscreen brings the call controls and the live toast container into the stage.
   Exiting or disengaging restores the toast container to its original position. Haven writes sizes and `display`

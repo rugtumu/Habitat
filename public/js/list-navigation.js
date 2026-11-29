@@ -75,6 +75,8 @@
       if (focus) row.focus({ preventScroll });
       observer.observe(list, { childList: true, subtree: !messages });
     }
+    // Habitat fork: closing a DM by pointer or keyboard transfers its row stop to a surviving neighbour.
+    if (list.id === 'dm-list') list.addEventListener('habitat:focus-dm-row', event => select(event.detail));
     const observer = new MutationObserver(() => {
       // Appending history or refreshing a badge costs a connectivity check. Look up a key only on replacement.
       if (current?.isConnected) return;

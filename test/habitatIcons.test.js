@@ -223,7 +223,7 @@ test('the default profile geometry and action row leave member themes and hover 
   assert.match(section, /\.profile-popup-banner \{ height: 6rem/);
   assert.match(section, /--face-size: 5rem[\s\S]*?margin-block-start: calc\(var\(--face-size\) \/ -2\)/);
   assert.match(section, /:not\(\.has-profile-theme\):not\(\.profile-popup-hover\) \.profile-popup-actions/);
-  // The main action keeps its word on one line; the rest are square marks.
-  assert.match(section, /\.profile-popup-action-btn\.profile-dm-btn \{\s*flex: 1 1 auto;/);
+  // A translated action can wrap with its recipient at larger text sizes.
+  assert.match(section, /\.profile-popup-action-btn\.profile-dm-btn \{\s*flex: 1 0 100%;[^}]*white-space: normal;/);
   assert.match(section, /\.profile-popup-action-btn\[hidden\] \{ display: none; \}/);
 });

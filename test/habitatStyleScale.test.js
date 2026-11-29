@@ -105,11 +105,10 @@ const radii = new Set(['0', 'inherit', '50%', 'var(--radius-sm)', 'var(--radius)
 const shadows = new Set(['none', 'var(--hb-elev-raised)', 'var(--hb-elev-popover)', 'var(--hb-elev-dialog)',
   'var(--hb-ring-hairline)', 'var(--hb-ring-speaking)', 'var(--hb-ring-speaking, inset 0 0 0 .125rem var(--success))']);
 
-// These outlines convey a state or cut one avatar out of the surface behind it.
+// These outlines identify the member speaking.
 const rings = new Map([
   ['[data-haven-page="app"] .channel-voice-user.talking::before', '0 0 0 .1875rem color-mix(in srgb, var(--success) 28%, transparent)'],
   ['html[data-habitat-layout] #channel-list .channel-voice-user.talking [data-habitat-face]::before', '0 0 0 .125rem var(--led-on)'],
-  ['[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-avatar:is(.avatar-circle, .avatar-rounded, .avatar-squircle):not(:has(~ .pfp-border))', '0 0 0 .3125rem var(--bg-card)'],
 ]);
 
 for (const [name, rules] of sources) {
@@ -170,6 +169,7 @@ const sizeExceptions = new Map([
   [stage + '[data-habitat-call-avatar]', 'clamp(1rem, calc(var(--hb-tile-h, 9rem) * .15), 2.25rem)'],
   [stage + '.voice-user-item[data-habitat-focused] [data-habitat-call-avatar]', '2.25rem'],
   // Conversation type follows the member's density and text-size settings.
+  [':is(.message-content, .thread-msg-content) .inline-code', '.875em'],
   ['html ' + body, 'calc(var(--hb-msg-text) * var(--msg-text-scale, 1))'],
   ['html:root[data-text-size]:not([data-text-size="100"]) ' + app + ':is(.message-content, .thread-msg-content, .thread-panel .thread-topic-body)', 'calc(var(--hb-msg-text) * var(--msg-text-scale, 1))'],
   [scaled + composer + ' > textarea', 'calc(var(--hb-composer-text) * var(--msg-text-scale, 1))'],
@@ -243,6 +243,20 @@ test('the voice footer preserves push-to-mute and room rows use their own call m
   assert.doesNotMatch(theme, /#channel-list \.channel-voice-user\.talking::after/);
 });
 
+test('both room locations reserve the join arrow and keep connected and hover colours', () => {
+  const name = '.channel-item[data-habitat-room-row] .channel-name';
+  const value = (selector, property) => grafitRules.find(r => r.selector.split(', ').includes(selector) && r.property === property)?.value;
+  assert.equal(value(name, 'position'), 'relative');
+  assert.equal(value(name + '::after', 'position'), 'absolute');
+  assert.equal(value(name + '::after', 'inset-inline-end'), '0');
+  assert.ok(parseFloat(value(name, 'padding-inline-end')) > parseFloat(value(name + '::after', 'width')));
+  assert.equal(value(app + '#channel-list [data-habitat-room-row][data-voice-connected] > .channel-hash', 'color'), 'var(--success)');
+  assert.equal(value(app + '#channel-list .channel-item[data-code]:hover', 'background'), 'var(--bg-hover)');
+  const emptySection = '[data-habitat-voice-section]:has(> [data-habitat-rooms]:empty)';
+  assert.ok(layoutRules.some(r => r.selector.includes('#channel-list > [data-habitat-room-row] ~ ' + emptySection)
+    && r.property === 'display' && r.value === 'none'), 'the spare heading and toggle disappear when every room is filed');
+});
+
 test('the composer and grouped messages share the density gutter and reserve the typing line', () => {
   const has = (selector, property, value) => assert.ok(grafitRules.some(r =>
     r.selector === selector && r.property === property && r.value === value), selector + ' ' + property);
@@ -254,7 +268,9 @@ test('the composer and grouped messages share the density gutter and reserve the
   has('#typing-indicator', 'flex', '0 0 calc(1.5rem + var(--hb-safe-bottom))');
   has('#typing-indicator', 'order', '1');
   has('#typing-indicator', 'padding', '0 var(--hb-feed-inset) var(--hb-safe-bottom) var(--hb-text-column)');
-  has('#message-input-area', 'grid-template-columns', 'var(--msg-gutter) minmax(0, 1fr) auto fit-content(40%) auto');
+  has('#typing-indicator:not(:empty)::before', 'mask', 'var(--hb-icon-more) center / contain no-repeat');
+  has('#typing-indicator:not(:empty)::before', 'content', "''");
+  has('#message-input-area', 'grid-template-columns', 'var(--msg-gutter) minmax(0, 1fr) auto auto fit-content(40%) auto');
   has('#message-input-area', 'margin', '0 var(--hb-feed-inset)');
   has('#message-input-area', 'border-radius', 'var(--radius)');
   has('#message-input-area > textarea', 'grid-column', '2');
@@ -262,8 +278,10 @@ test('the composer and grouped messages share the density gutter and reserve the
   has('#message-input-area > textarea', 'line-height', '1.375');
   has('#message-input-area > .btn-composer-plus', 'grid-column', '1');
   has('#message-input-area > #gif-btn', 'grid-column', '3');
-  has('#message-input-area > #emoji-btn', 'grid-column', '4');
-  has('#message-input-area > #send-btn', 'grid-column', '5');
+  has('#message-input-area > #habitat-sticker-btn', 'grid-column', '4');
+  has('#message-input-area > #habitat-sticker-btn::before', 'mask', 'var(--hb-icon-sticker) center / contain no-repeat');
+  has('#message-input-area > #emoji-btn', 'grid-column', '5');
+  has('#message-input-area > #send-btn', 'grid-column', '6');
   const cozy = 'html:not([data-density="compact"], [data-density="spacious"]) :is(#message-area, .density-sample)';
   has(cozy, '--msg-avatar', '2.5rem');
   has(cozy, '--msg-gap', '1rem');

@@ -288,6 +288,10 @@ _bindPeople() {
   document.getElementById('rename-input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') this._saveRename();
   });
+  // Habitat fork: Typing updates the card without sending a profile change.
+  for (const id of ['rename-input', 'edit-profile-bio']) {
+    document.getElementById(id).addEventListener('input', () => this._refreshProfileEditorText());
+  }
 
   // Banner color: picking one sets it, Match avatar goes back to following
   // the avatar. Both wait for Save like the rest of Edit Profile.
@@ -369,6 +373,9 @@ _openRenameModal() {
     this._pendingAvatarShape = currentShape;
   }
   this._applyAvatarPreviewShape?.();
+  // Habitat fork: Opening again previews the saved identity and frame after a cancelled draft.
+  this._refreshProfileEditorText();
+  this._refreshProfileEditorFrame();
   this._refreshBannerColorPreview();
   this._refreshProfileThemePreview();
 },
@@ -515,6 +522,8 @@ _refreshProfileThemePreview() {
   const preview = document.getElementById('profile-theme-preview');
   if (!preview) return;
   let theme = this._pendingProfileTheme || null;
+  // Habitat fork: The card uses the enabled theme while the swatches also preview the off state.
+  this._applyProfileTheme(document.getElementById('profile-editor-card'), theme);
   const on = !!theme;
   if (!on) {
     const top = this._pendingBannerColor || (this.user.avatar ? this.user.avatarColor : null)

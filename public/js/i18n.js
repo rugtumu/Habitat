@@ -121,19 +121,51 @@ const I18n = (() => {
   }
 
   // ── Load a locale JSON file ──────────────────────────────────────────
+  // Habitat fork: Turkish carries every English key (test/habitatI18nStartup.test.js
+  // checks it), so the 312 KB English base need not hold up the first paint
+  // for Habitat's default language. It still arrives, after the catalog in
+  // use, for any key a later merge leaves untranslated. Other locales lag
+  // English by hundreds of keys and keep waiting, fetched side by side.
+  const COMPLETE = ['tr'];
+  let _fallbackLoad = null;
+  let _missedKey = false;
+  function _loadFallback() {
+    if (!_fallbackLoad) {
+      _fallbackLoad = _fetchLocale(DEFAULT).catch(err => {
+        _fallbackLoad = null;
+        console.warn('[i18n] English fallback unavailable, missing keys show as keys:', err.message);
+        return null;
+      });
+    }
+    return _fallbackLoad;
+  }
+  function _fallbackInBackground() {
+    // Wait for the page's own scripts and sheets, so English does not compete with them.
+    if (document.readyState !== 'complete' && typeof window.addEventListener === 'function') {
+      window.addEventListener('load', _fallbackInBackground, { once: true });
+      return;
+    }
+    _loadFallback().then(fallback => {
+      if (!fallback || _fallback) return;
+      _fallback = fallback;
+      // Only a key looked up before English arrived needs the page redrawn.
+      if (!_missedKey || _locale === DEFAULT) return;
+      _missedKey = false;
+      applyDOM();
+      window.app?._refreshTimeLabels?.();
+      document.dispatchEvent(new CustomEvent('haven:localechange', { detail: { locale: _locale, preference: _preference } }));
+    });
+  }
+
   async function load(locale) {
     if (!SUPPORTED.includes(locale)) locale = DEFAULT;
     const version = ++_loadVersion;
     try {
-      const translations = await _fetchLocale(locale);
-      let fallback = _fallback;
-      if (locale !== DEFAULT && !fallback) {
-        try {
-          fallback = await _fetchLocale(DEFAULT);
-        } catch (err) {
-          console.warn('[i18n] English fallback unavailable, missing keys show as keys:', err.message);
-        }
-      }
+      const background = COMPLETE.includes(locale);
+      const pending = locale !== DEFAULT && !_fallback && !background ? _loadFallback() : null;
+      // English already on its way as the fallback is reused rather than asked for twice.
+      const translations = (locale === DEFAULT && _fallbackLoad && await _fallbackLoad) || await _fetchLocale(locale);
+      const fallback = _fallback || (pending ? await pending : null);
       // A slower earlier request must never overwrite a newer language choice.
       if (version !== _loadVersion) return false;
       _translations = translations;
@@ -145,6 +177,8 @@ const I18n = (() => {
         _fallback = translations;
       } else if (fallback) {
         _fallback = fallback;
+      } else if (background) {
+        _fallbackInBackground();
       }
       return true;
     } catch (err) {
@@ -179,6 +213,8 @@ const I18n = (() => {
       val = _lookup(_fallback, key);
     }
     if (val === null || val === undefined) {
+      // Habitat fork: remember the miss so the English base can redraw it on arrival.
+      if (!_fallback) _missedKey = true;
       // Key not found anywhere: return the raw key so the gap is visible.
       return key;
     }

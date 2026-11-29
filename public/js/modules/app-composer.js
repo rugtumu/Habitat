@@ -20,6 +20,12 @@ _resizeComposerDraft(input) {
 _bindComposer() {
   const msgInput = document.getElementById('message-input');
 
+  // Habitat fork: the tooltip borrows the card's title while its filename still belongs under the picture.
+  document.getElementById('image-queue-bar')?.addEventListener('pointerover', (e) => {
+    const card = e.target.closest('.image-queue-thumb');
+    if (card && !card.dataset.habitatFilename) card.dataset.habitatFilename = card.querySelector('img')?.alt || '';
+  });
+
   // A Discord emote whose picture cannot be fetched (bridge off, emote deleted,
   // offline) shows its :name: instead of a broken image. Error events do not
   // bubble, so this listens in the capture phase.
@@ -226,12 +232,25 @@ _updateReadOnlyNote(channel) {
   note.style.display = canPostOverReadOnly && !textOff ? '' : 'none';
 },
 
-_bindComposerPickers() {
-  // Emoji picker toggle
-  document.getElementById('emoji-btn').addEventListener('click', () => {
-    this._emojiPickerContext = 'main';
-    this._aimEmojiAtComposer();
+// Habitat fork: both desktop shortcuts use one picker and return focus to the button that opened it.
+_toggleComposerSection(section, opener) {
+  const picker = document.getElementById('emoji-picker');
+  if (picker.style.display === 'flex') {
+    const same = picker._opener === opener && (!section || this._emojiPickerSection === section);
     this._toggleEmojiPicker();
+    if (same) return;
+  }
+  this._emojiPickerContext = 'main';
+  this._aimEmojiAtComposer();
+  if (section) this._emojiPickerSection = section;
+  this._toggleEmojiPicker(null, opener);
+},
+
+_bindComposerPickers() {
+  const emoji = document.getElementById('emoji-btn');
+  emoji.addEventListener('click', () => {
+    // Habitat fork: a single folded picker retains its last tab, while paired shortcuts each open their own.
+    this._toggleComposerSection(document.getElementById('habitat-sticker-btn') ? 'emoji' : null, emoji);
   });
 
   // Close emoji picker when clicking outside
@@ -239,7 +258,7 @@ _bindComposerPickers() {
     const picker = document.getElementById('emoji-picker');
     const btn = document.getElementById('emoji-btn');
     if (picker && picker.style.display !== 'none' &&
-        !picker.contains(e.target) && !btn.contains(e.target) &&
+        !picker.contains(e.target) && !btn.contains(e.target) && !picker._opener?.contains(e.target) &&
         !e.target.closest('#dm-pip-emoji-btn') && !e.target.closest('#thread-emoji-btn')) {
       picker.style.display = 'none';
       if (picker._havenOrigParent) {
@@ -789,6 +808,14 @@ _bindInputResizer(handle) {
   // The composer's bar sits above its box, so up means taller; the edit
   // box's bar sits below it, so there down means taller (#5662).
   const below = handle.classList.contains('edit-resizer');
+  // Habitat fork: the inline editor shows its shortcuts where plain Enter saves the edit.
+  if (below && this._enterSends({})) {
+    const hint = document.createElement('p');
+    hint.className = 'edit-shortcuts';
+    hint.dataset.i18n = 'habitat.editShortcuts';
+    hint.textContent = t(hint.dataset.i18n);
+    handle.after(hint);
+  }
   let startY = 0;
   let startHeight = 0;
   let ta = null;

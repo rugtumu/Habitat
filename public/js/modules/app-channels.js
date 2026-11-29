@@ -357,6 +357,8 @@ async switchChannel(code, { focusComposer = true } = {}) {
   // Habitat fork: entering the channel requests its first member snapshot.
   this._waitForRoster?.(false, code);
   this.socket.emit('enter-channel', { code });
+  // Habitat fork: a message can arrive after the member closes this DM during key lookup.
+  const openingMessageId = channel?.latestMessageId;
   // E2E: fetch DM partner's public key BEFORE requesting messages.
   // Must not be allowed to reject: the channel UI is already fully swapped in
   // by this point, so a thrown key fetch would abandon every emit below it
@@ -392,15 +394,9 @@ async switchChannel(code, { focusComposer = true } = {}) {
   // updated read_positions before the history query ran, so the history
   // response then reported the user as fully caught up, and the
   // "NEW MESSAGES" divider + auto-scroll from #5259 never appeared.
-  if (channel && channel.latestMessageId) {
-    try { this.socket.emit('mark-read', { code, messageId: channel.latestMessageId }); } catch (err) { console.warn('[Channels] could not mark the channel read', err); }
-    if (this.unreadCounts && this.unreadCounts[code]) {
-      this.unreadCounts[code] = 0;
-      try { this._updateBadge?.(code); } catch (err) { console.warn('[Channels] _updateBadge failed', err); }
-      try { this._updateDmSectionBadge?.(); } catch (err) { console.warn('[Channels] _updateDmSectionBadge failed', err); }
-      try { this._updateTabTitle?.(); } catch (err) { console.warn('[Channels] _updateTabTitle failed', err); }
-      try { this._updateDesktopBadge?.(); } catch (err) { console.warn('[Channels] _updateDesktopBadge failed', err); }
-    }
+  if (openingMessageId) {
+    try { this.socket.emit('mark-read', { code, messageId: openingMessageId }); } catch (err) { console.warn('[Channels] could not mark the channel read', err); }
+    this._applyChannelRead(code, openingMessageId);
   }
   // Habitat fork: a DM that was briefly open still counts as read, but its roster belongs to the previous view.
   if (!stillViewing) return;
@@ -567,6 +563,26 @@ _selectConversationRow(code) {
   }
 },
 
+// Habitat fork: closing the main DM returns to Messages without opening or reading a neighbour.
+_leaveDmForWelcome() {
+  this._draftStash(this.currentChannel);
+  this._clearImageQueue();
+  this._clearReply();
+  this._closeThread({ restoreFocus: false });
+  this._closePinsPiP();
+  this._searchClose();
+  this.currentChannel = null;
+  this._openingView = null;
+  this._pendingChannelHistoryCode = null;
+  clearTimeout(this._switchChannelSafetyTimer);
+  this._setHistoryState('ready');
+  document.getElementById('messages').replaceChildren();
+  this._renderOnlineUsers([]);
+  if (!this.voice?.inVoice) this._renderVoiceUsers([], null);
+  this._rememberConversation(this.channels.find(ch => ch.code === this._activeDMPip));
+  this._showWelcome();
+},
+
 _showWelcome() {
   this._selectConversationRow(null);
   this._markDmView(false);
@@ -623,7 +639,7 @@ _renderChannels() {
   // out from under us until we navigate away). Hiding a parent hides its
   // sub-channels too, since they're orphaned once the parent isn't rendered.
   const regularChannels = listedChannels(this);
-  // Habitat fork: closing a DM uses Haven's local hidden list and preserves its history and membership.
+  // Habitat fork: filter locally closed DMs without removing their history or membership.
   const hiddenCodes = new Set(this._getHiddenChannels());
   const dmChannels = this.channels.filter(c => c.is_dm && !hiddenCodes.has(c.code));
 
@@ -1197,7 +1213,7 @@ _renderChannels() {
   // ── Hidden channels restore bar (#5409) ──
   // Only counts hidden channels that still exist and aren't the one currently
   // being viewed (a hidden current channel is still shown in the list).
-  // Habitat fork: closing a DM can leave its conversation open until the next explicit visit.
+  // Habitat fork: closed DMs also belong in the restore list.
   const _hiddenExisting = Array.from(hiddenCodes)
     .filter(code => this.channels.some(c => c.code === code && (c.is_dm || code !== this.currentChannel)));
   if (_hiddenExisting.length) {
@@ -1525,7 +1541,7 @@ _dmSnapshotState(pane = document.querySelector('[data-habitat-dm-empty]')) {
   }
 },
 
-// Habitat fork: an explicit visit or a new message restores a locally closed DM.
+// Habitat fork: an explicit visit restores even a muted conversation to the list.
 _revealHiddenDm(code) {
   if (this._getHiddenChannels?.().includes(code) && this.channels?.some(ch => ch.code === code && ch.is_dm)) {
     this._unhideChannel(code);
@@ -1533,15 +1549,18 @@ _revealHiddenDm(code) {
 },
 
 _openQuickSwitcher() {
-  // Remove any existing overlay
-  document.getElementById('quick-switcher-overlay')?.remove();
-
+  // Habitat fork: reopening with Ctrl+K keeps the original focus destination.
+  const previous = document.getElementById('quick-switcher-overlay');
   const overlay = document.createElement('div');
+  overlay._opener = previous?._opener || document.activeElement;
+  previous?.remove();
   overlay.id = 'quick-switcher-overlay';
+  const prompt = this._escapeHtml(t('habitat.switcherPrompt'));
   overlay.innerHTML = `
-    <div class="quick-switcher-box">
-      <input type="text" id="quick-switcher-input" placeholder="${t('channels.quick_switcher_placeholder')}" autocomplete="off" spellcheck="false">
-      <div id="quick-switcher-results"></div>
+    <div class="quick-switcher-box" role="dialog" aria-modal="true" aria-label="${prompt}">
+      <input type="text" id="quick-switcher-input" placeholder="${prompt}" aria-label="${prompt}" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="quick-switcher-results" aria-describedby="quick-switcher-tip" autocomplete="off" spellcheck="false">
+      <div id="quick-switcher-results" role="listbox" aria-label="${prompt}"></div>
+      <p id="quick-switcher-tip">${this._escapeHtml(t('habitat.switcherTip'))}</p>
     </div>
   `;
   document.body.appendChild(overlay);
@@ -1554,42 +1573,64 @@ _openQuickSwitcher() {
   // parent or category is just a layout choice, so its children remain searchable.
   const regular = listedChannels(this);
   const parents = new Set(regular.filter(ch => !ch.parent_channel_id).map(ch => ch.id));
+  // Habitat fork: equally named destinations can belong to different categories.
+  const server = this.serverSettings?.server_name || this.serverSettings?.server_name_effective || 'Habitat';
   const entries = regular.filter(ch => (!ch.parent_channel_id || parents.has(ch.parent_channel_id)) && !nsfwHidden(this, ch))
     .concat((this.channels || []).filter(ch => ch.is_dm)).map(ch => ({
       code: ch.code,
       kind: ch.is_dm ? 'dm' : voiceRoom(ch) ? 'voice' : 'text',
       name: !ch.is_dm ? ch.name : ch.is_group ? this._groupName(ch) : ch.dm_target
         ? this._getNickname(ch.dm_target.id, ch.dm_target.username) : t('channels.unknown_user'),
+      username: ch.is_dm && !ch.is_group ? ch.dm_target?.username?.toLowerCase() : '',
+      context: ch.category || server,
       unread: this.unreadCounts[ch.code] ?? ch.unreadCount ?? 0,
       mentions: !ch.is_dm && this._mentionCountFor?.(ch.code),
     }));
   const groups = [
-    ['text', '#', t('channels.quick_switcher_channels')],
-    ['voice', '🔊', t('channels.quick_switcher_voice')],
-    ['dm', '@', t('channels.quick_switcher_dms')],
+    ['text', '#', 'hash', t('channels.quick_switcher_channels')],
+    ['voice', '!', 'voice', t('channels.quick_switcher_voice')],
+    ['dm', '@', 'at', t('channels.quick_switcher_dms')],
   ];
 
+  // Habitat fork: the search field keeps focus while announcing the highlighted row.
+  const select = (row, active) => {
+    if (!row) return;
+    row.classList.toggle('selected', active);
+    row.setAttribute('aria-selected', String(active));
+    if (active) input.setAttribute('aria-activedescendant', row.id);
+  };
   const render = (query) => {
     const q = query.trim().toLowerCase();
-    const matches = q ? entries.filter(c => c.name.toLowerCase().includes(q))
+    // Habitat fork: limit the existing list by kind or unread state before the result cap.
+    const kind = groups.find(group => group[1] === q[0])?.[0];
+    const unreadOnly = q.startsWith('*');
+    const term = kind || unreadOnly ? q.slice(1).trimStart() : q;
+    const matches = q ? entries.filter(c => {
+      const name = c.name.toLowerCase();
+      if (q.length > 1 && name.startsWith(q)) return true;
+      return (!kind || c.kind === kind) && (!unreadOnly || c.unread > 0)
+        && (name.includes(term) || c.username?.includes(term));
+    })
       : entries.filter(c => c.unread > 0).concat(entries.filter(c => !c.unread));
-    const shown = matches.slice(0, 12);
-    results.innerHTML = groups.map(([kind, icon, label]) => {
-      const rows = shown.filter(c => c.kind === kind);
+    // Habitat fork: cap each section, so a long channel list cannot push DMs out of the switcher.
+    results.innerHTML = groups.map(([kind, prefix, icon, label]) => {
+      const rows = matches.filter(c => c.kind === kind).slice(0, 6);
       if (!rows.length) return '';
-      return `<div class="qs-group">${this._escapeHtml(label)}</div>` + rows.map(c => {
+      return `<div role="group" aria-label="${this._escapeHtml(label)}"><div class="qs-group" aria-hidden="true">${this._escapeHtml(label)}</div>` + rows.map((c, i) => {
         const count = kind === 'dm' ? c.unread : c.mentions;
         const capped = kind === 'dm' ? count > 99 : count >= 99;
         const mark = count > 0 ? `<span class="qs-badge">${capped ? '99+' : count}</span>`
           : c.unread > 0 ? '<span class="qs-unread">•</span>' : '';
-        return `<div class="quick-switcher-item" data-kind="${kind}" data-code="${this._escapeHtml(c.code)}">
-          <span class="qs-icon" aria-hidden="true">${icon}</span>
+        return `<div class="quick-switcher-item" role="option" aria-selected="false" id="qs-${kind}-${i}" data-kind="${kind}" data-code="${this._escapeHtml(c.code)}">
+          <span class="qs-icon" data-habitat-mark="${icon}" aria-hidden="true">${prefix}</span>
           <span class="qs-name">${this._escapeHtml(c.name)}</span>${mark}
+          <small class="qs-context">${this._escapeHtml(c.context)}</small>
         </div>`;
-      }).join('');
+      }).join('') + '</div>';
     }).join('') || `<div class="surface-state qs-empty" role="status">${this._escapeHtml(t(q ? 'channels.quick_switcher_empty' : 'surface.switch_empty'))}</div>`;
     results.scrollTop = 0;
-    results.querySelector('.quick-switcher-item')?.classList.add('selected');
+    input.removeAttribute('aria-activedescendant');
+    select(results.querySelector('.quick-switcher-item'), true);
     results.querySelectorAll('.quick-switcher-item').forEach(el => {
       el.addEventListener('click', () => { this.switchChannel(el.dataset.code); overlay.remove(); });
     });
@@ -1600,9 +1641,9 @@ _openQuickSwitcher() {
     const items = results.querySelectorAll('.quick-switcher-item');
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      items[selectedIdx]?.classList.remove('selected');
+      select(items[selectedIdx], false);
       selectedIdx = Math.max(0, Math.min(selectedIdx + (e.key === 'ArrowDown' ? 1 : -1), items.length - 1));
-      items[selectedIdx]?.classList.add('selected');
+      select(items[selectedIdx], true);
       items[selectedIdx]?.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter') {
       e.preventDefault();
@@ -1611,7 +1652,20 @@ _openQuickSwitcher() {
     }
   });
 
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+  // Habitat fork: Tab stays inside the switcher, including the Messages list's extra action.
+  overlay.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const stops = overlay.querySelectorAll('input, button');
+    const last = stops[stops.length - 1];
+    if (e.target !== (e.shiftKey ? input : last)) return;
+    e.preventDefault();
+    (e.shiftKey ? last : input).focus();
+  });
+  overlay.addEventListener('click', e => {
+    if (e.target !== overlay) return;
+    overlay.remove();
+    this._focusSurfaceOpener(overlay._opener);
+  });
 
   render('');
   setTimeout(() => input.focus(), 10);

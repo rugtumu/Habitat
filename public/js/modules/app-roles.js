@@ -258,17 +258,21 @@ _renderRoleDetail() {
   const permLabels = PERM_LABELS;
   const rolePerms = role.permissions || [];
 
+  // Habitat fork: wrap each field with its label so the whole setting names and focuses its input.
   // The role's own settings scroll; the buttons that act on the role as a
   // whole sit below them and stay in view.
   panel.innerHTML = `
     <div class="role-detail-scroll">
     <div class="role-detail-form">
-      <label class="settings-label">${t('settings.admin.role_form.name')}</label>
-      <input type="text" class="settings-text-input" id="role-edit-name" value="${this._escapeHtml(role.name)}" maxlength="30">
-      <label class="settings-label" style="margin-top:.5rem;">${t('settings.admin.role_form.level')}</label>
-      <input type="number" class="settings-number-input" id="role-edit-level" value="${role.level}" min="0" max="99">
-      <label class="settings-label" style="margin-top:.5rem;">${t('settings.admin.role_form.color')}</label>
-      <input type="color" id="role-edit-color" value="${role.color || '#aaaaaa'}" style="width:3rem;min-height:2rem;border:none;cursor:pointer">
+      <label class="select-row"><span>${t('settings.admin.role_form.name')}</span>
+        <input type="text" class="settings-text-input" id="role-edit-name" value="${this._escapeHtml(role.name)}" maxlength="30">
+      </label>
+      <label class="select-row"><span>${t('settings.admin.role_form.level')}</span>
+        <input type="number" class="settings-number-input" id="role-edit-level" value="${role.level}" min="0" max="99">
+      </label>
+      <label class="select-row"><span>${t('settings.admin.role_form.color')}</span>
+        <input type="color" id="role-edit-color" value="${role.color || '#aaaaaa'}" style="width:3rem;min-height:2rem;border:none;cursor:pointer">
+      </label>
       ${this._roleGradientFieldsHtml('role-edit', role)}
       <label class="toggle-row" style="margin-top:.5rem;">
         <span>${t('settings.admin.role_form.transparent')}</span>
@@ -285,8 +289,9 @@ _renderRoleDetail() {
         <input type="checkbox" id="role-edit-show-on-profile" ${role.show_on_profile === 0 ? '' : 'checked'}>
       </label>
       <small class="muted-text">${t('settings.admin.role_form.show_on_profile_hint')}</small>
-      <label class="settings-label" style="margin-top:.5rem;">${t('settings.admin.role_form.upload_cap')}</label>
-      <input type="number" class="settings-number-input" id="role-edit-upload-mb" value="${role.max_upload_mb || ''}" min="1" max="102400" placeholder="${this._escapeHtml(t('settings.admin.role_form.upload_cap_placeholder', { mb: parseInt(this.serverSettings?.max_upload_mb, 10) || 25 }))}">
+      <label class="select-row"><span>${t('settings.admin.role_form.upload_cap')}</span>
+        <input type="number" class="settings-number-input" id="role-edit-upload-mb" value="${role.max_upload_mb || ''}" min="1" max="102400" placeholder="${this._escapeHtml(t('settings.admin.role_form.upload_cap_placeholder', { mb: parseInt(this.serverSettings?.max_upload_mb, 10) || 25 }))}">
+      </label>
       <small class="muted-text">${t('settings.admin.role_form.upload_cap_hint')}</small>
       <label class="settings-label" style="margin-top:.5rem;">${t('settings.admin.role_form.icon')}</label>
       <div class="role-icon-upload-row">

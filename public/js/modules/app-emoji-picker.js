@@ -5,8 +5,22 @@
 // "modifier base" emoji (hands, people, body parts); non-base emoji are left
 // untouched. EMOJI_MODIFIER_BASE is the authoritative set from the Unicode
 // emoji-data, so the transform stays correct as Haven's emoji lists grow.
-// Habitat fork: category shortcuts use the same artwork in the composer and the reaction browser.
+// Habitat fork: the composer and reaction browser share Haven's fallback category glyphs.
 const catIcons = { 'Smileys':'😀', 'People':'👋', 'Animals':'🐶', 'Food':'🍕', 'Activities':'🎮', 'Travel':'🚀', 'Objects':'💡', 'Symbols':'❤️', 'Platforms':'💻', 'Flags':'🚩', 'Custom':'⭐', 'Favorites':'🌟' };
+// Habitat fork: Grafit draws the category controls separately from the emoji a member can insert.
+const categoryMarks = { Smileys: 'emoji', People: 'user', Animals: 'paw', Food: 'apple', Activities: 'gamepad',
+  Travel: 'globe', Objects: 'box', Symbols: 'heart', Platforms: 'screen', Flags: 'flag', Custom: 'palette', Favorites: 'star' };
+
+// Habitat fork: the preview shows the toned glyph or image already rendered in the highlighted cell.
+function showEmojiPreview(preview, button) {
+  preview.replaceChildren();
+  if (!button) return;
+  const face = document.createElement('span');
+  const image = button.querySelector('img');
+  if (image) face.appendChild(image.cloneNode(false));
+  else face.textContent = button.textContent;
+  preview.append(face, button.getAttribute('aria-label'));
+}
 
 const SKIN_TONE_KEY = 'haven_emoji_skin_tone';
 const SKIN_TONE_MODIFIERS = {
@@ -133,7 +147,8 @@ _aimEmojiAtComposer() {
   if (t && (t.id === 'thread-input' || t.id === 'dm-pip-input')) this._activeEditTextarea = null;
 },
 
-_toggleEmojiPicker(anchorEl) {
+// Habitat fork: the two main shortcuts share a panel anchored to the field. Only thread and DM buttons need a portal.
+_toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji-btn')) {
   const picker = document.getElementById('emoji-picker');
   if (picker.style.display === 'flex') {
     picker.style.display = 'none';
@@ -159,7 +174,7 @@ _toggleEmojiPicker(anchorEl) {
     const previous = document.activeElement;
     const scroll = picker.querySelector('.emoji-grid, .sticker-grid')?.scrollTop || 0;
     picker.style.display = 'none';
-    this._toggleEmojiPicker(anchorEl);
+    this._toggleEmojiPicker(anchorEl, picker._opener);
     const next = picker.querySelector('.emoji-search-input');
     if (filter && next) { next.value = filter; next.dispatchEvent(new Event('input')); }
     // Habitat fork: a catalog refresh must keep the search the member explicitly focused.
@@ -180,7 +195,7 @@ _toggleEmojiPicker(anchorEl) {
   // Section toggle (Emoji | Sticker)
   const sectionRow = document.createElement('div');
   // Habitat fork: the shared picker remembers the composer button even after moving to the page root.
-  picker._opener = anchorEl || document.getElementById('emoji-btn');
+  picker._opener = opener;
   sectionRow.className = 'emoji-section-row';
   const mkSectionBtn = (key, label) => {
     const b = document.createElement('button');
@@ -198,7 +213,7 @@ _toggleEmojiPicker(anchorEl) {
       this._emojiPickerSection = key;
       // Re-open to rebuild contents in the new section.
       picker.style.display = 'none';
-      this._toggleEmojiPicker(anchorEl);
+      this._toggleEmojiPicker(anchorEl, picker._opener);
     });
     return b;
   };
@@ -315,7 +330,7 @@ _toggleEmojiPicker(anchorEl) {
     }
     picker.style.display = 'flex';
     // Habitat fork: the sticker section can also be the first sheet opened over the keyboard.
-    this._focusForPicker(picker);
+    this._focusForPicker(picker, stickerSearch);
     return;
   }
 
@@ -403,7 +418,11 @@ _toggleEmojiPicker(anchorEl) {
     const tab = document.createElement('button');
     tab.className = 'emoji-tab' + (cat === this._emojiActiveCategory ? ' active' : '');
     tab.setAttribute('aria-pressed', String(cat === this._emojiActiveCategory));
-    tab.textContent = catIcons[cat] || cat.charAt(0);
+    const mark = document.createElement('span');
+    mark.setAttribute('data-habitat-mark', categoryMarks[cat] || 'emoji');
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = catIcons[cat] || cat.charAt(0);
+    tab.appendChild(mark);
     tab.title = t(`emoji.categories.${cat.toLowerCase()}`) || cat;
     // Habitat fork: keyboard and screen-reader users get the category name even while its tooltip is open.
     tab.setAttribute('aria-label', tab.title);
@@ -436,6 +455,17 @@ _toggleEmojiPicker(anchorEl) {
   grid.className = 'emoji-grid';
   grid.tabIndex = -1;
   browser.appendChild(grid);
+  // Habitat fork: delegate preview events so search and catalog redraws need no per-cell listeners.
+  const preview = document.createElement('div');
+  preview.className = 'emoji-preview';
+  preview.setAttribute('aria-hidden', 'true');
+  picker.appendChild(preview);
+  for (const type of ['pointerover', 'focusin']) {
+    grid.addEventListener(type, event => {
+      const button = event.target.closest('.emoji-item');
+      if (button) showEmojiPreview(preview, button);
+    });
+  }
 
   const self = this;
   function appendEmojiButton(parent, emoji) {
@@ -462,6 +492,8 @@ _toggleEmojiPicker(anchorEl) {
       btn.title = names ? names.split(/\s+/)[0] : emoji;
     }
     btn.dataset.emoji = emoji;
+    // Habitat fork: keep the shortcode available while the tooltip holds the native title.
+    btn.setAttribute('aria-label', customMatch || btn.title === emoji ? btn.title : `:${btn.title.replace(/:+$/, '')}:`);
     btn.classList.toggle('emoji-fav', self._getEmojiFavorites().includes(emoji));
     self._bindEmojiFavorite(btn, emoji, refreshFavorites);
     btn.addEventListener('click', () => {
@@ -471,6 +503,8 @@ _toggleEmojiPicker(anchorEl) {
       const end = input.selectionEnd;
       input.value = input.value.substring(0, start) + value + input.value.substring(end);
       input.selectionStart = input.selectionEnd = start + value.length;
+      // Habitat fork: picking an emoji updates the draft, its height and the phone Send button like typing it.
+      input.dispatchEvent(new Event('input', { bubbles: true }));
       // Habitat fork: inserting another emoji leaves the phone sheet above a closed keyboard.
       self._focusForPicker(picker, input);
     });
@@ -497,6 +531,7 @@ _toggleEmojiPicker(anchorEl) {
       if (keep) {
         grid.querySelectorAll('.emoji-item.kb-active').forEach(el => el.classList.remove('kb-active'));
         keep.classList.add('kb-active');
+        showEmojiPreview(preview, keep);
       }
     }
   }
@@ -508,6 +543,7 @@ _toggleEmojiPicker(anchorEl) {
     grid.querySelectorAll('.emoji-item.kb-active').forEach(el => el.classList.remove('kb-active'));
     const first = (scope || grid).querySelector('.emoji-item');
     if (first) first.classList.add('kb-active');
+    showEmojiPreview(preview, first);
   };
 
   function renderGrid(filter) {
@@ -535,6 +571,7 @@ _toggleEmojiPicker(anchorEl) {
         });
       }
       if (matched.size === 0) {
+        showEmojiPreview(preview, null);
         grid.innerHTML = `<p class="surface-state muted-text emoji-empty" role="status">${t('emoji.no_results')}</p>`;
         return;
       }
@@ -559,7 +596,9 @@ _toggleEmojiPicker(anchorEl) {
       const catGrid = document.createElement(items.length ? 'div' : 'p');
       catGrid.className = items.length ? 'emoji-cat-grid' : 'surface-state emoji-fav-hint muted-text';
       if (!items.length) catGrid.setAttribute('role', 'status');
-      if (!items.length) catGrid.textContent = t('emoji.favorites_hint');
+      // Habitat fork: a touch screen has no right-click or Alt+Enter, so it only explains the long press.
+      const touch = window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
+      if (!items.length) catGrid.textContent = t(touch ? 'habitat.favoritesHintTouch' : 'emoji.favorites_hint');
       items.forEach(e => appendEmojiButton(catGrid, e));
       section.appendChild(catGrid);
       grid.appendChild(section);
@@ -609,6 +648,8 @@ _toggleEmojiPicker(anchorEl) {
         if (!el) return;
         items.forEach(i => i.classList.remove('kb-active'));
         el.classList.add('kb-active');
+        // Habitat fork: this key listener survives picker rebuilds, so use the current footer.
+        showEmojiPreview(picker.querySelector('.emoji-preview'), el);
         el.scrollIntoView({ block: 'nearest' });
       };
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {

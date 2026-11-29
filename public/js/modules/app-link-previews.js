@@ -137,6 +137,8 @@ _fallbackToDownload(mediaEl) {
     if (!text) continue;
     const span = document.createElement('span');
     span.className = cls;
+    // Habitat fork: only the name and size label the fallback download, just like a regular file.
+    if (cls === 'file-icon' || cls === 'file-download-arrow') span.setAttribute('aria-hidden', 'true');
     span.textContent = text;
     link.appendChild(span);
   }
@@ -420,9 +422,13 @@ _fetchLinkPreviews(containerEl) {
         // Engagement stats (Bluesky / X); skip any the source didn't provide.
         let stats = '';
         if (data.stats) {
-          const parts = [['💬', data.stats.replies], ['🔁', data.stats.reposts], ['❤️', data.stats.likes], ['👁', data.stats.views]]
-            .map(([icon, v]) => { const c = this._cnt(v); return c == null ? null : `<span>${icon} ${c}</span>`; })
-            .filter(Boolean);
+          // Habitat fork: Grafit draws each stat with its existing icon while other themes keep the native symbol.
+          const parts = [];
+          for (const [mark, symbol, value] of [['forum', '💬', data.stats.replies], ['refresh', '🔁', data.stats.reposts],
+            ['heart', '❤️', data.stats.likes], ['eye', '👁', data.stats.views]]) {
+            const count = this._cnt(value);
+            if (count != null) parts.push(`<span><span data-habitat-mark="${mark}">${symbol}</span> ${count}</span>`);
+          }
           if (parts.length) stats = `<div class="lp-stats">${parts.join('')}</div>`;
         }
 
@@ -585,7 +591,8 @@ _applyEmbedSpoiler(embedEl, link) {
   embedEl.classList.add('lp-spoiler');
   const tag = document.createElement('span');
   tag.className = 'spoiler-media-tag';
-  tag.textContent = '\u{1F441}\u{FE0F} ' + t('app.messages.spoiler');
+  // Habitat fork: preview cards share the drawn eye and label used on spoiler uploads.
+  tag.textContent = t('app.messages.spoiler');
   embedEl.appendChild(tag);
 },
 

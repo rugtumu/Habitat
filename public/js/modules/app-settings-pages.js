@@ -19,13 +19,34 @@ const SETTINGS_PAGES = {
     ['network', '🛠️', 'settings.pages.operations', 'Operations', ['section-update', 'section-update-preferences', 'section-extension-updates', 'section-connectivity', 'section-privacy', 'section-large-server', 'section-tunnel', 'section-backup', 'section-template', 'section-cleanup']]
   ]
 };
+// Habitat fork: the fields that wait for the admin Save button (_saveAdminSettings).
+// Other admin controls act at once, so editing them never shows the unsaved bar.
+const ADMIN_SAVED_FIELDS = ['server-name-input', 'server-title-input', 'welcome-message-input', 'member-visibility-select',
+  'referrer-policy-select', 'oidc-enabled', 'oidc-create-users', 'oidc-issuer-url', 'oidc-client-id', 'oidc-scopes',
+  'oidc-button-label', 'cleanup-enabled', 'cleanup-max-age', 'cleanup-max-size', 'cleanup-max-uploads',
+  'deleted-retention-days', 'keep-self-destructed', 'whitelist-enabled', 'max-upload-mb', 'max-attachments',
+  'media-group-layout', 'max-tags-per-attachment', 'max-tag-len', 'max-sound-kb', 'max-avatar-mb', 'max-banner-mb',
+  'max-emoji-kb', 'max-sticker-kb', 'max-poll-options', 'blocked-upload-types', 'session-duration-days',
+  'max-message-chars', 'auto-away-enabled', 'auto-away-visible-minutes', 'auto-away-hidden-minutes',
+  'update-channel-early', 'allow-self-purge', 'category-layout-tabs', 'hide-disabled-badges',
+  'admin-password-reset-enabled', 'unicode-emoji-auto-update', 'registration-captcha-enabled', 'turnstile-site-key',
+  'turnstile-secret-key', 'registration-rate-limit-enabled', 'registration-rate-limit-per-hour', 'max-invite-uses',
+  'default-theme-select', 'default-locale-select', 'custom-tos-input', 'role-icon-sidebar', 'role-icon-chat',
+  'role-icon-after-name', 'voice-ice-disabled', 'stun-urls-input', 'turn-url-input', 'turn-username-input',
+  'turn-password-input'];
 export default {
 _setupSettingsPages() {
   const nav = document.getElementById('settings-nav'), modal = document.getElementById('settings-modal');
   if (!nav || !modal || this._spReady) return;
   this._spReady = true;
+  // Habitat fork: show the values that Haven's effects and gate sliders have no readout for.
+  this._spRangeReadouts(modal);
+  // Habitat fork: keyboard selection follows the same handlers as a pointer on the choice cards.
+  modal.querySelectorAll('.density-picker, .channel-scroll-picker, .font-size-picker').forEach(group => this._spChoiceCards(group));
   this._spPage = { user: 'look', admin: 'server' };
   const tr = (k, f) => { const s = typeof t === 'function' ? t(k) : ''; return s && s !== k ? s : f; };
+  // Habitat fork: like Discord, the admin save bar appears only after an edit that Save would apply.
+  this._spUnsavedBar(modal, tr);
   const sides = { user: { nav: nav.querySelector('.settings-nav-user'), body: document.getElementById('settings-body-user'), sel: '.settings-section' }, admin: { nav: nav.querySelector('.settings-nav-admin-group'), body: document.getElementById('settings-body-admin'), sel: '#admin-mod-panel > .admin-settings[id]' } };
   this._spSides = sides;
   Object.entries(sides).forEach(([side, s]) => {
@@ -108,6 +129,136 @@ _setupSettingsPages() {
   document.getElementById('open-settings-btn')?.addEventListener('click', () => setTimeout(() => { this._showSettingsPage('user'); this._showSettingsPage('admin'); }, 0));
   this._showSettingsPage('user');
 },
+_spChoiceCards(group) {
+  // Habitat fork: some saved choices arrive after setup. Observe only these buttons' selection and availability.
+  const buttons = [...group.querySelectorAll(':scope > .density-btn')];
+  const available = () => buttons.filter(button => !button.disabled);
+  const sync = () => {
+    const enabled = available();
+    const tabStop = enabled.find(button => button.classList.contains('active')) || enabled[0];
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button.classList.contains('active')));
+      button.tabIndex = button === tabStop ? 0 : -1;
+    }
+  };
+  if (!group.hasAttribute('aria-labelledby')) {
+    const title = group.parentElement.querySelector(':scope > .settings-group-label > span, :scope > .settings-section-title > span');
+    if (title) {
+      title.id ||= group.id + '-label';
+      group.setAttribute('aria-labelledby', title.id);
+    }
+  }
+  group.setAttribute('role', 'group');
+  sync();
+  const observer = new MutationObserver(sync);
+  for (const button of buttons) observer.observe(button, { attributes: true, attributeFilter: ['class', 'disabled'] });
+  group.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const enabled = available();
+    const at = enabled.indexOf(event.target);
+    if (at < 0) return;
+    const rtl = group.matches(':dir(rtl)');
+    const index = { Home: 0, End: enabled.length - 1, ArrowUp: at - 1, ArrowDown: at + 1,
+      ArrowLeft: at + (rtl ? 1 : -1), ArrowRight: at + (rtl ? -1 : 1) }[event.key];
+    if (index === undefined) return;
+    event.preventDefault();
+    const next = enabled[(index + enabled.length) % enabled.length];
+    next.focus();
+    if (!next.classList.contains('active')) next.click();
+  });
+},
+_spUnsavedBar(modal, tr) {
+  const bar = modal.querySelector('.admin-save-bar'), save = bar?.querySelector('#admin-save-btn');
+  if (!save) return;
+  const note = Object.assign(document.createElement('span'), { className: 'sp-unsaved-note' });
+  note.setAttribute('aria-live', 'polite');
+  const reset = Object.assign(document.createElement('button'), { type: 'button', className: 'btn-sm sp-unsaved-reset', textContent: tr('habitat.settingsReset', 'Reset') });
+  bar.prepend(note, reset);
+  // Each field's value before its first edit since Settings opened. undefined means it was not known.
+  this._spBaseline = new Map();
+  const saved = el => !!el?.id && ADMIN_SAVED_FIELDS.includes(el.id);
+  const update = () => {
+    const dirty = this._spUnsaved();
+    bar.toggleAttribute('data-habitat-unsaved', dirty);
+    const text = dirty ? tr('habitat.settingsUnsaved', 'Careful — you have unsaved changes!') : '';
+    if (note.textContent !== text) note.textContent = text;
+  };
+  this._spUnsavedUpdate = update;
+  modal.addEventListener('focusin', ({ target }) => {
+    if (saved(target) && target.type !== 'checkbox' && !this._spBaseline.has(target)) this._spBaseline.set(target, target.value);
+    // The blocked names list also has its own Save button, which answers later.
+    if (bar.hasAttribute('data-habitat-unsaved')) update();
+  });
+  const edited = ({ target }) => {
+    if (saved(target)) {
+      // A checkbox changes once per event, so its earlier state is the opposite one.
+      if (!this._spBaseline.has(target)) this._spBaseline.set(target, target.type === 'checkbox' ? !target.checked : undefined);
+    } else if (!target.closest?.('#admin-theme-list, #blocked-names-panel')) return;
+    update();
+  };
+  modal.addEventListener('input', edited);
+  modal.addEventListener('change', edited);
+  reset.addEventListener('click', () => {
+    let first;
+    for (const [el, was] of this._spBaseline) {
+      if (was === undefined) continue;
+      if (el.type === 'checkbox') el.checked = was; else el.value = was;
+      if (!first && el.isConnected && el.getClientRects().length) first = el;
+    }
+    const list = document.getElementById('admin-theme-list');
+    if (list?.dataset.loaded === '1') {
+      let published = [];
+      try { published = JSON.parse(this._adminSnapshot?.published_themes || '[]'); } catch { /* keep none */ }
+      list.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = published.includes(cb.dataset.file); });
+    }
+    const names = document.getElementById('blocked-names-input');
+    if (names && this._blockedNamesSaved !== undefined) names.value = this._blockedNamesSaved;
+    this._spBaseline.clear();
+    update();
+    // The bar leaves with the button, so focus returns to a restored field on the page.
+    (first || document.getElementById('settings-search'))?.focus({ preventScroll: true });
+  });
+},
+// Called after _snapshotAdminSettings when Settings opens.
+_spClearUnsaved() {
+  this._spBaseline?.clear();
+  this._spUnsavedUpdate?.();
+},
+_spUnsaved() {
+  for (const [el, was] of this._spBaseline) {
+    if (!el.isConnected) continue;
+    if (was === undefined || (el.type === 'checkbox' ? el.checked : el.value) !== was) return true;
+  }
+  const list = document.getElementById('admin-theme-list');
+  if (list?.dataset.loaded === '1') {
+    // The list and the saved setting may order the same themes differently.
+    const published = [...list.querySelectorAll('input[type="checkbox"]')].filter(cb => cb.checked).map(cb => cb.dataset.file).sort().join('\n');
+    let saved = [];
+    try { saved = JSON.parse(this._adminSnapshot?.published_themes || '[]'); } catch { /* treat as none */ }
+    if (published !== [...saved].sort().join('\n')) return true;
+  }
+  const names = document.getElementById('blocked-names-input');
+  return !!names && !!this.user?.isAdmin && names.value !== (this._blockedNamesSaved ?? '');
+},
+_spRangeReadouts(modal) {
+  const show = input => { input.parentElement.dataset.habitatRangeValue = input.value; };
+  const gate = modal.querySelector('input[data-setting="noiseSensitivity"]');
+  if (gate) {
+    show(gate);
+    this.callSettings.subscribe('noiseSensitivity', value => { gate.parentElement.dataset.habitatRangeValue = String(value); });
+  }
+  const effects = modal.querySelector('#visual-effects');
+  if (!effects) return;
+  const syncEffects = () => effects.querySelectorAll('.rgb-slider').forEach(show);
+  syncEffects();
+  effects.addEventListener('toggle', syncEffects);
+  effects.addEventListener('input', ({ target }) => {
+    if (target.classList.contains('rgb-slider')) show(target);
+  });
+  // Habitat fork: Haven rebuilds just this editor when the selected effects change.
+  const speedEditor = effects.querySelector('#effect-speed-editor');
+  if (speedEditor) new MutationObserver(syncEffects).observe(speedEditor, { childList: true });
+},
 _spTips(root, tr) {
   const rows = '.toggle-row, .select-row, .checkbox-row, .volume-row', heads = 'h5, h6, .settings-group-label, .settings-section-title, .settings-section-subtitle';
   const mk = () => {
@@ -133,6 +284,45 @@ _spTips(root, tr) {
     h.classList.add('sp-tip');
     btn._tips.push(h);
   });
+},
+_spAccountCard(s, show) {
+  if (!s.card) {
+    const make = (tag, className, ...children) => { const el = Object.assign(document.createElement(tag), className ? { className } : {}); el.append(...children); return el; };
+    const art = make('span');
+    art.setAttribute('data-habitat-face-art', '');
+    art.setAttribute('aria-hidden', 'true');
+    const edit = make('button', 'btn-sm btn-accent sp-account-edit');
+    edit.type = 'button';
+    s.card = make('section', 'sp-account-card', make('div', 'sp-account-banner'),
+      make('div', 'sp-account-main', make('span', 'sp-account-face', art), make('span', 'sp-account-names', make('strong'), make('span')), edit));
+    edit.addEventListener('click', () => {
+      // Edit profile is an earlier window in the page, so Settings closes first rather than covering it.
+      document.getElementById('close-settings-btn')?.click();
+      if (document.getElementById('settings-modal')?.style.display === 'none') this._openRenameModal?.();
+    });
+    s.intro.after(s.card);
+  }
+  s.card.hidden = !show || !this.user?.username;
+  if (s.card.hidden) return;
+  const user = this.user, name = user.displayName || user.username;
+  s.card.setAttribute('aria-label', name);
+  const [display, handle] = s.card.querySelector('.sp-account-names').children;
+  display.textContent = name;
+  handle.textContent = user.username;
+  const edit = s.card.querySelector('.sp-account-edit');
+  edit.textContent = typeof t === 'function' ? t('users.edit_profile') : 'Edit Profile';
+  const face = s.card.querySelector('.sp-account-face'), art = face.firstElementChild;
+  // The same account number gives Grafit's drawn face, as in the account bar.
+  face.dataset.habitatAvatarId = String(user.id ?? '');
+  art.className = 'avatar-' + (user.avatarShape || 'circle');
+  const initial = user.username.charAt(0).toUpperCase();
+  art.replaceChildren(initial);
+  art.style.backgroundColor = this._getUserColor?.(user.username) || '';
+  if (user.avatar) {
+    const img = Object.assign(document.createElement('img'), { src: user.avatar, alt: '' });
+    img.addEventListener('error', () => art.replaceChildren(initial), { once: true });
+    art.replaceChildren(img);
+  }
 },
 _spAvailable(side, id) {
   const s = this._spSides[side], navItem = s.nav.querySelector(`.settings-nav-item[data-target="${id}"]`), sec = document.getElementById(id);
@@ -180,6 +370,8 @@ _showSettingsPage(side, id, skip) {
     }
     s.intro.append(title, links);
   }
+  // Habitat fork: Profile & account opens with the member's own card, like Discord's My Account.
+  if (side === 'user') this._spAccountCard(s, page[0] === 'profile');
   s.list.querySelectorAll('.sp-cat').forEach(c => { const on = c.dataset.sp === page[0]; c.classList.toggle('active', on); c.setAttribute('aria-current', on ? 'page' : 'false'); c.style.display = usable.some(p => p[0] === c.dataset.sp) ? '' : 'none'; on && s.list.scrollWidth > s.list.clientWidth && c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
   s.body.querySelectorAll(s.sel).forEach(sec => sec.id !== 'admin-mod-panel' && sec.classList.toggle('sp-off', !page[4].includes(sec.id)));
   this._spBusy = true;

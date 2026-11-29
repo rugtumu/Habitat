@@ -59,16 +59,22 @@ _setupStatusPicker() {
   picker.id = 'status-picker';
   picker.className = 'status-picker';
   picker.style.display = 'none';
-  // Habitat fork: native buttons and inputs put the choices, text field and switches in visual Tab order.
+  // Habitat fork: the custom status and its field come first. Presence choices share the roster dots and describe quiet and invisible modes.
   picker.innerHTML = `
-    <button type="button" class="status-option status-set-custom" data-focus-custom="1">${t('app.profile.set_status')}</button>
-    <button type="button" class="status-option" data-status="online"><span class="user-dot"></span> ${t('app.profile.online')}</button>
-    <button type="button" class="status-option" data-status="away"><span class="user-dot away"></span> ${t('app.profile.away')}</button>
-    <button type="button" class="status-option" data-status="dnd"><span class="user-dot dnd"></span> ${t('app.profile.dnd')}</button>
-    <button type="button" class="status-option" data-status="invisible"><span class="user-dot invisible"></span> ${t('app.profile.invisible')}</button>
+    <button type="button" class="status-option status-set-custom" data-focus-custom="1" aria-controls="status-text-input"><span data-habitat-mark="edit" aria-hidden="true"></span><span id="status-custom-label">${t('app.profile.set_status')}</span></button>
     <div class="status-text-row">
-      <input type="text" id="status-text-input" placeholder="${t('app.profile.custom_status_placeholder')}" maxlength="128">
+      <input type="text" id="status-text-input" aria-labelledby="status-custom-label" placeholder="${t('app.profile.custom_status_placeholder')}" maxlength="128">
     </div>
+    <button type="button" class="status-option" data-status="online"><span class="user-dot habitat-presence-dot" aria-hidden="true"></span> ${t('app.profile.online')}</button>
+    <button type="button" class="status-option" data-status="away"><span class="user-dot habitat-presence-dot away" aria-hidden="true"></span> ${t('app.profile.away')}</button>
+    <button type="button" class="status-option" data-status="dnd" aria-labelledby="status-dnd-label" aria-describedby="status-dnd-hint">
+      <span class="user-dot habitat-presence-dot dnd" aria-hidden="true"></span>
+      <span><span id="status-dnd-label">${t('app.profile.dnd')}</span><br><small id="status-dnd-hint">${t('habitat.statusDndHint')}</small></span>
+    </button>
+    <button type="button" class="status-option" data-status="invisible" aria-labelledby="status-invisible-label" aria-describedby="status-invisible-hint">
+      <span class="user-dot habitat-presence-dot invisible" aria-hidden="true"></span>
+      <span><span id="status-invisible-label">${t('app.profile.invisible')}</span><br><small id="status-invisible-hint">${t('habitat.statusInvisibleHint')}</small></span>
+    </button>
     <div class="status-activity-row">
       <div class="status-activity-label">${t('app.profile.share_activity_title')}</div>
       <label class="status-activity-toggle" title="${t('app.profile.share_activity_hint')}">
@@ -88,7 +94,7 @@ _setupStatusPicker() {
       if (opt.dataset.focusCustom) {
         const input = document.getElementById('status-text-input');
         if (input) {
-          input.value = this.userStatusText || '';
+          // Habitat fork: the picker loads the saved text on open. Refocusing the field keeps the current draft.
           input.focus();
           input.select();
         }

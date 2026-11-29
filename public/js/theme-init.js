@@ -230,6 +230,20 @@
           preload.href = '/themes/habitat-fonts/' + font + '-latin.woff2';
           document.head.appendChild(preload);
         });
+        // Habitat fork: ş, ğ and İ live in Figtree's latin-ext subset. Turkish is the
+        // default language, so without this the body text repaints once it arrives.
+        // Headings keep Bricolage's 30 KB subset lazy; an explicit other language skips both.
+        var locale = null;
+        try { locale = localStorage.getItem('haven_locale'); } catch (e) { /* storage blocked: assume the default language */ }
+        if (!locale || locale === 'auto' || locale === 'tr') {
+          var turkish = document.createElement('link');
+          turkish.rel = 'preload';
+          turkish.as = 'font';
+          turkish.type = 'font/woff2';
+          turkish.crossOrigin = 'anonymous';
+          turkish.href = '/themes/habitat-fonts/figtree-latin-ext.woff2';
+          document.head.appendChild(turkish);
+        }
       }
     }
     var link = document.createElement('link');

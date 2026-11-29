@@ -65,6 +65,10 @@ const ICONS = {
   user: 'M12 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 19.5c.5-3.3 3.2-5.3 7-5.3s6.5 2 7 5.3',
   search: 'M10.8 17.1a6.3 6.3 0 1 0 0-12.6 6.3 6.3 0 0 0 0 12.6zM15.5 15.5 20 20',
   emoji: RING + 'M8.5 14a4.2 4.2 0 0 0 7 0M9 9.8v.1M15 9.8v.1',
+  paw: 'M6.5 16.5c0-2 1.5-2.5 2.5-4 1.5-2.5 4.5-2.5 6 0 1 1.5 2.5 2 2.5 4 0 3.5-3 2.5-5.5 2s-5.5 1.5-5.5-2zM6.5 10c0 3-3 3-3 0s3-3 3 0zM11 6.5c0 3.5-3.2 3.5-3.2 0S11 3 11 6.5zM16.2 6.5c0 3.5-3.2 3.5-3.2 0s3.2-3.5 3.2 0zM20.5 10c0 3-3 3-3 0s3-3 3 0z',
+  apple: 'M12 8c-4-2.8-8.6-.6-8 4.5.6 4.6 3.3 8 5.6 7.5l2.4-.6 2.4.6c2.3.5 5-2.9 5.6-7.5.6-5.1-4-7.3-8-4.5zM12 8c-.2-2.7 1.2-4.3 3.5-4.8',
+  flag: 'M5 21V4.5c4-4 9 4 14 0v10c-5 4-10-3-14 0',
+  sticker: 'M13 20H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v6l-7 7zM13 20v-4a3 3 0 0 1 3-3h4',
   image: 'M3.5 5h14l3 3v11h-17zM3.5 15.5l5-4.5 4.5 4 3-2.5 4.5 4M14 9.3v.1',
   send: 'M4.5 4.5 20 12 4.5 19.5 7 12zM7 12h6',
   reply: 'M9.5 6 4.5 11l5 5M4.5 11H14a5.5 5.5 0 0 1 5.5 5.5V18',
@@ -231,7 +235,7 @@ function encode(markup) {
 }
 
 // Voice status and settings categories also use these masks without the Glyphs plugin.
-const EXTRA = ['hash', 'at', 'signal', 'access', 'puzzle', 'bot', 'call',
+const EXTRA = ['hash', 'at', 'signal', 'access', 'puzzle', 'bot', 'call', 'paw', 'apple', 'flag', 'sticker',
   'play', 'grip', 'broom', 'bolt', 'candle', 'cloud', 'crop', 'cross', 'distort', 'drop', 'flame', 'ice', 'move', 'opacity', 'radiation', 'rain', 'ring', 'snow', 'sun', 'water', 'window'];
 
 function svg(name) {

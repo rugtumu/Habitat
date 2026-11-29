@@ -18,6 +18,22 @@ _requestChannelList(event) {
 _bindMediaGallery() {
   // ── Channel media gallery (#5350) ──
   const galleryBtn = document.getElementById('gallery-toggle-btn');
+  // Habitat fork: the visible tab, keyboard stop and gallery panel must describe the same collection.
+  const mediaTabs = [...document.querySelectorAll('#media-gallery-modal .media-tab')];
+  const galleryBody = document.getElementById('media-gallery-body');
+  const selectTab = tab => {
+    this._mediaGalleryActiveTab = tab;
+    for (const button of mediaTabs) {
+      const active = button.dataset.tab === tab;
+      button.classList.toggle('active', active);
+      button.tabIndex = active ? 0 : -1;
+      button.setAttribute('aria-selected', String(active));
+      if (active && galleryBody) {
+        galleryBody.dataset.tab = tab;
+        galleryBody.setAttribute('aria-labelledby', button.id);
+      }
+    }
+  };
   if (galleryBtn) {
     galleryBtn.addEventListener('click', () => {
       if (!this.currentChannel) return;
@@ -28,9 +44,10 @@ _bindMediaGallery() {
         if (el) el.textContent = '0';
       });
       // Default to Photos tab
-      document.querySelectorAll('#media-gallery-modal .media-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'photos'));
-      this._mediaGalleryActiveTab = 'photos';
+      selectTab('photos');
       this._mediaGalleryData = null;
+      // Habitat fork: the previous channel's selection must expire before a new read can time out.
+      this._resetMediaGalleryView();
       modal.style.display = 'flex';
       this._requestChannelList('get-channel-media');
     });
@@ -46,8 +63,10 @@ _bindMediaGallery() {
       if (search) search.value = '';
       modal.style.display = 'flex';
       this._requestChannelList('get-channel-threads');
-      // Opened by pointer, so focusing the filter is a convenience, not a trap.
-      if (search) setTimeout(() => search.focus(), 50);
+      // Habitat fork: a quick dismissal must leave focus with the opener.
+      if (search) setTimeout(() => {
+        if (modal.style.display === 'flex') search.focus();
+      }, 50);
     });
   }
   const threadsClose = document.getElementById('threads-list-close');
@@ -111,19 +130,40 @@ _bindMediaGallery() {
     document.getElementById('media-gallery-modal').style.display = 'none';
   });
   const galleryModal = document.getElementById('media-gallery-modal');
+  // Habitat fork: the shared Files and Media window takes its accessible name from the translated heading.
+  const galleryHeading = galleryModal?.querySelector('[data-i18n="media_gallery.title"]');
+  if (galleryHeading) {
+    galleryHeading.id = 'media-gallery-title';
+    galleryModal.setAttribute('role', 'dialog');
+    galleryModal.setAttribute('aria-labelledby', galleryHeading.id);
+  }
   if (galleryModal) galleryModal.addEventListener('click', (e) => {
     if (e.target === e.currentTarget) e.currentTarget.style.display = 'none';
   });
   // Tab switching
-  document.querySelectorAll('#media-gallery-modal .media-tab').forEach(btn => {
+  galleryBody?.setAttribute('role', 'tabpanel');
+  mediaTabs.forEach((btn, index) => {
+    btn.id = 'media-tab-' + btn.dataset.tab;
+    btn.setAttribute('aria-controls', 'media-gallery-body');
+    const label = btn.querySelector('[data-i18n]');
+    if (label) {
+      label.id = btn.id + '-label';
+      btn.setAttribute('aria-labelledby', label.id + ' media-count-' + btn.dataset.tab);
+    }
+    btn.addEventListener('keydown', e => {
+      const rtl = document.documentElement.dir === 'rtl' ? -1 : 1;
+      const next = { ArrowRight: index + rtl, ArrowLeft: index - rtl, Home: 0, End: mediaTabs.length - 1 }[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      const button = mediaTabs[(next + mediaTabs.length) % mediaTabs.length];
+      button.focus();
+      button.click();
+    });
     btn.addEventListener('click', () => {
-      document.querySelectorAll('#media-gallery-modal .media-tab').forEach(b => b.classList.toggle('active', b === btn));
-      this._mediaGalleryActiveTab = btn.dataset.tab;
+      selectTab(btn.dataset.tab);
+      this._mediaGallerySelected?.clear();
       this._applyMediaTileSize();
       if (this._mediaGalleryData) this._renderMediaGalleryTab(this._mediaGalleryActiveTab);
-      // Switching tabs clears selection: selecting items across tabs and
-      // hitting Delete would be confusing since each tab has its own scope.
-      if (this._mediaGallerySelected) this._mediaGallerySelected.clear();
       this._refreshMediaGalleryToolbar();
     });
   });
@@ -281,6 +321,9 @@ _renderThreadList(filter = '') {
 
   const all = this._threadListData;
   const needle = String(filter || '').trim().toLowerCase();
+  // Habitat fork: loaded forum topics supply names and closed state missing from the thread list.
+  const forum = this._isForumChannel?.(this.currentChannel);
+  const topicFor = th => forum && this._forumTopics?.get(th.id);
   // Unread here means replies not yet seen, the same count as the "N new" chip.
   const unseen = (th) => this._threadNewCount?.(th.id, typeof th.new_count === 'number' ? { newCount: th.new_count } : null) || 0;
   const unreadOnly = !!document.getElementById('threads-list-unread-only')?.checked;
@@ -288,6 +331,7 @@ _renderThreadList(filter = '') {
   let rows = needle
     ? all.filter(th =>
         String(th.content || '').toLowerCase().includes(needle) ||
+        String(topicFor(th)?.title || '').toLowerCase().includes(needle) ||
         String(th.username || '').toLowerCase().includes(needle))
     : all;
   if (unreadOnly) rows = rows.filter(th => unseen(th) > 0);
@@ -306,7 +350,11 @@ _renderThreadList(filter = '') {
     return;
   }
 
-  body.innerHTML = rows.map(th => {
+  // Habitat fork: reading other threads to fetch their last reply would mark them read.
+  const repliesOnScreen = document.querySelectorAll('#thread-messages .thread-message');
+  const last = repliesOnScreen[repliesOnScreen.length - 1]?.dataset;
+  const groups = { 'habitat.activeThreads': [], 'forum.closed': [], 'habitat.otherThreads': [] };
+  for (const th of rows) {
     const replies = Number(th.reply_count) || 0;
     const label = replies === 1
       ? t('thread_list.reply_one')
@@ -314,16 +362,28 @@ _renderThreadList(filter = '') {
     // Pictures and files read by name, as on reply lines, rather than as
     // markup or the address they are stored under.
     const preview = this._threadRootPreview(th.content, 300);
-    return `
+    const topic = topicFor(th);
+    const title = topic?.title || preview || th.username;
+    const latest = Number(this._activeThreadParent) === Number(th.id) && last?.time === th.last_reply_at && last?.rawContent;
+    const excerpt = latest
+      ? (last.nsfw === '1' && !last.nsfwShown ? t('msg_toolbar.nsfw_hidden') : this._threadRootPreview(latest, 300))
+      : (title === preview ? '' : preview);
+    const group = topic?.closed ? 'forum.closed' : (forum && !topic ? 'habitat.otherThreads' : 'habitat.activeThreads');
+    groups[group].push(`
       <div class="thread-list-row" role="button" tabindex="0" data-parent-id="${th.id}">
         <span class="thread-list-row-top">
-          <span class="thread-list-author">${this._escapeHtml(th.username || '')}</span>
+          <span class="thread-list-name">${this._escapeHtml(title || '')}</span>
           <span class="thread-list-replies">${this._escapeHtml(label)}</span>
           <span class="thread-list-when">${this._escapeHtml(this._formatTime?.(th.last_reply_at) || '')}</span>
           ${this._threadListNewHtml?.(th) || ''}
         </span>
-        <span class="thread-list-preview">${this._escapeHtml(preview)}</span>
-      </div>`;
+        <span class="thread-list-preview">${this._escapeHtml(latest ? last.username || '' : th.username || '')}${excerpt ? ' · ' + this._escapeHtml(excerpt) : ''}</span>
+      </div>`);
+  }
+  body.innerHTML = Object.entries(groups).filter(([, items]) => items.length).map(([key, items]) => {
+    const heading = key === 'habitat.otherThreads' && items.length === rows.length ? ''
+      : `<h4 class="thread-list-group">${this._escapeHtml(t(key))}</h4>`;
+    return heading + items.join('');
   }).join('');
 },
 
@@ -333,7 +393,11 @@ _renderMediaGallery(data) {
     const el = document.getElementById(`media-count-${k}`);
     if (el) el.textContent = String((data[k] || []).length);
   });
-  // Reset selection whenever fresh data comes in so stale picks don't linger
+  this._resetMediaGalleryView();
+  this._renderMediaGalleryTab(this._mediaGalleryActiveTab || 'photos');
+},
+
+_resetMediaGalleryView() {
   this._mediaGallerySelected = new Map();
   this._mediaGallerySelectMode = false;
   // Reset the tag filter and tear down any open tag popups on fresh data.
@@ -343,7 +407,6 @@ _renderMediaGallery(data) {
   this._updateTagFilterBadge?.();
   this._refreshMediaGalleryToolbar();
   this._applyMediaTileSize();
-  this._renderMediaGalleryTab(this._mediaGalleryActiveTab || 'photos');
 },
 
 _mediaTilePx(raw) {
@@ -514,12 +577,15 @@ _renderMediaGalleryTab(tab) {
 
   // Habitat fork: the same filename labels the keyboard target, hover caption and viewer.
   const fileName = it => it.name || it.url.split(/[?#]/)[0].split('/').pop();
+  // Habitat fork: all five views name the Jump action even when its arrow becomes a drawn icon.
+  const jumpLabel = esc(t('app.actions.jump_to_message'));
+  const jumpButton = (it, className) => `<button type="button" class="${className}" data-action="jump" data-msg-id="${it.message_id}" title="${jumpLabel}" aria-label="${jumpLabel}">↗</button>`;
   if (tab === 'photos') {
     body.innerHTML = `<div class="media-gallery-grid${selectMode ? ' select-mode' : ''}">${items.map(it => `
       <div role="button" tabindex="0" aria-label="${esc(fileName(it))}" class="media-grid-item${selected.has(this._mediaItemKey(it)) ? ' selected' : ''}" data-url="${esc(it.url)}" data-msg-id="${it.message_id}" data-action="lightbox" title="${esc(it.username || '')} • ${esc(fmt(it.created_at))}">
         ${selBox(it)}
         <img src="${esc(it.url)}" loading="lazy" alt="">
-        <button class="media-grid-jump" data-action="jump" data-msg-id="${it.message_id}" title="${t('app.actions.jump_to_message')}">↗</button>
+        ${jumpButton(it, 'media-grid-jump')}
         <div class="media-grid-meta"><span class="media-grid-name">${esc(fileName(it))}</span>${tileTags(it)}<div class="media-grid-date">${esc(fmt(it.created_at))}${sizeBadge(it) ? ' • ' + sizeBadge(it) : ''}</div></div>
       </div>`).join('')}</div>`;
   } else if (tab === 'videos') {
@@ -528,7 +594,7 @@ _renderMediaGalleryTab(tab) {
         ${selBox(it)}
         <video src="${esc(it.url)}" preload="metadata" muted></video>
         <div class="media-grid-play">▶</div>
-        <button class="media-grid-jump" data-action="jump" data-msg-id="${it.message_id}" title="${t('app.actions.jump_to_message')}">↗</button>
+        ${jumpButton(it, 'media-grid-jump')}
         <div class="media-grid-meta"><span class="media-grid-name">${esc(fileName(it))}</span>${tileTags(it)}<div class="media-grid-date">${esc(fmt(it.created_at))}${sizeBadge(it) ? ' • ' + sizeBadge(it) : ''}</div></div>
       </div>`).join('')}</div>`;
   } else if (tab === 'audios') {
@@ -542,7 +608,7 @@ _renderMediaGalleryTab(tab) {
           <audio class="media-list-audio" src="${esc(it.url)}" controls preload="none"></audio>
           ${tileTags(it)}
         </div>
-        <button class="media-list-jump" data-action="jump" data-msg-id="${it.message_id}" title="${t('app.actions.jump_to_message')}">↗</button>
+        ${jumpButton(it, 'media-list-jump')}
       </div>`).join('')}</div>`;
   } else if (tab === 'files') {
     // In select mode, render as <div> instead of <a> so clicking the row
@@ -560,7 +626,7 @@ _renderMediaGalleryTab(tab) {
           <span class="media-list-meta">${esc(it.username || '')} • ${esc(fmt(it.created_at))}</span>
           ${tileTags(it)}
         </div>
-        <button class="media-list-jump" data-action="jump" data-msg-id="${it.message_id}" title="${t('app.actions.jump_to_message')}">↗</button>
+        ${jumpButton(it, 'media-list-jump')}
       </${tag}>`;
     }).join('')}</div>`;
   } else if (tab === 'links') {
@@ -575,7 +641,7 @@ _renderMediaGalleryTab(tab) {
           <span class="media-list-meta">${esc(it.url)}</span>
           <span class="media-list-meta">${esc(it.username || '')} • ${esc(fmt(it.created_at))}</span>
         </div>
-        <button class="media-list-jump" data-action="jump" data-msg-id="${it.message_id}" title="${t('app.actions.jump_to_message')}">↗</button>
+        ${jumpButton(it, 'media-list-jump')}
       </a>`;
     }).join('')}</div>`;
   }

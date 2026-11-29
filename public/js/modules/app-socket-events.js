@@ -728,10 +728,10 @@ _listenMessageChanges() {
       const topic = this._forumTopics && this._forumTopics.get(data.messageId);
       if (topic) { topic.pinned = 1; if (this._forumActive) this._forumReload(); }
 
-      // If the Pins PiP is open, silently re-fetch the updated pin list so the
-      // new pin appears without requiring the user to reopen anything.
+      // Habitat fork: either open pin surface needs the newly pinned message.
       const pinsPipPanel = document.getElementById('pins-pip-panel');
-      if (pinsPipPanel && pinsPipPanel.style.display !== 'none' && this._pinsPipChannelCode === this.currentChannel) {
+      if (document.getElementById('pinned-panel')?.style.display === 'block' ||
+          (pinsPipPanel && pinsPipPanel.style.display !== 'none' && this._pinsPipChannelCode === this.currentChannel)) {
         // Habitat fork: a silent refresh also needs a deadline.
         this._requestPins();
       }
@@ -758,8 +758,8 @@ _listenMessageChanges() {
         pinnedItem.remove();
         const count = document.getElementById('pinned-count');
         const remaining = document.querySelectorAll('#pinned-list .pinned-item').length;
-        // Habitat fork: unpinning updates the count beside the existing drawn pin.
-        count.textContent = t(remaining !== 1 ? 'pinned_panel.count_other' : 'pinned_panel.count_one', { count: remaining });
+        // Habitat fork: keep the popout title when its count changes.
+        count.dataset.count = String(remaining);
         if (remaining === 0) {
           document.getElementById('pinned-list').innerHTML = `<p class="surface-state muted-text" role="status">${t('pinned_panel.no_messages')}</p>`;
         }

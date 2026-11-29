@@ -15,15 +15,8 @@ _markRead(messageId) {
   clearTimeout(this._markReadTimer);
   this._markReadTimer = setTimeout(() => {
     this.socket.emit('mark-read', { code, messageId });
-    // Mirror locally so badges immediately reflect the read state and
-    // don't bounce back to "1" on the next channels-list snapshot.
-    if (this.unreadCounts && this.unreadCounts[code]) {
-      this.unreadCounts[code] = 0;
-      try { this._updateBadge?.(code); } catch (err) { console.warn('[Unread] _updateBadge failed', err); }
-      try { this._updateDmSectionBadge?.(); } catch (err) { console.warn('[Unread] _updateDmSectionBadge failed', err); }
-      try { this._updateTabTitle?.(); } catch (err) { console.warn('[Unread] _updateTabTitle failed', err); }
-      try { this._updateDesktopBadge?.(); } catch (err) { console.warn('[Unread] _updateDesktopBadge failed', err); }
-    }
+    // Habitat fork: a newer message can reopen a closed DM while this receipt waits.
+    this._applyChannelRead(code, messageId);
   }, 500);
 },
 

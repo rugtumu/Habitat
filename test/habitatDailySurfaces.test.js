@@ -107,6 +107,55 @@ test('channel creation omits Forum and keeps saved non-forum presets addressable
   assert.deepEqual(JSON.parse(app.serverSettings.channel_templates), [savedForum]);
 });
 
+test('a tap in the phone drawer selects and joins a voice room in either sidebar location', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="app-body"><div id="channel-list"><section data-habitat-voice-section><div data-habitat-rooms></div></section></div></div>'
+    + '<button id="mobile-menu-btn"></button><button id="mobile-users-btn"></button><div id="mobile-overlay"></div>'
+    + '<div id="messages"></div><input id="message-input">';
+  const app = load(doc, ['channels', 'mobile'], {
+    localStorage: { getItem: () => null }, window: { matchMedia: () => ({ matches: true, addEventListener() {} }) },
+  });
+  const joined = [];
+  const room = { voice_enabled: 1, text_enabled: 0, media_enabled: 0 };
+  Object.assign(app, {
+    user: { id: 1 }, channels: [
+      { ...room, id: 1, code: 'filed', name: 'Studio', category: 'Music' },
+      { ...room, id: 2, code: 'loose', name: 'Lobby' },
+    ], unreadCounts: {}, _getHiddenChannels: () => [], _hasPerm: p => p === 'use_voice',
+    _applyPersonalChannelOrder: items => items, _applyPersonalCategoryOrder: items => items,
+    _updateChannelVoiceIndicators() {}, _setupChannelDragDrop() {}, _setupDmDragDrop() {},
+    _setupPersonalChannelOrder() {}, _decorateArrangeMode() {}, _updateNestedIndicators() {},
+    switchChannel(code) { this.currentChannel = code; }, _joinVoice() { joined.push(this.currentChannel); },
+  });
+  app._setupMobile();
+  app._renderChannels();
+  const list = doc.getElementById('channel-list');
+  const rooms = list.querySelector('[data-habitat-rooms]');
+  for (const [code, parent] of [['filed', list], ['loose', rooms]]) {
+    const row = list.querySelectorAll('.channel-item').find(item => item.dataset.code === code);
+    assert.equal(row.parentElement, parent);
+    assert.equal(row.dataset.habitatRoomRow, '');
+    const name = row.querySelector('button.channel-name');
+    assert.equal(name.getAttribute('tabindex'), '-1');
+    doc.getElementById('mobile-menu-btn').click();
+    assert.ok(doc.getElementById('app-body').classList.contains('mobile-sidebar-open'));
+    row.dispatch('click', { target: name });
+    assert.equal(app.currentChannel, code);
+    assert.equal(doc.getElementById('app-body').classList.contains('mobile-sidebar-open'), false);
+    assert.equal(doc.getElementById('mobile-overlay').classList.contains('active'), false);
+  }
+  assert.deepEqual(joined, ['filed', 'loose']);
+  // Disengaging removes the directory before Haven redraws the native channel list.
+  list.querySelector('[data-habitat-voice-section]').remove();
+  app._renderChannels();
+  for (const row of list.querySelectorAll('.channel-item')) {
+    assert.equal(row.parentElement, list);
+    assert.equal(row.dataset.habitatRoomRow, undefined);
+    assert.ok(row.querySelector('span.channel-name'));
+  }
+  assert.equal(list.querySelectorAll('.channel-item').length, 2);
+});
+
 test('Channel Functions only offers the forum switch on an existing forum', () => {
   const doc = page();
   doc.body.innerHTML = '<div id="channel-functions-panel"><div class="cfn-row" data-fn="forum"><span class="cfn-badge"></span></div>'
@@ -336,14 +385,14 @@ test('a locally closed DM survives list redraws and reopens from search, a pop-o
   app._openDMPiP('dm');
   assert.equal(doc.querySelector('.dm-item').dataset.code, 'dm');
   hidden();
-  const sock = load(doc, ['socket-channels']);
+  const sock = load(doc, ['socket-channels'], { localStorage });
   const handlers = {};
   app.socket = { on: (event, fn) => { handlers[event] = fn; } };
   sock._listenChannelsAndMessages.call(app);
   // Hold the decrypt promise to inspect the sidebar before the normal message-rendering path resumes.
   app._dmPublicKeys = { 4: {} };
   app._decryptMessages = () => new Promise(() => {});
-  handlers['new-message']({ channelCode: 'dm', message: { id: 10 } });
+  handlers['new-message']({ channelCode: 'dm', message: { id: 10, user_id: 4 } });
   assert.equal(doc.querySelector('.dm-item').dataset.code, 'dm');
   assert.equal(app.currentChannel, 'dm');
   assert.equal(app.channels.length, 1);
@@ -424,10 +473,10 @@ test('switcher groups searchable plain names, skips hidden rows and moves select
   assert.equal(byCode('dm').querySelector('.qs-name').textContent, 'Kimi');
   assert.equal(byCode('group').querySelector('.qs-icon').textContent, '@');
   assert.equal(byCode('voice').querySelector('.qs-badge').textContent, '2');
-  assert.equal(byCode('temp').querySelector('.qs-icon').textContent, '🔊');
+  assert.equal(byCode('temp').querySelector('.qs-icon').dataset.habitatMark, 'voice');
   assert.ok(byCode('text').querySelector('.qs-unread'));
   assert.equal(byCode('disabled').querySelector('.qs-unread'), null);
-  for (const value of ['#', '@', '👥', 'missing']) {
+  for (const value of ['#missing', '@missing', '👥', 'missing']) {
     input.value = value;
     input.dispatch('input');
     assert.equal(rows().length, 0);
@@ -446,6 +495,106 @@ test('switcher groups searchable plain names, skips hidden rows and moves select
   input.dispatch('keydown', { key: 'Enter' });
   assert.equal(app.picked, last.dataset.code);
   assert.equal(doc.getElementById('quick-switcher-overlay'), null);
+});
+
+test('switcher searches by kind or unread state, preserves literal names and labels duplicate destinations', () => {
+  const doc = page();
+  const app = load(doc, ['channels']);
+  Object.assign(app, {
+    channels: [
+      { code: 'first', name: 'Lounge', category: 'Design <Lab>' },
+      { code: 'second', name: 'Lounge', category: 'Events' },
+      { code: 'voice', name: 'Lounge', is_temp_voice: 1 },
+      { code: 'dm', is_dm: 1, dm_target: { id: 2, username: 'lriver' } },
+      { code: 'literal', name: '!News' },
+    ],
+    serverSettings: { server_name_effective: 'Studio' }, _getHiddenChannels: () => [],
+    unreadCounts: { dm: 1, second: 2 }, _getNickname: () => 'Lou',
+  });
+  app._openQuickSwitcher();
+  const input = doc.getElementById('quick-switcher-input');
+  const results = doc.getElementById('quick-switcher-results');
+  const matches = query => {
+    input.value = query;
+    input.dispatch('input');
+    return results.querySelectorAll('[role="option"]');
+  };
+  assert.equal(input.placeholder, t('habitat.switcherPrompt'));
+  assert.equal(doc.getElementById(input.getAttribute('aria-describedby')).textContent, t('habitat.switcherTip'));
+  const texts = matches('#lounge');
+  assert.deepEqual(texts.map(row => row.querySelector('.qs-context').textContent), ['Design <Lab>', 'Events']);
+  assert.deepEqual(texts.map(row => row.querySelector('.qs-icon').dataset.habitatMark), ['hash', 'hash']);
+  for (const [query, codes] of [
+    ['@', ['dm']], ['@Lou', ['dm']], ['@LRiver', ['dm']], ['#', ['first', 'second', 'literal']],
+    ['! lounge', ['voice']], ['!News', ['literal']], ['*', ['second', 'dm']], ['* lounge', ['second']],
+  ]) {
+    const rows = matches(query);
+    assert.deepEqual(rows.map(row => row.dataset.code), codes);
+    assert.equal(input.getAttribute('aria-activedescendant'), rows[0].id);
+    assert.equal(rows[0].getAttribute('aria-selected'), 'true');
+  }
+  assert.equal(matches('@')[0].querySelector('.qs-context').textContent, 'Studio');
+  const choices = matches('#');
+  input.dispatch('keydown', { key: 'ArrowDown' });
+  assert.equal(input.getAttribute('aria-activedescendant'), choices[1].id);
+  assert.deepEqual(choices.map(row => row.getAttribute('aria-selected')), ['false', 'true', 'false']);
+  assert.deepEqual(matches('@Nobody'), []);
+  assert.equal(input.hasAttribute('aria-activedescendant'), false);
+});
+
+test('switcher contains Tab with the optional DM action and returns focus on Escape or scrim dismissal', () => {
+  const doc = page();
+  doc.body.innerHTML = '<button id="opener"></button>';
+  const app = load(doc, ['channels', 'ui']);
+  Object.assign(app, { channels: [], _getHiddenChannels: () => [] });
+  const opener = doc.getElementById('opener');
+  opener.focus();
+  app._openQuickSwitcher();
+  doc.getElementById('quick-switcher-input').focus();
+  app._openQuickSwitcher();
+  const overlay = doc.getElementById('quick-switcher-overlay');
+  const input = doc.getElementById('quick-switcher-input');
+  const tab = (target, shiftKey) => overlay.dispatch('keydown', { key: 'Tab', target, shiftKey });
+  assert.ok(tab(input, false).defaultPrevented);
+  assert.equal(doc.activeElement, input);
+  const action = doc.querySelector('.quick-switcher-box').appendChild(doc.createElement('button'));
+  assert.ok(tab(input, true).defaultPrevented);
+  assert.equal(doc.activeElement, action);
+  assert.ok(tab(action, false).defaultPrevented);
+  assert.equal(doc.activeElement, input);
+  assert.equal(tab(input, false).defaultPrevented, false);
+  app._bindEscapeShortcuts();
+  doc.listeners.keydown[0]({ key: 'Escape', target: input, preventDefault() {}, stopImmediatePropagation() {} });
+  assert.equal(doc.activeElement, opener);
+  app._openQuickSwitcher();
+  doc.getElementById('quick-switcher-input').focus();
+  doc.getElementById('quick-switcher-overlay').click();
+  assert.equal(doc.activeElement, opener);
+  assert.equal(doc.getElementById('quick-switcher-overlay'), null);
+});
+
+test('the centered Grafit switcher caps the viewport, keeps results scrollable and uses the shared active surface', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  const base = read('public/css/style-gallery-ferry-forums.css');
+  assert.match(theme, /#quick-switcher-overlay \{ align-items: center;/);
+  assert.match(theme, /#quick-switcher-overlay > \.quick-switcher-box \{[^}]*width: min\(36rem, 100%\); max-height: calc\(100dvh - 2rem\)/);
+  assert.match(base, /#quick-switcher-results \{[^}]*overflow-y: auto;/);
+  assert.match(theme, /#quick-switcher-results \{[^}]*flex: 1 1 auto; min-height: 0; max-height: none;/);
+  assert.match(theme, /\.quick-switcher-item\.selected \{ background: var\(--bg-active\)/);
+  assert.match(theme, /\.qs-context \{[^}]*margin-inline-start: auto;[^}]*color: var\(--text-muted\)/);
+});
+
+test('a long channel list leaves room for each switcher section', () => {
+  const doc = page();
+  const app = load(doc, ['channels']);
+  const channels = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, code: 'c' + i, name: 'room' + i }));
+  channels.push({ id: 30, code: 'dm', is_dm: 1, dm_target: { id: 2, username: 'ada' } });
+  Object.assign(app, { channels, _getHiddenChannels: () => [], unreadCounts: {}, _getNickname: () => 'Ada' });
+  app._openQuickSwitcher();
+  const results = doc.getElementById('quick-switcher-results');
+  const kinds = results.querySelectorAll('.quick-switcher-item').map(row => row.dataset.kind);
+  assert.equal(kinds.filter(kind => kind === 'text').length, 6);
+  assert.deepEqual(kinds.filter(kind => kind === 'dm'), ['dm']);
 });
 
 test('one Escape dismisses one surface in order and settles just the selected dialog', async () => {
@@ -928,8 +1077,8 @@ test('the status picker keeps a native Tab stop for each choice, the custom fiel
   assert.equal(doc.activeElement, input);
   const stops = picker.querySelectorAll('button, input').filter(el => !el.disabled && el.getClientRects().length);
   assert.deepEqual(stops.map(el => el.dataset.status || el.id || el.className), [
-    'status-option status-set-custom', 'online', 'away', 'dnd', 'invisible',
-    'status-text-input', 'status-music-activity', 'status-game-activity',
+    'status-option status-set-custom', 'status-text-input', 'online', 'away', 'dnd', 'invisible',
+    'status-music-activity', 'status-game-activity',
   ]);
   for (const stop of stops) {
     assert.equal(stop.tabIndex ?? Number(stop.getAttribute('tabindex')), 0);
@@ -942,9 +1091,32 @@ test('the status picker keeps a native Tab stop for each choice, the custom fiel
   opener.click();
   assert.equal(doc.activeElement, stops[0]);
   menuKey(picker, 'ArrowUp');
-  assert.equal(doc.activeElement, stops[4]);
+  assert.equal(doc.activeElement.dataset.status, 'invisible');
   menuKey(picker, 'ArrowDown');
   assert.equal(doc.activeElement, stops[0]);
+  input.value = 'Back soon';
+  stops[0].click();
+  assert.equal(doc.activeElement, input);
+  assert.equal(input.value, 'Back soon');
+  const idle = picker.querySelector('[data-status="away"]');
+  assert.equal(idle.textContent.trim(), t('app.profile.away'));
+  assert.equal(doc.getElementById(input.getAttribute('aria-labelledby')).textContent, t('app.profile.set_status'));
+  for (const option of picker.querySelectorAll('[data-status]')) {
+    const dot = option.querySelector('.habitat-presence-dot');
+    assert.equal(dot.getAttribute('aria-hidden'), 'true');
+    if (option.dataset.status !== 'online') assert.ok(dot.classList.contains(option.dataset.status));
+  }
+  for (const [state, hint] of [['dnd', 'statusDndHint'], ['invisible', 'statusInvisibleHint']]) {
+    const option = picker.querySelector(`[data-status="${state}"]`);
+    assert.equal(doc.getElementById(option.getAttribute('aria-labelledby')).textContent, t('app.profile.' + state));
+    const description = option.querySelector('small');
+    assert.equal(description.id, option.getAttribute('aria-describedby'));
+    assert.equal(description.textContent, t('habitat.' + hint));
+  }
+  const sent = [];
+  app.socket.emit = (type, data) => sent.push([type, data.status, data.statusText]);
+  idle.click();
+  assert.deepEqual(sent, [['set-status', 'away', 'Back soon']]);
 });
 
 test('hovering More preserves the draft focus, and both toolbars reopen by keyboard after Escape', () => {
@@ -1377,6 +1549,107 @@ test('lightbox, thread and static modal restore a visible opener and leave unrel
   }
 });
 
+test('the header and floating pins keep their title, Jump and authorized Unpin across refreshes', async () => {
+  const doc = page();
+  doc.body.innerHTML = '<button id="pinned-toggle-btn"></button><button id="pinned-close"></button>' +
+    '<div id="pinned-panel"><span id="pinned-count">Pinned Messages</span><div id="pinned-list"></div></div>' +
+    '<div id="pins-pip-panel"><div id="pins-pip-list"></div></div><input id="search-input">' +
+    '<button id="search-toggle-btn"></button><button id="search-close-btn"></button>';
+  const app = load(doc, ['message-tools', 'ui', 'socket-events']);
+  const socket = new EventEmitter(), jumps = [], unpins = [];
+  const panel = doc.getElementById('pinned-panel'), list = doc.getElementById('pinned-list');
+  const pip = doc.getElementById('pins-pip-panel'), pipList = doc.getElementById('pins-pip-list');
+  const count = doc.getElementById('pinned-count');
+  let allowed = false, confirm = false, refreshes = 0;
+  Object.assign(app, { socket, currentChannel: 'room', _hasPerm: () => allowed, _getNickname: (_, name) => name,
+    _getUserColor: () => 'inherit', _formatTime: () => 'noon', _formatContent: value => value,
+    _requestPins: () => refreshes++, _jumpToMessage: id => jumps.push(id), _showConfirmModal: () => confirm,
+    _appendSystemMessage() {}, _searchInit() {} });
+  socket.on('unpin-message', data => unpins.push(data.messageId));
+  app._bindSearchAndPins();
+  app._listenMessageChanges();
+  const pin = { id: 16, username: 'Ada', content: 'Notes', pinned_by: 'Ada' };
+  panel.style.display = 'block';
+  pip.style.display = 'flex';
+  app._renderPinnedPanel([pin]);
+  assert.equal(count.textContent, 'Pinned Messages');
+  assert.equal(count.dataset.count, '1');
+  for (const host of [list, pipList]) {
+    assert.equal(host.querySelector('article').hasAttribute('tabindex'), false);
+    assert.equal(host.querySelector('.pinned-jump-btn').textContent, 'Jump');
+    assert.equal(host.querySelector('.pinned-unpin-btn'), null);
+  }
+  list.querySelector('article').dispatch('click', { target: list.querySelector('.pinned-jump-btn') });
+  assert.equal(panel.style.display, 'none');
+  pipList.dispatch('click', { target: pipList.querySelector('.pinned-jump-btn') });
+  assert.deepEqual(jumps, [16, 16]);
+  assert.equal(pip.style.display, 'flex');
+  panel.style.display = 'block';
+  allowed = true;
+  app._renderPinnedPanel([pin]);
+  for (const host of [list, pipList]) {
+    const button = host.querySelector('.pinned-unpin-btn');
+    assert.equal(button.getAttribute('aria-label'), t('msg_toolbar.unpin'));
+    assert.ok(button.querySelector('[data-habitat-mark="close"]'));
+    for (confirm of [false, true]) {
+      if (host === list) button.click();
+      else host.dispatch('click', { target: button });
+      await Promise.resolve();
+    }
+  }
+  assert.deepEqual(unpins, [16, 16]);
+  assert.deepEqual(jumps, [16, 16]);
+  pip.style.display = 'none';
+  socket.emit('message-pinned', { channelCode: 'elsewhere', messageId: 18 });
+  socket.emit('message-pinned', { channelCode: 'room', messageId: 17 });
+  assert.equal(refreshes, 1);
+  const query = doc.querySelector;
+  doc.querySelector = selector => selector.startsWith('#pinned-panel .pinned-item') ? list.querySelector('article')
+    : selector.startsWith('#pins-pip-list .pinned-item') ? pipList.querySelector('article') : query(selector);
+  socket.emit('message-unpinned', { channelCode: 'room', messageId: 16 });
+  assert.equal(count.dataset.count, '0');
+  assert.equal(count.textContent, 'Pinned Messages');
+  assert.ok(list.querySelector('.surface-state'));
+  assert.ok(pipList.querySelector('.surface-state'));
+});
+
+test('thread list names, previews and groups follow the channel data without reading any thread', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="threads-list-body"></div><span id="threads-list-count"></span>' +
+    '<select id="threads-list-sort"></select><input id="threads-list-unread-only">';
+  const app = load(doc, ['media-gallery']);
+  const last = { dataset: { username: 'Jo', time: 'noon', rawContent: 'Latest reply' } };
+  doc.querySelectorAll = selector => selector === '#thread-messages .thread-message' ? [last] : doc.body.querySelectorAll(selector);
+  let forum = false;
+  Object.assign(app, { currentChannel: 'room', _isForumChannel: () => forum, _activeThreadParent: 23,
+    _threadRootPreview: content => content, _formatTime: value => value, _threadNewCount: id => id === 24 ? 1 : 0,
+    _threadListData: [23, 24, 25].map(id => ({ id, content: 'Root ' + id, username: 'Ada', reply_count: 1, last_reply_at: 'noon' })),
+    _forumTopics: new Map([[23, { title: 'A question', closed: false }], [24, { title: 'An answer', closed: true }]]) });
+  const body = doc.getElementById('threads-list-body');
+  app._renderThreadList();
+  assert.deepEqual(body.querySelectorAll('h4').map(el => el.textContent), ['Active threads']);
+  assert.deepEqual(body.querySelectorAll('.thread-list-name').map(el => el.textContent), ['Root 23', 'Root 24', 'Root 25']);
+  assert.deepEqual(body.querySelectorAll('.thread-list-preview').map(el => el.textContent), ['Jo · Latest reply', 'Ada', 'Ada']);
+  assert.equal(body.querySelector('.thread-list-replies').textContent, '1 reply');
+  assert.equal(body.querySelector('.thread-list-when').textContent, 'noon');
+  last.dataset.nsfw = '1';
+  app._renderThreadList();
+  assert.doesNotMatch(body.textContent, /Latest reply/);
+  last.dataset.time = 'earlier';
+  forum = true;
+  app._renderThreadList();
+  assert.deepEqual(body.querySelectorAll('h4').map(el => el.textContent), ['Active threads', t('forum.closed'), 'Other threads']);
+  assert.deepEqual(body.querySelectorAll('.thread-list-name').map(el => el.textContent), ['A question', 'An answer', 'Root 25']);
+  assert.equal(body.querySelector('.thread-list-preview').textContent, 'Ada · Root 23');
+  app._renderThreadList('Root 25');
+  assert.equal(body.querySelector('h4'), null);
+  assert.equal(body.querySelector('.thread-list-name').textContent, 'Root 25');
+  doc.getElementById('threads-list-unread-only').checked = true;
+  app._renderThreadList('ANSWER');
+  assert.deepEqual(body.querySelectorAll('.thread-list-name').map(el => el.textContent), ['An answer']);
+  assert.equal(doc.getElementById('threads-list-count').textContent, '1 / 3');
+});
+
 test('dismissal returns focus only for open pins, and a message edit gets Escape first', () => {
   const doc = page();
   doc.body.innerHTML = '<button id="pinned-toggle-btn"></button><button id="pinned-close"></button>' +
@@ -1444,6 +1717,39 @@ test('clicking an emoji category then pressing ArrowRight and Enter inserts the 
   }
   assert.equal(input.value, '🐱');
   assert.equal(picker.style.display, 'none');
+});
+
+test('the two composer shortcuts switch sections in place and preserve the opener across catalog refreshes', () => {
+  const doc = page();
+  doc.body.innerHTML = '<button id="emoji-btn"></button><button id="habitat-sticker-btn"></button><button id="reply-close-btn"></button>'
+    + '<textarea id="message-input"></textarea><div id="emoji-picker"></div>';
+  const app = load(doc, ['composer', 'emoji-picker'], { window: { innerWidth: 1000 } });
+  Object.assign(app, { _skinTone: 'default', emojiCategories: { Smileys: ['😀'] }, _emojiPickerContext: 'thread' });
+  const emoji = doc.getElementById('emoji-btn'), sticker = doc.getElementById('habitat-sticker-btn');
+  const picker = doc.getElementById('emoji-picker');
+  app._bindComposerPickers();
+  app._toggleComposerSection('sticker', sticker);
+  assert.equal(app._emojiPickerContext, 'main');
+  assert.ok(picker.querySelector('.sticker-grid'));
+  assert.equal(doc.activeElement, picker.querySelector('.emoji-search-input'));
+  picker._catalogRefresh('Stickers');
+  assert.equal(picker._opener, sticker);
+  for (const listener of doc.listeners.click) listener({ target: sticker });
+  assert.equal(picker.style.display, 'flex', 'the opening click also reaches the document');
+  picker.querySelector('.emoji-section-tab').click();
+  assert.equal(picker._opener, sticker, 'a section tab preserves the actual opener');
+  app._toggleComposerSection('sticker', sticker);
+  emoji.click();
+  assert.ok(picker.querySelector('.emoji-grid'));
+  assert.equal(picker._opener, emoji);
+  emoji.click();
+  assert.equal(picker.style.display, 'none');
+  app._toggleComposerSection('sticker', sticker);
+  app._toggleComposerSection('sticker', sticker);
+  assert.equal(picker.style.display, 'none');
+  sticker.remove();
+  emoji.click();
+  assert.ok(picker.querySelector('.sticker-grid'), 'the single phone picker recalls its last section');
 });
 
 test('touch phone pickers leave search and the keyboard to an explicit tap', () => {
@@ -1663,6 +1969,124 @@ test('a member profile shows assigned badges even when the server also supplies 
   assert.equal(card.querySelector('.profile-badge').getAttribute('aria-label'), 'Founder');
   assert.equal(card.querySelector('.user-score-badge'), null);
   assert.doesNotMatch(card.textContent, /4321|🚢/);
+});
+
+function memberCardFixture(catalog = english, globals = {}) {
+  const doc = page();
+  const create = doc.createElement;
+  doc.createElement = tag => {
+    const el = create(tag);
+    el.style.removeProperty = key => { delete el.style[key]; };
+    return el;
+  };
+  const translate = (key, params = {}) => key.split('.').reduce((v, part) => v?.[part], catalog)
+    .replace(/\{\{(\w+)\}\}/g, (_, name) => params[name]);
+  const app = load(doc, ['users', 'utilities', 'birthdays', 'badges', 'profile-theme'], { clearInterval, t: translate, ...globals });
+  const sent = [];
+  Object.assign(app, { user: { id: 1 }, _nicknames: {}, _canModerate: () => false, _hasPerm: () => false,
+    _pfpBorderMarker: () => '', _fmtDate: () => 'Nov 26, 2026', _showToast() {},
+    socket: { emit: (event, data) => sent.push([event, data.targetUserId]) } });
+  const member = { id: 7, username: 'deniz', displayName: 'Deniz', bio: 'Hello!', pronouns: 'they/them',
+    createdAt: '2026-11-26', roles: [{ name: 'Gardener', color: '#609050' }],
+    badges: [{ id: 3, name: 'Founder', kind: 'manual', iconType: 'builtin', icon: 'star' }] };
+  const open = (overrides = {}) => {
+    app._showProfilePopup({ ...member, ...overrides });
+    return doc.getElementById('profile-popup');
+  };
+  return { app, doc, open, sent };
+}
+
+test('a default profile puts identity and badges before its details, with the member actions last', () => {
+  const { open } = memberCardFixture();
+  const card = open();
+  const body = card.querySelector('.profile-popup-body');
+  const details = body.querySelector('.profile-popup-details');
+  const actions = body.querySelector('.profile-popup-actions');
+  assert.deepEqual(body.children.filter(el => el.matches('.profile-popup-names, .profile-badges, .profile-popup-details, .profile-popup-actions')),
+    [body.querySelector('.profile-popup-names'), body.querySelector('.profile-badges'), details, actions]);
+  assert.equal(body.children.at(-1), actions);
+  assert.equal(body.querySelector('.profile-popup-username').textContent, '@deniz · they/them');
+  assert.deepEqual(details.querySelectorAll('.profile-popup-section-label, .profile-popup-bio, .profile-popup-join-date, .profile-popup-roles')
+    .map(el => el.textContent.trim()), ['About Me', 'Hello!', 'Member Since', 'Nov 26, 2026', 'Roles', 'Gardener']);
+  assert.equal(actions.querySelector('.profile-gear-btn'), null);
+  const empty = open({ bio: '', roles: [], createdAt: null, badges: [], pronouns: '' });
+  assert.equal(empty.querySelector('.profile-popup-details').textContent.trim(), '');
+  assert.equal(empty.querySelector('.profile-badges'), null);
+  assert.equal(empty.querySelector('.profile-popup-username').textContent, '@deniz');
+});
+
+test('a profile names its DM recipient in the chosen language and keeps moderation and self actions', () => {
+  const turkish = JSON.parse(read('public/locales/tr.json'));
+  for (const [catalog, expected] of [[english, 'Message @Deniz <em>&</em>'], [turkish, '@Deniz <em>&</em> ile mesajlaş']]) {
+    const { app, doc, open, sent } = memberCardFixture(catalog);
+    app._hasPerm = perm => perm === 'ban_user';
+    const card = open({ username: 'Deniz <em>&</em>', pronouns: '<em>they</em>' });
+    const dm = card.querySelector('.profile-dm-btn');
+    assert.equal(card.querySelector('em'), null);
+    assert.equal(card.querySelector('.profile-popup-username').textContent, '@Deniz <em>&</em> · <em>they</em>');
+    assert.ok(dm.textContent.endsWith(expected));
+    assert.equal(card.querySelector('.profile-popup-actions').children.at(-1), dm);
+    const gear = card.querySelector('.profile-gear-btn');
+    let moderated;
+    app._openUserMenuFromButton = (button, id) => { moderated = [button, id]; };
+    gear.click();
+    assert.deepEqual(moderated, [gear, 7]);
+    dm.click();
+    assert.deepEqual(sent, [['start-dm', 7]]);
+    assert.equal(doc.getElementById('profile-popup'), null);
+    const self = open({ id: 1 });
+    assert.ok(self.querySelector('#profile-popup-edit-btn'));
+    assert.equal(self.querySelector('.profile-gear-btn'), null);
+    assert.equal(self.querySelector('.profile-dm-btn').title, catalog.users.notes_to_self);
+    self.querySelector('.profile-dm-btn').click();
+    assert.deepEqual(sent.at(-1), ['start-dm', 1]);
+  }
+});
+
+test('the default card follows the avatar shape and keeps a role icon beside its colour', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  const { open } = memberCardFixture();
+  const role = { name: 'Garden', color: '#336633', color2: '#99cc99', icon: '/uploads/leaf.png' };
+  for (const shape of ['circle', 'rounded', 'squircle', 'hex', 'diamond', 'square']) {
+    const card = open({ avatarShape: shape, roles: [role] });
+    const ring = card.querySelector('.profile-popup-avatar-ring');
+    assert.equal(ring.getAttribute('aria-hidden'), 'true');
+    assert.equal(ring.classList.contains('avatar-' + shape), true);
+    const chip = card.querySelector('.profile-popup-role');
+    assert.equal(chip.querySelector('.role-icon').getAttribute('src'), role.icon);
+    assert.match(chip.querySelector('.profile-role-dot').getAttribute('style'), /linear-gradient\(90deg, #336633, #99cc99\)/);
+  }
+  const custom = open({ profileTheme: { top: '#334422', bottom: '#546633' }, roles: [role] });
+  assert.equal(custom.querySelector('.profile-popup-avatar-ring'), null);
+  assert.equal(custom.querySelector('.profile-role-dot'), null);
+  assert.match(theme, /\.profile-popup:not\(\.has-profile-theme\) \.profile-popup-avatar-ring \{[^}]*inset: -\.3125rem;[^}]*background: var\(--hb-popover-surface\)/);
+});
+
+test('hover profiles omit controls until promoted, and member themes keep their native body', () => {
+  const { app, open, sent } = memberCardFixture();
+  for (const theme of [null, { top: '#425578', bottom: '#562066' }]) {
+    app._isHoverPopup = true;
+    app._hoverTarget = {};
+    const card = open({ profileTheme: theme, bio: 'long bio '.repeat(11) });
+    assert.ok(card.classList.contains('profile-popup-hover'));
+    if (theme) {
+      const body = card.querySelector('.profile-popup-body');
+      assert.equal(card.style['--profile-theme-top'], theme.top);
+      assert.equal(card.style['--profile-theme-bottom'], theme.bottom);
+      assert.equal(card.querySelector('.profile-popup-details'), null);
+      assert.deepEqual(body.children.filter(el => el.matches('.profile-popup-roles, .profile-badges, .profile-popup-join-date'))
+        .map(el => el.className), ['profile-popup-roles', 'profile-badges', 'profile-popup-join-date']);
+    }
+    const dm = card.querySelector('.profile-dm-btn');
+    app._promoteHoverPopup(card);
+    assert.equal(card.classList.contains('profile-popup-hover'), false);
+    assert.equal(card.querySelector('.profile-dm-btn'), dm);
+    dm.click();
+  }
+  assert.deepEqual(sent, [['start-dm', 7], ['start-dm', 7]]);
+  assert.match(read('public/css/style-messages.css'), /\.profile-popup-hover \.profile-popup-actions\s*\{\s*display: none/);
+  assert.match(layout, /\.profile-popup-hover \[data-habitat-voice-tools\],\s*\.profile-popup-hover \[data-habitat-profile-note\]\s*\{\s*display: none/);
+  assert.match(read('themes/habitat-grafit.theme.css'), /\.profile-popup-hover \.profile-bio-toggle\s*\{\s*display: none/);
 });
 
 test('member rows, opening and live profile cards, and DM pop-outs agree on visible presence', () => {
@@ -2334,10 +2758,117 @@ test('pagination and throttling leave the same result and its controls above the
   assert.equal(loading.style.display, 'none');
 });
 
-test('a closed DM with messages that arrived while away comes back on the next channel list', () => {
-  const src = read('public/js/modules/app-socket-channels.js');
-  assert.match(src, /if \(ch\.is_dm && !_mutedChsAtSeed\.has\(ch\.code\) && \(this\.unreadCounts\[ch\.code\] \|\| 0\) > 0\) this\._revealHiddenDm\?\.\(ch\.code\);/);
-  assert.ok(src.indexOf('_revealHiddenDm?.(ch.code)') < src.indexOf('this._renderChannels();', src.indexOf('_revealHiddenDm?.(ch.code)') - 400));
+test('search groups a page by channel code and leaves DM matches local; the Inbox keeps mention order and its server name', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="search-panel"><div id="search-panel-count"></div><div id="search-panel-list"></div></div>';
+  const app = load(doc, ['search'], { t: (key, params) => t(key).replace('{{n}}', params?.n) });
+  const ids = id => doc.getElementById(id);
+  const panel = ids('search-panel'), list = ids('search-panel-list');
+  const results = [[12, 'A'], [15, 'B'], [11, 'A']].map(([id, channel_code]) => ({
+    id, channel_code, channel_name: 'lounge', username: 'Ada', content: 'hi'
+  }));
+  const jumps = [];
+  Object.assign(app, { currentChannel: 'A', channels: [{ code: 'dm', is_dm: true }], serverSettings: { server_name_effective: 'Home' },
+    _searchState: {}, _getNickname: (_, name) => name, _getUserColor: () => '', _timeAttr: () => '', _formatTime: () => '',
+    _formatContent: s => s, _searchHighlightTextNodes() {}, _searchDeferEmbeds() {}, _setupVideos() {},
+    _jumpToMessage: id => jumps.push(id), socket: { emit() {} } });
+  const rowIds = () => list.querySelectorAll('.search-result-item').map(row => row.dataset.msgId);
+  app._searchReceiveResults('__public__', { total: 3, query: 'hi', results });
+  assert.equal(panel.dataset.searchView, 'public');
+  assert.equal(ids('search-panel-count').textContent, '3 Results');
+  assert.deepEqual(list.querySelectorAll('h3').map(h => h.title), ['#A', '#B']);
+  assert.deepEqual(rowIds(), ['12', '11', '15']);
+  const row = list.querySelector('.search-result-item');
+  const jump = row.querySelector('button');
+  assert.equal(jump.textContent, t('habitat.panelJump'));
+  row.listeners.click[0]({ target: jump });
+  assert.deepEqual(jumps, [12]);
+  app._searchRun('mentions:me');
+  assert.equal(panel.dataset.searchView, 'mentions');
+  assert.equal(list.children.length, 0, 'a pending Inbox cannot display an unrelated search');
+  app._searchReceiveResults('__public__', { total: 3, query: 'mentions:me', results });
+  assert.deepEqual(rowIds(), ['12', '15', '11']);
+  assert.deepEqual(list.querySelectorAll('small').map(el => el.textContent), ['Home', 'Home', 'Home']);
+  assert.match(ids('search-panel-count').textContent, /Inbox.*Mentions · 3/);
+  app._searchJumpTo('A', 11);
+  assert.equal(panel.style.display, 'none');
+  assert.deepEqual(jumps, [12, 11]);
+  app.currentChannel = 'dm';
+  app._searchReceiveResults('dm:dm', { query: 'hi', results: [{ id: 16, content: 'hi', username: 'Ada' }], isDM: true });
+  assert.equal(panel.dataset.searchView, 'dm');
+  assert.equal(list.querySelector('h3'), null);
+  assert.deepEqual(rowIds(), ['16']);
+});
+
+test('moved search sort buttons query and page with the original filters', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="search-filter-popover"></div><div id="search-panel"><div id="sfp-sort">' +
+    '<button class="sfp-sort-btn" data-sort="newest"></button><button class="sfp-sort-btn" data-sort="oldest"></button>' +
+    '<button class="sfp-sort-btn" data-sort="relevant"></button></div></div>';
+  const requests = [];
+  const app = load(doc, ['search']);
+  Object.assign(app, { currentChannel: 'Home', _searchState: {}, _searchRenderPanel() {}, socket: { emit: (_, data) => requests.push(data) } });
+  const query = 'cat in:#cats has:image';
+  app._searchReceiveResults('__public__', { query, total: 42, page: 1, filters: { has: 'image', in: 'cats' } });
+  app._searchFilterInit();
+  const buttons = doc.getElementById('sfp-sort').children;
+  for (const button of [buttons[1], buttons[2], buttons[0]]) {
+    button.click();
+    assert.equal(requests.at(-1).page, 1);
+    assert.equal(requests.at(-1).sort, button.dataset.sort);
+    assert.equal(requests.at(-1).query, query);
+    assert.deepEqual(buttons.map(b => b.getAttribute('aria-pressed')), buttons.map(b => String(b === button)));
+  }
+  app._searchGoToPage(1);
+  assert.equal(requests.at(-1).query, query);
+  assert.equal(requests.at(-1).page, 2);
+});
+
+test('open search chrome refreshes on a language change and a superseded cross-channel Jump stays cancelled', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="search-panel"></div>';
+  const panel = doc.getElementById('search-panel');
+  let resume, renders = 0;
+  const visits = [];
+  const app = load(doc, ['search'], { setTimeout: fn => { resume = fn; } });
+  Object.assign(app, { currentChannel: 'A', switchChannel: code => { app.currentChannel = code; },
+    _searchRenderPanel: () => renders++, _jumpToMessage: id => visits.push(id) });
+  app._searchInit();
+  const localeChanged = doc.listeners['haven:localechange'][0];
+  panel.style.display = 'none';
+  localeChanged();
+  panel.style.display = 'flex';
+  localeChanged();
+  assert.equal(renders, 1);
+  app._searchJumpTo('B', 19);
+  app.switchChannel('C');
+  resume();
+  assert.deepEqual(visits, []);
+  app._searchJumpTo('B', 19);
+  resume();
+  assert.deepEqual(visits, [19]);
+});
+
+test('opening Mentions from a compact DM lands in the public results drawer, then Escape releases it', async () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="app-body"></div><aside id="right-sidebar" data-habitat-fixed-members="compact"></aside>' +
+    '<input id="search-input"><div id="search-container"></div><div id="search-panel"></div><button id="search-panel-close"></button>' +
+    '<button id="search-toggle-btn"></button><button id="mobile-users-btn"></button>';
+  const id = key => doc.getElementById(key);
+  const app = load(doc, ['search', 'mentions'], { queueMicrotask });
+  const visits = [];
+  Object.assign(app, { channels: [{ code: 'dm', is_dm: true }, { code: 'rooms' }], currentChannel: 'dm', _searchState: {},
+    _acknowledgeMentions() {}, switchChannel: async code => { app.currentChannel = code; visits.push(code); },
+    _closeMobilePanels() { id('app-body').classList.remove('mobile-right-open'); },
+    socket: { emit: (event, request) => visits.push([event, request.code, request.query, request.sort]) } });
+  id('mobile-users-btn').addEventListener('click', () => id('app-body').classList.add('mobile-right-open'));
+  await app._mentionsOpen();
+  assert.deepEqual(visits, ['rooms', ['search-messages', 'rooms', 'mentions:me', 'newest']]);
+  assert.equal(doc.activeElement, id('search-panel-close'));
+  assert.equal(id('app-body').classList.contains('mobile-right-open'), true);
+  app._searchClose();
+  assert.equal(id('app-body').classList.contains('mobile-right-open'), false);
+  assert.equal(id('search-panel').style.display, 'none');
 });
 
 test('staff see a connected invisible member as Invisible in All Members', () => {
