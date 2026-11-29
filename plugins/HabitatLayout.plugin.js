@@ -7807,6 +7807,10 @@ html[data-habitat-layout] [data-habitat-menu="call"] button:disabled { opacity: 
 [data-habitat-call-stage][data-habitat-dm-call]:not([data-habitat-dm-media]) .voice-user-item.talking [data-habitat-call-avatar] {
   outline: .1875rem solid var(--success); outline-offset: .125rem;
 }
+/* Everyone in a DM call is plainly present, and a presence dot on the face
+   collided with the green speaking ring. The faces show the ring alone. */
+[data-habitat-call-stage][data-habitat-dm-call]:not([data-habitat-dm-media]) .voice-user-item [data-habitat-portrait] > .habitat-presence-dot { display: none; }
+[data-habitat-call-stage][data-habitat-dm-call]:not([data-habitat-dm-media]) .voice-user-item [data-habitat-portrait] > :is([data-habitat-face-art], .pfp-border) { mask-image: none; }
 [data-habitat-call-stage][data-habitat-dm-call]:not([data-habitat-dm-media]) .voice-user-item .user-item-name {
   position: absolute; width: .0625rem; height: .0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }

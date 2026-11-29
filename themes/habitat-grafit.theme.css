@@ -4145,6 +4145,9 @@ html[data-habitat-layout] #channel-list .channel-voice-users {
   margin: 0 0 .125rem calc(.5rem + var(--hb-channel-mark) + .5rem); padding: 0; gap: .125rem;
 }
 html[data-habitat-layout] #channel-list .channel-item[style*="display: none"] + .channel-voice-users { display: none; }
+/* A DM row already carries the phone mark and the call opens on the
+   conversation; listing both people again under the row is noise. */
+[data-haven-page="app"] .dm-item + .channel-voice-users { display: none; }
 /* Haven draws the hidden-channels restore row with inline sizes and half
    opacity; it reads as a channel row here, quieter than one. */
 [data-haven-page="app"] #channel-list .hidden-channels-bar {

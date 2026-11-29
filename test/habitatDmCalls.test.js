@@ -316,3 +316,10 @@ test('the incoming card is keyboard reachable and the copy uses the member\'s la
     for (const key of ['callSummary', 'callSummaryOwn', 'callMinutes', 'callAnd', 'callRinging']) assert.ok(labels[key], file + ' ' + key);
   }
 });
+
+test('DM call faces show the speaking ring without a presence dot, and DM rows list nobody under them', () => {
+  const layout = HabitatLayout.CSS;
+  assert.match(layout, /\[data-habitat-dm-call\]:not\(\[data-habitat-dm-media\]\) \.voice-user-item \[data-habitat-portrait\] > \.habitat-presence-dot \{ display: none; \}/);
+  assert.match(layout, /\[data-habitat-dm-call\]:not\(\[data-habitat-dm-media\]\) \.voice-user-item \[data-habitat-portrait\] > :is\(\[data-habitat-face-art\], \.pfp-border\) \{ mask-image: none; \}/);
+  assert.match(read('themes/habitat-grafit.theme.css'), /\.dm-item \+ \.channel-voice-users \{ display: none; \}/);
+});
