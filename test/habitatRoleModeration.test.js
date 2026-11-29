@@ -41,7 +41,7 @@ test('switching role sections keeps the draft and keyboard focus, including on r
   const app = methods('roles', { document, t: key => key, ALL_PERMS: ['kick_user'], ADMIN_ONLY_PERMS: [], PERM_LABELS: {} });
   Object.assign(app, {
     _allRoles: [{ id: 1, level: 5, name: 'Helpers' }], _selectedRoleId: 1, user: { effectiveLevel: 2 },
-    _escapeHtml: String, _roleGradientFieldsHtml: () => '', _wireRoleGradientFields: () => () => ({}), _rolePermissionGroups: () => [{ key: 'moderate', perms: ['kick_user'] }], _updateRoleLevelPermsVis() {},
+    _escapeHtml: String, _roleGradientFieldsHtml: () => '', _wireRoleGradientFields: () => () => ({}), _rolePermissionGroups: () => [{ key: 'moderate', perms: ['kick_user'] }], _rolePositionLabel: () => 'Role position: 1 of 1',
     _canControlRolePerm: () => false
   });
   app._renderRoleDetail();
@@ -259,4 +259,89 @@ test('the owner sees members without shared rooms and delegates use only their a
   await app._refreshRoleRoster();
   assert.deepEqual(events, ['get-role-assignment-data']);
   assert.equal(app._roleRoster.users.length, 1);
+});
+
+const hierarchy = [
+  { id: 4, name: 'Admin', level: 99, scope: 'server' },
+  { id: 1, name: 'Mod', level: 50, scope: 'server' },
+  { id: 2, name: 'Channel Mod', level: 25, scope: 'channel' },
+  { id: 5, name: 'Helper', level: 3 },
+  { id: 6, name: 'Guest', level: 2 },
+  { id: 3, name: 'Member', level: 1, scope: 'server', auto_assign: 1 },
+  { id: 7, name: 'Team', level: 0 }
+];
+
+test('hierarchy moves use a gap, keep stock order and respect the highest held role', () => {
+  const app = Object.assign(methods('role-manager', {}), { user: { effectiveLevel: 50 } });
+  const move = (id, target, after) => app._planRolePosition(hierarchy, id, target, after);
+  const changes = move(6, 2, false);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].roleId, 6);
+  assert.equal(changes[0].level, 37);
+  assert.equal(move(6, 1, false), null);
+  assert.equal(move(1, 6, true), null);
+  assert.equal(move(3, 6, false), null);
+  const sameName = { id: 12, name: 'Member', scope: 'server', level: 4 };
+  assert.equal(app._planRolePosition([sameName, ...hierarchy], 3, 6, false), null);
+  assert.ok(app._planRolePosition([sameName, ...hierarchy], 12, 5, true));
+  assert.equal(move(7, 6, false), null);
+  app.user.isAdmin = true;
+  assert.equal(move(2, 1, false), null);
+  assert.equal(move(4, 2, true), null);
+  app.serverSettings = { admin_role_id: '4' };
+  assert.equal(move(6, 4, false), null);
+});
+
+test('creating above Member redistributes crowded roles and skips groups and protected ranks', async () => {
+  const roles = hierarchy.map(r => ({ ...r }));
+  const events = [];
+  const app = Object.assign(methods('role-manager', {}), {
+    user: { effectiveLevel: 25 },
+    socket: { timeout: () => ({ emitWithAck: async (event, payload) => {
+      events.push(event);
+      if (event === 'get-roles') return { roles };
+      if (event === 'create-role') {
+        roles.push({ id: 8, ...payload });
+        return { roleId: 8 };
+      }
+      const role = roles.find(r => r.id === payload.roleId);
+      assert.ok(role.level > 0 && role.level < 25);
+      role.level = payload.level;
+      return { success: true };
+    } }) }, _loadRoles() {}, _showToast: assert.fail
+  });
+  let created;
+  await app._createPositionedRole({ name: 'New' }, res => { created = res.roleId; });
+  assert.equal(created, 8);
+  assert.equal(events[0], 'get-roles');
+  assert.equal(events.at(-1), 'create-role');
+  assert.ok(events.includes('update-role'));
+  assert.deepEqual(roles.sort((a, b) => b.level - a.level).map(r => r.id), [4, 1, 2, 5, 6, 8, 3, 7]);
+  assert.equal(new Set(roles.map(r => r.level)).size, roles.length);
+  app.user.effectiveLevel = 2;
+  assert.equal(app._planRolePosition(hierarchy, null, null, false), null);
+});
+
+test('keyboard and pointer reorder the same rows and Member only accepts drops', () => {
+  const document = makeDocument();
+  appendMarkup(document, document.body, '<input id="role-list-search"><div id="roles-list-preview"></div>');
+  const list = document.getElementById('roles-list-preview');
+  Object.defineProperty(list, 'innerHTML', { set(value) { appendMarkup(document, list, value); } });
+  list.contains = () => false;
+  const moves = [];
+  const app = Object.assign(methods('role-manager', { document, t: key => key }), {
+    _allRoles: hierarchy, user: { isAdmin: true }, _roleDisplayName: r => r.name,
+    _escapeHtml: String, _roleFill: () => '#aaa', _renderChannelCreatorRoleSelect() {},
+    _writeRolePosition: (...args) => moves.push(args)
+  });
+  app._renderRolesPreview();
+  const row = id => list.querySelector('[data-role-id="' + id + '"]');
+  row(5).querySelector('button').onkeydown({ key: 'ArrowDown', altKey: true, preventDefault() {} });
+  row(6).querySelector('button').onkeydown({ key: 'ArrowUp', altKey: true, preventDefault() {} });
+  assert.equal(row(3).querySelector('[draggable]'), null);
+  row(5).querySelector('[draggable]').ondragstart({ dataTransfer: { setData() {} } });
+  row(3).getBoundingClientRect = () => ({ top: 10 });
+  row(3).offsetHeight = 20;
+  row(3).ondrop({ clientY: 12, preventDefault() {} });
+  assert.deepEqual(moves, [[5, 6, true], [6, 5, false], [5, 3, false]]);
 });

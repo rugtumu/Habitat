@@ -1664,16 +1664,26 @@ test('member right-click and the gear build the same groups, including the self 
     channels: [{ name: 'General' }, { code: 'g', is_group: 1, is_dm: 1, created_by: 1, group_members: [{ id: 2 }] }],
     serverSettings: { admin_password_reset_enabled: 'true' }, _canManageBadges: () => true, _hasPerm: () => true,
     _closeProfilePopup() {}, _placeUserContextMenu(menu) { this.groups = menuGroups(menu, btn => btn.textContent.match(/[a-z][\w.]+/)[0]); } });
-  const expected = ['context.view_profile users.direct_message mute.mute_member users.set_nickname',
-    'context.invite_to_channel users.gear_menu.add_to_channel', 'users.gear_menu.role_management badges.menu',
-    'mod_cases.history users.gear_menu.unmute mod_cases.warn users.gear_menu.kick users.gear_menu.mute users.gear_menu.ban users.gear_menu.delete_user users.gear_menu.reset_password',
-    'groups.remove_member'];
+  const input = doc.createElement('textarea');
+  input.id = 'message-input';
+  doc.body.appendChild(input);
+  app._addQuickRoleMenu = menu => app._memberSubmenu(menu, 'habitat.quickRoles.menu', doc.createElement('div'));
+  const place = app._placeUserContextMenu;
+  app._placeUserContextMenu = function(menu) {
+    place.call(this, menu);
+    this.mod = menu.querySelector('[aria-label="habitat.memberMenu.moderation"]')?.children.map(btn => btn.textContent);
+  };
+  const expected = ['context.view_profile habitat.memberMenu.mention users.direct_message habitat.memberMenu.call mod_cases.add_note',
+    'mute.mute_member users.set_nickname', 'habitat.quickRoles.menu habitat.memberMenu.badges', 'habitat.memberMenu.moderation',
+    'context.invite_to_channel users.gear_menu.add_to_channel'];
   app._showUserContextMenu({ target: anchor }, 2, 'Member');
   assert.deepEqual(app.groups, expected);
+  assert.deepEqual(app.mod, ['habitat.memberMenu.timeout', 'habitat.memberMenu.removeTimeout', 'users.gear_menu.kick',
+    'users.gear_menu.ban', 'mod_cases.warn', 'mod_cases.history', 'users.gear_menu.reset_password', '🚪 groups.remove_member', 'users.gear_menu.delete_user']);
   app._openUserMenuFromButton(anchor, 2, 'Member');
   assert.deepEqual(app.groups, expected);
   app._openUserMenuFromButton(anchor, 1, 'Self');
-  assert.deepEqual(app.groups, ['context.view_profile', 'users.gear_menu.role_management badges.menu']);
+  assert.deepEqual(app.groups, ['context.view_profile', 'habitat.quickRoles.menu habitat.memberMenu.badges']);
 });
 
 test('context keys wrap past hidden items, match the next label and restore the opener on Escape', () => {
@@ -2765,14 +2775,14 @@ test('the alternate sign-in controls still open the linked-server form and admin
 
 test('a touch release leaves the invite target available for click and only a mouse collapses on leave', () => {
   const doc = page();
-  const app = load(doc, ['context', 'channel-context'], { window: { innerWidth: 375, innerHeight: 660 } });
+  const app = load(doc, ['context', 'channel-context', 'ui'], { window: { innerWidth: 375, innerHeight: 660 } });
   const sent = [];
   Object.assign(app, { user: { id: 1, isAdmin: true }, channels: [{ name: 'General', id: 8 }],
     _hasPerm: () => true, _canManageBadges: () => false, _addGroupMemberActions() {}, _closeProfilePopup() {},
     _placeUserContextMenu(menu) { doc.body.appendChild(menu); },
     socket: { emit: (event, data) => sent.push([event, data.targetUserId, data.channelId]) } });
   app._showUserContextMenu({ target: { closest: () => null } }, 2);
-  const wrap = doc.querySelector('.user-ctx-submenu-wrapper');
+  const wrap = doc.querySelectorAll('.user-ctx-submenu-wrapper').at(-1);
   const trigger = wrap.querySelector('button');
   const panel = wrap.querySelector('.user-ctx-submenu');
   trigger.getBoundingClientRect = () => ({ left: 180, right: 364, top: 530 });
@@ -4313,4 +4323,82 @@ test('a member profile theme keeps the default card structure and changes only i
       }
     }
   }
+});
+
+test('the badge submenu reads on demand, retries refused reads and sends manual badge changes for its member', async () => {
+  const doc = page();
+  const app = load(doc, ['context', 'channel-context'], { window: { innerWidth: 800, innerHeight: 800 } });
+  const calls = [];
+  app.socket = { timeout(ms) {
+    assert.equal(ms, 10000);
+    return { emit(event, payload, reply) { calls.push({ event, payload, reply }); } };
+  } };
+  const notices = [];
+  app._showToast = message => notices.push(message);
+  const menu = doc.createElement('div');
+  doc.body.appendChild(menu);
+  app._addMemberBadgeMenu(menu, 42);
+  const trigger = menu.querySelector('button');
+  trigger.getBoundingClientRect = () => ({ left: 0, right: 120, top: 0 });
+  assert.equal(calls.length, 0);
+  trigger.click();
+  assert.deepEqual(calls.map(c => c.event), ['get-badges', 'get-member-badges']);
+  assert.equal(calls[1].payload.userId, 42);
+  const catalog = { ok: true, badges: [{ id: 2, kind: 'manual' }, { id: 3, kind: 'role' }] };
+  calls[0].reply(null, catalog);
+  calls[1].reply(null, { error: 'Rank too high' });
+  await new Promise(setImmediate);
+  assert.equal(menu.querySelector('.surface-state').textContent, 'Rank too high');
+  menu.querySelector('.habitat-role-retry').click();
+  calls[2].reply(null, catalog);
+  calls[3].reply(null, { ok: true, badges: [{ id: 2, name: '<Badge>', enabled: true, held: false },
+    { id: 3, name: 'Automatic', enabled: true, held: true }] });
+  await new Promise(setImmediate);
+  const boxes = menu.querySelectorAll('[role="menuitemcheckbox"]');
+  assert.equal(boxes.length, 1);
+  const box = boxes[0];
+  assert.equal(box.textContent, '<Badge>');
+  box.click();
+  box.click();
+  assert.equal(calls.length, 5);
+  assert.deepEqual([calls[4].event, calls[4].payload.badgeId, calls[4].payload.userId], ['grant-badge', 2, 42]);
+  calls[4].reply(null, { ok: true, held: true });
+  assert.equal(box.getAttribute('aria-checked'), 'true');
+  box.click();
+  assert.equal(calls[5].event, 'revoke-badge');
+  calls[5].reply(null, { error: 'Permission changed' });
+  assert.deepEqual(notices, ['Permission changed']);
+  assert.equal(box.getAttribute('aria-checked'), 'true');
+  box.click();
+  calls[6].reply(null, { ok: true, held: false });
+  assert.equal(box.getAttribute('aria-checked'), 'false');
+});
+
+test('member menus keep badge, ban, voice and debug actions behind their own gates', () => {
+  const doc = page();
+  const flags = {};
+  const app = load(doc, ['context'], { t: key => key, window: flags });
+  const perms = new Set();
+  Object.assign(app, { user: { id: 1 }, channels: [], _canModerate: () => false,
+    _hasPerm: p => perms.has(p), _canManageBadges: () => perms.has('manage_badges'),
+    _closeProfilePopup() {}, _addGroupMemberActions() {}, _placeUserContextMenu(menu) { this.menu = menu; } });
+  const open = () => {
+    app._showUserContextMenu({ target: doc.body }, 5, 'Ada');
+    return app.menu.textContent;
+  };
+  assert.doesNotMatch(open(), /memberMenu\.(badges|moderation|copyId|call)/);
+  perms.add('manage_badges');
+  assert.match(open(), /memberMenu\.badges/);
+  assert.doesNotMatch(app.menu.textContent, /memberMenu\.moderation/);
+  perms.add('ban_user');
+  open();
+  const panel = app.menu.querySelector('[aria-label="habitat.memberMenu.moderation"]');
+  assert.deepEqual(panel.children.map(b => b.textContent), ['users.gear_menu.ban', 'mod_cases.warn', 'mod_cases.history']);
+  assert.ok(panel.children[0].classList.contains('user-ctx-danger'));
+  perms.add('use_voice');
+  assert.match(open(), /memberMenu\.call/);
+  app.user.isGuest = true;
+  assert.doesNotMatch(open(), /memberMenu\.call/);
+  flags.HAVEN_DEBUG_VOICE = true;
+  assert.match(open(), /memberMenu\.copyId$/);
 });

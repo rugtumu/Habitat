@@ -91,7 +91,7 @@ test('row actions stretch together for long labels and capped fields fill their 
 
 test('role field labels include their existing inputs and permission exceptions have their own line', () => {
   const roles = read('public/js/modules/app-roles.js');
-  for (const [key, id] of [['name', 'name'], ['level', 'level'], ['color', 'color'], ['upload_cap', 'upload-mb']]) {
+  for (const [key, id] of [['name', 'name'], ['color', 'color'], ['upload_cap', 'upload-mb']]) {
     assert.ok(roles.match(/<label class="select-row">[\s\S]*?<\/label>/g).some(row =>
       row.includes("settings.admin.role_form." + key + "'") && row.includes('id="role-edit-' + id + '"')), key);
   }

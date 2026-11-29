@@ -492,7 +492,7 @@
       "changeFailed": "The role couldn’t be changed."
     },
     "roleManager": {
-      "intro": "Roles control what members can do on this server.",
+      "intro": "Members can manage roles below their highest role. Drag to reorder.",
       "search": "Search roles",
       "create": "Create role",
       "back": "← Roles",
@@ -503,10 +503,71 @@
       "clear": "Clear permissions",
       "delete": "Delete role",
       "unsaved": "You have unsaved changes",
-      "move": "Drag to change role level",
-      "noLevel": "No free level here. Choose a level in Advanced.",
+      "move": "Drag to reorder, or use Alt + Up or Down.",
       "count": "{{count}} visible members",
-      "empty": "No matches"
+      "empty": "No matches",
+      "orderChanged": "The role list changed. Check the updated order and try again.",
+      "adminsOnly": "Admins only",
+      "hierarchyDenied": "You can only manage roles and members below your highest role.",
+      "position": "Role position: {{position}} of {{count}}",
+      "readOnly": "You can only edit roles below your highest role.",
+      "everyone": "Everyone",
+      "positionChanged": "Role position set.",
+      "currentThreshold": "Current exemption threshold",
+      "noPosition": "There is no available position here."
+    },
+    "memberMenu": {
+      "mention": "Mention",
+      "call": "Call",
+      "badges": "Badges",
+      "moderation": "Moderation",
+      "timeout": "Timeout",
+      "removeTimeout": "Remove timeout",
+      "copyId": "Copy User ID",
+      "copyFailed": "Could not copy the user ID",
+      "voice": "Voice controls",
+      "conversation": "Conversation options"
+    },
+    "badges": {
+      "create": "Create badge",
+      "with_role": "Give with a role",
+      "icon_set": "Icons",
+      "automatic": "Automatic",
+      "holders": "Held by {{n}}",
+      "more": "More options for {{name}}",
+      "give_to": "Give to a member",
+      "search": "Search members",
+      "give": "Give",
+      "no_match": "No members match.",
+      "holders_heading": "Members with this badge",
+      "auto_holders": "Everyone who meets the requirement gets this badge automatically.",
+      "role_holders": "Everyone with the role shows this badge. Give or take away the role to change who has it.",
+      "mine_title": "Your badges",
+      "mine_hint": "Choose which badges appear on your profile card.",
+      "mine_none": "You have no badges yet.",
+      "mine_show": "Show {{name}} on my profile",
+      "seeded": {
+        "one_month": {
+          "name": "One month",
+          "description": "Has been a member for a month"
+        },
+        "six_months": {
+          "name": "Six months",
+          "description": "Has been a member for six months"
+        },
+        "one_year": {
+          "name": "One year",
+          "description": "Has been a member for a year"
+        },
+        "chatty": {
+          "name": "Chatty",
+          "description": "Posted 100 messages"
+        },
+        "regular": {
+          "name": "Regular",
+          "description": "Posted 1,000 messages"
+        }
+      }
     }
   },
   "_meta": {
@@ -2778,8 +2839,8 @@
       "automod_min_age_hint": "0 表示禁用。即使对允许的域名也生效，是针对“注册-发链接-被封-再注册”循环最有效的规则。",
       "automod_post_wait": "新账号发帖前需等待（分钟）",
       "automod_post_wait_hint": "0 表示关闭。新账号在达到此时间前不能发消息、论坛话题、话题回复、投票或文件，也不能私信任何人。最多 10080（一周）。达到或高于下方身份组等级的成员不受限制。访客账号始终是新的，因此开启后访客只能阅读。",
-      "automod_exempt_level": "跳过过滤的身份组等级",
-      "automod_exempt_hint": "达到或高于此等级的成员从不过滤。管理员始终豁免。",
+      "automod_exempt_level": "Lowest exempt role",
+      "automod_exempt_hint": "AutoMod skips admins and members at or above the selected position.",
       "automod_rules_group": "规则",
       "automod_scan_edits": "检查消息编辑",
       "automod_scan_dms": "检查私信",
@@ -3371,13 +3432,11 @@
       "sounds_hint": "为自定义通知声音上传音频文件",
       "emojis_hint": "为自定义服务器表情上传图片",
       "emojis_upload_hint": "为自定义服务器表情上传图片（最大 256 KB，png/gif/webp）。名称必须小写，无空格。",
-      "roles_hint": "身份组决定谁能做什么。打开“权限”设置每个身份组能做什么，或给某人身份组。身份组等级是其排名：人们只能对排名低于自己的成员执行操作。",
+      "roles_hint": "Members can manage roles below their highest role. Drag to reorder.",
       "perm_matrix": {
         "title": "权限",
-        "lead_roles": "设置每个身份组能做什么。持有身份组的人获得其列中勾选的权限。等级、颜色和图标在“更多选项”下。",
+        "lead_roles": "Each column shows the permissions granted by that role. Select its name to edit the role.",
         "lead_users": "用顶部按钮给人分配身份组。复选框显示此人能做什么。更改会仅为他们创建例外：优先于其身份组，且不改变身份组。",
-        "level": "Lv. {{level}}",
-        "level_hint": "身份组排名。人们只能对排名低于自己的成员执行操作，自动管理会跳过达到或高于豁免等级的人。",
         "exception_added": "仅他们",
         "exception_removed": "从他们处移除",
         "exception_hint": "与其身份组所赋予的不同。这是为此人单独设置的。",
@@ -3395,7 +3454,7 @@
         "remove_role": "移除身份组",
         "remove_role_confirm": "移除 {{name}}？拥有它的人会失去这些权限。",
         "keep_one": "除管理员外至少保留一个身份组。",
-        "classic": "更多选项（等级、颜色、图标）",
+        "classic": "More role options",
         "search_users": "搜索成员…",
         "no_users": "没有匹配的成员。",
         "pick_user": "选择一名成员。",
@@ -3496,11 +3555,8 @@
       "import_reused": "更新了 {{count}} 个现有频道。",
       "import_failed_alert": "导入失败：{{error}}",
       "roles_no_custom": "没有自定义身份组",
-      "roles_level_invalid": "等级必须为 0 到 99",
       "roles_create_title": "创建身份组",
       "roles_create_hint": "输入身份组名称：",
-      "roles_level_title": "身份组等级",
-      "roles_level_hint": "身份组等级（0-99，越高权限越大）：",
       "roles_created": "身份组已创建",
       "roles_saved": "身份组已保存",
       "roles_updated": "身份组已更新",
@@ -3537,9 +3593,6 @@
       "roles_modified_badge": "已修改",
       "roles_current_label": "当前",
       "roles_assign_label": "分配身份组",
-      "roles_level_label": "等级",
-      "roles_level_max_hint": "（与预设无关，最高 {{maxLevel}}）",
-      "roles_preset_default": "预设默认：{{level}}",
       "roles_apply_to_subs": "将身份组应用到所有子频道",
       "roles_perms_label": "身份组权限",
       "roles_perms_customize_hint": "（切换以自定义）",
@@ -3558,7 +3611,7 @@
       "roles_permission_unavailable": "你没有此权限",
       "roles_add_user_channel": "+ 将用户添加到频道…",
       "roles_user_every_channel": "用户在每个频道中",
-      "roles_cannot_grant_level": "你不能授予等级等于或高于自己的身份组",
+      "roles_cannot_grant_level": "You can only grant roles below your highest role.",
       "roles_discard": "放弃",
       "roles_collapse": "折叠",
       "roles_configure": "配置",
@@ -3575,7 +3628,6 @@
       "roles_scope_server": "服务器",
       "role_form": {
         "name": "名称",
-        "level": "等级（0-99）",
         "color": "颜色",
         "gradient": "渐变",
         "gradient_end": "结束色",
@@ -3602,8 +3654,7 @@
         "reapply_access_tooltip": "对已持有此身份组的每个用户重新运行上方的频道访问规则。编辑授予/撤销复选框后很有用：它使现有成员符合当前配置，无需你重新分配身份组。",
         "permissions": "权限",
         "admin_only_note": "高亮的权限仅限管理员：只有服务器所有者可以授予。",
-        "level_0_role_note": "等级 0 的身份组称为“群组”。群组不授予任何权限。用户可随时加入这些群组而无需提升权限。潜在用途包括：频道授予、分组和角色扮演。",
-        "readonly_note": "此身份组等级等于或高于你的（{{level}}）。你可以查看，但只有排名高于它的人才能更改。",
+        "level_0_role_note": "Groups grant no permissions. Members can join them themselves.",
         "icon": "身份组图标",
         "icon_none": "无",
         "icon_hint": "显示在身份组名称旁的图标（自动缩放到 16×16）。最大 512 KB。",
@@ -3639,7 +3690,7 @@
         "media_poster": "媒体发布者",
         "media_poster_desc": "上传上限 100 MB 的成员。",
         "group": "群组",
-        "group_desc": "等级 0，无权限：人们可从身份组菜单领取的标签。",
+        "group_desc": "A tag members can choose from a role menu.",
         "perm_count": "{{count}} 项权限",
         "no_perms": "无权限"
       },
@@ -4316,7 +4367,7 @@
     },
     "transfer_admin": {
       "title": "转移管理员",
-      "warning": "这将使 <strong>{{username}}</strong> 成为新的服务器管理员，并将你降为<strong>前任管理员</strong>（Lv.99）。",
+      "warning": "这将使 <strong>{{username}}</strong> 成为新的服务器管理员，并将你降为<strong>前任管理员</strong>。",
       "note": "此操作你无法撤销。",
       "password_label": "输入密码以确认",
       "password_placeholder": "你的密码",

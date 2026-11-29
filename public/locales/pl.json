@@ -492,7 +492,7 @@
       "changeFailed": "The role couldn’t be changed."
     },
     "roleManager": {
-      "intro": "Roles control what members can do on this server.",
+      "intro": "Members can manage roles below their highest role. Drag to reorder.",
       "search": "Search roles",
       "create": "Create role",
       "back": "← Roles",
@@ -503,10 +503,71 @@
       "clear": "Clear permissions",
       "delete": "Delete role",
       "unsaved": "You have unsaved changes",
-      "move": "Drag to change role level",
-      "noLevel": "No free level here. Choose a level in Advanced.",
+      "move": "Drag to reorder, or use Alt + Up or Down.",
       "count": "{{count}} visible members",
-      "empty": "No matches"
+      "empty": "No matches",
+      "orderChanged": "The role list changed. Check the updated order and try again.",
+      "adminsOnly": "Admins only",
+      "hierarchyDenied": "You can only manage roles and members below your highest role.",
+      "position": "Role position: {{position}} of {{count}}",
+      "readOnly": "You can only edit roles below your highest role.",
+      "everyone": "Everyone",
+      "positionChanged": "Role position set.",
+      "currentThreshold": "Current exemption threshold",
+      "noPosition": "There is no available position here."
+    },
+    "memberMenu": {
+      "mention": "Mention",
+      "call": "Call",
+      "badges": "Badges",
+      "moderation": "Moderation",
+      "timeout": "Timeout",
+      "removeTimeout": "Remove timeout",
+      "copyId": "Copy User ID",
+      "copyFailed": "Could not copy the user ID",
+      "voice": "Voice controls",
+      "conversation": "Conversation options"
+    },
+    "badges": {
+      "create": "Create badge",
+      "with_role": "Give with a role",
+      "icon_set": "Icons",
+      "automatic": "Automatic",
+      "holders": "Held by {{n}}",
+      "more": "More options for {{name}}",
+      "give_to": "Give to a member",
+      "search": "Search members",
+      "give": "Give",
+      "no_match": "No members match.",
+      "holders_heading": "Members with this badge",
+      "auto_holders": "Everyone who meets the requirement gets this badge automatically.",
+      "role_holders": "Everyone with the role shows this badge. Give or take away the role to change who has it.",
+      "mine_title": "Your badges",
+      "mine_hint": "Choose which badges appear on your profile card.",
+      "mine_none": "You have no badges yet.",
+      "mine_show": "Show {{name}} on my profile",
+      "seeded": {
+        "one_month": {
+          "name": "One month",
+          "description": "Has been a member for a month"
+        },
+        "six_months": {
+          "name": "Six months",
+          "description": "Has been a member for six months"
+        },
+        "one_year": {
+          "name": "One year",
+          "description": "Has been a member for a year"
+        },
+        "chatty": {
+          "name": "Chatty",
+          "description": "Posted 100 messages"
+        },
+        "regular": {
+          "name": "Regular",
+          "description": "Posted 1,000 messages"
+        }
+      }
     }
   },
   "admin_reauth": {
@@ -2794,8 +2855,8 @@
       "automod_min_age_hint": "0 wyłącza tę opcję. Dotyczy nawet dozwolonych domen i jest najskuteczniejszą pojedynczą regułą przeciwko schematowi: zarejestruj się, opublikuj link, zgarnij bana, powtórz.",
       "automod_post_wait": "Nowe konta muszą poczekać przed publikowaniem (minuty)",
       "automod_post_wait_hint": "0 wyłącza tę opcję. Nowe konto nie może publikować wiadomości, tematów forum, odpowiedzi w wątkach, ankiet ani plików ani pisać do nikogo, dopóki nie osiągnie tego wieku. Maksymalnie 10080 (tydzień). Członkowie z poziomem roli równym lub wyższym niż poniżej nie są ograniczani. Konta gości są zawsze nowe, więc przy włączonej opcji goście mogą tylko czytać.",
-      "automod_exempt_level": "Pomijaj filtrowanie od poziomu roli",
-      "automod_exempt_hint": "Członkowie z tym poziomem lub wyższym nigdy nie są filtrowani. Administratorzy są zawsze wyłączeni z filtrowania.",
+      "automod_exempt_level": "Lowest exempt role",
+      "automod_exempt_hint": "AutoMod skips admins and members at or above the selected position.",
       "automod_rules_group": "Reguły",
       "automod_scan_edits": "Sprawdzaj edycje wiadomości",
       "automod_scan_dms": "Sprawdzaj wiadomości prywatne",
@@ -3397,13 +3458,11 @@
       "sounds_hint": "Prześlij pliki audio dla niestandardowych dźwięków powiadomień",
       "emojis_hint": "Prześlij obrazy dla niestandardowych emoji serwera",
       "emojis_upload_hint": "Prześlij obrazy dla niestandardowych emoji serwera (maks. 256 KB, png/gif/webp). Nazwa musi być małymi literami, bez spacji.",
-      "roles_hint": "Twórz i zarządzaj rolami. Przypisuj role użytkownikom z menu kontekstowego listy użytkowników.",
+      "roles_hint": "Members can manage roles below their highest role. Drag to reorder.",
       "perm_matrix": {
         "title": "Uprawnienia",
-        "lead_roles": "Ustaw, co może robić każda rola. Każdy, kto ma rolę, dostaje to, co jest zaznaczone w jej kolumnie. Poziom, kolor i ikona są w Więcej opcji.",
+        "lead_roles": "Each column shows the permissions granted by that role. Select its name to edit the role.",
         "lead_users": "Nadaj komuś rolę przyciskami u góry. Pola pokazują, co może ta osoba. Zmiana któregokolwiek tworzy wyjątek tylko dla niej: ma pierwszeństwo przed jej rolami i nie zmienia roli.",
-        "level": "Poz. {{level}}",
-        "level_hint": "Ranga roli. Ludzie mogą działać tylko na członków o niższej randze, a Automoderacja pomija każdego na poziomie wyłączenia lub wyższym.",
         "exception_added": "tylko oni",
         "exception_removed": "odebrane im",
         "exception_hint": "Inaczej niż wynika z ich ról. Ustawiono to tylko dla tej osoby.",
@@ -3429,7 +3488,7 @@
         "remove_role": "Usuń rolę",
         "remove_role_confirm": "Usunąć {{name}}? Każdy, kto ją miał, straci te uprawnienia.",
         "keep_one": "Zachowaj co najmniej jedną rolę poza Administratorem.",
-        "classic": "Więcej opcji (poziomy, kolory, ikony)",
+        "classic": "More role options",
         "search_users": "Szukaj członków…",
         "no_users": "Brak pasujących członków.",
         "pick_user": "Wybierz członka.",
@@ -3532,11 +3591,8 @@
       "import_write_progress": "Zapisywanie wiadomości: {{done}} z {{total}}",
       "import_write_partial": "Zapisano wiadomości: {{count}}, zanim proces się zatrzymał. Uruchom import ponownie, aby go dokończyć; wiadomości już obecne w Haven są pomijane.",
       "roles_no_custom": "Brak niestandardowych ról",
-      "roles_level_invalid": "Poziom musi wynosić 0–99",
       "roles_create_title": "Utwórz rolę",
       "roles_create_hint": "Wprowadź nazwę roli:",
-      "roles_level_title": "Poziom roli",
-      "roles_level_hint": "Poziom roli (0–99, wyższy = większe uprawnienia):\nDomyślny moderator serwera = 50\nDomyślny moderator kanału = 25\nSamodzielne zarządzanie (brak uprawnień) = 0",
       "roles_created": "Rola utworzona",
       "roles_saved": "Rola zapisana",
       "roles_updated": "Rola zaktualizowana",
@@ -3573,9 +3629,6 @@
       "roles_modified_badge": "Zmodyfikowano",
       "roles_current_label": "Aktualna",
       "roles_assign_label": "Przypisz rolę",
-      "roles_level_label": "Poziom",
-      "roles_level_max_hint": "(niezależnie od presetu, maks. {{maxLevel}})",
-      "roles_preset_default": "Domyślny preset: {{level}}",
       "roles_apply_to_subs": "Zastosuj rolę do wszystkich podkanałów",
       "roles_perms_label": "Uprawnienia roli",
       "roles_perms_customize_hint": "(przełącz, aby dostosować)",
@@ -3594,7 +3647,7 @@
       "roles_permission_unavailable": "Nie masz tego uprawnienia",
       "roles_add_user_channel": "+ Dodaj użytkownika do kanału…",
       "roles_user_every_channel": "Użytkownik jest na każdym kanale",
-      "roles_cannot_grant_level": "Nie możesz nadać roli na poziomie równym lub wyższym od własnego",
+      "roles_cannot_grant_level": "You can only grant roles below your highest role.",
       "roles_discard": "Odrzuć",
       "roles_collapse": "Zwiń",
       "roles_configure": "Konfiguruj",
@@ -3611,7 +3664,6 @@
       "roles_scope_server": "Serwer",
       "role_form": {
         "name": "Nazwa",
-        "level": "Poziom (0-99)",
         "color": "Kolor",
         "gradient": "Gradient",
         "gradient_end": "Kolor końcowy",
@@ -3638,8 +3690,7 @@
         "reapply_access_tooltip": "Ponownie uruchamia powyższe reguły dostępu do kanałów dla wszystkich użytkowników posiadających tę rolę. Przydatne po edycji pól wyboru Nadaj/Odbierz — dopasowuje istniejących członków do aktualnej konfiguracji bez konieczności ponownego przypisywania roli.",
         "permissions": "Uprawnienia",
         "admin_only_note": "Wyróżnione uprawnienia są dostępne tylko dla administratorów — tylko właściciel serwera może je nadawać.",
-        "level_0_role_note": "Role poziomu 0 nazywane są „Grupami”. Grupy nie nadają żadnych uprawnień. Użytkownicy mogą dołączać do tych grup według własnego uznania, bez potrzeby posiadania podwyższonych uprawnień. Potencjalne zastosowania obejmują: przypisywanie do kanałów, grupowanie i odgrywanie ról.",
-        "readonly_note": "Ta rola jest na twoim poziomie lub wyżej ({{level}}). Możesz ją przeglądać, ale zmiany może wprowadzić tylko ktoś o wyższej randze.",
+        "level_0_role_note": "Groups grant no permissions. Members can join them themselves.",
         "icon": "Ikona roli",
         "icon_none": "Brak",
         "icon_hint": "Ikona wyświetlana obok nazwy roli (automatycznie zmniejszana do 16×16). Maks. 512 KB.",
@@ -3675,7 +3726,7 @@
         "media_poster": "Autor multimediów",
         "media_poster_desc": "Członek z limitem przesyłania 100 MB.",
         "group": "Grupa",
-        "group_desc": "Poziom 0, bez uprawnień: znacznik, który ludzie mogą wybrać z menu ról.",
+        "group_desc": "A tag members can choose from a role menu.",
         "perm_count": "Uprawnienia: {{count}}",
         "no_perms": "brak uprawnień"
       },
@@ -4345,7 +4396,7 @@
     },
     "transfer_admin": {
       "title": "Przenieś uprawnienia administratora",
-      "warning": "Spowoduje to mianowanie <strong>{{username}}</strong> nowym administratorem serwera i obniżenie twoich uprawnień do <strong>byłego administratora</strong> (Lv.99).",
+      "warning": "Spowoduje to mianowanie <strong>{{username}}</strong> nowym administratorem serwera i obniżenie twoich uprawnień do <strong>byłego administratora</strong>.",
       "note": "Tej operacji nie możesz cofnąć.",
       "password_label": "Wprowadź hasło, aby potwierdzić",
       "password_placeholder": "Twoje hasło",

@@ -286,8 +286,8 @@ html[data-haven-theme-api] #toast-container button:focus-visible {
 [data-haven-page="app"] .profile-popup :is(.profile-popup-role-hidden, .profile-badge.is-hidden:not(.is-open)) {
   outline: .0625rem dashed var(--text-muted); outline-offset: -.0625rem;
 }
-.badge-admin-row.is-off { border-style: dashed; }
-.badge-admin-row.is-off > :is(.badge-icon, .badge-admin-text) { opacity: 1; }
+.badge-card.is-off, .my-badge.is-hidden { border-style: dashed; }
+.badge-card.is-off > :is(.badge-card-open, .badge-card-text), .my-badge.is-hidden > :is(.badge-icon, .my-badge-text) { opacity: 1; }
 
 #settings-modal .settings-hint.success, .rac-state-held { color: var(--success); }
 #settings-modal .settings-hint.error, .rac-state-removed, .channel-roles-badge.badge-admin { color: var(--danger); }

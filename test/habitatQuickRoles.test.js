@@ -164,12 +164,11 @@ test('a refused read shows Retry in the panel instead of waiting', () => {
 
 test('member menus, voice participants and profile cards are wired to the quick path', () => {
   const context = read('public/js/modules/app-context.js');
-  assert.equal((context.match(/this\._addQuickRoleMenu\?\.\(menu, targetUserId, targetName\)/g) || []).length, 2);
+  assert.match(context, /this\._addQuickRoleMenu\?\.\(menu, targetUserId, targetName\)/);
   const users = read('public/js/modules/app-users.js');
   assert.match(users, /data-role-id="\$\{Number\(r\.id\)\}"/);
   assert.match(users, /this\._habitatProfileRoles\?\.\(popup, profile\)/);
-  assert.match(users, /data-action="roles"/);
-  assert.match(users, /this\._openQuickRolePicker\(anchorEl, userId/);
+  assert.match(users, /_showVoiceUserMenu\(anchorEl, userId, username\) \{[^}]+this\._showUserContextMenu/s);
   assert.match(read('public/js/app.js'), /import HabitatRoleMethods from '\.\/modules\/app-habitat-roles\.js\?v=[\d.]+';[\s\S]*HabitatRoleMethods,/);
   const module = read('public/js/modules/app-habitat-roles.js');
   assert.doesNotMatch(module, /innerHTML/, 'role names are written as text');

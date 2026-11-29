@@ -847,9 +847,10 @@ _renderServerBar() {
       : (s.iconData
         ? `<img src="${this._escapeHtml(s.iconData)}" class="server-icon-img" alt=""><span class="server-icon-text" style="display:none">${this._escapeHtml(initial)}</span>`
         : `<span class="server-icon-text">${this._escapeHtml(initial)}</span>`);
+    // Habitat fork: the rail shows only an icon, so its server name keeps a tooltip (data-tooltip).
     return `
       <div class="server-icon remote" data-url="${this._escapeHtml(s.url)}" draggable="true"
-           data-server-tone="${tone}" title="${this._escapeHtml(s.name)}">
+           data-server-tone="${tone}" data-tooltip title="${this._escapeHtml(s.name)}">
         ${iconContent}
         ${window.havenDesktop ? '<span class="server-unread-dot"></span>' : ''}
         <!-- Habitat fork: visiting and removing a server have separate keyboard targets. -->

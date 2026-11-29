@@ -492,7 +492,7 @@
       "changeFailed": "The role couldn’t be changed."
     },
     "roleManager": {
-      "intro": "Roles control what members can do on this server.",
+      "intro": "Members can manage roles below their highest role. Drag to reorder.",
       "search": "Search roles",
       "create": "Create role",
       "back": "← Roles",
@@ -503,10 +503,71 @@
       "clear": "Clear permissions",
       "delete": "Delete role",
       "unsaved": "You have unsaved changes",
-      "move": "Drag to change role level",
-      "noLevel": "No free level here. Choose a level in Advanced.",
+      "move": "Drag to reorder, or use Alt + Up or Down.",
       "count": "{{count}} visible members",
-      "empty": "No matches"
+      "empty": "No matches",
+      "orderChanged": "The role list changed. Check the updated order and try again.",
+      "adminsOnly": "Admins only",
+      "hierarchyDenied": "You can only manage roles and members below your highest role.",
+      "position": "Role position: {{position}} of {{count}}",
+      "readOnly": "You can only edit roles below your highest role.",
+      "everyone": "Everyone",
+      "positionChanged": "Role position set.",
+      "currentThreshold": "Current exemption threshold",
+      "noPosition": "There is no available position here."
+    },
+    "memberMenu": {
+      "mention": "Mention",
+      "call": "Call",
+      "badges": "Badges",
+      "moderation": "Moderation",
+      "timeout": "Timeout",
+      "removeTimeout": "Remove timeout",
+      "copyId": "Copy User ID",
+      "copyFailed": "Could not copy the user ID",
+      "voice": "Voice controls",
+      "conversation": "Conversation options"
+    },
+    "badges": {
+      "create": "Create badge",
+      "with_role": "Give with a role",
+      "icon_set": "Icons",
+      "automatic": "Automatic",
+      "holders": "Held by {{n}}",
+      "more": "More options for {{name}}",
+      "give_to": "Give to a member",
+      "search": "Search members",
+      "give": "Give",
+      "no_match": "No members match.",
+      "holders_heading": "Members with this badge",
+      "auto_holders": "Everyone who meets the requirement gets this badge automatically.",
+      "role_holders": "Everyone with the role shows this badge. Give or take away the role to change who has it.",
+      "mine_title": "Your badges",
+      "mine_hint": "Choose which badges appear on your profile card.",
+      "mine_none": "You have no badges yet.",
+      "mine_show": "Show {{name}} on my profile",
+      "seeded": {
+        "one_month": {
+          "name": "One month",
+          "description": "Has been a member for a month"
+        },
+        "six_months": {
+          "name": "Six months",
+          "description": "Has been a member for six months"
+        },
+        "one_year": {
+          "name": "One year",
+          "description": "Has been a member for a year"
+        },
+        "chatty": {
+          "name": "Chatty",
+          "description": "Posted 100 messages"
+        },
+        "regular": {
+          "name": "Regular",
+          "description": "Posted 1,000 messages"
+        }
+      }
     }
   },
   "_meta": {
@@ -2248,7 +2309,7 @@
       "sounds_hint": "사용자 지정 알림음으로 쓸 오디오 파일을 업로드하세요",
       "emojis_hint": "사용자 지정 서버 이모지로 쓸 이미지를 업로드하세요",
       "emojis_upload_hint": "사용자 지정 서버 이모지로 쓸 이미지를 업로드하세요 (최대 256 KB, png/gif/webp). 이름은 소문자여야 하며 공백을 포함할 수 없습니다.",
-      "roles_hint": "모든 새 서버에는 Member, Mod, Admin(호스트) 역할이 기본으로 있습니다. 각 역할이 할 수 있는 일을 체크하거나, 사용자로 전환해 한 사람씩 편집하세요.",
+      "roles_hint": "Members can manage roles below their highest role. Drag to reorder.",
       "bots_hint": "채널에 메시지를 게시할 수 있는 웹훅 봇을 만들고 관리합니다.",
       "import_hint": "Discord 내보내기 파일에서 채널과 메시지를 가져옵니다",
       "modmode_hint": "사이드바 섹션을 재배치하고 서버/사이드바/상태 패널을 고정합니다",
@@ -2314,11 +2375,8 @@
       "import_success_other": "메시지 {{messages}}개가 있는 채널 {{count}}개를 가져왔습니다.",
       "import_failed_alert": "가져오기 실패: {{error}}",
       "roles_no_custom": "사용자 지정 역할이 없습니다",
-      "roles_level_invalid": "레벨은 0에서 99 사이여야 합니다",
       "roles_create_title": "역할 만들기",
       "roles_create_hint": "역할 이름을 입력하세요:",
-      "roles_level_title": "역할 레벨",
-      "roles_level_hint": "역할 레벨 (0-99, 높을수록 권한이 큼):\nServer Mod 기본값 = 50\nChannel Mod 기본값 = 25\nSelf-Serve (권한 없음) = 0",
       "roles_created": "역할이 생성되었습니다",
       "roles_saved": "역할이 저장되었습니다",
       "roles_updated": "역할이 업데이트되었습니다",
@@ -2354,9 +2412,6 @@
       "roles_modified_badge": "수정됨",
       "roles_current_label": "현재",
       "roles_assign_label": "역할 지정",
-      "roles_level_label": "레벨",
-      "roles_level_max_hint": "(프리셋과 별개, 최대 {{maxLevel}})",
-      "roles_preset_default": "프리셋 기본값: {{level}}",
       "roles_apply_to_subs": "모든 하위 채널에 역할 적용",
       "roles_perms_label": "역할 권한",
       "roles_perms_customize_hint": "(전환해서 사용자 지정)",
@@ -2380,7 +2435,6 @@
       "roles_multi_hint": "사용자는 범위마다 여러 역할을 가질 수 있습니다. 실제 권한은 보유한 모든 역할 권한의 합집합이며, 가장 높은 역할이 표시 색상을 결정합니다.",
       "role_form": {
         "name": "이름",
-        "level": "레벨 (0-99)",
         "color": "색상",
         "auto_assign": "새 멤버에게 자동 지정",
         "auto_assign_hint": "새 사용자가 가입하거나 채널에 참여하면 이 역할을 자동으로 받습니다.",
@@ -2839,7 +2893,7 @@
     },
     "transfer_admin": {
       "title": "관리자 양도",
-      "warning": "<strong>{{username}}</strong> 님이 새 서버 관리자가 되고, 회원님은 <strong>전 관리자</strong>(Lv.99)로 강등됩니다.",
+      "warning": "<strong>{{username}}</strong> 님이 새 서버 관리자가 되고, 회원님은 <strong>전 관리자</strong>로 강등됩니다.",
       "note": "이 작업은 직접 되돌릴 수 없습니다.",
       "password_label": "확인을 위해 비밀번호를 입력하세요",
       "password_placeholder": "비밀번호",

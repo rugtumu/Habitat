@@ -492,7 +492,7 @@
       "changeFailed": "The role couldn’t be changed."
     },
     "roleManager": {
-      "intro": "Roles control what members can do on this server.",
+      "intro": "Members can manage roles below their highest role. Drag to reorder.",
       "search": "Search roles",
       "create": "Create role",
       "back": "← Roles",
@@ -503,10 +503,71 @@
       "clear": "Clear permissions",
       "delete": "Delete role",
       "unsaved": "You have unsaved changes",
-      "move": "Drag to change role level",
-      "noLevel": "No free level here. Choose a level in Advanced.",
+      "move": "Drag to reorder, or use Alt + Up or Down.",
       "count": "{{count}} visible members",
-      "empty": "No matches"
+      "empty": "No matches",
+      "orderChanged": "The role list changed. Check the updated order and try again.",
+      "adminsOnly": "Admins only",
+      "hierarchyDenied": "You can only manage roles and members below your highest role.",
+      "position": "Role position: {{position}} of {{count}}",
+      "readOnly": "You can only edit roles below your highest role.",
+      "everyone": "Everyone",
+      "positionChanged": "Role position set.",
+      "currentThreshold": "Current exemption threshold",
+      "noPosition": "There is no available position here."
+    },
+    "memberMenu": {
+      "mention": "Mention",
+      "call": "Call",
+      "badges": "Badges",
+      "moderation": "Moderation",
+      "timeout": "Timeout",
+      "removeTimeout": "Remove timeout",
+      "copyId": "Copy User ID",
+      "copyFailed": "Could not copy the user ID",
+      "voice": "Voice controls",
+      "conversation": "Conversation options"
+    },
+    "badges": {
+      "create": "Create badge",
+      "with_role": "Give with a role",
+      "icon_set": "Icons",
+      "automatic": "Automatic",
+      "holders": "Held by {{n}}",
+      "more": "More options for {{name}}",
+      "give_to": "Give to a member",
+      "search": "Search members",
+      "give": "Give",
+      "no_match": "No members match.",
+      "holders_heading": "Members with this badge",
+      "auto_holders": "Everyone who meets the requirement gets this badge automatically.",
+      "role_holders": "Everyone with the role shows this badge. Give or take away the role to change who has it.",
+      "mine_title": "Your badges",
+      "mine_hint": "Choose which badges appear on your profile card.",
+      "mine_none": "You have no badges yet.",
+      "mine_show": "Show {{name}} on my profile",
+      "seeded": {
+        "one_month": {
+          "name": "One month",
+          "description": "Has been a member for a month"
+        },
+        "six_months": {
+          "name": "Six months",
+          "description": "Has been a member for six months"
+        },
+        "one_year": {
+          "name": "One year",
+          "description": "Has been a member for a year"
+        },
+        "chatty": {
+          "name": "Chatty",
+          "description": "Posted 100 messages"
+        },
+        "regular": {
+          "name": "Regular",
+          "description": "Posted 1,000 messages"
+        }
+      }
     }
   },
   "_meta": {
@@ -2239,7 +2300,7 @@
       "sounds_hint": "فایل‌های صوتی را برای صداهای اعلان سفارشی بارگذاری کنید",
       "emojis_hint": "تصاویر را برای ایموجی‌های سفارشی سرور بارگذاری کنید",
       "emojis_upload_hint": "تصاویر را برای ایموجی‌های سفارشی سرور بارگذاری کنید (حداکثر ۲۵۶ KB، png/gif/webp). نام باید با حروف کوچک باشد و فاصله نداشته باشد.",
-      "roles_hint": "ایجاد و مدیریت نقش‌ها. تخصیص نقش‌ها به کاربران از طریق منوی سریع راست در لیست کاربران.",
+      "roles_hint": "Members can manage roles below their highest role. Drag to reorder.",
       "bots_hint": "ایجاد و مدیریت وب‌هوک‌ها و بات‌هایی که می‌توانند در کانال‌ها پیام ارسال کنند.",
       "import_hint": "وارد کردن کانال‌ها و پیام‌ها از فایل خروجی Discord",
       "modmode_hint": "جابجایی و تنظیم بخش‌های منوی کناری و پنل‌های سرور/منوی کناری/وضعیت",
@@ -2305,11 +2366,8 @@
       "import_success_other": "{{count}} کانال با {{messages}} پیام با موفقیت وارد شد.",
       "import_failed_alert": "وارد کردن موفق نشد: {{error}}",
       "roles_no_custom": "هیچ نقش سفارشی‌ای وجود ندارد",
-      "roles_level_invalid": "سطح باید بین ۱ تا ۹۹ باشد",
       "roles_create_title": "ایجاد نقش",
       "roles_create_hint": "نام نقش را وارد کنید:",
-      "roles_level_title": "سطح نقش",
-      "roles_level_hint": "سطح نقش (۱ تا ۹۹، مقدار بالاتر = اختیارات بیشتر):\\nمدیر پیش‌فرض سرور = ۵۰، مدیر پیش‌فرض کانال = ۲۵",
       "roles_created": "نقش ایجاد شد",
       "roles_saved": "نقش ذخیره شد",
       "roles_updated": "نقش به‌روزرسانی شد",
@@ -2345,9 +2403,6 @@
       "roles_modified_badge": "ویرایش‌شده",
       "roles_current_label": "فعلی",
       "roles_assign_label": "تخصیص نقش",
-      "roles_level_label": "سطح",
-      "roles_level_max_hint": "(مستقل از مقدار پیش‌فرض، حداکثر {{maxLevel}})",
-      "roles_preset_default": "مقدار پیش‌فرض: {{level}}",
       "roles_apply_to_subs": "اعمال نقش به همه زیرکانال‌ها",
       "roles_perms_label": "مجوزهای نقش",
       "roles_perms_customize_hint": "(برای سفارشی‌سازی تغییر دهید)",
@@ -2371,7 +2426,6 @@
       "roles_multi_hint": "کاربران می‌توانند در هر محدوده چندین نقش داشته باشند. مجوزهای نهایی، ترکیب همه نقش‌های اختصاص‌یافته است و بالاترین نقش، رنگ نمایش را تعیین می‌کند.",
       "role_form": {
         "name": "نام",
-        "level": "سطح (۱-۹۹)",
         "color": "رنگ",
         "auto_assign": "تخصیص خودکار به اعضای جدید",
         "auto_assign_hint": "کاربران جدید هنگام ثبت‌نام یا عضو شدن در کانال، این نقش را به‌صورت خودکار دریافت می‌کنند.",
@@ -2830,7 +2884,7 @@
     },
     "transfer_admin": {
       "title": "انتقال مدیر",
-      "warning": "این کار باعث می‌شود <strong>{{username}}</strong> مدیر جدید سرور شود و نقش شما به <strong>مدیر سابق</strong> (Lv.99) تغییر کند.",
+      "warning": "این کار باعث می‌شود <strong>{{username}}</strong> مدیر جدید سرور شود و نقش شما به <strong>مدیر سابق</strong> تغییر کند.",
       "note": "این عملیات توسط شما قابل بازگشت نیست.",
       "password_label": "رمز عبور خود را برای تأیید وارد کنید",
       "password_placeholder": "رمز عبور شما",

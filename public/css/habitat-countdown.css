@@ -1,0 +1,58 @@
+/* Habitat fork: the owner's one-off countdown bar (public/js/habitat-countdown.js).
+   It is the first row of #app's column, so the workspace below shrinks by its
+   height instead of being covered. Drawers, sheets and dialogs stay above it.
+   Remove after 2 December 2026. */
+.habitat-countdown {
+  position: relative; z-index: 2; flex: none;
+  display: flex; align-items: center; justify-content: center; gap: .5rem;
+  box-sizing: border-box; min-height: calc(2rem + var(--safe-top, env(safe-area-inset-top, 0rem)));
+  /* The bar takes the top inset, so the header below it does not add it again. */
+  padding: var(--safe-top, env(safe-area-inset-top, 0rem)) max(2.75rem, env(safe-area-inset-right, 0rem)) 0 max(2.75rem, env(safe-area-inset-left, 0rem));
+  /* Grafit's badge red, a shade deeper at the edges; older browsers get the flat red. */
+  background: var(--hb-badge, #d4373a);
+  background: linear-gradient(90deg,
+    oklch(from var(--hb-badge, #d4373a) calc(l - .07) c h),
+    var(--hb-badge, #d4373a) 30%, var(--hb-badge, #d4373a) 70%,
+    oklch(from var(--hb-badge, #d4373a) calc(l - .07) c h));
+  color: var(--hb-badge-ink, #ffffff);
+  font: 700 var(--hb-text-sm, .875rem)/1.25 var(--font-main, system-ui, sans-serif);
+  letter-spacing: .02em; text-align: center;
+}
+.habitat-countdown[hidden] { display: none; }
+.habitat-countdown-mark { flex: none; width: 1rem; height: 1rem; }
+.habitat-countdown-text {
+  display: flex; flex-wrap: wrap; justify-content: center; column-gap: .5rem;
+  margin: 0; padding-block: .25rem; min-width: 0;
+}
+.habitat-countdown-label { text-wrap: balance; }
+.habitat-countdown-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.habitat-countdown-close {
+  position: absolute; inset-block-end: 0; inset-inline-end: max(.25rem, env(safe-area-inset-right, 0rem));
+  display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0;
+  border: 0; border-radius: var(--hb-radius-sm, .25rem); background: transparent; color: inherit;
+  cursor: pointer; opacity: .85;
+}
+.habitat-countdown-close:is(:hover, :focus-visible) { opacity: 1; background: color-mix(in oklab, var(--hb-badge-ink, #ffffff) 18%, transparent); }
+.habitat-countdown-close:focus-visible { outline: .125rem solid var(--hb-badge-ink, #ffffff); outline-offset: -.25rem; }
+.habitat-countdown-close svg { width: 1rem; height: 1rem; }
+
+/* The header sits below the bar, which already covers the status-bar inset. */
+html[data-habitat-countdown] [data-haven-region="channel-header"] { --safe-top: 0rem; }
+@media (max-width: 768px) {
+  /* Two lines at most: the label, then the time. The mark sits in the side gutter. */
+  .habitat-countdown {
+    padding-inline: max(2.25rem, env(safe-area-inset-left, 0rem)) max(2.25rem, env(safe-area-inset-right, 0rem));
+    font-size: .6875rem; letter-spacing: .01em;
+  }
+  .habitat-countdown-mark { position: absolute; inset-block-end: .5rem; inset-inline-start: max(.75rem, env(safe-area-inset-left, 0rem)); }
+  html[data-habitat-countdown]:not([data-habitat-layout]) .channel-header { padding-top: .5rem; min-height: 3rem; }
+}
+
+/* Popovers fixed under the header move down by the bar's measured height. */
+html[data-habitat-countdown] [data-habitat-fixed-members="desktop"] > #search-panel:is([data-search-view="public"], [data-search-view="dm"], [data-search-view="mentions"]) {
+  inset-block-start: calc(3.25rem + var(--hb-countdown-h, 0rem));
+  height: min(34rem, calc(100dvh - 4rem - var(--hb-countdown-h, 0rem)));
+}
+html[data-habitat-countdown] #threads-list-modal > .media-gallery-modal {
+  --hb-threads-top: calc(3.25rem + var(--hb-countdown-h, 0rem));
+}

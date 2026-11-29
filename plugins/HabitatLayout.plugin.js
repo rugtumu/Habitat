@@ -18,8 +18,9 @@ function plainEscape(event) {
   return event.key === 'Escape' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
 }
 
-function habitatSwipeExcluded(target, workspace, allowGridImage = false) {
-  if (!target?.closest || target.closest('input, textarea, select, [contenteditable], pre, code, table, .embed, iframe, video, audio, [data-habitat-call-stage], .emoji-picker, .gif-picker, .modal-overlay, [role="dialog"], .msg-toolbar, [data-habitat-sheet]')) return true;
+function habitatSwipeExcluded(target, workspace, allowGridImage = false, allowVoiceRow = false) {
+  if (!target?.closest || target.closest('input, textarea, select, [contenteditable], pre, code, table, .embed, iframe, video, audio, .emoji-picker, .gif-picker, .modal-overlay, [role="dialog"], .msg-toolbar, [data-habitat-sheet]')) return true;
+  if (!allowVoiceRow && target.closest('[data-habitat-call-stage]')) return true;
   if (!allowGridImage && target.closest('.media-grid')) return true;
   const selection = window.getSelection?.();
   if (selection && !selection.isCollapsed) return true;
@@ -3253,7 +3254,12 @@ class HabitatLayout {
       event.stopImmediatePropagation();
       open(row, event.clientX || 0, event.clientY || 0);
     }, true);
-    return this._watchPhoneHold(messages, on, rowAt, open);
+    const stopMessages = this._watchPhoneHold(messages, on, rowAt, open);
+    const stopMembers = this._watchPhoneHold(document.body, on, target => {
+      if (target.closest('button, a, video, audio, .msg-toolbar')) return null;
+      return target.closest('#online-users .user-item, .message-author, .message-avatar, .message-avatar-img, .channel-voice-user, .voice-user-item');
+    }, open);
+    return () => { stopMessages(); stopMembers(); };
   }
 
   _watchPhoneHold(host, on, rowAt, open) {
@@ -3266,12 +3272,14 @@ class HabitatLayout {
       const target = event.target;
       const row = rowAt(target);
       const gridImage = !!target.closest('img.chat-image');
-      if (!row || habitatSwipeExcluded(target, host, gridImage)) return;
+      // A voice participant can be held on stage while the media and its own controls keep their gestures.
+      const excluded = () => habitatSwipeExcluded(target, host, gridImage, row?.matches('.voice-user-item'));
+      if (!row || excluded()) return;
       const { clientX: x, clientY: y } = event.touches[0];
       start = { x, y, row };
       timer = setTimeout(() => {
         if (!row.isConnected || host.hasAttribute('inert') ||
-            habitatSwipeExcluded(target, host, gridImage)) return cancel();
+            excluded()) return cancel();
         cancel();
         open(row, x, y);
         held = row;
@@ -5169,8 +5177,9 @@ class HabitatLayout {
     const row = card.querySelector('.profile-popup-actions');
     if (!row || card.querySelector('[data-habitat-profile-note]')) return;
     const app = window.app;
-    // Built off the tracked list: the card is Haven's and goes with it.
-    const quick = document.createElement('div');
+    // Built off the tracked list: the card is Haven's and goes with it. The
+    // badge row may already have made it (_profileBadges).
+    const quick = card.querySelector('[data-habitat-profile-quick]') || document.createElement('div');
     quick.setAttribute('data-habitat-profile-quick', '');
     const add = (key, label, icon, activate) => {
       const button = this._make('button', { type: 'button', class: 'profile-popup-action-btn',
@@ -5233,12 +5242,29 @@ class HabitatLayout {
     // Haven's own More keeps its handler; it moves back on disengage.
     const more = row.querySelector('.profile-gear-btn');
     if (more) quick.appendChild(more);
-    if (quick.children.length) {
+    if (quick.children.length && !quick.isConnected) {
       const body = card.querySelector('.profile-popup-body');
       if (body?.parentNode === card) card.insertBefore(quick, body);
       else row.parentNode.insertBefore(quick, row);
     }
     app._positionProfilePopup?.(card);
+  }
+
+  // Discord shows a member's badges on the avatar's line, beside the card's
+  // quiet actions. Haven's row moves there, first in the line, on every card
+  // including your own; disengage puts it back before the status slot.
+  _profileBadges(card) {
+    const badges = card.querySelector('.profile-popup-body > .profile-badges');
+    const body = card.querySelector('.profile-popup-body');
+    if (!badges || body?.parentNode !== card) return;
+    let quick = card.querySelector('[data-habitat-profile-quick]');
+    if (!quick) {
+      quick = document.createElement('div');
+      quick.setAttribute('data-habitat-profile-quick', '');
+      card.insertBefore(quick, body);
+    }
+    quick.prepend(badges);
+    window.app?._positionProfilePopup?.(card);
   }
 
   _buildVoicePeople() {
@@ -5268,7 +5294,9 @@ class HabitatLayout {
       const inVoice = Object.values(app.voiceChannelUsers || {})
         .some(room => Array.isArray(room) && room.some(person => person.id === userId));
       const body = card.querySelector('.profile-popup-body');
-      if (!body || Number.isNaN(userId) || userId === app.user?.id) return;
+      if (!body || Number.isNaN(userId)) return;
+      this._profileBadges(card);
+      if (userId === app.user?.id) return;
       this._profileActions(card, userId);
       // Whether the card was opened from the call is settled once, when it
       // appears: Haven can redraw the row it was opened from.
@@ -6724,6 +6752,8 @@ class HabitatLayout {
     const more = card?.querySelector('[data-habitat-profile-quick] .profile-gear-btn');
     const actions = card?.querySelector('.profile-popup-actions');
     if (more && actions) actions.prepend(more);
+    const badgeRow = card?.querySelector('[data-habitat-profile-quick] > .profile-badges');
+    if (badgeRow) card.querySelector('#profile-popup-status-slot')?.before(badgeRow);
     for (const extra of card?.querySelectorAll('[data-habitat-voice-tools], [data-habitat-profile-action], [data-habitat-profile-note], [data-habitat-profile-quick]') || []) extra.remove();
     card?.removeAttribute('data-habitat-voice-card');
     if (card) window.app?._positionProfilePopup?.(card);
@@ -7890,7 +7920,7 @@ html[data-habitat-layout] #message-input-area #gif-btn { display: none; }
   display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding: .5rem 1rem 0;
 }
 [data-habitat-profile-quick] > button { margin: 0; }
-.profile-popup-hover [data-habitat-profile-quick],
+.profile-popup-hover [data-habitat-profile-quick] > .profile-popup-action-btn,
 [data-habitat-voice-tools][hidden],
 .profile-popup-hover [data-habitat-voice-tools],
 .profile-popup-hover [data-habitat-profile-note] { display: none; }

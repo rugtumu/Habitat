@@ -492,7 +492,7 @@
       "changeFailed": "The role couldn’t be changed."
     },
     "roleManager": {
-      "intro": "Roles control what members can do on this server.",
+      "intro": "Members can manage roles below their highest role. Drag to reorder.",
       "search": "Search roles",
       "create": "Create role",
       "back": "← Roles",
@@ -503,10 +503,71 @@
       "clear": "Clear permissions",
       "delete": "Delete role",
       "unsaved": "You have unsaved changes",
-      "move": "Drag to change role level",
-      "noLevel": "No free level here. Choose a level in Advanced.",
+      "move": "Drag to reorder, or use Alt + Up or Down.",
       "count": "{{count}} visible members",
-      "empty": "No matches"
+      "empty": "No matches",
+      "orderChanged": "The role list changed. Check the updated order and try again.",
+      "adminsOnly": "Admins only",
+      "hierarchyDenied": "You can only manage roles and members below your highest role.",
+      "position": "Role position: {{position}} of {{count}}",
+      "readOnly": "You can only edit roles below your highest role.",
+      "everyone": "Everyone",
+      "positionChanged": "Role position set.",
+      "currentThreshold": "Current exemption threshold",
+      "noPosition": "There is no available position here."
+    },
+    "memberMenu": {
+      "mention": "Mention",
+      "call": "Call",
+      "badges": "Badges",
+      "moderation": "Moderation",
+      "timeout": "Timeout",
+      "removeTimeout": "Remove timeout",
+      "copyId": "Copy User ID",
+      "copyFailed": "Could not copy the user ID",
+      "voice": "Voice controls",
+      "conversation": "Conversation options"
+    },
+    "badges": {
+      "create": "Create badge",
+      "with_role": "Give with a role",
+      "icon_set": "Icons",
+      "automatic": "Automatic",
+      "holders": "Held by {{n}}",
+      "more": "More options for {{name}}",
+      "give_to": "Give to a member",
+      "search": "Search members",
+      "give": "Give",
+      "no_match": "No members match.",
+      "holders_heading": "Members with this badge",
+      "auto_holders": "Everyone who meets the requirement gets this badge automatically.",
+      "role_holders": "Everyone with the role shows this badge. Give or take away the role to change who has it.",
+      "mine_title": "Your badges",
+      "mine_hint": "Choose which badges appear on your profile card.",
+      "mine_none": "You have no badges yet.",
+      "mine_show": "Show {{name}} on my profile",
+      "seeded": {
+        "one_month": {
+          "name": "One month",
+          "description": "Has been a member for a month"
+        },
+        "six_months": {
+          "name": "Six months",
+          "description": "Has been a member for six months"
+        },
+        "one_year": {
+          "name": "One year",
+          "description": "Has been a member for a year"
+        },
+        "chatty": {
+          "name": "Chatty",
+          "description": "Posted 100 messages"
+        },
+        "regular": {
+          "name": "Regular",
+          "description": "Posted 1,000 messages"
+        }
+      }
     }
   },
   "_meta": {
@@ -2514,8 +2575,8 @@
       "automod_include_subs": "Incluir subdomínios",
       "automod_min_age": "Contas novas não podem publicar links por (horas)",
       "automod_min_age_hint": "0 desativa esta regra. Aplica-se até a domínios permitidos e é a medida mais eficaz contra o ciclo de registrar, publicar link e ser banido.",
-      "automod_exempt_level": "Ignorar filtragem a partir do nível do cargo",
-      "automod_exempt_hint": "Membros neste nível ou acima nunca são filtrados. Administradores são sempre isentos.",
+      "automod_exempt_level": "Lowest exempt role",
+      "automod_exempt_hint": "AutoMod skips admins and members at or above the selected position.",
       "automod_rules_group": "Regras",
       "automod_scan_edits": "Verificar edições de mensagens",
       "automod_scan_dms": "Verificar mensagens diretas",
@@ -3041,7 +3102,7 @@
       "sounds_hint": "Envie arquivos de áudio para usar como sons de notificação personalizados",
       "emojis_hint": "Envie imagens para usar como emojis personalizados do servidor",
       "emojis_upload_hint": "Envie imagens para os emojis personalizados do servidor (máximo de 256 KB, png/gif/webp). O nome deve estar em minúsculas e não conter espaços.",
-      "roles_hint": "Crie e gerencie cargos. Atribua cargos aos usuários pelo menu de contexto da lista de usuários.",
+      "roles_hint": "Members can manage roles below their highest role. Drag to reorder.",
       "perm_matrix": {
         "title": "Permissões",
         "view_roles": "Cargos",
@@ -3055,7 +3116,7 @@
         "remove_role": "Remover cargo",
         "remove_role_confirm": "Remover {{name}}? Quem tinha perde esses poderes.",
         "keep_one": "Mantenha pelo menos um cargo além de Admin.",
-        "classic": "Mais opções",
+        "classic": "More role options",
         "search_users": "Pesquisar membros…",
         "no_users": "Nenhum membro corresponde.",
         "pick_user": "Escolha um membro.",
@@ -3156,11 +3217,8 @@
       "import_reused": "{{count}} canal(is) existente(s) atualizado(s).",
       "import_failed_alert": "Falha na importação: {{error}}",
       "roles_no_custom": "Nenhum cargo personalizado",
-      "roles_level_invalid": "O nível deve estar entre 0 e 99",
       "roles_create_title": "Criar cargo",
       "roles_create_hint": "Digite o nome do cargo:",
-      "roles_level_title": "Nível do cargo",
-      "roles_level_hint": "Nível da função (0–99, maior = mais autoridade):\nModerador do servidor padrão = 50\nModerador do canal padrão = 25\nAutogestão (sem permissões) = 0",
       "roles_created": "Cargo criado",
       "roles_saved": "Cargo salvo",
       "roles_updated": "Cargo atualizado",
@@ -3197,9 +3255,6 @@
       "roles_modified_badge": "Modificado",
       "roles_current_label": "Atual",
       "roles_assign_label": "Atribuir cargo",
-      "roles_level_label": "Nível",
-      "roles_level_max_hint": "(independente do predefinido, máximo {{maxLevel}})",
-      "roles_preset_default": "Padrão predefinido: {{level}}",
       "roles_apply_to_subs": "Aplicar cargo a todos os subcanais",
       "roles_perms_label": "Permissões do cargo",
       "roles_perms_customize_hint": "(ative para personalizar)",
@@ -3218,7 +3273,7 @@
       "roles_permission_unavailable": "Você não tem esta permissão",
       "roles_add_user_channel": "+ Adicionar usuário ao canal…",
       "roles_user_every_channel": "O usuário está em todos os canais",
-      "roles_cannot_grant_level": "Você não pode conceder um cargo igual ou superior ao seu nível",
+      "roles_cannot_grant_level": "You can only grant roles below your highest role.",
       "roles_discard": "Descartar",
       "roles_collapse": "Recolher",
       "roles_configure": "Configurar",
@@ -3235,7 +3290,6 @@
       "roles_scope_server": "Servidor",
       "role_form": {
         "name": "Nome",
-        "level": "Nível (0–99)",
         "color": "Cor",
         "gradient": "Degradê",
         "gradient_end": "Cor final",
@@ -3262,8 +3316,7 @@
         "reapply_access_tooltip": "Executa novamente as regras de acesso aos canais acima para todos os usuários que já têm este cargo. Útil depois de editar as caixas Conceder/Revogar: alinha os membros existentes à configuração atual sem precisar reatribuir o cargo.",
         "permissions": "Permissões",
         "admin_only_note": "As permissões destacadas são exclusivas de administradores; somente o proprietário do servidor pode concedê-las.",
-        "level_0_role_note": "As funções de nível 0 são chamadas de «Grupos». Os grupos não concedem quaisquer permissões. Os utilizadores podem aderir livremente a estes grupos sem necessitarem de permissões elevadas. As utilizações possíveis incluem: atribuições de canais, agrupamentos e representação de papéis.",
-        "readonly_note": "Este cargo está no seu nível ou acima dele ({{level}}). Você pode visualizá-lo, mas somente alguém de nível superior pode fazer alterações.",
+        "level_0_role_note": "Groups grant no permissions. Members can join them themselves.",
         "icon": "Ícone do cargo",
         "icon_none": "Nenhum",
         "icon_hint": "Ícone exibido ao lado do nome do cargo (redimensionado automaticamente para 16×16). Máximo de 512 KB.",
@@ -3299,7 +3352,7 @@
         "media_poster": "Postador de mídia",
         "media_poster_desc": "Um membro com limite de upload de 100 MB.",
         "group": "Grupo",
-        "group_desc": "Nível 0, sem permissões: uma etiqueta que o pessoal pega pelo menu de cargos.",
+        "group_desc": "A tag members can choose from a role menu.",
         "perm_count": "{{count}} permissões",
         "no_perms": "sem permissões"
       },
@@ -3981,7 +4034,7 @@
     },
     "transfer_admin": {
       "title": "Transferir administração",
-      "warning": "Isso tornará <strong>{{username}}</strong> o novo administrador do servidor e rebaixará você a <strong>Ex-administrador</strong> (nível 99).",
+      "warning": "Isso tornará <strong>{{username}}</strong> o novo administrador do servidor e rebaixará você a <strong>Ex-administrador</strong>.",
       "note": "Você não poderá desfazer esta ação.",
       "password_label": "Digite sua senha para confirmar",
       "password_placeholder": "Sua senha",

@@ -6,6 +6,16 @@
 // inside the window and follows the theme. While it shows, the element's
 // title is set aside so the browser does not draw its own as well, and it is
 // put back when the pointer leaves. Touch has no hover, so it is left alone.
+//
+// Habitat fork: a tooltip is reserved for information not visible otherwise.
+// Most of Haven's titles only repeat a control's name, which the owner found
+// noisy, and editing hundreds of call sites would fight upstream. So the rule
+// lives here: a title on a control becomes its aria-label (when it has no
+// other name) and is set aside in data-hb-title, where no browser draws it.
+// A bubble still opens for an element marked [data-tooltip], for the kinds in
+// INFORMATIVE, for non-interactive marks (status icons, presence dots), for an
+// explanation on a disabled control, for a shortcut hint, and for any element
+// whose own text is cut off by an ellipsis.
 
 // Habitat fork: hover waits briefly so crossing a toolbar does not flash every hint.
 const SHOW_DELAY = 300;
@@ -13,6 +23,61 @@ const WARM_DELAY = 60;    // moving straight from one tooltip to the next
 const WARM_FOR = 400;
 const EDGE = 8;           // kept clear of the window's edges
 const BELOW = 18;         // under the pointer, clear of the cursor arrow
+
+const INFORMATIVE = [
+  '[data-tooltip]',
+  '.chat-timestamp',     // the full date and time
+  '.reaction-badge',     // who reacted
+  '.profile-badge',      // a badge's name and description
+];
+const CONTROLS = [
+  'button', 'a', 'input', 'select', 'textarea', 'summary', '[tabindex]',
+  '[role="button"]', '[role="link"]', '[role="tab"]', '[role="option"]', '[role="switch"]',
+  '[role="checkbox"]', '[role="radio"]', '[role="menuitem"]', '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]', '[role="treeitem"]', '.channel-item', '.server-icon',
+];
+const SHORTCUT = /\b(?:Ctrl|Cmd|Alt|Shift|Option)\s*\+|[⌘⌥⇧]/;
+const squash = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+const any = (el, list) => list.some(selector => { try { return el.matches(selector); } catch { return false; } });
+
+// Habitat fork: 'info' keeps the title and its bubble; 'name' only repeats
+// what the control is called, so it is moved out of the title.
+export function tooltipKind(el, title = el.getAttribute('title')) {
+  const tip = squash(title);
+  if (!tip) return 'name';
+  if (any(el, INFORMATIVE) || el.hasAttribute('aria-keyshortcuts') || SHORTCUT.test(title)) return 'info';
+  const label = squash(el.getAttribute('aria-label'));
+  const text = squash(el.textContent);
+  const control = any(el, CONTROLS);
+  const disabled = el.disabled === true || el.getAttribute('aria-disabled') === 'true';
+  // A disabled control's title usually says why; a status mark's says what it means.
+  if (disabled && tip !== label && !text.includes(tip)) return 'info';
+  if (control || text.includes(tip)) return 'name';
+  return 'info';
+}
+
+// Habitat fork: the title moves out where the browser does not draw it. An
+// icon control whose title was its only name is named by aria-label instead.
+export function setTitleAside(el, title = el.getAttribute('title')) {
+  const text = String(el.textContent || '');
+  if (!el.hasAttribute('aria-label') && !el.hasAttribute('aria-labelledby') && !/[\p{L}\p{N}]/u.test(text)) {
+    el.setAttribute('aria-label', title);
+  }
+  el.setAttribute('data-hb-title', title);
+  el.removeAttribute('title');
+}
+
+// Habitat fork: an ellipsized name may show its full text in the bubble.
+function truncated(el, win) {
+  if (typeof win.getComputedStyle !== 'function' || typeof el.querySelectorAll !== 'function') return false;
+  const nodes = [el, ...[...el.querySelectorAll('*')].slice(0, 30)];
+  return nodes.some(node => {
+    const style = win.getComputedStyle(node);
+    const clamp = style.webkitLineClamp && style.webkitLineClamp !== 'none';
+    return (style.textOverflow === 'ellipsis' && node.scrollWidth > node.clientWidth + 1)
+      || (clamp && node.scrollHeight > node.clientHeight + 1);
+  });
+}
 
 // Where the tooltip goes: under the pointer, or above it when there is no
 // room below, and always inside the window.
@@ -42,6 +107,7 @@ export function startTooltips(doc = document) {
   if (!win) return;
   let tip = null;        // made on first use
   let anchor = null;     // the element whose title is set aside
+  let owns = false;      // Habitat fork: the anchor's title was taken for the hover (not data-hb-title)
   let text = '';
   let timer = 0;
   // Habitat fork: allow a pointer to cross the gap between a control and its visible hint.
@@ -53,6 +119,57 @@ export function startTooltips(doc = document) {
   let keyboard = true;
   const pointer = { x: 0, y: 0 };
   const canPop = typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype;
+
+  // Habitat fork: Haven code still reads el.title after the title was set
+  // aside, so the property falls back to the stored text. Setting it writes
+  // the attribute as before, and the watcher below settles it again.
+  const proto = win.HTMLElement?.prototype;
+  const native = proto && Object.getOwnPropertyDescriptor(proto, 'title');
+  if (native?.set && !native.get.habitatAside) {
+    const get = function () { return this.getAttribute('title') ?? this.getAttribute('data-hb-title') ?? ''; };
+    get.habitatAside = true;
+    Object.defineProperty(proto, 'title', { configurable: true, enumerable: native.enumerable, get, set: native.set });
+  }
+  const settle = el => {
+    if (el === anchor || el.nodeType !== 1 || el.tagName === 'IFRAME') return;
+    const title = el.getAttribute('title');
+    if (title === null || !title.trim()) return;
+    if (tooltipKind(el, title) === 'info') el.removeAttribute('data-hb-title');
+    else setTitleAside(el, title);
+  };
+  const sweep = root => {
+    if (root?.nodeType !== 1) return;
+    settle(root);
+    root.querySelectorAll?.('[title]').forEach(settle);
+  };
+  sweep(doc.body);
+  try {
+    new win.MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === 'attributes') settle(record.target);
+        else record.addedNodes.forEach(sweep);
+      }
+    }).observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+  } catch { /* the hover check below still applies the rule */ }
+
+  // Habitat fork: the hover target is the nearest element with a title or a
+  // set-aside one; a set-aside one shows only while its text is cut off.
+  const eligible = el => {
+    if (!el || el.tagName === 'IFRAME') return null;
+    const title = el.getAttribute('title');
+    if (title !== null) {
+      if (!title.trim()) return null;
+      if (tooltipKind(el, title) === 'info') return el;
+      setTitleAside(el, title);
+    }
+    return el.hasAttribute('data-hb-title') && truncated(el, win) ? el : null;
+  };
+  const nearest = target => {
+    const titled = target.closest('[title]');
+    const aside = target.closest('[data-hb-title]');
+    if (titled && aside) return titled.contains(aside) ? aside : titled;
+    return titled || aside;
+  };
 
   const box = () => {
     if (tip) return tip;
@@ -127,21 +244,23 @@ export function startTooltips(doc = document) {
     watch = null;
     hide();
     if (anchor) {
-      if (!anchor.hasAttribute('title')) anchor.setAttribute('title', text);
-      if (anchor.dataset.tipLabel) {
-        anchor.removeAttribute('aria-label');
-        delete anchor.dataset.tipLabel;
-      }
+      const el = anchor;
       anchor = null;
+      if (owns && !el.hasAttribute('title')) el.setAttribute('title', text);
+      if (el.dataset.tipLabel) {
+        el.removeAttribute('aria-label');
+        delete el.dataset.tipLabel;
+      }
     }
   };
 
   const take = (el, immediate = false) => {
     anchor = el;
-    text = el.getAttribute('title') || '';
+    owns = el.hasAttribute('title');
+    text = (owns ? el.getAttribute('title') : el.getAttribute('data-hb-title')) || '';
     el.removeAttribute('title');
     // An icon button's title is its only name; keep it named while hovered.
-    if (!el.hasAttribute('aria-label') && !el.textContent.trim()) {
+    if (owns && !el.hasAttribute('aria-label') && !el.textContent.trim()) {
       el.setAttribute('aria-label', text);
       el.dataset.tipLabel = '1';
     }
@@ -151,6 +270,8 @@ export function startTooltips(doc = document) {
       const next = anchor && anchor.getAttribute('title');
       if (next === null || next === undefined) return;
       anchor.removeAttribute('title');
+      // Habitat fork: a set-aside title stays aside when the page changes it.
+      if (!owns) anchor.setAttribute('data-hb-title', next);
       text = next;
       if (anchor.dataset.tipLabel) anchor.setAttribute('aria-label', next);
       if (!next.trim()) hide();
@@ -173,7 +294,7 @@ export function startTooltips(doc = document) {
       leaveTimer = 0;
       return;
     }
-    const next = e.target.closest('[title]');
+    const next = eligible(nearest(e.target));
     // Still inside the same element: its title is set aside, so closest()
     // finds an ancestor's instead, which does not count.
     if (anchor && anchor.contains(e.target) && !(next && anchor.contains(next) && next !== anchor)) {
@@ -186,7 +307,7 @@ export function startTooltips(doc = document) {
       return;
     }
     release();
-    if (!next || next.tagName === 'IFRAME' || !next.getAttribute('title').trim()) return;
+    if (!next) return;
     take(next);
   }, true);
 
@@ -223,7 +344,7 @@ export function startTooltips(doc = document) {
       return;
     }
     release();
-    if (next.tagName !== 'IFRAME' && next.getAttribute('title')?.trim()) take(next, true);
+    if ((next.hasAttribute('title') || next.hasAttribute('data-hb-title')) && eligible(next)) take(next, true);
   }, true);
   doc.addEventListener('focusout', e => { if (e.target === anchor) release(); }, true);
   for (const type of ['wheel', 'scroll']) doc.addEventListener(type, dismiss, { capture: true, passive: true });

@@ -17,6 +17,8 @@ export default {
 _roleEmit(event, payload, cb) {
   this.socket.timeout(10000).emit(event, payload, (err, res) => {
     if (err) { this._showToast(t('toasts.role_server_no_response'), 'error'); return; }
+    // Habitat fork: the server's hierarchy errors include its internal rank.
+    if (res?.error) res.error = this._roleError(res.error);
     if (typeof cb === 'function') cb(res);
   });
 },
@@ -138,7 +140,7 @@ _renderChannelCreatorRoleSelect() {
     `<option value="none">${this._escapeHtml(t('settings.admin.channel_creator_role_none'))}</option>` +
     roles.map(r => {
       const scope = r.scope === 'channel' ? 'channel' : 'server';
-      return `<option value="${r.id}">${this._escapeHtml(r.name)} (${scope}, Lv.${r.level})</option>`;
+      return `<option value="${r.id}">${this._escapeHtml(r.name)} (${scope})</option>`;
     }).join('');
 
   // Fall back to Default if the saved role was since deleted.
@@ -182,7 +184,6 @@ _renderRoleSidebar() {
     `<button type="button" class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}" aria-pressed="${this._selectedRoleId === r.id}" title="${this._escapeHtml((this._roleDisplayName?.(r) ?? r.name))}">
       <span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span>
       <span class="role-name">${this._escapeHtml((this._roleDisplayName?.(r) ?? r.name))}</span>
-      <span class="role-sidebar-level">Lv.${r.level}</span>
     </button>`
   ).join('');
 
@@ -220,24 +221,6 @@ _renderRoleSidebar() {
 // letting the user check/uncheck them and be silently overridden.
 _canControlRolePerm(p) {
   return !!(this.user && this.user.isAdmin) || (!ADMIN_ONLY_PERMS.includes(p) && this._hasPerm(p));
-},
-
-_updateRoleLevelPermsVis(levelInputId, permissionsSectionId, permissionsNoteId) {
-  const levelInput = document.getElementById(levelInputId);
-  const permissionsSection = document.getElementById(permissionsSectionId);
-  const permissionsNote = document.getElementById(permissionsNoteId);
-
-  if (!levelInput || (!permissionsSection && !permissionsNote)) return;
-  const update = () => {
-    const level = parseInt(levelInput.value, 10);
-    const isLevelZero = level === 0;
-
-    if(permissionsSection) permissionsSection.style.display = isLevelZero ? 'none' : '';
-    if (permissionsNote) permissionsNote.textContent = isLevelZero ? t('settings.admin.role_form.level_0_role_note') : t('settings.admin.role_form.admin_only_note');
-  };
-
-  levelInput.addEventListener('input', update);
-  update();
 },
 
 _renderRoleDetail() {
@@ -295,10 +278,8 @@ _renderRoleDetail() {
         <input type="checkbox" id="role-edit-list-separately" ${role.list_separately === 0 ? '' : 'checked'}>
       </label>
       <small class="muted-text">${t('settings.admin.role_form.list_separately_hint')}</small>
+      <p class="settings-hint">${this._rolePositionLabel(this._allRoles, role.id)}</p>
       <details><summary>${t('habitat.advanced')}</summary>
-      <label class="select-row"><span>${t('settings.admin.role_form.level')}</span>
-        <input type="number" class="settings-number-input" id="role-edit-level" value="${role.level}" min="0" max="99">
-      </label>
       ${this._roleGradientFieldsHtml('role-edit', role)}
       <label class="toggle-row" style="margin-top:.5rem;">
         <span>${t('settings.admin.role_form.transparent')}</span>
@@ -385,8 +366,6 @@ _renderRoleDetail() {
     });
   });
 
-  // Toggle permissions visibility based on the current role level.
-  this._updateRoleLevelPermsVis('role-edit-level', 'role-permissions-list', 'perm-admin-note');
   const readRoleLook = this._wireRoleGradientFields('role-edit', 'role-edit-color', 'role-edit-name');
 
   // Role icon upload/remove
@@ -441,7 +420,6 @@ _renderRoleDetail() {
   saveBtn.parentNode.replaceChild(freshSaveBtn, saveBtn);
   const readDraft = () => ({
     name: document.getElementById('role-edit-name').value.trim(),
-    level: parseInt(document.getElementById('role-edit-level').value, 10),
     color: document.getElementById('role-edit-color').value,
     color2: readRoleLook().color2,
     shimmer: readRoleLook().shimmer,
@@ -552,7 +530,7 @@ _renderRoleDetail() {
   });
 
   // Duplicate: prompt for new name (default = "<original> (copy)") then
-  // create a fresh role with the same level, color (gradient included), icon,
+  // create a fresh role with the same color (gradient included), icon,
   // and permissions.
   // Channel-access linkage and auto-assign are intentionally NOT copied;
   // both are rarely what an admin wants on a freshly cloned role.
@@ -562,9 +540,9 @@ _renderRoleDetail() {
     const newName = await this._showPromptModal(t('settings.admin.roles_duplicate_title'), t('settings.admin.roles_duplicate_prompt'), defaultName);
     if (!newName || !newName.trim()) return;
     const trimmed = newName.trim().slice(0, 30);
-    this._roleEmit('create-role', {
+    this._createPositionedRole({
       name: trimmed,
-      level: role.level,
+      group: role.level === 0,
       color: role.color || '#aaaaaa',
       color2: role.color2 || null,
       shimmer: !!role.color_shimmer,
@@ -666,7 +644,7 @@ _applyRoleEditGate(panel, role, { actionButtonIds = [], keepEnabledIds = [], for
   if (form && !form.querySelector('.role-readonly-note')) {
     const note = document.createElement('p');
     note.className = 'role-readonly-note';
-    note.textContent = t('settings.admin.role_form.readonly_note', { level: myLevel });
+    note.textContent = t('habitat.roleManager.readOnly');
     form.insertBefore(note, form.firstChild);
   }
 },
@@ -758,7 +736,7 @@ _openChannelRolesModal(channelCode) {
       const roleSel = document.getElementById('channel-roles-role-select');
       roleSel.innerHTML = `<option value="">${t('settings.admin.roles_select_dropdown')}</option>` +
         this._allRoles.map(r =>
-          `<option value="${r.id}">● ${this._escapeHtml(r.name)} (Lv.${r.level})</option>`
+          `<option value="${r.id}">● ${this._escapeHtml(r.name)}</option>`
         ).join('');
     });
   });
@@ -906,7 +884,6 @@ _renderChannelRolesRoleList() {
     `<div class="channel-roles-role-item${this._channelRolesSelectedRole === r.id ? ' active' : ''}" data-role-id="${r.id}">
       <span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span>
       <span class="channel-roles-role-name">${this._escapeHtml(r.name)}</span>
-      <span class="channel-roles-role-level">Lv.${r.level}</span>
     </div>`;
 
   const leveledRoles = this._allRoles.filter(r => r.level > 0);
@@ -947,11 +924,8 @@ _renderChannelRolesRoleDetail() {
         <label class="cr-role-label">${t('settings.admin.role_form.name')}</label>
         <input type="text" class="settings-text-input" id="cr-role-name" value="${this._escapeHtml(role.name)}" maxlength="30">
       </div>
+      <p class="settings-hint">${this._rolePositionLabel(this._allRoles, role.id)}</p>
       <div class="cr-role-form-row cr-role-inline">
-        <div>
-          <label class="cr-role-label">${t('settings.admin.role_form.level')}</label>
-          <input type="number" class="settings-number-input" id="cr-role-level" value="${role.level}" min="0" max="99" style="width:60px">
-        </div>
         <div>
           <label class="cr-role-label">${t('settings.admin.role_form.color')}</label>
           <input type="color" id="cr-role-color" value="${role.color || '#aaaaaa'}" style="width:36px;height:28px;border:none;cursor:pointer;background:none">
@@ -982,18 +956,13 @@ _renderChannelRolesRoleDetail() {
     </div>
   `;
 
-  // Toggle permissions visibility based on the current role level.
-  this._updateRoleLevelPermsVis('cr-role-level', 'cr-role-permissions-list', 'cr-perm-admin-note');
   const readCrRoleLook = this._wireRoleGradientFields('cr-role', 'cr-role-color', 'cr-role-name');
 
   document.getElementById('cr-save-role-btn').addEventListener('click', () => {
     const perms = [...panel.querySelectorAll('.cr-perm-cb:checked')].map(cb => cb.dataset.perm);
-    const newLevel = parseInt(document.getElementById('cr-role-level').value, 10);
-    if (isNaN(newLevel) || newLevel < 0 || newLevel > 99) { this._showToast(t('settings.admin.roles_level_invalid'), 'error'); return; }
     this._roleEmit('update-role', {
       roleId: role.id,
       name: document.getElementById('cr-role-name').value.trim(),
-      level: newLevel,
       color: document.getElementById('cr-role-color').value,
       color2: readCrRoleLook().color2,
       shimmer: readCrRoleLook().shimmer,
@@ -1042,11 +1011,7 @@ _renderChannelRolesRoleDetail() {
 async _createChannelRole() {
   const name = await this._showPromptModal(t('settings.admin.roles_create_title'), t('settings.admin.roles_create_hint'));
   if (!name || !name.trim()) return;
-  const levelStr = await this._showPromptModal(t('settings.admin.roles_level_title'), t('settings.admin.roles_level_hint'), '25');
-  if (levelStr === null) return;
-  const level = parseInt(levelStr, 10);
-  if (isNaN(level) || level < 0 || level > 99) { this._showToast(t('settings.admin.roles_level_invalid'), 'error'); return; }
-  this._roleEmit('create-role', { name: name.trim(), level, color: '#aaaaaa' }, (res) => {
+  this._createPositionedRole({ name: name.trim(), color: '#aaaaaa' }, (res) => {
     if (res.error) { this._showToast(res.error, 'error'); return; }
     this._showToast(t('settings.admin.roles_created'), 'success');
     this._loadRoles(() => {
@@ -1061,7 +1026,7 @@ _refreshChannelRolesDropdown() {
   if (!roleSel) return;
   roleSel.innerHTML = `<option value="">${t('settings.admin.roles_select_dropdown')}</option>` +
     this._allRoles.map(r =>
-      `<option value="${r.id}">● ${this._escapeHtml(r.name)} (Lv.${r.level})</option>`
+      `<option value="${r.id}">● ${this._escapeHtml(r.name)}</option>`
     ).join('');
 },
 
@@ -1087,7 +1052,6 @@ _openAssignRoleModal(userId, username) {
           <input type="checkbox" class="assign-role-checkbox" value="${r.id}"${checked}>
           ${dot}
           <span class="assign-role-checkbox-name">${this._escapeHtml(r.name)}</span>
-          <span class="assign-role-checkbox-level">Lv.${r.level}</span>
         </label>
       `;
     }).join('');

@@ -1,3 +1,4 @@
+// Habitat fork: assignments follow the role hierarchy when saved, even if another administrator reordered roles while the form was open.
 // The Role Assignment center: pick people and channels, then set the
 // roles and permissions they get there.
 
@@ -18,7 +19,7 @@ _openRoleAssignCenter(preSelectUserId = null) {
   this._racData = null;
   this._racSelectedUser = null;
   this._racSelectedChannel = null; // null = server-wide, number = channel id
-  this._racPendingChanges = {}; // key: `${userId}:${channelId||'server'}` → { assignments: { [roleId]: {level, customPerms, applyToSubs} }, removals: [roleId, ...] }
+  this._racPendingChanges = {}; // key: `${userId}:${channelId||'server'}` → { assignments: { [roleId]: {customPerms, applyToSubs} }, removals: [roleId, ...] }
   this._racCollapsed = new Set(); // `${key}:${roleId}` cards folded away while their edits stay pending (#5607)
 
   document.getElementById('rac-user-list').innerHTML = `<p class="rac-placeholder">${t('modals.common.loading')}</p>`;
@@ -71,7 +72,7 @@ _renderRacUsers(filter = '') {
       <div class="rac-user-avatar" style="background-color:${color};${shapeStyle}">${avatarInner}</div>
       <div class="rac-user-info">
         <span class="rac-user-name">${this._escapeHtml(this._getNickname(u.id, u.displayName))}</span>
-        <span class="rac-user-level">${this._escapeHtml(roleNames)} (Lv.${u.serverLevel})</span>
+        <span class="rac-user-level">${this._escapeHtml(roleNames)}</span>
       </div>
     </div>`;
   }).join('');
@@ -263,7 +264,6 @@ _renderRacConfig() {
   const allPerms = ALL_PERMS;
   const adminOnlyPerms = ADMIN_ONLY_PERMS;
   const permLabels = PERM_LABELS;
-  const maxLevel = callerIsAdmin ? 99 : (this._racData.callerLevel - 1);
   const isParentChannel = channelId && this._racData.channels.some(c => c.parentId === channelId);
 
   // Build the unified role list for this scope: every held role + every
@@ -285,7 +285,6 @@ _renderRacConfig() {
       color: r.color || roleObj.color || '#888',
       defaultLevel: roleObj.level || r.level,
       defaultPerms: heldPerms,
-      heldLevel: r.level,
       held: true
     });
   });
@@ -298,7 +297,7 @@ _renderRacConfig() {
     cards.push({
       roleId: id, name: roleObj.name, color: roleObj.color,
       defaultLevel: roleObj.level, defaultPerms: roleObj.permissions || [],
-      heldLevel: null, held: false
+      held: false
     });
   });
   cards.sort((a, b) => (b.defaultLevel || 0) - (a.defaultLevel || 0));
@@ -342,9 +341,6 @@ _renderRacConfig() {
     const dirty = !!assignment || removed;
 
     // Effective edit state shown in the form:
-    const effectiveLevel = assignment && assignment.level !== undefined
-      ? assignment.level
-      : (card.held ? card.heldLevel : card.defaultLevel);
     const effectivePerms = assignment && assignment.customPerms
       ? assignment.customPerms
       : [...(card.defaultPerms || [])];
@@ -383,12 +379,8 @@ _renderRacConfig() {
             <strong>${this._escapeHtml(t('settings.admin.roles_apply_to_subs'))}</strong>
           </label>
         ` : ''}
-        <div class="rac-config-label">${this._escapeHtml(t('settings.admin.roles_level_label'))} <span style="font-weight:400;text-transform:none;letter-spacing:0">${this._escapeHtml(t('settings.admin.roles_level_max_hint', { maxLevel }))}</span></div>
-        <div class="rac-config-row">
-          <input type="number" class="rac-card-level" data-role="${card.roleId}" min="1" max="${maxLevel}" value="${effectiveLevel}" style="width:80px">
-          <span class="rac-level-hint" style="font-size:0.75rem;color:var(--text-muted)">${this._escapeHtml(t('settings.admin.roles_preset_default', { level: card.defaultLevel }))}</span>
-        </div>
         <div class="rac-config-label">${this._escapeHtml(t('settings.admin.roles_perms_label'))}</div>
+        <small class="settings-hint">${this._rolePositionLabel(this._racData.roles, card.roleId)}</small>
         <div class="rac-perms-grid rac-card-perms" data-role="${card.roleId}">
           ${allPerms.map(p => {
             const checked = effectivePerms.includes(p);
@@ -416,7 +408,6 @@ _renderRacConfig() {
         <div class="rac-card-head">
           <span class="rac-role-dot" style="background:${this._safeColor(card.color, '#888')}"></span>
           <span class="rac-card-name">${this._escapeHtml(card.name)}</span>
-          <span class="rac-card-level">Lv.${effectiveLevel}</span>
           ${stateBadge}
           ${lockedNotice}
           <span style="flex:1"></span>
@@ -447,7 +438,6 @@ _renderRacConfig() {
           <div class="rac-card-head">
             <span class="rac-role-dot" style="background:${color}"></span>
             <span class="rac-card-name" style="opacity:0.8">${this._escapeHtml(r.name)}</span>
-            <span class="rac-card-level">Lv.${r.level}</span>
             <span class="rac-card-locked" title="${this._escapeHtml(t('settings.admin.roles_inherited_title', { role: r._inheritedFrom }))}">↑ ${this._escapeHtml(r._inheritedFrom)}</span>
           </div>
         </div>`;
@@ -460,7 +450,7 @@ _renderRacConfig() {
       <div class="rac-config-row">
         <select class="rac-role-select" id="rac-add-role-dropdown" ${addableRoles.length ? '' : 'disabled'}>
           <option value="">${this._escapeHtml(t(addableRoles.length ? 'settings.admin.roles_select_to_add' : 'settings.admin.roles_no_addable'))}</option>
-          ${addableRoles.map(r => `<option value="${r.id}">● ${this._escapeHtml(r.name)} (Lv.${r.level})</option>`).join('')}
+          ${addableRoles.map(r => `<option value="${r.id}">● ${this._escapeHtml(r.name)}</option>`).join('')}
         </select>
       </div>
     </div>
@@ -498,7 +488,6 @@ _renderRacConfig() {
       if (!roleObj) return;
       const p = ensurePending();
       p.assignments[rid] = {
-        level: roleObj.level,
         customPerms: [...(roleObj.permissions || [])],
         applyToSubs: false
       };
@@ -566,7 +555,6 @@ _renderRacConfig() {
           // fold the editor (#5607).
           const a = p.assignments[rid];
           const unchanged = card.held
-            && a.level === card.heldLevel
             && JSON.stringify((a.customPerms || []).slice().sort()) === JSON.stringify((card.defaultPerms || []).slice().sort())
             && !a.applyToSubs;
           if (unchanged) delete p.assignments[rid];
@@ -576,7 +564,6 @@ _renderRacConfig() {
         this._racCollapsed.delete(collapsedKey);
         // Expand: seed an assignment from the current held values (or preset).
         p.assignments[rid] = {
-          level: card.held ? card.heldLevel : card.defaultLevel,
           customPerms: [...(card.defaultPerms || [])],
           applyToSubs: false
         };
@@ -589,21 +576,6 @@ _renderRacConfig() {
   });
 
   // Per-card editor controls
-  body.querySelectorAll('.rac-card-level').forEach(input => {
-    input.addEventListener('change', () => {
-      const rid = parseInt(input.dataset.role, 10);
-      let val = parseInt(input.value, 10);
-      if (isNaN(val) || val < 1) val = 1;
-      if (val > maxLevel) val = maxLevel;
-      input.value = val;
-      const p = ensurePending();
-      if (!p.assignments[rid]) p.assignments[rid] = { level: val, customPerms: [], applyToSubs: false };
-      else p.assignments[rid].level = val;
-      refreshSaveBtn();
-      this._renderRacChannels();
-    });
-  });
-
   body.querySelectorAll('.rac-card-applysubs').forEach(cb => {
     cb.addEventListener('change', () => {
       const rid = parseInt(cb.dataset.role, 10);
@@ -623,7 +595,6 @@ _renderRacConfig() {
       if (!p.assignments[rid]) {
         const card = cards.find(c => c.roleId === rid);
         p.assignments[rid] = {
-          level: card ? (card.held ? card.heldLevel : card.defaultLevel) : 1,
           customPerms: card ? [...(card.defaultPerms || [])] : [],
           applyToSubs: false
         };
@@ -648,7 +619,7 @@ _racSaveChanges() {
   if (scopeKeys.length === 0) return;
 
   // Flatten all pending changes into a list of socket calls. Each entry is
-  // either { kind:'assign', userId, channelId, roleId, level, customPerms }
+  // either { kind:'assign', userId, channelId, roleId, customPerms }
   // or { kind:'revoke', userId, channelId, roleId }.
   const ops = [];
   for (const key of scopeKeys) {
@@ -662,12 +633,12 @@ _racSaveChanges() {
     });
     Object.entries(p.assignments || {}).forEach(([rid, a]) => {
       const roleId = parseInt(rid, 10);
-      ops.push({ kind: 'assign', userId, channelId, roleId, level: a.level, customPerms: a.customPerms || null });
+      ops.push({ kind: 'assign', userId, channelId, roleId, customPerms: a.customPerms || null });
       // Expand applyToSubs into per-sub-channel assigns.
       if (a.applyToSubs && channelId && this._racData) {
         const subs = this._racData.channels.filter(c => c.parentId === channelId);
         for (const sub of subs) {
-          ops.push({ kind: 'assign', userId, channelId: sub.id, roleId, level: a.level, customPerms: a.customPerms || null });
+          ops.push({ kind: 'assign', userId, channelId: sub.id, roleId, customPerms: a.customPerms || null });
         }
       }
     });
@@ -710,7 +681,7 @@ _racSaveChanges() {
     } else {
       this._roleEmit('assign-role', {
         userId: op.userId, roleId: op.roleId, channelId: op.channelId,
-        customLevel: op.level, customPerms: op.customPerms
+        customPerms: op.customPerms
       }, (res) => {
         completed++;
         if (res && res.error) errors.push(res.error);

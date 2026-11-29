@@ -1089,6 +1089,8 @@ _debouncedScrollToBottom() {
 
 // Habitat fork: keep the live announcement, visual fade and removal on the same clock.
 _showToast(message, type = 'info', action = null, duration) {
+  // Habitat fork: direct socket actions can also return Haven's numbered hierarchy errors.
+  if (type === 'error' && this._roleError) message = this._roleError(message);
   const container = document.getElementById('toast-container');
   const region = container?.querySelector(type === 'error' ? '[role="alert"]' : '[role="status"]');
   if (!region) return;

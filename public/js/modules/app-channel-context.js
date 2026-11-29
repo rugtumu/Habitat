@@ -780,7 +780,19 @@ async _collectDmAttachments(code) {
   return attachments;
 },
 
-_openDmCtxMenu(code, anchorEl, mouseEvent) {
+_openDmCtxMenu(code, anchorEl, mouseEvent, conversationOnly = false) {
+  // Habitat fork: a direct conversation opens its partner's menu and keeps its own actions reachable.
+  const ch = this.channels.find(c => c.code === code);
+  if (!conversationOnly && !ch?.is_group && ch?.dm_target && ch.dm_target.id !== this.user?.id) {
+    this._closeDmCtxMenu();
+    this._closeChannelCtxMenu?.();
+    const rect = anchorEl.getBoundingClientRect();
+    this._showUserContextMenu({ target: anchorEl, clientX: mouseEvent?.clientX ?? rect.left,
+      clientY: mouseEvent?.clientY ?? rect.bottom }, ch.dm_target.id, ch.dm_target.username, {
+      label: t('habitat.memberMenu.conversation'), open: () => this._openDmCtxMenu(code, anchorEl, undefined, true),
+    });
+    return;
+  }
   // One menu at a time, as for channels (#5744).
   this._closeChannelCtxMenu?.();
   this._dmCtxMenuCode = code;
@@ -955,18 +967,28 @@ _focusContextMenu(menu, opener, focusFirst = true) {
   };
   menu.scrollTop = 0;
   // The parent can scroll while its fixed flyout is open. Close the branch when its row moves away.
-  menu.onscroll = event => { if (event.target === menu) menu.querySelector('[aria-expanded="true"]')?.click(); };
+  menu.onscroll = event => { if (event.target === menu && !menu.hasAttribute('data-habitat-sheet')) menu.querySelector('[aria-expanded="true"]')?.click(); };
   // Habitat fork: hover-opened More shares these keys without moving focus out of the composer.
   if (focusFirst) visibleItems()[0]?.focus({ preventScroll: true });
 },
 
 // Habitat fork: keep the flyout inside the viewport while the parent remains independently scrollable.
 _toggleContextSubmenu(panel, trigger, open) {
+  // Habitat fork: keyboard focus and a hovering pointer may choose different member branches.
+  if (open) {
+    const previous = trigger.closest?.('.user-context-menu')?.querySelector('[aria-expanded="true"]');
+    if (previous && previous !== trigger) this._toggleContextSubmenu(previous.nextElementSibling, previous, false);
+  }
   trigger.setAttribute('aria-haspopup', 'menu');
   trigger.setAttribute('aria-expanded', String(open));
   if (!open && panel.popover) panel.hidePopover();
   panel.style.display = open ? 'block' : 'none';
   if (!open) return;
+  // Habitat fork: a phone sheet scrolls its expanded member actions inline.
+  if (trigger.closest?.('[data-habitat-sheet]')) {
+    panel.removeAttribute('popover');
+    return;
+  }
   panel.setAttribute('popover', 'manual');
   panel.showPopover?.();
   const row = trigger.getBoundingClientRect();

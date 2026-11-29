@@ -176,6 +176,8 @@ test('the same tooltip waits for hover, opens immediately from keyboard focus an
     return el;
   };
   const target = doc.createElement('button');
+  // Habitat fork: only an informative hint opens a bubble; a plain name does not.
+  target.setAttribute('data-tooltip', '');
   target.title = 'Microphone';
   target.setAttribute('aria-describedby', 'shortcut');
   doc.body.appendChild(target);

@@ -1,9 +1,10 @@
 // Habitat fork: five member pages and four admin pages keep related settings together.
 // The map orders jump links. The sections themselves follow their order in app.html.
 // Habitat fork: start with the member’s identity and keep preferences together below it.
+// Their own badges follow the card, as the profile's next part.
 const SETTINGS_PAGES = {
   user: [
-    ['profile', '👤', 'settings.pages.account', 'Profile & account', ['section-activity', 'section-password', 'section-2fa', 'section-recovery', 'section-sessions', 'section-e2e-passphrase', 'section-delete-account']],
+    ['profile', '👤', 'settings.pages.account', 'Profile & account', ['section-my-badges', 'section-activity', 'section-password', 'section-2fa', 'section-recovery', 'section-sessions', 'section-e2e-passphrase', 'section-delete-account']],
     // The two desktop sections are hidden in a browser and simply do not show.
     ['look', '🎨', 'settings.pages.interface', 'Interface & accessibility', ['section-appearance', 'section-layout', 'section-toolbar-icons', 'section-banner-display', 'section-role-display', 'section-zoom', 'section-language', 'section-desktop-shortcuts', 'section-desktop-app', 'section-debug']],
     // Habitat fork: content filters remain in Chat & media after retiring score badges.

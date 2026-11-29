@@ -83,6 +83,11 @@ _setupAuditLog() {
     const parts = [];
     for (const [k, v] of Object.entries(obj)) {
       if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) continue;
+      // Habitat fork: the audit entry records a change in position without exposing the storage rank.
+      if (['level', 'customLevel'].includes(k) && r.action.includes('role')) {
+        parts.push(_esc(t('habitat.roleManager.positionChanged')));
+        continue;
+      }
       if (k === 'key' && r.action === 'server_setting_update') continue;
       // false only matters for a value that was switched off.
       if (v === false && !['value', 'autoAssign', 'active', 'linked', 'enabled', 'canModerate', 'canUseVoice'].includes(k) && r.action !== 'channel_setting_update') continue;
@@ -410,6 +415,22 @@ _syncAutomodVisibility() {
   body.style.pointerEvents = enabled ? '' : 'none';
 },
 
+// Habitat fork: preserve an existing threshold even when it falls between two roles.
+_renderAutomodRoleSelect() {
+  const select = document.getElementById('automod-exempt-level');
+  if (!select) return;
+  const saved = Number(this.serverSettings?.automod_link_exempt_level ?? 50);
+  const options = new Map([[100, t('habitat.roleManager.adminsOnly')]]);
+  for (const role of this._allRoles || []) {
+    if (role.level > 0 && !options.has(role.level)) options.set(role.level, this._roleDisplayName(role));
+  }
+  options.set(0, t('habitat.roleManager.everyone'));
+  if (!options.has(saved)) options.set(saved, t('habitat.roleManager.currentThreshold'));
+  select.innerHTML = [...options].sort(([a], [b]) => b - a).map(([value, label]) =>
+    `<option value="${value}">${this._escapeHtml(label)}</option>`).join('');
+  select.value = String(saved);
+},
+
 _applyAutomodSettings() {
   const s = this.serverSettings || {};
   const bool = (id, key, dflt) => {
@@ -440,7 +461,7 @@ _applyAutomodSettings() {
 
   num('automod-min-account-hours', 'automod_link_min_account_hours', '0');
   num('automod-new-account-post-minutes', 'automod_new_account_post_minutes', '0');
-  num('automod-exempt-level', 'automod_link_exempt_level', '50');
+  this._renderAutomodRoleSelect();
   const logCh = document.getElementById('automod-log-channel');
   if (logCh) logCh.value = s.automod_log_channel || '';
   // Only redraw the word groups when the stored value changed, so an admin

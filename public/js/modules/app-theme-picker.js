@@ -71,7 +71,8 @@ _setupThemePicker() {
   root.querySelectorAll('.theme-btn[data-theme]').forEach(btn => {
     const id = btn.dataset.theme;
     if (!id || id.startsWith('file:')) return;
-    const title = btn.getAttribute('title') || id;
+    // Habitat fork: tooltips.js sets a button's title aside; the property still returns it.
+    const title = btn.title || id;
     const extra = title.match(/\s*\(([^)]+)\)\s*$/);
     const name = extra ? title.slice(0, extra.index) : title;
     this._themePickerBuiltins.push({ id, name, keywords: extra ? extra[1] : '' });

@@ -199,7 +199,6 @@ _renderPermMatrix() {
         <button type="button" class="perm-matrix-edit" data-edit-role="${role.id}" title="${esc(t('settings.admin.perm_matrix.edit_role'))}" aria-label="${esc(role.name)} · ${esc(t('settings.admin.perm_matrix.edit_role'))}">
           <span class="perm-matrix-swatch" style="background:${esc(role.color || '#888')}"></span>
           <span class="perm-matrix-role-name" title="${esc(role.name)}">${esc(role.name)}</span>
-          <span class="perm-matrix-level">${esc(t('settings.admin.perm_matrix.level', { level: role.level }))}</span>
           <span class="perm-matrix-edit-icon" aria-hidden="true"><span data-habitat-mark="edit" aria-hidden="true">✎</span></span>
         </button>
         <button type="button" class="perm-matrix-remove" data-remove-role="${role.id}" title="${esc(t('settings.admin.perm_matrix.remove_role'))}" aria-label="${esc(t('settings.admin.perm_matrix.remove_role'))}"><span data-habitat-mark="minus" aria-hidden="true">−</span></button>
@@ -268,9 +267,9 @@ async _addPermRole() {
     ''
   );
   if (!name || !name.trim()) return;
-  this._roleEmit('create-role', {
+  // Habitat fork: every role creation surface uses the same starting position.
+  this._createPositionedRole({
     name: name.trim().slice(0, 30),
-    level: 10,
     scope: 'server',
     color: '#8b6ff0',
     permissions: MEMBER_STARTER,
@@ -360,7 +359,7 @@ _renderPermUserDetail() {
   const chips = roles.map(r => {
     const on = heldRoles.has(r.id);
     const pending = on !== (user.roleIds || []).includes(r.id);
-    return `<button type="button" class="perm-user-chip${on ? ' is-on' : ''}${pending ? ' perm-pending' : ''}" data-set-role="${r.id}" ${locked ? 'disabled' : ''}>${esc(r.name)} <span class="perm-user-chip-level">${esc(t('settings.admin.perm_matrix.level', { level: r.level }))}</span></button>`;
+    return `<button type="button" class="perm-user-chip${on ? ' is-on' : ''}${pending ? ' perm-pending' : ''}" data-set-role="${r.id}" ${locked ? 'disabled' : ''}>${esc(r.name)}</button>`;
   }).join('');
   // Exceptions made for this one person (the server works them out), so a
   // box that disagrees with their roles says why.

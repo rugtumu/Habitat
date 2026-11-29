@@ -1440,6 +1440,15 @@ _watchStream(userId) {
 },
 
 _showVoiceUserMenu(anchorEl, userId, username) {
+  // Habitat fork: voice participants keep their audio controls alongside the common member actions.
+  this._closeVoiceUserMenu();
+  const rect = anchorEl.getBoundingClientRect();
+  this._showUserContextMenu({ target: anchorEl, clientX: rect.left, clientY: rect.bottom }, userId, username, {
+    label: t('habitat.memberMenu.voice'), open: () => this._openVoiceControls(anchorEl, userId, username),
+  });
+},
+
+_openVoiceControls(anchorEl, userId, username) {
   this._closeVoiceUserMenu();
 
   const savedVol = this._getVoiceVolume(userId);
@@ -1472,7 +1481,6 @@ _showVoiceUserMenu(anchorEl, userId, username) {
       ${canWatchStream ? `<button class="voice-user-menu-action" data-action="watch-stream">🖥 ${t('users.voice_menu.watch_stream')}</button>` : ''}
       <button class="voice-user-menu-action" data-action="mute-user">${isMuted ? `🔊 ${t('users.voice_menu.unmute')}` : `🔇 ${t('users.voice_menu.mute')}`}</button>
       <button class="voice-user-menu-action ${isDeafened ? 'active' : ''}" data-action="deafen-user">${isDeafened ? `🔊 ${t('users.voice_menu.undeafen')}` : `🔇 ${t('users.voice_menu.deafen')}`}</button>
-      ${this._quickRolesAllowed?.(userId) ? `<button class="voice-user-menu-action" data-action="roles" aria-haspopup="menu">🛡️ ${t('habitat.quickRoles.menu')}</button>` : ''}
       ${canKick ? `<button class="voice-user-menu-action danger" data-action="voice-kick" title="${t('users.voice_menu.voice_kick_title')}">🚪 ${t('users.voice_menu.voice_kick')}</button>` : ''}
     </div>
     <div class="voice-user-menu-hint">
@@ -1538,10 +1546,6 @@ _showVoiceUserMenu(anchorEl, userId, username) {
             this._showToast(t('users.cannot_hear', { name: this._escapeHtml(username) }), 'info');
           }
         }
-      } else if (btn.dataset.action === 'roles') {
-        // Habitat fork: the participant's roles open in the quick role popover.
-        this._closeVoiceUserMenu();
-        this._openQuickRolePicker(anchorEl, userId, this._getNickname(userId, username));
       } else if (btn.dataset.action === 'voice-kick') {
         // Voice Kick: remove this user from voice (server enforces level check)
         if (this.voice && this.voice.inVoice) {

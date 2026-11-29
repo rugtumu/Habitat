@@ -102,7 +102,7 @@ test('Grafit shares popout sizes and keeps the invite URL and Copy in one field'
   assert.match(chrome, /\.profile-popup:not\(\[data-habitat-sheet\]\) \{\s*border-radius: var\(--radius\)/);
   assert.match(chrome, /#rename-modal [^{]*data-habitat-mark="expand"[^}]*display: none/);
   assert.match(windowMarkup('rename-modal'), /id="add-persona-btn"><span data-habitat-mark="plus" aria-hidden="true">[^<]*<\/span> <span[^>]*data-habitat-prefix="\+"/);
-  assert.match(chrome, /#message-context-menu\):not\(\[data-habitat-sheet\]\),\s*#message-input-area[^}]*var\(--hb-action-menu-width\)/);
+  assert.match(chrome, /#message-context-menu, #user-context-menu\):not\(\[data-habitat-sheet\]\),\s*#message-input-area[^}]*var\(--hb-action-menu-width\)/);
   assert.match(read('themes/habitat-grafit-light.theme.css'), /#message-input-area > \[role="menu"\]\) \{\s*--hb-elev-popover: 0 .5rem 1.5rem var\(--hb-shadow-ink\);/);
   assert.match(moduleText('admin-controls'), /<div class="invite-link-field">\s*<input [^>]*readonly[^>]*>\s*<button [^>]*data-act="copy"[^>]*>[^<]*<\/button>\s*<\/div>/);
 });
@@ -261,7 +261,7 @@ test('the Interface and accessibility page offers one collapsed Visual effects r
 
 test('server settings keeps its saved changes action prominent and native sound groups keep localized labels', () => {
   const admin = windowMarkup('admin-mod-panel');
-  assert.deepEqual([...admin.matchAll(/class="[^"]*\bbtn-accent\b[^"]*" id="([^"]+)"/g)].map(m => m[1]), ['create-role-btn']);
+  assert.deepEqual([...admin.matchAll(/class="[^"]*\bbtn-accent\b[^"]*" id="([^"]+)"/g)].map(m => m[1]), ['create-role-btn', 'badge-new-btn']);
   for (const [, name] of admin.matchAll(/data-habitat-mark="([^"]+)"/g)) drawing(name);
   for (const [key, name] of Object.entries({ whitelist_enabled: 'clipboard', registration_token_required: 'key', captcha_required: 'shield', registration_rate_limit: 'stopwatch', modmode_reset_btn: 'refresh' })) {
     assert.match(admin, new RegExp('data-habitat-mark="' + name + '"[^>]*>[^<]+</span> <span data-i18n="settings.admin.' + key + '"'));

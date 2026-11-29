@@ -265,6 +265,13 @@ _listenFeatureEvents() {
     }
     const habitat = document.documentElement.hasAttribute('data-habitat-layout');
     if (habitat && incoming) return;
+    // Habitat fork: only the confirmed menu call for this peer and socket can consume the reply.
+    const call = this._memberMenuCall;
+    if (!incoming && call && call.targetUserId === data.dm_target?.id && call.socketId === this.socket.id && Date.now() < call.until) {
+      this._memberMenuCall = null;
+      this._acceptCall(data.code, false);
+      return;
+    }
     // Habitat fork: only a fresh Call press on this person's open card may ring the DM.
     const card = document.getElementById('profile-popup');
     // Habitat fork: the confirmed profile action selects voice or video for this connection.

@@ -293,8 +293,8 @@ test('the profile card and admin editor keep hidden badges and role names legibl
   const selector = '.profile-popup :is(.profile-popup-role-hidden, .profile-badge.is-hidden';
   hasLightStyle(selector, 'opacity: 1');
   hasLightStyle(selector, 'dashed var(--text-muted)');
-  hasLightStyle('.badge-admin-row.is-off > :is(.badge-icon, .badge-admin-text)', 'opacity: 1');
-  hasLightStyle('.badge-admin-row.is-off', 'border-style: dashed');
+  hasLightStyle('.badge-card.is-off > :is(.badge-card-open, .badge-card-text)', 'opacity: 1');
+  hasLightStyle('.badge-card.is-off', 'border-style: dashed');
   hasLightStyle('.role-style-preview-name', '-webkit-text-fill-color: color-mix');
   hasLightStyle('.role-style-preview-name', 'background-blend-mode: multiply');
   const lightestName = mix('#ffffff', parseFloat(color('hb-name-weight')) / 100, color('text-primary'));

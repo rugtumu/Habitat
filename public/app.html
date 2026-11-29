@@ -15,6 +15,8 @@
   <link rel="stylesheet" href="/css/style.css?v=4.29.101">
   <!-- Habitat fork: avatar decorations and profile effects. -->
   <link rel="stylesheet" href="/css/habitat-cosmetics.css?v=4.29.99">
+  <!-- Habitat fork: the owner's one-off countdown bar; remove after 2 December 2026. -->
+  <link rel="stylesheet" href="/css/habitat-countdown.css?v=1">
   <script src="/js/theme-compat.js?v=4.24.18"></script>
   <!-- Habitat fork: only the authenticated app page needs to prepare a saved layout. -->
   <script src="/js/theme-init.js?v=4.27.20" data-habitat-app></script>
@@ -22,12 +24,19 @@
 <body data-haven-page="app">
 
   <div id="app" data-haven-region="app-shell">
+    <!-- Habitat fork: the owner's one-off countdown bar, first in the column so it pushes the workspace down. -->
+    <div id="habitat-countdown" class="habitat-countdown" hidden>
+      <svg class="habitat-countdown-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h12M6 21h12M7 3c0 5 10 6 10 9s-10 4-10 9M17 3c0 5-10 6-10 9s10 4 10 9"/></svg>
+      <p class="habitat-countdown-text" role="status" aria-live="off" aria-label="Yöreselleştirme ekibinin offboard olmasına kalan süre. Son tarih: 1 Aralık 2026, 00:00 Türkiye saati"><span class="habitat-countdown-label" data-countdown-label></span><span class="habitat-countdown-time" data-countdown-time></span></p>
+      <button type="button" class="habitat-countdown-close" data-countdown-close aria-label="Bu bildirimi oturum boyunca kapat" title="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <script src="/js/habitat-countdown.js?v=1"></script>
     <div id="app-body" data-haven-region="workspace">
 
       <!-- ─── Server Bar (far left, like Discord) ─────── -->
       <nav class="server-bar" id="server-bar" data-haven-region="server-rail">
-        <!-- Habitat fork: name the home button from the live server brand, even while its tooltip is open. -->
-        <button type="button" class="server-icon home active" id="home-server" aria-labelledby="sidebar-brand-name" title="Habitat">
+        <!-- Habitat fork: name the home button from the live server brand, even while its tooltip is open. data-tooltip keeps the server name bubble. -->
+        <button type="button" class="server-icon home active" id="home-server" aria-labelledby="sidebar-brand-name" data-tooltip title="Habitat">
           <!-- // Habitat fork: show the default initial until server branding supplies the name. -->
           <span class="server-icon-text">H</span>
           <!-- // Habitat fork: server health belongs in Manage Servers. -->
@@ -1567,6 +1576,7 @@
           <div class="settings-nav-item" data-target="section-push">📲 <span data-i18n="settings.nav.push">Push</span></div>
 
           <div class="settings-nav-group-label" data-i18n="settings.nav.group_privacy_presence">Privacy &amp; Presence</div>
+          <div class="settings-nav-item" data-target="section-my-badges">🏅 <span data-i18n="habitat.badges.mine_title">Your badges</span></div>
           <div class="settings-nav-item" data-target="section-activity">🎮 <span data-i18n="settings.nav.activity">Activity</span></div>
           <!-- Habitat fork: page navigation and search both consult the legacy targets. -->
           <div class="settings-nav-item" data-target="section-content-privacy">🔞 <span data-i18n="settings.nav.content_privacy">Content &amp; privacy</span></div>
@@ -2665,6 +2675,15 @@
         <button type="button" class="btn-sm" id="whats-new-show-btn" data-i18n="settings.whats_new.show_now">See what's new in this version</button>
       </div>
 
+      <!-- Habitat fork: a member shows or hides each of their own badges here (set-badge-hidden). -->
+      <div class="settings-section" id="section-my-badges" style="border-top: 1px solid var(--border-light); padding-top: 16px; margin-top: 8px;">
+        <h5 class="settings-section-title"><span data-i18n="habitat.badges.mine_title">Your badges</span></h5>
+        <small class="settings-hint" style="display:block;margin-bottom:8px" data-i18n="habitat.badges.mine_hint">Choose which badges appear on your profile card.</small>
+        <div id="my-badges-list" class="my-badges-list">
+          <p class="muted-text" data-i18n="badges.admin.loading">Loading...</p>
+        </div>
+      </div>
+
       <!-- Activity / Rich Presence -->
       <div class="settings-section" id="section-activity" style="border-top: 1px solid var(--border-light); padding-top: 16px; margin-top: 8px;">
         <h5 class="settings-section-title"><span data-i18n="settings.activity_section.title">Activity</span></h5>
@@ -3453,7 +3472,7 @@
         <div class="admin-settings" id="section-roles" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.roles_title">Role Management</span></h5>
           <!-- Habitat fork: keep server-wide roles in Settings and the scope-specific tools under Advanced. -->
-          <p class="settings-hint" id="role-list-intro" data-i18n="habitat.roleManager.intro">Roles control what members can do on this server.</p>
+          <p class="settings-hint" id="role-list-intro" data-i18n="habitat.roleManager.intro">Members can manage roles below their highest role. Drag to reorder.</p>
           <div class="hb-role-toolbar">
             <input type="search" class="settings-text-input" id="role-list-search" data-i18n-placeholder="habitat.roleManager.search" data-i18n-aria-label="habitat.roleManager.search" placeholder="Search roles" aria-label="Search roles">
             <button class="btn-sm btn-accent" id="create-role-btn"><span data-habitat-mark="plus" aria-hidden="true">+</span> <span data-i18n="habitat.roleManager.create">Create role</span></button>
@@ -3500,8 +3519,9 @@
         <div class="admin-settings" id="section-badges" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
           <h5 class="settings-section-subtitle"><span data-i18n="badges.admin.title">Badges</span></h5>
           <small class="settings-hint" data-i18n="badges.admin.hint">Small icons on profile cards that show someone's history here. Earned ones appear on their own, role ones come with a role, and hand-given ones are given from a member's right-click menu. Members can hide their own.</small>
-          <div style="margin-top:8px">
-            <button class="btn-sm" id="badge-new-btn"><span data-habitat-mark="plus" aria-hidden="true">➕</span> <span data-i18n="badges.admin.new">New badge</span></button>
+          <!-- Habitat fork: badges are a card grid with one primary Create badge action (app-badges.js). -->
+          <div class="badge-admin-toolbar">
+            <button type="button" class="btn-sm btn-accent" id="badge-new-btn"><span data-habitat-mark="plus" aria-hidden="true">➕</span> <span data-i18n="habitat.badges.create">Create badge</span></button>
           </div>
           <div id="badge-admin-list" class="badge-admin-list">
             <p class="muted-text" data-i18n="badges.admin.loading">Loading...</p>
@@ -3610,7 +3630,7 @@
             <div id="automod-domain-list" class="whitelist-list" style="margin-top:8px"></div>
 
             <small class="settings-group-label" style="margin-top:14px;display:block"><span data-i18n="settings.admin.automod_words_group">Words</span></small>
-            <small class="settings-hint" style="display:block" data-i18n="settings.admin.automod_words_hint">Groups of words that block a message, each worth a number of strikes towards the escalation below. Whole words only, case does not matter, one word or phrase per line. Staff at or above the skip level are not checked.</small>
+            <small class="settings-hint" style="display:block" data-i18n="settings.admin.automod_words_hint">Groups of words that block a message, each worth a number of strikes towards the escalation below. Whole words only, case does not matter, one word or phrase per line. Staff at or above the exempt role are not checked.</small>
             <div id="automod-word-groups" style="margin-top:6px"></div>
             <div class="settings-btn-grid" style="margin-top:6px">
               <button class="btn-sm" id="automod-word-add-group"><span data-habitat-mark="plus" aria-hidden="true">+</span> <span data-i18n="settings.admin.automod_words_add" data-habitat-prefix="+">Add group</span></button>
@@ -3627,12 +3647,12 @@
               <span data-i18n="settings.admin.automod_post_wait">New accounts must wait before posting (minutes)</span>
               <input type="number" class="settings-number-input" id="automod-new-account-post-minutes" min="0" max="10080" step="1">
             </label>
-            <small class="settings-hint" data-i18n="settings.admin.automod_post_wait_hint">0 turns this off. A new account cannot post messages, forum topics, thread replies, polls or files, or message anyone, until it is this old. Up to 10080 (one week). Members at or above the role level below are not held back. Guest accounts are always new, so with this on, guests can only read.</small>
+            <small class="settings-hint" data-i18n="settings.admin.automod_post_wait_hint">0 turns this off. A new account cannot post messages, forum topics, thread replies, polls or files, or message anyone, until it is this old. Up to 10080 (one week). Members at or above the selected role are not held back. Guest accounts are always new, so with this on, guests can only read.</small>
             <label class="select-row" style="margin-top:8px">
-              <span data-i18n="settings.admin.automod_exempt_level">Skip filtering at role level</span>
-              <input type="number" class="settings-number-input" id="automod-exempt-level" min="0" max="100" step="1">
+              <span data-i18n="settings.admin.automod_exempt_level">Lowest exempt role</span>
+              <select class="settings-select" id="automod-exempt-level"></select>
             </label>
-            <small class="settings-hint" data-i18n="settings.admin.automod_exempt_hint">Members at or above this level are never filtered. Admins are always exempt.</small>
+            <small class="settings-hint" data-i18n="settings.admin.automod_exempt_hint">Members at or above this position are never filtered. Admins are always exempt.</small>
             <label class="toggle-row" style="margin-top:8px"><span data-i18n="settings.admin.automod_scan_edits">Check message edits</span><input type="checkbox" id="automod-scan-edits"></label>
             <label class="toggle-row"><span data-i18n="settings.admin.automod_scan_dms">Check direct messages</span><input type="checkbox" id="automod-scan-dms"></label>
             <small class="settings-hint" data-i18n="settings.admin.automod_scan_dms_hint">Direct messages are end-to-end encrypted, so the server genuinely cannot read them and cannot block a DM as it is sent. Instead the check runs in the recipient's app after it decrypts: a link to a domain you have not allowed is shown as plain text with a warning rather than something clickable, and images from those domains are not loaded. Senders are warned before the message goes out. This relies on the recipient running an app that implements it, so treat it as a strong deterrent rather than a guarantee.</small>

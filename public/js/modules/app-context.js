@@ -2,7 +2,7 @@ export default {
 
 // ── User Context Menu (right-click → options) ──
 
-_showUserContextMenu(e, targetUserId, targetNameOverride) {
+_showUserContextMenu(e, targetUserId, targetNameOverride, extra) {
   this._hideUserContextMenu();
   // Habitat fork: a profile gear keeps its card beneath the menu for Escape.
   const profileGear = e.target.closest('.profile-popup');
@@ -14,7 +14,7 @@ _showUserContextMenu(e, targetUserId, targetNameOverride) {
 
   // Find target username from online users; fall back to a caller-supplied name
   // (e.g. the author name on a chat message, whose sender may be offline).
-  const targetUser = (this._lastOnlineUsers || []).find(u => u.id === targetUserId);
+  const targetUser = this._memberById?.(targetUserId) || (this._lastOnlineUsers || []).find(u => u.id === targetUserId);
   const targetName = targetUser ? targetUser.username : (targetNameOverride || 'User');
 
   // Header with username
@@ -24,12 +24,12 @@ _showUserContextMenu(e, targetUserId, targetNameOverride) {
   menu.appendChild(header);
 
   // Helper: append a menu button. `danger` paints it red (destructive action).
-  const addBtn = (label, onClick, danger = false) => {
+  const addBtn = (label, onClick, danger = false, parent = menu) => {
     const btn = document.createElement('button');
-    btn.innerHTML = label;
+    btn.textContent = label;
     if (danger) btn.classList.add('user-ctx-danger');
     btn.addEventListener('click', onClick);
-    menu.appendChild(btn);
+    parent.appendChild(btn);
     return btn;
   };
   const addDivider = () => {
@@ -48,107 +48,109 @@ _showUserContextMenu(e, targetUserId, targetNameOverride) {
     this.socket.emit('get-user-profile', { userId: targetUserId });
   });
 
-  // Only the admin can open this menu on themselves, and all it offers them
-  // besides their profile is their own roles. The rest targets other people.
-  if (targetUserId === this.user?.id) {
+  // Habitat fork: every opener shares the same permitted member actions.
+  const self = targetUserId === this.user?.id;
+  const canPromote = this._hasPerm('promote_user');
+  const canBadge = this._canManageBadges();
+  const addAssignments = () => {
+    if (!self && !canPromote && !canBadge) return;
     addDivider();
-    // Habitat fork: roles are ticked here server-wide; the center below stays for the rest.
-    this._addQuickRoleMenu?.(menu, targetUserId, targetName);
-    addBtn(`👑 ${t('users.gear_menu.role_management')}`, () => {
-      this._hideUserContextMenu();
-      this._openRoleAssignCenter(targetUserId);
-    });
-    addBtn(`🏅 ${t('badges.menu')}`, () => {
-      this._hideUserContextMenu();
-      this._openMemberBadges(targetUserId, targetName);
-    });
+    if (self || canPromote) this._addQuickRoleMenu?.(menu, targetUserId, targetName);
+    if (canBadge) this._addMemberBadgeMenu(menu, targetUserId);
+  };
+  const finish = () => {
+    if (extra) {
+      addDivider();
+      addBtn(extra.label, ev => {
+        ev.stopPropagation();
+        this._hideUserContextMenu(true);
+        extra.open();
+      });
+    }
+    if (globalThis.window?.HAVEN_DEBUG_VOICE) {
+      addDivider();
+      addBtn(t('habitat.memberMenu.copyId'), async () => {
+        this._hideUserContextMenu(true);
+        try {
+          await navigator.clipboard.writeText(String(targetUserId));
+        } catch {
+          this._showToast(t('habitat.memberMenu.copyFailed'), 'error');
+        }
+      });
+    }
     this._placeUserContextMenu(menu, e);
+  };
+  if (self) {
+    addAssignments();
+    finish();
     return;
+  }
+
+  const input = document.getElementById('message-input');
+  if (input && !input.disabled && !input.readOnly && input.getClientRects().length) {
+    addBtn(`@ ${t('habitat.memberMenu.mention')}`, () => {
+      const handle = targetUser?.loginName || targetName;
+      this._hideUserContextMenu();
+      const space = input.selectionStart && !/\s$/.test(input.value.slice(0, input.selectionStart)) ? ' ' : '';
+      input.setRangeText(space + '@' + handle + ' ', input.selectionStart, input.selectionEnd, 'end');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      this._closeMobilePanels?.();
+      input.focus();
+    });
   }
 
   // Direct Message
   addBtn(`💬 ${t('users.direct_message')}`, () => {
     this._hideUserContextMenu();
+    this._memberMenuCall = null;
     this.socket.emit('start-dm', { targetUserId });
     this._showToast(t('users.opening_dm', { name: targetName }), 'info');
   });
 
+  if (!this.user.isGuest && (this.user.isAdmin || this._hasPerm('use_voice'))) {
+    addBtn(`📞 ${t('habitat.memberMenu.call')}`, async () => {
+      this._hideUserContextMenu(true);
+      if (!await this._showConfirmModal(t('habitat.callAsk'), this.voice?.inVoice ? t('habitat.callLeaves') : '',
+        { confirmLabel: t('habitat.memberMenu.call') })) return;
+      if (!this.socket.connected) return this._showToast(t('voice.disconnected'), 'error');
+      this._memberMenuCall = { targetUserId, socketId: this.socket.id, until: Date.now() + 10000 };
+      this.socket.emit('start-dm', { targetUserId });
+    });
+  }
+  addBtn(`📝 ${t('mod_cases.add_note')}`, async () => {
+    this._hideUserContextMenu(true);
+    const key = 'habitat_profile_note_' + this.user.id + '_' + targetUserId;
+    try {
+      const note = await this._showPromptModal(t('mod_cases.add_note'), t('habitat.noteHint'), localStorage.getItem(key) || '', { maxLength: 500 });
+      if (note == null) return;
+      const value = note.trim().slice(0, 500);
+      if (value) localStorage.setItem(key, value);
+      else localStorage.removeItem(key);
+      const dock = document.getElementById('habitat-dm-note');
+      if (dock && this.channels.find(ch => ch.code === this.currentChannel)?.dm_target?.id === targetUserId) dock.value = value;
+    } catch {
+      this._showToast(t('badges.save_failed'), 'error');
+    }
+  });
+
+  addDivider();
   // Habitat fork: personal actions come before channel and moderation tools.
   const _mutedForMe = this._mutedUserIds?.().has(Number(targetUserId));
   const mute = addBtn(`${_mutedForMe ? '🔔' : '🔕'} ${t(_mutedForMe ? 'mute.unmute_member' : 'mute.mute_member')}`, () => {
-    this._hideUserContextMenu();
+    this._hideUserContextMenu(true);
     this._toggleUserMute(targetUserId, targetName);
   });
   mute.setAttribute('aria-checked', String(!!_mutedForMe));
 
   // Set Nickname
   addBtn(`🏷️ ${t('users.set_nickname')}`, () => {
-    this._hideUserContextMenu();
+    this._hideUserContextMenu(true);
     this._showNicknameDialog(targetUserId, targetName, targetName);
   });
 
-  // Invite to Channel (submenu)
-  // Private channels are excluded for non-admins: regular members can't bypass
-  // the code requirement by using the right-click invite menu.
-  // Both is_private=1 and code_visibility='private' count as private here.
-  // Private channels are offered to whoever the server would actually accept an
-  // invite from: an admin, the channel's creator, or a moderator in that
-  // channel. canInvitePrivate is decided per channel server-side. Previously
-  // only admins saw them, so creators and channel mods had the permission and
-  // no button. (#5466)
-  const inviteChannels = (this.channels || []).filter(ch =>
-    !ch.is_dm && ch.name &&
-    ((!ch.is_private && ch.code_visibility !== 'private') || this.user?.isAdmin || ch.canInvitePrivate)
-  );
-  if (inviteChannels.length > 0) {
-    addDivider();
-    const inviteItem = document.createElement('div');
-    inviteItem.className = 'user-ctx-submenu-wrapper';
-    const inviteBtn = document.createElement('button');
-    inviteBtn.className = 'user-ctx-submenu-trigger';
-    inviteBtn.innerHTML = `📨 ${t('context.invite_to_channel')} <span class="user-ctx-arrow">▸</span>`;
-    inviteItem.appendChild(inviteBtn);
-
-    const submenu = document.createElement('div');
-    submenu.className = 'user-ctx-submenu';
-    for (const ch of inviteChannels) {
-      const chBtn = document.createElement('button');
-      chBtn.textContent = `# ${ch.name}`;
-      chBtn.title = ch.topic || ch.name;
-      chBtn.addEventListener('click', () => {
-        this.socket.emit('invite-to-channel', {
-          targetUserId,
-          channelId: ch.id
-        });
-        this._hideUserContextMenu();
-      });
-      submenu.appendChild(chBtn);
-    }
-    // Habitat fork: a side menu shares the channel-functions placement and keyboard controls.
-    inviteBtn.setAttribute('aria-expanded', 'false');
-    inviteBtn.setAttribute('aria-haspopup', 'menu');
-    const expand = open => this._toggleContextSubmenu(submenu, inviteBtn, open);
-    // Habitat fork: mouse hover already opened the submenu. Touch and keyboard activate it as a toggle.
-    let pointerType = '';
-    inviteBtn.addEventListener('pointerdown', ev => { pointerType = ev.pointerType; });
-    inviteBtn.addEventListener('click', ev => {
-      const mouse = ev.detail !== 0 && (ev.pointerType || pointerType) === 'mouse';
-      expand(mouse || inviteBtn.getAttribute('aria-expanded') !== 'true');
-      pointerType = '';
-    });
-    inviteItem.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse') expand(true); });
-    // Habitat fork: touch releases the pointer before the channel button receives its click.
-    inviteItem.addEventListener('pointerleave', ev => {
-      if (ev.pointerType === 'mouse' && !submenu.contains(document.activeElement)) expand(false);
-    });
-    inviteItem.appendChild(submenu);
-    menu.appendChild(inviteItem);
-  }
-
-  // ── Moderation sections: same gating the old gear menu used ──
+  addAssignments();
   const isAdmin = this.user.isAdmin;
   const canMod = isAdmin || this._canModerate();
-  const canPromote = this._hasPerm('promote_user');
   // The server has always accepted ban_user; a moderator who holds it should
   // see Ban even when below the level-25 _canModerate() threshold. (v3.43.0)
   const canBan = isAdmin || this._hasPerm('ban_user');
@@ -163,73 +165,163 @@ _showUserContextMenu(e, targetUserId, targetNameOverride) {
   );
   const canAddToChannel = (canMod || canPromote || canBan) && addToChannelList.length > 0 && targetUserId !== this.user?.id;
 
-  if (canAddToChannel) addBtn(`➕ ${t('users.gear_menu.add_to_channel')}`, () => {
-    this._hideUserContextMenu();
-    this._openMemberChannelPicker(targetUserId, targetName, 'add', addToChannelList);
+  const modPanel = document.createElement('div');
+  const mod = (label, action, danger = false) => addBtn(label, () => {
+    this._hideUserContextMenu(true);
+    action();
+  }, danger, modPanel);
+  if (canMod) {
+    mod(t('habitat.memberMenu.timeout'), () => this._showAdminActionModal('mute', targetUserId, targetName), true);
+    mod(t('habitat.memberMenu.removeTimeout'), () => this.socket.emit('unmute-user', { userId: targetUserId }));
+    mod(t('users.gear_menu.kick'), () => this._showAdminActionModal('kick', targetUserId, targetName), true);
+  }
+  if (canBan) mod(t('users.gear_menu.ban'), () => this._showAdminActionModal('ban', targetUserId, targetName), true);
+  if (canMod || canBan) {
+    mod(t('mod_cases.warn'), () => this._openWarnDialog(targetUserId, targetName));
+    mod(t('mod_cases.history'), () => this._openModHistory(targetUserId, targetName));
+  }
+  if (isAdmin && this.serverSettings?.admin_password_reset_enabled === 'true') {
+    mod(t('users.gear_menu.reset_password'), () => this._confirmAdminResetPassword(targetUserId, targetName), true);
+  }
+  this._addGroupMemberActions(targetUserId, targetName, (label, action, danger) => mod(label, action, danger), () => {});
+  if (isAdmin) mod(t('users.gear_menu.delete_user'), () => this._showAdminActionModal('delete-user', targetUserId, targetName), true);
+  if (modPanel.children.length) {
+    addDivider();
+    this._memberSubmenu(menu, `⚖️ ${t('habitat.memberMenu.moderation')}`, modPanel);
+  }
+  const inviteChannels = (this.channels || []).filter(ch =>
+    !ch.is_dm && ch.name &&
+    ((!ch.is_private && ch.code_visibility !== 'private') || this.user?.isAdmin || ch.canInvitePrivate)
+  );
+  if (inviteChannels.length) {
+    addDivider();
+    const panel = document.createElement('div');
+    for (const ch of inviteChannels) {
+      const button = addBtn('# ' + ch.name, () => {
+        this.socket.emit('invite-to-channel', { targetUserId, channelId: ch.id });
+        this._hideUserContextMenu(true);
+      }, false, panel);
+      button.title = ch.topic || ch.name;
+    }
+    this._memberSubmenu(menu, `📨 ${t('context.invite_to_channel')}`, panel);
+    if (canAddToChannel) addBtn(`➕ ${t('users.gear_menu.add_to_channel')}`, () => {
+      this._hideUserContextMenu(true);
+      this._openMemberChannelPicker(targetUserId, targetName, 'add', addToChannelList);
+    });
+  }
+  finish();
+},
+
+// Habitat fork: member flyouts share the keyboard handler and touch sheet.
+_memberSubmenu(menu, label, panel, onOpen) {
+  const wrap = document.createElement('div');
+  wrap.className = 'user-ctx-submenu-wrapper';
+  const trigger = document.createElement('button');
+  trigger.className = 'user-ctx-submenu-trigger';
+  trigger.textContent = label + ' ';
+  const arrow = document.createElement('span');
+  arrow.className = 'user-ctx-arrow';
+  arrow.setAttribute('aria-hidden', 'true');
+  arrow.textContent = '▸';
+  trigger.appendChild(arrow);
+  trigger.setAttribute('aria-haspopup', 'menu');
+  trigger.setAttribute('aria-expanded', 'false');
+  panel.classList.add('user-ctx-submenu');
+  panel.setAttribute('role', 'menu');
+  // The leading emoji is the row's drawn mark, not part of the menu's name.
+  panel.setAttribute('aria-label', label.replace(/^[^\p{L}\p{N}]+/u, ''));
+  wrap.append(trigger, panel);
+  menu.appendChild(wrap);
+  const expand = open => {
+    this._toggleContextSubmenu(panel, trigger, open);
+    if (open) onOpen?.(trigger);
+  };
+  let pointerType = '';
+  trigger.addEventListener('pointerdown', ev => { pointerType = ev.pointerType; });
+  trigger.addEventListener('click', ev => {
+    const mouse = ev.detail !== 0 && (ev.pointerType || pointerType) === 'mouse';
+    expand(mouse || trigger.getAttribute('aria-expanded') !== 'true');
+    pointerType = '';
   });
+  wrap.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse') expand(true); });
+  wrap.addEventListener('pointerleave', ev => {
+    if (ev.pointerType === 'mouse' && !panel.contains(document.activeElement)) expand(false);
+  });
+},
 
-  // Hand-given badges (#5632); the server checks rank.
-  const canBadge = this._canManageBadges();
-
-  // ── Section 2: role / channel management ──
-  if (canPromote || canBadge) {
-    addDivider();
-    // Habitat fork: roles are ticked here server-wide; the center below stays for the rest.
-    if (canPromote) this._addQuickRoleMenu?.(menu, targetUserId, targetName);
-    if (canPromote) addBtn(`👑 ${t('users.gear_menu.role_management')}`, () => {
-      this._hideUserContextMenu();
-      this._openRoleAssignCenter(targetUserId);
+// Habitat fork: the catalogue supplies the manual badges and the member reply supplies rank authorization and checks.
+_addMemberBadgeMenu(menu, userId) {
+  const panel = document.createElement('div');
+  panel.className = 'habitat-role-panel';
+  let loaded = false;
+  const read = (event, payload) => new Promise((resolve, reject) => {
+    this.socket.timeout(10000).emit(event, payload, (err, res) => {
+      if (err || !res?.ok) reject(new Error(res?.error || t('badges.admin.load_failed')));
+      else resolve(res.badges);
     });
-    if (canBadge) addBtn(`🏅 ${t('badges.menu')}`, () => {
-      this._hideUserContextMenu();
-      this._openMemberBadges(targetUserId, targetName);
-    });
-  }
-
-  // ── Section 3: moderation (kick / mute / ban / delete / transfer) ──
-  // Admin password reset stays opt-in: hidden unless the server setting is on
-  // and the target isn't yourself (#5300).
-  const canResetPassword = isAdmin && this.serverSettings?.admin_password_reset_enabled === 'true' && targetUserId !== this.user?.id;
-  if (canMod || canBan || isAdmin) {
-    addDivider();
-    // Moderation history (#5759): a warning with a reason, notes, and the
-    // record of everything done to this member.
-    if ((canMod || canBan || this._hasPerm('view_audit_log')) && targetUserId !== this.user?.id) addBtn(`📋 ${t('mod_cases.history')}`, () => {
-      this._hideUserContextMenu(true);
-      this._openModHistory(targetUserId, targetName);
-    });
-    if (canMod) addBtn(`⌛ ${t('users.gear_menu.unmute')}`, () => {
-      this._hideUserContextMenu();
-      this.socket.emit('unmute-user', { userId: targetUserId });
-    });
-    if ((canMod || canBan) && targetUserId !== this.user?.id) addBtn(`⚠️ ${t('mod_cases.warn')}`, () => {
-      this._hideUserContextMenu(true);
-      this._openWarnDialog(targetUserId, targetName);
-    });
-    if (canMod) addBtn(`👢 ${t('users.gear_menu.kick')}`, () => {
-      this._hideUserContextMenu(true);
-      this._showAdminActionModal('kick', targetUserId, targetName);
-    }, true);
-    if (canMod) addBtn(`⏳ ${t('users.gear_menu.mute')}`, () => {
-      this._hideUserContextMenu(true);
-      this._showAdminActionModal('mute', targetUserId, targetName);
-    }, true);
-    if (canBan) addBtn(`⛔ ${t('users.gear_menu.ban')}`, () => {
-      this._hideUserContextMenu(true);
-      this._showAdminActionModal('ban', targetUserId, targetName);
-    }, true);
-    if (isAdmin) addBtn(`🗑️ ${t('users.gear_menu.delete_user')}`, () => {
-      this._hideUserContextMenu(true);
-      this._showAdminActionModal('delete-user', targetUserId, targetName);
-    }, true);
-    if (canResetPassword) addBtn(`🔑 ${t('users.gear_menu.reset_password')}`, () => {
-      this._hideUserContextMenu();
-      this._confirmAdminResetPassword(targetUserId, targetName);
-    }, true);
-  }
-  this._addGroupMemberActions(targetUserId, targetName, addBtn, addDivider);
-
-  this._placeUserContextMenu(menu, e);
+  });
+  const load = async trigger => {
+    if (loaded) return;
+    loaded = true;
+    const status = document.createElement('p');
+    status.className = 'surface-state muted-text habitat-role-state';
+    status.setAttribute('role', 'status');
+    status.textContent = t('badges.admin.loading');
+    panel.replaceChildren(status);
+    try {
+      const [catalog, member] = await Promise.all([read('get-badges', {}), read('get-member-badges', { userId })]);
+      const manual = new Set(catalog.filter(b => b.kind === 'manual').map(b => b.id));
+      const list = document.createElement('div');
+      list.className = 'habitat-role-list';
+      for (const badge of member.filter(b => manual.has(b.id))) {
+        const option = document.createElement('button');
+        option.className = 'habitat-role-option';
+        option.tabIndex = -1;
+        option.setAttribute('role', 'menuitemcheckbox');
+        option.setAttribute('aria-checked', String(badge.held));
+        const label = document.createElement('span');
+        label.className = 'habitat-role-name';
+        label.textContent = badge.enabled ? badge.name : badge.name + ' (' + t('badges.member.switched_off') + ')';
+        const box = document.createElement('span');
+        box.className = 'habitat-role-box';
+        box.setAttribute('aria-hidden', 'true');
+        option.append(label, box);
+        option.addEventListener('click', ev => {
+          ev.stopPropagation();
+          if (option.hasAttribute('aria-busy')) return;
+          option.setAttribute('aria-busy', 'true');
+          const want = option.getAttribute('aria-checked') !== 'true';
+          this.socket.timeout(10000).emit(want ? 'grant-badge' : 'revoke-badge', { userId, badgeId: badge.id }, (err, res) => {
+            option.removeAttribute('aria-busy');
+            if (err || !res?.ok) {
+              this._showToast(res?.error || t('badges.save_failed'), 'error');
+              if (err && panel.isConnected) { loaded = false; load(trigger); }
+              return;
+            }
+            option.setAttribute('aria-checked', String(res.held));
+            this._badgeAdminLoadedAt = 0;
+          });
+        });
+        list.appendChild(option);
+      }
+      if (list.children.length) panel.replaceChildren(list);
+      else status.textContent = t('badges.member.none');
+    } catch (error) {
+      status.textContent = error.message;
+      const retry = document.createElement('button');
+      retry.className = 'habitat-role-retry';
+      retry.textContent = t('habitat.quickRoles.retry');
+      retry.setAttribute('role', 'menuitem');
+      retry.tabIndex = -1;
+      retry.addEventListener('click', () => { trigger.focus(); loaded = false; load(trigger); });
+      panel.appendChild(retry);
+    }
+    if (panel.isConnected && trigger.getAttribute('aria-expanded') === 'true') {
+      this._toggleContextSubmenu(panel, trigger, true);
+      if (document.activeElement === trigger) panel.querySelector('button')?.focus();
+    }
+  };
+  this._memberSubmenu(menu, `⭐ ${t('habitat.memberMenu.badges')}`, panel, load);
 },
 
 _placeUserContextMenu(menu, e) {
@@ -238,7 +330,7 @@ _placeUserContextMenu(menu, e) {
   document.body.appendChild(menu);
 
   // Habitat fork: preserve the opener when the pointer lands on an icon inside a row.
-  this._focusContextMenu(menu, e.target.closest('button, .user-item, .message-author, .message-avatar, .message-avatar-img') || e.target);
+  this._focusContextMenu(menu, e.target.closest('button, .user-item, .message-author, .message-avatar, .message-avatar-img, .voice-user-item, .channel-voice-user, .dm-item') || e.target);
   this._fitCtxMenu(menu, { top: e.clientY });
 
   // Close on click elsewhere
@@ -264,7 +356,7 @@ _hideUserContextMenu(restoreFocus = false) {
   }
   const existing = document.getElementById('user-context-menu');
   // Habitat fork: moderation dialogs return to the member who opened the menu.
-  if (restoreFocus) existing?._anchorEl?.focus();
+  if (restoreFocus && existing) this._focusMenuOpener(existing._anchorEl);
   if (existing) existing.remove();
 },
 

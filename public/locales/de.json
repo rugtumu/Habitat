@@ -492,7 +492,7 @@
       "changeFailed": "The role couldn’t be changed."
     },
     "roleManager": {
-      "intro": "Roles control what members can do on this server.",
+      "intro": "Members can manage roles below their highest role. Drag to reorder.",
       "search": "Search roles",
       "create": "Create role",
       "back": "← Roles",
@@ -503,10 +503,71 @@
       "clear": "Clear permissions",
       "delete": "Delete role",
       "unsaved": "You have unsaved changes",
-      "move": "Drag to change role level",
-      "noLevel": "No free level here. Choose a level in Advanced.",
+      "move": "Drag to reorder, or use Alt + Up or Down.",
       "count": "{{count}} visible members",
-      "empty": "No matches"
+      "empty": "No matches",
+      "orderChanged": "The role list changed. Check the updated order and try again.",
+      "adminsOnly": "Admins only",
+      "hierarchyDenied": "You can only manage roles and members below your highest role.",
+      "position": "Role position: {{position}} of {{count}}",
+      "readOnly": "You can only edit roles below your highest role.",
+      "everyone": "Everyone",
+      "positionChanged": "Role position set.",
+      "currentThreshold": "Current exemption threshold",
+      "noPosition": "There is no available position here."
+    },
+    "memberMenu": {
+      "mention": "Mention",
+      "call": "Call",
+      "badges": "Badges",
+      "moderation": "Moderation",
+      "timeout": "Timeout",
+      "removeTimeout": "Remove timeout",
+      "copyId": "Copy User ID",
+      "copyFailed": "Could not copy the user ID",
+      "voice": "Voice controls",
+      "conversation": "Conversation options"
+    },
+    "badges": {
+      "create": "Create badge",
+      "with_role": "Give with a role",
+      "icon_set": "Icons",
+      "automatic": "Automatic",
+      "holders": "Held by {{n}}",
+      "more": "More options for {{name}}",
+      "give_to": "Give to a member",
+      "search": "Search members",
+      "give": "Give",
+      "no_match": "No members match.",
+      "holders_heading": "Members with this badge",
+      "auto_holders": "Everyone who meets the requirement gets this badge automatically.",
+      "role_holders": "Everyone with the role shows this badge. Give or take away the role to change who has it.",
+      "mine_title": "Your badges",
+      "mine_hint": "Choose which badges appear on your profile card.",
+      "mine_none": "You have no badges yet.",
+      "mine_show": "Show {{name}} on my profile",
+      "seeded": {
+        "one_month": {
+          "name": "One month",
+          "description": "Has been a member for a month"
+        },
+        "six_months": {
+          "name": "Six months",
+          "description": "Has been a member for six months"
+        },
+        "one_year": {
+          "name": "One year",
+          "description": "Has been a member for a year"
+        },
+        "chatty": {
+          "name": "Chatty",
+          "description": "Posted 100 messages"
+        },
+        "regular": {
+          "name": "Regular",
+          "description": "Posted 1,000 messages"
+        }
+      }
     }
   },
   "_meta": {
@@ -2051,7 +2112,7 @@
       "sounds_hint": "Audiodateien für benutzerdefinierte Benachrichtigungstöne hochladen",
       "emojis_hint": "Bilder für benutzerdefinierte Server-Emojis hochladen",
       "emojis_upload_hint": "Bilder für benutzerdefinierte Server-Emojis hochladen (max. 256 KB, png/gif/webp). Name muss kleingeschrieben sein, keine Leerzeichen.",
-      "roles_hint": "Rollen erstellen und verwalten. Rollen über das Kontextmenü der Nutzerliste zuweisen.",
+      "roles_hint": "Members can manage roles below their highest role. Drag to reorder.",
       "bots_hint": "Webhook-Bots erstellen und verwalten, die Nachrichten in Kanäle posten können.",
       "import_hint": "Kanäle und Nachrichten aus einer Discord-Exportdatei importieren",
       "modmode_hint": "Seitenleisten-Abschnitte neu anordnen und Server-/Seitenleisten-/Status-Panels einrasten",
@@ -2166,11 +2227,8 @@
         "delete_confirm": "Einladungslink „{{code}}“ löschen? Personen mit dem alten Link können ihn dann nicht mehr verwenden."
       },
       "roles_no_custom": "Keine benutzerdefinierten Rollen",
-      "roles_level_invalid": "Ebene muss 0–99 sein",
       "roles_create_title": "Rolle erstellen",
       "roles_create_hint": "Rollennamen eingeben:",
-      "roles_level_title": "Rollenebene",
-      "roles_level_hint": "Rollenstufe (0–99, höher = mehr Befugnisse):\nServer-Mod standardmäßig = 50\nKanal-Mod standardmäßig = 25\nSelbstverwaltung (keine Berechtigungen) = 0",
       "roles_created": "Rolle erstellt",
       "roles_saved": "Rolle gespeichert",
       "roles_updated": "Rolle aktualisiert",
@@ -2206,9 +2264,6 @@
       "roles_modified_badge": "Geändert",
       "roles_current_label": "Aktuell",
       "roles_assign_label": "Rolle zuweisen",
-      "roles_level_label": "Ebene",
-      "roles_level_max_hint": "(unabhängig vom Preset, max. {{maxLevel}})",
-      "roles_preset_default": "Preset-Standard: {{level}}",
       "roles_apply_to_subs": "Rolle auf alle Unterkanäle anwenden",
       "roles_perms_label": "Rollenberechtigungen",
       "roles_perms_customize_hint": "(umschalten zum Anpassen)",
@@ -2218,7 +2273,6 @@
       "roles_changes_saved_other": "{{count}} Rollenänderungen gespeichert",
       "role_form": {
         "name": "Name",
-        "level": "Ebene (0–99)",
         "color": "Farbe",
         "auto_assign": "Neuen Mitgliedern automatisch zuweisen",
         "auto_assign_hint": "Neue Nutzer erhalten diese Rolle automatisch, wenn sie sich registrieren oder einem Kanal beitreten.",
@@ -2228,7 +2282,7 @@
         "reapply_access": "Zugang auf alle Nutzer erneut anwenden",
         "permissions": "Berechtigungen",
         "admin_only_note": "Hervorgehobene Berechtigungen sind nur für Administratoren verfügbar – nur der Serverbesitzer kann sie vergeben.",
-        "level_0_role_note": "Rollen der Stufe 0 werden als „Gruppen“ bezeichnet. Gruppen gewähren keine Berechtigungen. Benutzer können diesen Gruppen nach Belieben beitreten, ohne erhöhte Berechtigungen zu benötigen. Mögliche Verwendungszwecke sind: Kanalzuweisungen, Gruppierungen und Rollenspiele.",
+        "level_0_role_note": "Groups grant no permissions. Members can join them themselves.",
         "delete": "Löschen",
         "gradient": "Farbverlauf",
         "gradient_end": "Endfarbe",
@@ -2247,7 +2301,6 @@
         "hidden_on_profile_title": "Nur wer Rollen verwaltet, sieht diese auf Profilkarten",
         "channel_access_hint": "Welche Kanäle eine Rolle öffnet, wird im jeweiligen Kanal festgelegt: Rechtsklick auf den Kanal → Kanalfunktionen → Erforderliche Rollen. Wer die Rolle hat, ist Mitglied und wird beim Erhalt der Rolle hinzugefügt und beim Verlust entfernt.",
         "reapply_access_tooltip": "Wendet die obigen Regeln für den Kanalzugriff erneut auf alle Personen an, die diese Rolle bereits innehaben. Nützlich nach Änderungen an den Kontrollkästchen für Gewähren/Entziehen: So werden bestehende Mitglieder an die aktuelle Konfiguration angepasst, ohne dass du die Rolle neu zuweisen musst.",
-        "readonly_note": "Diese Rolle liegt auf oder über deiner Berechtigungsstufe ({{level}}). Du kannst sie ansehen, aber nur jemand mit höherer Stufe kann sie ändern.",
         "icon": "Rollensymbol",
         "icon_none": "Keines",
         "icon_hint": "Symbol neben dem Rollennamen (automatisch auf 16 × 16 skaliert). Max. 512 KB.",
@@ -2331,7 +2384,7 @@
         "media_poster": "Medienbeiträge",
         "media_poster_desc": "Mitglied mit einem Uploadlimit von 100 MB.",
         "group": "Gruppe",
-        "group_desc": "Stufe 0, keine Berechtigungen: ein Tag, den Personen über ein Rollenmenü übernehmen können.",
+        "group_desc": "A tag members can choose from a role menu.",
         "perm_count": "{{count}} Berechtigungen",
         "no_perms": "Keine Berechtigungen"
       },
@@ -2369,7 +2422,7 @@
         "remove_role": "Rolle entfernen",
         "remove_role_confirm": "Rolle {{name}} entfernen? Alle Personen mit dieser Rolle verlieren ihre Berechtigungen.",
         "keep_one": "Behalte mindestens eine Rolle zusätzlich zu Admin.",
-        "classic": "Weitere Optionen",
+        "classic": "More role options",
         "search_users": "Mitglieder suchen …",
         "no_users": "Keine passenden Mitglieder.",
         "pick_user": "Wähle ein Mitglied aus.",
@@ -2456,8 +2509,8 @@
       "automod_include_subs": "Subdomains einbeziehen",
       "automod_min_age": "Neue Konten dürfen erst nach (Stunden) Links senden",
       "automod_min_age_hint": "0 deaktiviert diese Einstellung. Gilt auch für zugelassene Domains und ist die wirksamste Einzelmaßnahme gegen wiederholte Spam-Anmeldungen mit anschließendem Linkversand und Bann.",
-      "automod_exempt_level": "Filter ab einer bestimmten Rollenstufe überspringen",
-      "automod_exempt_hint": "Mitglieder ab dieser Stufe werden nie gefiltert. Admins sind immer ausgenommen.",
+      "automod_exempt_level": "Lowest exempt role",
+      "automod_exempt_hint": "AutoMod skips admins and members at or above the selected position.",
       "automod_rules_group": "Regeln",
       "automod_scan_edits": "Bearbeitungen von Nachrichten prüfen",
       "automod_scan_dms": "Direktnachrichten prüfen",
@@ -2583,7 +2636,7 @@
       "roles_permission_unavailable": "Du hast diese Berechtigung nicht",
       "roles_add_user_channel": "+ Benutzer zum Kanal hinzufügen …",
       "roles_user_every_channel": "Benutzer ist in jedem Kanal",
-      "roles_cannot_grant_level": "Du kannst keine Rolle auf deiner eigenen oder einer höheren Stufe vergeben",
+      "roles_cannot_grant_level": "You can only grant roles below your highest role.",
       "roles_discard": "Verwerfen",
       "roles_collapse": "Einklappen",
       "roles_configure": "Konfigurieren",
@@ -3553,7 +3606,7 @@
     },
     "transfer_admin": {
       "title": "Admin übertragen",
-      "warning": "Dadurch wird <strong>{{username}}</strong> zum neuen Server-Admin und du wirst zum <strong>Ehemaligen Admin</strong> (Lv.99) herabgestuft.",
+      "warning": "Dadurch wird <strong>{{username}}</strong> zum neuen Server-Admin und du wirst zum <strong>Ehemaligen Admin</strong> herabgestuft.",
       "note": "Diese Aktion kann von dir nicht rückgängig gemacht werden.",
       "password_label": "Passwort zur Bestätigung eingeben",
       "password_placeholder": "Dein Passwort",

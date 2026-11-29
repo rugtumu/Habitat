@@ -492,7 +492,7 @@
       "changeFailed": "The role couldn’t be changed."
     },
     "roleManager": {
-      "intro": "Roles control what members can do on this server.",
+      "intro": "Members can manage roles below their highest role. Drag to reorder.",
       "search": "Search roles",
       "create": "Create role",
       "back": "← Roles",
@@ -503,10 +503,71 @@
       "clear": "Clear permissions",
       "delete": "Delete role",
       "unsaved": "You have unsaved changes",
-      "move": "Drag to change role level",
-      "noLevel": "No free level here. Choose a level in Advanced.",
+      "move": "Drag to reorder, or use Alt + Up or Down.",
       "count": "{{count}} visible members",
-      "empty": "No matches"
+      "empty": "No matches",
+      "orderChanged": "The role list changed. Check the updated order and try again.",
+      "adminsOnly": "Admins only",
+      "hierarchyDenied": "You can only manage roles and members below your highest role.",
+      "position": "Role position: {{position}} of {{count}}",
+      "readOnly": "You can only edit roles below your highest role.",
+      "everyone": "Everyone",
+      "positionChanged": "Role position set.",
+      "currentThreshold": "Current exemption threshold",
+      "noPosition": "There is no available position here."
+    },
+    "memberMenu": {
+      "mention": "Mention",
+      "call": "Call",
+      "badges": "Badges",
+      "moderation": "Moderation",
+      "timeout": "Timeout",
+      "removeTimeout": "Remove timeout",
+      "copyId": "Copy User ID",
+      "copyFailed": "Could not copy the user ID",
+      "voice": "Voice controls",
+      "conversation": "Conversation options"
+    },
+    "badges": {
+      "create": "Create badge",
+      "with_role": "Give with a role",
+      "icon_set": "Icons",
+      "automatic": "Automatic",
+      "holders": "Held by {{n}}",
+      "more": "More options for {{name}}",
+      "give_to": "Give to a member",
+      "search": "Search members",
+      "give": "Give",
+      "no_match": "No members match.",
+      "holders_heading": "Members with this badge",
+      "auto_holders": "Everyone who meets the requirement gets this badge automatically.",
+      "role_holders": "Everyone with the role shows this badge. Give or take away the role to change who has it.",
+      "mine_title": "Your badges",
+      "mine_hint": "Choose which badges appear on your profile card.",
+      "mine_none": "You have no badges yet.",
+      "mine_show": "Show {{name}} on my profile",
+      "seeded": {
+        "one_month": {
+          "name": "One month",
+          "description": "Has been a member for a month"
+        },
+        "six_months": {
+          "name": "Six months",
+          "description": "Has been a member for six months"
+        },
+        "one_year": {
+          "name": "One year",
+          "description": "Has been a member for a year"
+        },
+        "chatty": {
+          "name": "Chatty",
+          "description": "Posted 100 messages"
+        },
+        "regular": {
+          "name": "Regular",
+          "description": "Posted 1,000 messages"
+        }
+      }
     }
   },
   "admin_reauth": {
@@ -2794,8 +2855,8 @@
       "automod_min_age_hint": "0 вимикає це. Діє навіть для дозволених доменів і є найефективнішим правилом проти циклу «зареєструватися, опублікувати посилання, отримати бан, повторити».",
       "automod_post_wait": "Нові облікові записи мають зачекати перед публікацією (хвилин)",
       "automod_post_wait_hint": "0 вимикає це. Новий обліковий запис не може публікувати повідомлення, теми форуму, відповіді в гілках, опитування чи файли, а також писати будь-кому, доки не досягне цього віку. До 10080 (один тиждень). Учасників з рівнем ролі, що дорівнює зазначеному нижче або вищий, це не стосується. Гостьові облікові записи завжди нові, тому з цим параметром гості можуть лише читати.",
-      "automod_exempt_level": "Пропускати фільтрацію з рівня ролі",
-      "automod_exempt_hint": "Учасників із цим рівнем або вищим ніколи не фільтрують. Адміністратори завжди звільнені.",
+      "automod_exempt_level": "Lowest exempt role",
+      "automod_exempt_hint": "AutoMod skips admins and members at or above the selected position.",
       "automod_rules_group": "Правила",
       "automod_scan_edits": "Перевіряти редагування повідомлень",
       "automod_scan_dms": "Перевіряти особисті повідомлення",
@@ -3397,13 +3458,11 @@
       "sounds_hint": "Завантажуйте аудіофайли для власних звуків сповіщень",
       "emojis_hint": "Завантажуйте зображення для власних емодзі сервера",
       "emojis_upload_hint": "Завантажуйте зображення для власних емодзі сервера (макс. 256 КБ, png/gif/webp). Назва має бути малими літерами, без пробілів.",
-      "roles_hint": "Ролі визначають, хто що може робити. Відкрийте «Дозволи», щоб задати, що може кожна роль, або надати комусь роль. Рівень ролі це її ранг: люди можуть діяти лише щодо учасників із нижчим рангом.",
+      "roles_hint": "Members can manage roles below their highest role. Drag to reorder.",
       "perm_matrix": {
         "title": "Дозволи",
-        "lead_roles": "Задайте, що може кожна роль. Усі, хто має роль, отримують те, що позначено в її стовпці. Рівень, колір і значок знаходяться в розділі «Додаткові параметри».",
+        "lead_roles": "Each column shows the permissions granted by that role. Select its name to edit the role.",
         "lead_users": "Надайте комусь роль за допомогою кнопок угорі. Прапорці показують, що може ця людина. Зміна одного робить виняток лише для неї: він має пріоритет над її ролями й не змінює роль.",
-        "level": "Рів. {{level}}",
-        "level_hint": "Ранг ролі. Люди можуть діяти лише щодо учасників із нижчим рангом, а автомодерація пропускає всіх, хто на її рівні винятку або вище.",
         "exception_added": "лише їм",
         "exception_removed": "забрано в них",
         "exception_hint": "Відрізняється від того, що дають їхні ролі. Це задано лише для цієї людини.",
@@ -3429,7 +3488,7 @@
         "remove_role": "Видалити роль",
         "remove_role_confirm": "Видалити {{name}}? Усі, хто її мав, втратять ці можливості.",
         "keep_one": "Залиште принаймні одну роль, окрім адміністратора.",
-        "classic": "Додаткові параметри (рівні, кольори, значки)",
+        "classic": "More role options",
         "search_users": "Пошук учасників…",
         "no_users": "Учасників не знайдено.",
         "pick_user": "Виберіть учасника.",
@@ -3532,11 +3591,8 @@
       "import_write_progress": "Запис повідомлень: {{done}} із {{total}}",
       "import_write_partial": "Перед зупинкою записано повідомлень: {{count}}. Запустіть імпорт ще раз, щоб завершити його; повідомлення, які вже є в Haven, пропускаються.",
       "roles_no_custom": "Власних ролей немає",
-      "roles_level_invalid": "Рівень має бути від 0 до 99",
       "roles_create_title": "Створити роль",
       "roles_create_hint": "Введіть назву ролі:",
-      "roles_level_title": "Рівень ролі",
-      "roles_level_hint": "Рівень ролі (0-99, більше = більше повноважень):\nМодератор сервера за замовчуванням = 50\nМодератор каналу за замовчуванням = 25\nСамообслуговування (без дозволів) = 0",
       "roles_created": "Роль створено",
       "roles_saved": "Роль збережено",
       "roles_updated": "Роль оновлено",
@@ -3573,9 +3629,6 @@
       "roles_modified_badge": "Змінено",
       "roles_current_label": "Поточна",
       "roles_assign_label": "Призначити роль",
-      "roles_level_label": "Рівень",
-      "roles_level_max_hint": "(незалежно від шаблону, макс. {{maxLevel}})",
-      "roles_preset_default": "Стандарт шаблону: {{level}}",
       "roles_apply_to_subs": "Застосувати роль до всіх підканалів",
       "roles_perms_label": "Дозволи ролі",
       "roles_perms_customize_hint": "(перемикайте, щоб налаштувати)",
@@ -3594,7 +3647,7 @@
       "roles_permission_unavailable": "У вас немає цього дозволу",
       "roles_add_user_channel": "+ Додати користувача до каналу…",
       "roles_user_every_channel": "Користувач є в кожному каналі",
-      "roles_cannot_grant_level": "Ви не можете надати роль на вашому рівні або вище",
+      "roles_cannot_grant_level": "You can only grant roles below your highest role.",
       "roles_discard": "Відхилити",
       "roles_collapse": "Згорнути",
       "roles_configure": "Налаштувати",
@@ -3611,7 +3664,6 @@
       "roles_scope_server": "Сервер",
       "role_form": {
         "name": "Назва",
-        "level": "Рівень (0-99)",
         "color": "Колір",
         "gradient": "Градієнт",
         "gradient_end": "Кінцевий колір",
@@ -3638,8 +3690,7 @@
         "reapply_access_tooltip": "Повторно застосовує правила доступу до каналів вище до кожного користувача, який уже має цю роль. Корисно після редагування прапорців «Надати/Скасувати»: приводить наявних учасників у відповідність до поточної конфігурації без повторного призначення ролі.",
         "permissions": "Дозволи",
         "admin_only_note": "Виділені дозволи лише для адміністраторів: надати їх може тільки власник сервера.",
-        "level_0_role_note": "Ролі рівня 0 називаються «Групами». Групи не надають жодних дозволів. Користувачі можуть приєднуватися до цих груп за бажанням без підвищених дозволів. Можливі застосування: надання каналів, групування та рольові ігри.",
-        "readonly_note": "Ця роль на вашому рівні ({{level}}) або вище. Ви можете її переглядати, але змінювати її може лише той, хто вищий за неї.",
+        "level_0_role_note": "Groups grant no permissions. Members can join them themselves.",
         "icon": "Значок ролі",
         "icon_none": "Немає",
         "icon_hint": "Значок поруч із назвою ролі (автоматично змінюється до 16×16). Макс. 512 КБ.",
@@ -3675,7 +3726,7 @@
         "media_poster": "Автор медіа",
         "media_poster_desc": "Учасник із лімітом завантаження 100 МБ.",
         "group": "Група",
-        "group_desc": "Рівень 0, без дозволів: мітка, яку люди можуть обрати в меню ролей.",
+        "group_desc": "A tag members can choose from a role menu.",
         "perm_count": "Дозволів: {{count}}",
         "no_perms": "без дозволів"
       },
@@ -4345,7 +4396,7 @@
     },
     "transfer_admin": {
       "title": "Передати права адміністратора",
-      "warning": "<strong>{{username}}</strong> стане новим адміністратором сервера, а вас буде переведено до ролі <strong>Колишній адміністратор</strong> (рів. 99).",
+      "warning": "<strong>{{username}}</strong> стане новим адміністратором сервера, а вас буде переведено до ролі <strong>Колишній адміністратор</strong>.",
       "note": "Ви не зможете скасувати цю дію самостійно.",
       "password_label": "Введіть пароль для підтвердження",
       "password_placeholder": "Ваш пароль",
