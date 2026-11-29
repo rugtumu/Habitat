@@ -199,7 +199,7 @@ test('room participants align with channels and DM rows have room for a face and
   const value = (selector, property) => grafitRules.find(r => r.selector === selector && r.property === property)?.value;
   assert.equal(value(':root', '--hb-channel-mark'), '1.25rem');
   const mark = 'var(--hb-channel-mark)';
-  for (const selector of [app + '.channel-hash', '[data-habitat-rooms] .channel-item .channel-hash',
+  for (const selector of [app + '.channel-hash', '.channel-item[data-habitat-room-row] .channel-hash',
     app + '.private-channel:not(.sub-channel-item, .dm-item) > .channel-hash']) {
     assert.equal(value(selector, 'width'), mark);
     assert.equal(value(selector, 'height'), mark);
@@ -239,7 +239,7 @@ test('the voice footer preserves push-to-mute and room rows use their own call m
     && r.property === 'border-top' && r.value === '.0625rem solid var(--border)'));
   assert.match(theme, /\.cvu-live\[data-habitat-live\]::after \{\s*content: attr\(data-habitat-live\)/);
   assert.match(theme, /#channel-list \[data-habitat-camera-mark\] \{[^}]*mask: var\(--hb-icon-camera\)/);
-  assert.match(theme, /\[data-habitat-rooms\] \.channel-item:has\(> \[data-habitat-limit\]\) > \.channel-voice-indicator \{ display: none;/);
+  assert.match(theme, /\.channel-item\[data-habitat-room-row\]:has\(> \[data-habitat-limit\]\) > \.channel-voice-indicator \{ display: none;/);
   assert.doesNotMatch(theme, /#channel-list \.channel-voice-user\.talking::after/);
 });
 

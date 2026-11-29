@@ -1228,7 +1228,7 @@ class HabitatLayout {
     const destination = event => {
       const row = event.target.closest('.channel-item[data-code]') ||
         event.target.closest('.channel-voice-users')?.previousElementSibling;
-      return drag && row && row.dataset.code !== drag.from &&
+      return drag && row?.hasAttribute('data-habitat-room-row') && row.dataset.code !== drag.from &&
         window.app.channels.some(ch => ch.code === row.dataset.code && ch.canMoveVoiceMembers) ? row : null;
     };
     this._on(rooms, 'dragstart', event => {
@@ -1331,7 +1331,8 @@ class HabitatLayout {
     // The renderer keeps the original room buttons, moderation actions and live user rows.
     list.appendChild(section);
     this._voiceDirectory = section;
-    this._wireVoiceMoves(rooms);
+    // Rooms with a category sit in the list above the section, so moves are wired on the whole list.
+    this._wireVoiceMoves(list);
     // Someone joining a room settles into the list, and someone leaving
     // lingers a moment as they fade. Haven redraws a room's whole list
     // whenever anyone in it changes state, so only a person who is new to
@@ -1360,7 +1361,7 @@ class HabitatLayout {
       }
     };
     rooms.syncVoiceMarks = () => {
-      for (const counter of rooms.querySelectorAll('[data-habitat-limit]')) {
+      for (const counter of list.querySelectorAll('[data-habitat-limit]')) {
         const count = window.app.voiceCounts?.[counter.parentElement.dataset.code] || 0;
         const value = count + '/' + counter.dataset.habitatLimit;
         if (counter.textContent !== value) counter.textContent = value;
@@ -1407,8 +1408,8 @@ class HabitatLayout {
         const member = window.app._onlineByChannel?.get(code)?.find(user => String(user.id) === id)
           || window.app._memberById?.(id) || { id };
         const app = window.app;
-        // Rows are only moved from the voice directory, where the drop targets are.
-        if (Number(id) !== app.user?.id && row.dataset.isBot !== 'true' && row.closest('[data-habitat-rooms]') &&
+        // Rows are only moved out of voice rooms, which are the drop targets.
+        if (Number(id) !== app.user?.id && row.dataset.isBot !== 'true' && row.parentElement.previousElementSibling?.hasAttribute('data-habitat-room-row') &&
             app.channels?.some(ch => ch.code === code && ch.canMoveVoiceMembers)) row.draggable = true;
         const face = this._memberFace(member, row.dataset.username);
         row.prepend(face);
@@ -5485,8 +5486,8 @@ body.is-guest [data-habitat-inbox] { display: none; }
 }
 [data-habitat-move-member] { grid-column: 1 / -1; width: 100%; min-height: 2.5rem; }
 
-[data-habitat-rooms] .channel-voice-user[draggable="true"] { cursor: grab; }
-[data-habitat-rooms] .channel-item[data-habitat-drop] { outline: .125rem solid var(--accent); outline-offset: -.125rem; }
+#channel-list .channel-voice-user[draggable="true"] { cursor: grab; }
+#channel-list .channel-item[data-habitat-drop] { outline: .125rem solid var(--accent); outline-offset: -.125rem; }
 .dm-item > [data-habitat-dm-avatar] + .channel-hash { display: none; }
 [data-habitat-dm-home][hidden], [data-habitat-dm-home] #new-group-dm-btn { display: none; }
 [data-habitat-dm-avatar] { position: relative; display: inline-grid; flex: none; }

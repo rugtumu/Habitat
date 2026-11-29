@@ -614,7 +614,9 @@ _renderChannels() {
   voiceRooms?.replaceChildren();
   list.innerHTML = '';
   if (voiceSection) voiceSection.hidden = !!this._arranging;
-  const roomTarget = ch => voiceRooms && !this._arranging && voiceRoom(ch) ? voiceRooms : list;
+  // Habitat fork: a room with a category stays under that category beside its text channel.
+  const roomRow = ch => !!voiceRooms && !this._arranging && voiceRoom(ch);
+  const roomTarget = ch => roomRow(ch) && !ch.category ? voiceRooms : list;
 
   // (#5409) Admin-hidden channels are dropped from the sidebar, except the one
   // we're actively viewing (so a freshly-hidden current channel doesn't vanish
@@ -779,9 +781,10 @@ _renderChannels() {
     const isAnnouncement = ch.notification_type === 'announcement';
     const isTemporary = !!ch.expires_at;
     const isTempVoice = !!ch.is_temp_voice;
-    const voiceRow = roomTarget(ch) === voiceRooms;
+    const voiceRow = roomRow(ch);
     // Habitat fork: private voice rooms keep their speaker even when the list is rearranged.
     if (voiceRoom(ch)) el.dataset.habitatVoiceRoom = '';
+    if (voiceRow) el.dataset.habitatRoomRow = '';
     const hashIcon = isSub ? (ch.is_private ? '🔒' : '↳') : (isTempVoice ? '🔊' : (isTemporary ? '⏱️' : (isAnnouncement ? '📢' : (ch.is_forum ? '🗂️' : (ch.is_nsfw ? '🔞' : '#')))));
     // NSFW channels stay out of sight when the user asked for that (phone in
     // public), except the one they are actually in.

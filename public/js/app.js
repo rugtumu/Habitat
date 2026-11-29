@@ -509,7 +509,7 @@ class HavenApp {
     this._setupMediaGrid();
     this._setupOnlineOverlay();
     this._setupModalExpand();
-    this._checkForUpdates();
+    // Habitat fork: no header release pill. Habitat follows Haven on its own schedule; admins check in Settings > Admin.
     // Habitat fork: Habitat has no desktop download prompt or banner to initialise.
     this._initAndroidBetaBanner();
     this._initWelcomePopups();

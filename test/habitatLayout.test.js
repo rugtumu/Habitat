@@ -4083,6 +4083,38 @@ test('one sidebar roster change paints once; an unread badge or the resulting fa
   layout.stop();
 });
 
+test('a room filed under a category keeps its capacity and member moves outside the voice section', () => {
+  // Owners group a text channel with its voice room under one category; the room must not lose its room behaviour there.
+  const { doc } = buildApp();
+  const list = doc.getElementById('channel-list');
+  const app = window.app;
+  const filed = { code: 'war-voice', category: 'War Room', voice_user_limit: 5, canMoveVoiceMembers: true };
+  const loose = { code: 'lobby', voice_user_limit: 0, canMoveVoiceMembers: true };
+  Object.assign(app, { user: { id: 1 }, channels: [filed, loose], voice: { inVoice: false }, voiceCounts: { 'war-voice': 3 }, _getUserColor: () => '#abc' });
+  const rows = {};
+  app._renderChannels = () => {
+    const section = list.querySelector('[data-habitat-voice-section]');
+    if (!section) return;
+    const rooms = section.querySelector('[data-habitat-rooms]');
+    for (const channel of app.channels) {
+      const row = el(doc, 'div', { class: 'channel-item', 'data-code': channel.code, 'data-habitat-voice-room': '', 'data-habitat-room-row': '' });
+      (channel.category ? list : rooms).insertBefore(row, channel.category ? section : null);
+      section.addSidebarActions(row, channel);
+      rows[channel.code] = row;
+    }
+    rooms.syncVoiceMarks();
+  };
+  const layout = new HabitatLayout();
+  layout.start();
+  assert.ok(!rows['war-voice'].closest('[data-habitat-rooms]'), 'the filed room stays in its category');
+  assert.equal(rows['war-voice'].querySelector('[data-habitat-limit]').textContent, '3/5');
+  const guest = el(doc, 'div', { class: 'channel-voice-user', 'data-user-id': '7', 'data-username': 'guest' });
+  list.insertBefore(el(doc, 'div', { class: 'channel-voice-users' }, [guest]), list.querySelector('[data-habitat-voice-section]'));
+  FakeMutationObserver.notify(list);
+  assert.equal(guest.draggable, true, 'a moderator can drag someone out of a filed room');
+  layout.stop();
+});
+
 test('dedicated rooms show capacity while empty, and camera changes keep the live watch button and face', () => {
   const { doc } = buildApp();
   const list = doc.getElementById('channel-list');

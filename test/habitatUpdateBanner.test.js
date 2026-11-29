@@ -16,6 +16,12 @@ test('the release link starts hidden in the header and Settings cannot expose it
   assert.doesNotMatch(read('plugins/BraidLayout.plugin.js'), /update-banner/, 'Braid leaves the session in control of the header link');
 });
 
+test('the page never asks GitHub for a release, so the header pill stays off even for admins', () => {
+  // Habitat lags Haven on purpose; a permanent pill only nagged the owner. Settings > Admin keeps its own check.
+  assert.doesNotMatch(read('public/js/app.js'), /this\._checkForUpdates\(\)/);
+  assert.match(read('public/js/modules/app-admin-controls.js'), /updateAvailable/);
+});
+
 test('only a server-confirmed admin sees a pending release, including across an admin transfer', () => {
   const handlers = new Map();
   const label = {};

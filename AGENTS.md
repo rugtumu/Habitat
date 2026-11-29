@@ -20,7 +20,7 @@ JavaScript with no build step). Upstream moves fast, so the fork stays small.
 The channel header omits the Android and desktop app download buttons. The
 welcome queue skips the Android promotion because its modal is absent from
 the page. Habitat omits the desktop promotion from the page and welcome queue.
-Only admins see the header update pill, and members choose Visual effects in Settings > Interface & accessibility.
+The header update pill is off (the page never checks GitHub); admins check for a release in Settings > Admin. Members choose Visual effects in Settings > Interface & accessibility.
 
 ## Where things are
 
@@ -205,6 +205,8 @@ server's owner; the steps, checks and rollback are in
 
 1. **Voice.** The Voice room template sets voice on and text and media off.
    Habitat groups these rooms in the sidebar and opens the call stage on join.
+   A room with a category stays under that category beside its text channel
+   and keeps its room behaviour there (`data-habitat-room-row`).
    Speaking, mute, room changes, a camera and a screen share have been checked
    with two browser accounts and generated audio and video (canvas streams in
    place of real devices). Real cameras, real screen capture, more than two

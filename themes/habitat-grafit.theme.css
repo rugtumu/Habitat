@@ -2552,7 +2552,7 @@ html[data-habitat-layout] #settings-modal .modal-maximized {
 }
 
 /* Room names are buttons. The arrow makes the join action visible on touch and keyboard. */
-[data-habitat-rooms] .channel-name::after {
+.channel-item[data-habitat-room-row] .channel-name::after {
   content: "";
   display: inline-block;
   width: .9375rem;
@@ -2563,11 +2563,11 @@ html[data-habitat-layout] #settings-modal .modal-maximized {
   mask: var(--hb-icon-chevron-right) center / contain no-repeat;
   opacity: 0;
 }
-[data-habitat-rooms] .channel-item:is(:hover, :focus-within) .channel-name::after { opacity: 1; }
+.channel-item[data-habitat-room-row]:is(:hover, :focus-within) .channel-name::after { opacity: 1; }
 @media (hover: none) {
-  [data-habitat-rooms] .channel-name::after { opacity: 1; }
+  .channel-item[data-habitat-room-row] .channel-name::after { opacity: 1; }
 }
-[data-habitat-rooms] [data-voice-connected] .channel-name::after { mask-image: var(--hb-icon-check); background: var(--accent); opacity: 1; }
+.channel-item[data-habitat-room-row][data-voice-connected] .channel-name::after { mask-image: var(--hb-icon-check); background: var(--accent); opacity: 1; }
 
 /* A room stays on one row, with the people connected to it directly underneath. */
 [data-habitat-voice-section] {
@@ -2575,8 +2575,8 @@ html[data-habitat-layout] #settings-modal .modal-maximized {
   padding-block-start: 0;
 }
 [data-habitat-no-rooms] { margin: .125rem .75rem .5rem; color: var(--text-muted); font-size: var(--hb-text-sm); }
-[data-habitat-rooms] [data-voice-connected] .channel-hash,
-[data-habitat-rooms] [data-voice-connected] .channel-voice-indicator { color: var(--success); }
+.channel-item[data-habitat-room-row][data-voice-connected] .channel-hash,
+.channel-item[data-habitat-room-row][data-voice-connected] .channel-voice-indicator { color: var(--success); }
 [data-habitat-room-heading] { display: flex; align-items: center; padding-inline: .5rem; }
 [data-habitat-room-heading] button {
   display: inline-flex; align-items: center; gap: .25rem; min-height: 1.5rem;
@@ -2589,15 +2589,15 @@ html[data-habitat-layout] #settings-modal .modal-maximized {
 [data-habitat-room-heading] button[hidden] { display: none; }
 html[data-habitat-layout] [data-habitat-room-heading] svg { width: 1rem; height: 1rem; }
 [data-habitat-room-heading] button[aria-expanded="false"] svg { rotate: -90deg; }
-[data-habitat-rooms] .channel-item .channel-name {
+.channel-item[data-habitat-room-row] .channel-name {
   border: 0; padding: 0; text-align: start; background: transparent; color: inherit; font: inherit; cursor: pointer;
 }
-[data-habitat-rooms] .channel-item .channel-hash {
+.channel-item[data-habitat-room-row] .channel-hash {
   height: var(--hb-channel-mark); width: var(--hb-channel-mark); flex: none; font-size: 0; background-color: currentColor; mask: var(--hb-icon-voice) center / 1.125rem no-repeat;
 }
-[data-habitat-rooms] .channel-voice-indicator .voice-icon { display: none; }
-[data-habitat-rooms] .channel-item:has(> [data-habitat-limit]) > .channel-voice-indicator { display: none; }
-[data-habitat-rooms] [data-habitat-limit] {
+.channel-item[data-habitat-room-row] .channel-voice-indicator .voice-icon { display: none; }
+.channel-item[data-habitat-room-row]:has(> [data-habitat-limit]) > .channel-voice-indicator { display: none; }
+.channel-item[data-habitat-room-row] [data-habitat-limit] {
   flex: none; padding: 0 .25rem; border-radius: var(--radius-sm);
   background: var(--bg-tertiary); color: var(--text-muted); font-size: var(--hb-text-xs); font-variant-numeric: tabular-nums;
 }
