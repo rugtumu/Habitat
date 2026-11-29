@@ -512,7 +512,13 @@ _updateTabTitle() {
   const base = serverName && !['haven', 'habitat'].includes(serverName.toLowerCase())
     ? `Habitat: ${serverName}`
     : 'Habitat';
-  document.title = total > 0 ? `(${total}) ${base}` : base;
+  // Habitat fork: during a call the tab icon shows your own mute or deafen state, so it can be checked from another tab.
+  const voice = this.voice?.inVoice ? this.voice : null;
+  const callState = voice?.isDeafened ? 'deafened' : voice?.isMuted ? 'muted' : '';
+  const drawn = this._applyCallFavicon?.(callState);
+  const title = total > 0 ? `(${total}) ${base}` : base;
+  // Without the theme's icons the title carries a plain mark instead.
+  document.title = callState && !drawn ? `🔇 ${title}` : title;
 },
 
 _updateDesktopBadge() {

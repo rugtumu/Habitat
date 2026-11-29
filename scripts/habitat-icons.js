@@ -316,6 +316,19 @@ function svg(name, weight = 1.75) {
     + `<path d='${main}'/>${extra}</svg>`;
 }
 
+// Private channels keep their kind's icon with a small lock in the lower
+// right corner. The base drawing is cut away under the lock so they never touch.
+const LOCKED = ['hash', 'voice'];
+const LOCK_BADGE = 'M14.5 16.5h7v5.5h-7zM16.2 16.5v-1.7a1.8 1.8 0 0 1 3.6 0v1.7';
+
+function lockedSvg(name, weight = 1.75) {
+  return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' "
+    + `stroke-width='${weight}' stroke-linecap='round' stroke-linejoin='round'>`
+    + "<mask id='cut'><rect width='24' height='24' fill='white' stroke='none'/>"
+    + "<rect x='12.5' y='11' width='11.5' height='13' rx='2' fill='black' stroke='none'/></mask>"
+    + `<path d='${ICONS[name]}' mask='url(#cut)'/><path d='${LOCK_BADGE}'/></svg>`;
+}
+
 // Closed contours keep the filled controls recognisable against either surface.
 const SELECTED = {
   home: ICONS.home,
@@ -333,6 +346,7 @@ function block() {
     lines.push(`  --hb-icon-${name}: ${encode(svg(name))};`);
     lines.push(`  --hb-icon-${name}-sm: ${encode(svg(name, 2.25))};`);
   }
+  for (const name of LOCKED) lines.push(`  --hb-icon-${name}-locked: ${encode(lockedSvg(name))};`);
   for (const [name, drawing] of Object.entries(SELECTED)) {
     const solid = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='${drawing}'/></svg>`;
     lines.push(`  --hb-icon-${name}-on: ${encode(solid)};`);
@@ -442,4 +456,4 @@ if (require.main === module) {
   console.log(`Habitat icons written to ${THEMES.join(', ')}`);
 }
 
-module.exports = { ICONS, GLYPHS, EXTRA, BADGES, THEMES, START, END, svg, badgeSvg, block };
+module.exports = { ICONS, GLYPHS, EXTRA, BADGES, THEMES, START, END, LOCKED, svg, lockedSvg, badgeSvg, block };

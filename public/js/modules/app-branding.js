@@ -114,6 +114,45 @@ _applyFaviconBranding(iconUrl) {
   }
 },
 
+// Habitat fork: while you are muted or deafened in a call the tab icon becomes
+// the theme's own mic-off or voice-off drawing on its danger colour, and the
+// usual icon comes back afterwards. Returns false when the theme has no such icon.
+_applyCallFavicon(state) {
+  const link = document.querySelector('link[rel="icon"]');
+  if (!link) return false;
+  if (!state) {
+    if (this._callFaviconState) {
+      link.href = this._callFaviconRestore;
+      this._callFaviconState = '';
+    }
+    return true;
+  }
+  const css = getComputedStyle(document.documentElement);
+  const mask = css.getPropertyValue(state === 'deafened' ? '--hb-icon-voice-off' : '--hb-icon-mic-off').trim();
+  const svg = /^url\("(data:image\/svg\+xml,.*)"\)$/.exec(mask)?.[1];
+  if (!svg) return false;
+  if (this._callFaviconState === state) return true;
+  if (!this._callFaviconState) this._callFaviconRestore = link.href;
+  this._callFaviconState = state;
+  const img = new Image();
+  img.onload = () => {
+    if (this._callFaviconState !== state) return; // The state changed while the drawing loaded.
+    const size = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = css.getPropertyValue('--danger').trim() || '#d83c3e';
+    ctx.beginPath();
+    ctx.roundRect(0, 0, size, size, size * 0.22);
+    ctx.fill();
+    ctx.drawImage(img, 8, 8, size - 16, size - 16);
+    link.href = canvas.toDataURL('image/png');
+  };
+  const ink = encodeURIComponent(css.getPropertyValue('--danger-text').trim() || '#ffffff');
+  img.src = svg.replace(/stroke='black'/g, `stroke='${ink}'`).replace("stroke-width='1.75'", "stroke-width='2.5'");
+  return true;
+},
+
 // Habitat fork: draws the icon into a rounded square and keeps the plain URL
 // if the picture cannot be read (another origin without CORS, or a failed load).
 _roundFavicon(link, iconUrl) {

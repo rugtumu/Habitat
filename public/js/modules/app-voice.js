@@ -465,6 +465,8 @@ _getVoiceChannelLabel() {
 },
 
 _updateVoiceBar() {
+  // Habitat fork: joining, leaving, muting and deafening all pass here, and the tab title carries that state.
+  this._updateTabTitle?.();
   const bar = document.getElementById('voice-bar');
   if (!bar) return;
   if (this.voice && this.voice.inVoice && this.voice.currentChannel) {

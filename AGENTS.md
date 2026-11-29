@@ -42,7 +42,7 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 
 ## Theme and layout conventions
 
-- Grafit marks an unread channel with a short white pill at the sidebar edge and a semibold name. Muted channels omit the pill. Personal mentions and replies show their count. DMs and collapsed groups keep numeric badges. The quick switcher keeps its unread dot and groups text channels, voice rooms and DMs. Private text channels use a lock in the top-level icon slot.
+- Grafit marks an unread channel with a short white pill at the sidebar edge and a semibold name. Muted channels omit the pill. Personal mentions and replies show their count. DMs and collapsed groups keep numeric badges. The quick switcher keeps its unread dot and groups text channels, voice rooms and DMs. Private text channels and voice rooms keep their kind's icon with a small lock in the lower right (`--hb-icon-hash-locked`, `--hb-icon-voice-locked`).
 - Escape closes the front surface before it closes a thread or jumps to the latest message. Shift+Escape uses the same bulk read as the channel and DM menus.
 - The main conversation and composer share a density-dependent text column. The thread feed and reply field share a narrower column in docked and floating views. The Settings sample follows Cozy’s avatar and gap. Keep date labels inside messages so pagination still counts the original rows.
 - At the start of loaded channel history, the title and hint scroll with the first message as list pseudo-elements. A DM introduction shows the partner’s face, display name, username and profile action, or the group’s name and mark. Put it inside the first message so pagination keeps its original rows. Empty introductions sit beside the list. The default composer’s Add menu starts with Upload. On phones the round Add and Send controls flank the pill containing the draft and emoji. Send keeps its place, muted until there is text or an upload. The typing row reserves 20px on phones and 24px elsewhere, plus the bottom safe area while the keyboard is closed. The opening unread banner overlays the top of the message list. Its button dismisses the count for the open conversation.
@@ -217,6 +217,9 @@ server's owner; the steps, checks and rollback are in
    place of real devices). Real cameras, real screen capture, more than two
    live participants and the six-button phone dock still need a real call.
    An automatic rejoin preserves and announces the current mute and deafen choices.
+   During a call the tab icon becomes Grafit's mic-off or voice-off drawing
+   while you are muted or deafened (`_applyCallFavicon`); the title stays plain.
+   Hiding your own shared screen detaches its preview until you show it again.
 2. **Call quality.** A call is a mesh: a shared screen and a camera are sent
    once to every other person. `public/js/voice.js` gives up to three viewers
    the full screen share cap and holds the whole share to three caps beyond

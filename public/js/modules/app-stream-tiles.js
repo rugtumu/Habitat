@@ -116,6 +116,13 @@ _hideStreamTile(tile, userId, who, muteAudio = false) {
   clearTimeout(tile._screenPlaybackTimer);
   this._stopStreamStallWatchdog(tile.id);
   this.voice?._cancelScreenWatchdog?.(userId);
+  // Habitat fork: a hidden video still plays its stream. Your own preview is
+  // detached while hidden so the sharer's machine stops drawing it; the share keeps going.
+  const ownVideo = userId === this.user?.id && tile.classList.contains('screen-share-tile') ? tile.querySelector('video') : null;
+  if (ownVideo?.srcObject) {
+    tile._habitatOwnStream = ownVideo.srcObject;
+    ownVideo.srcObject = null;
+  }
   if (muteAudio) {
     tile.dataset.muted = 'true';
     // Mute this stream's audio via gain node + audio element
@@ -144,6 +151,11 @@ _showStreamTile(tileId, userId) {
     }
     // Re-play video (browsers may pause while display:none)
     const vid = tile.querySelector('video');
+    // Habitat fork: reattach your own preview, unless the share ended while it was hidden.
+    if (vid && tile._habitatOwnStream) {
+      if (tile._habitatOwnStream.active) vid.srcObject = tile._habitatOwnStream;
+      tile._habitatOwnStream = null;
+    }
     if (vid && vid.srcObject) vid.play().catch(() => { /* autoplay blocked until the next click; nothing to recover */ });
     if (vid?.srcObject) this._startScreenPlaybackRecovery(tile, userId);
     // Restore audio if it was muted by close

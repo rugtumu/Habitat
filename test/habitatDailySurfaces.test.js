@@ -1083,8 +1083,8 @@ test('toast routing, deadlines, overlapping pause reasons and newest-only dedupe
 test('Grafit keeps private text upright with a lock and caps the opaque phone banner in layout CSS', () => {
   const theme = read('themes/habitat-grafit.theme.css');
   assert.match(theme, /\.channel-item\.private-channel \.channel-name\s*\{[^}]*opacity: 1;[^}]*font-style: normal;/);
-  assert.match(theme, /\.private-channel:not\(\.sub-channel-item, \.dm-item\) > \.channel-hash \{[^}]*mask: var\(--hb-icon-lock\)/);
-  assert.match(theme, /\.private-channel\[data-habitat-voice-room\][^{]*\.channel-hash \{\s*mask-image: var\(--hb-icon-voice\)/);
+  assert.match(theme, /\.private-channel:not\(\.sub-channel-item, \.dm-item\) > \.channel-hash \{[^}]*mask: var\(--hb-icon-hash-locked\)/);
+  assert.match(theme, /\.private-channel\[data-habitat-voice-room\][^{]*\.channel-hash \{\s*mask-image: var\(--hb-icon-voice-locked\)/);
   assert.match(theme, /\.channel-hash > \.haven-glyph \{ display: none;/);
   assert.match(theme, /@media \(pointer: coarse\) \{\s*[^{}]*\.toast-action-btn \{ min-height: 2\.75rem;/);
   assert.match(layout, /@media \(max-width: 768px\) \{\s*\/\*[^*]*\*\/\s*html\[data-habitat-layout\] \.main\.has-banner:not\(\.banner-mode-shaded\):not\(\.banner-mode-minimal\):not\(\.banner-mode-transparent\) > #server-banner-display \{\s*max-height: 3rem;\s*\}/);
