@@ -70,7 +70,7 @@ _setThreadParentHeader(meta = {}) {
   const username = meta.userId != null
     ? (this._getNickname?.(meta.userId, baseUsername) || baseUsername)
     : baseUsername;
-  const shapeClass = meta.avatarShape === 'square' ? ' thread-parent-avatar-square' : this._threadAvatarShape(meta.avatarShape);
+  const shapeClass = this._threadAvatarShape(meta.avatarShape);
   // The starter's id lets their name and avatar open the profile card.
   const uid = meta.userId != null ? String(meta.userId) : '';
   wrap.dataset.userId = uid;
@@ -244,9 +244,9 @@ _threadJumpToMention() {
   setTimeout(() => el.classList.remove('highlight-flash'), 2000);
 },
 
-// The avatar shape class for a sender's own shape, as the channel uses it.
-_threadAvatarShape(shape) {
-  return ['circle', 'rounded', 'squircle', 'hex', 'diamond', 'square'].includes(shape) ? ` avatar-${shape}` : ' avatar-circle';
+// The avatar class for a thread face. Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
+_threadAvatarShape() {
+  return ' avatar-circle';
 },
 
 // Clicking the thread that is already open closes it.

@@ -102,15 +102,7 @@ _setupStatusPicker() {
       }
       const status = opt.dataset.status;
       const statusText = document.getElementById('status-text-input').value.trim();
-      // Track whether user manually chose a non-online status (away/dnd/invisible)
-      this._manualStatusOverride = (status !== 'online');
-      if (!this.socket?.connected) {
-        // Queue status change for when socket reconnects
-        this._pendingStatus = { status, statusText };
-        this._showToast(t('toasts.status_pending_reconnect'), 'info');
-      } else {
-        this.socket.emit('set-status', { status, statusText });
-      }
+      this._savePresence(status, statusText);
       // Habitat fork: the choice had focus; hiding it would drop focus to the page.
       const hadFocus = picker.contains(document.activeElement);
       picker.style.display = 'none';
@@ -171,6 +163,18 @@ _setupStatusPicker() {
   this._updateStatusPickerUI();
 },
 
+// Habitat fork: the status editor and quick presence choices share the reconnect queue.
+_savePresence(status, statusText) {
+  this._manualStatusOverride = (status !== 'online');
+  if (!this.socket?.connected) {
+    // Queue status change for when socket reconnects
+    this._pendingStatus = { status, statusText };
+    this._showToast(t('toasts.status_pending_reconnect'), 'info');
+  } else {
+    this.socket.emit('set-status', { status, statusText });
+  }
+},
+
 _toggleStatusPicker(opts = {}) {
   const picker = document.getElementById('status-picker');
   // Anchor on the button, which is the visible surface now, falling back to the
@@ -184,7 +188,8 @@ _toggleStatusPicker(opts = {}) {
     return;
   }
   const input = document.getElementById('status-text-input');
-  if (input) input.value = this.userStatusText || '';
+  // Habitat fork: a quick presence change preserves a custom status queued while offline.
+  if (input) input.value = this._pendingStatus?.statusText ?? this.userStatusText ?? '';
   // Position the fixed picker relative to the status dot
   if (dot) {
     const rect = dot.getBoundingClientRect();
@@ -283,10 +288,12 @@ _updateStatusPickerUI() {
   }
   // Habitat fork: an edit to the custom status also refreshes Notes to Self.
   if (state !== this._displayedOwnPresence || textValue !== this._displayedOwnStatusText) {
+    // Habitat fork: refresh the open card's text on an edit while retaining its activity.
+    const textChanged = this._displayedOwnStatusText !== undefined && textValue !== this._displayedOwnStatusText;
     this._displayedOwnPresence = state;
     this._displayedOwnStatusText = textValue;
     if (this.user?.id != null && this._openProfileUserId === this.user.id) {
-      this._refreshOpenProfileCard(this._ownPresence(), true);
+      this._refreshOpenProfileCard(this._ownPresence(), true, textChanged);
     }
     if (this._activeDMPip) this._refreshDMPipHeader();
     this._refreshMentionPresence?.();
@@ -308,7 +315,7 @@ _updateStatusPickerUI() {
   }
   const input = document.getElementById('status-text-input');
   if (input && document.activeElement !== input) {
-    input.value = this.userStatusText || '';
+    input.value = this._pendingStatus?.statusText ?? this.userStatusText ?? '';
   }
 },
 

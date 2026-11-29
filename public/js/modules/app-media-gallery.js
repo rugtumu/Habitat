@@ -1136,7 +1136,10 @@ _openVideoLightbox(src, filename, opener = document.activeElement) {
     overlay.addEventListener('keydown', e => {
       if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || e.target.tagName === 'VIDEO') return;
       e.preventDefault();
-      step(e.key === 'ArrowLeft' ? -1 : 1);
+      // Habitat fork: Haven sets lang for Persian even when the page has no dir attribute.
+      const root = document.documentElement;
+      const forward = (root.dir === 'rtl' || root.lang === 'fa') ? 'ArrowLeft' : 'ArrowRight';
+      step(e.key === forward ? 1 : -1);
     });
     let start;
     overlay.addEventListener('touchstart', e => {

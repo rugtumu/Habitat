@@ -8,19 +8,25 @@ export default {
 
 _bindAdminModeration() {
   // ── Admin moderation bindings ───────────────────────
-  document.getElementById('cancel-admin-action-btn').addEventListener('click', () => {
-    document.getElementById('admin-action-modal').style.display = 'none';
-  });
-
-  document.getElementById('admin-action-modal').addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) e.currentTarget.style.display = 'none';
-  });
+  // Habitat fork: Cancel, Escape and completion return to the same member action.
+  const modal = document.getElementById('admin-action-modal');
+  const close = () => {
+    modal.style.display = 'none';
+    this.adminActionTarget = null;
+    this._adminActionOpener?.focus();
+    this._adminActionOpener = null;
+  };
+  document.getElementById('cancel-admin-action-btn').addEventListener('click', close);
+  modal.addEventListener('modal-dismiss', close);
+  modal.addEventListener('click', e => { if (e.target === modal) close(); });
 
   document.getElementById('confirm-admin-action-btn').addEventListener('click', async () => {
     if (!this.adminActionTarget) return;
     const { action, userId, username } = this.adminActionTarget;
     const reason = document.getElementById('admin-action-reason').value.trim();
-    const duration = parseInt(document.getElementById('admin-action-duration').value) || 10;
+    const minutes = document.getElementById('admin-action-duration');
+    if (action === 'mute' && !minutes.reportValidity()) return;
+    const duration = Number(minutes.value);
     const scrubMessages = document.getElementById('admin-scrub-checkbox').checked;
     const scrubScope = document.getElementById('admin-scrub-scope').value;
 
@@ -42,8 +48,7 @@ _bindAdminModeration() {
       this.socket.emit('delete-user', { userId, reason, scrubMessages });
     }
 
-    document.getElementById('admin-action-modal').style.display = 'none';
-    this.adminActionTarget = null;
+    close();
   });
 },
 
@@ -171,7 +176,9 @@ _bindAdminControls() {
 
   const runCleanupBtn = document.getElementById('run-cleanup-now-btn');
   if (runCleanupBtn) {
-    runCleanupBtn.addEventListener('click', () => {
+    // Habitat fork: confirm permanent deletions against the saved cleanup limits.
+    runCleanupBtn.addEventListener('click', async () => {
+      if (!await this._confirm(t('habitat.cleanupConfirm'), { danger: true, confirmLabel: t('settings.admin.cleanup_run_btn') })) return;
       this.socket.emit('run-cleanup-now');
       this._showToast(t('toasts.cleanup_triggered'), 'success');
     });
@@ -890,8 +897,7 @@ _bindAdminControls() {
                 manage.className = 'btn-sm';
                 manage.textContent = t('settings.admin.invite_links_manage');
                 manage.addEventListener('click', () => document.getElementById('invite-manage-links')?.click());
-                limit.appendChild(manage);
-                return host.replaceChildren(limit);
+                return host.replaceChildren(limit, manage);
               }
               host.replaceChildren(HabitatSurface.line('surface.invite_unconfirmed', () => this._openInviteLinksModal(true)));
             });
@@ -920,6 +926,8 @@ _bindAdminControls() {
     }
     const localOnly = this._shareOriginValue === null &&
       /^https?:\/\/(localhost|127\.0\.0\.1|\[?::1\]?)(:|$)/i.test(origin);
+    // Habitat fork: a resolved server address may redraw the link while its field or action has focus.
+    const focusedControl = quick && host.contains(document.activeElement) && document.activeElement.dataset;
     host.innerHTML = (localOnly
       ? `<p class="settings-hint invite-local-hint" style="margin:0 0 8px">${t('settings.admin.invite_links.local_address_hint')}</p>`
       : '') + (quick ? [ready] : this._inviteCodes).map(ic => {
@@ -933,7 +941,7 @@ _bindAdminControls() {
             : `<span style="color:var(--success)">${t('settings.admin.invite_links.active')}</span>`;
       const link = `${origin}/?invite=${encodeURIComponent(ic.code)}`;
       if (quick) return `<div class="invite-code-card invite-ready" data-id="${ic.id}">
-        <input class="settings-text-input" data-role="invite-link" readonly aria-label="${t('settings.admin.invite_links.copy_link')}" value="${this._escapeHtml(link)}">
+        <input class="settings-text-input" data-role="invite-link" readonly aria-label="${t('habitat.inviteLink')}" value="${this._escapeHtml(link)}">
         <button type="button" class="btn-sm btn-accent" data-act="copy">${t('settings.admin.invite_links.copy_link')}</button>
         <small>${this._escapeHtml(t('settings.admin.invite_links.card_expires', { date: this._fmtDateTime(ic.expires_at, inviteExpiry) }))}</small>
         <button type="button" class="btn-sm" data-act="edit">${t('msg_toolbar.edit')}</button></div>`;
@@ -990,10 +998,14 @@ _bindAdminControls() {
     }).join('');
     // Habitat fork: Copy link is the dialog's primary action, so it takes focus once the link exists.
     // A later refresh leaves focus where the member put it.
+    if (focusedControl?.act || focusedControl?.role) {
+      const attr = focusedControl.act ? 'data-act' : 'data-role';
+      host.querySelector('[' + attr + '="' + (focusedControl.act || focusedControl.role) + '"]')?.focus();
+    }
     if (quick && quickModal._habitatFocusCopy) {
       delete quickModal._habitatFocusCopy;
       const active = document.activeElement;
-      if (!active || active === document.body || quickModal.contains(active)) host.querySelector('[data-act="copy"]')?.focus();
+      if (active === document.getElementById('invite-links-heading')) host.querySelector('[data-act="copy"]')?.focus();
     }
   };
   this._renderInviteCodes = _renderInviteCodes;
@@ -1435,7 +1447,7 @@ _setQuickInvite(quick) {
   }
 },
 
-_openInviteLinksModal(quick = false) {
+_openInviteLinksModal(quick = false, opener = document.activeElement) {
   const modal = document.getElementById('invite-links-modal');
   if (!modal) return;
   if (!this.user.isAdmin && !this._hasGlobalPerm('manage_server') && !this._hasGlobalPerm('invite_users')) return this._showToast(t('settings.admin.invite_links_no_permission'), 'error');
@@ -1445,7 +1457,8 @@ _openInviteLinksModal(quick = false) {
   this._setQuickInvite(quick);
   // Habitat fork: the list's first ready link receives focus (see _renderInviteCodes).
   if (quick) modal._habitatFocusCopy = true;
-  modal.style.display = 'flex';
+  this._openSurfaceDialog(modal, opener);
+  document.getElementById('invite-links-heading').focus();
   this._requestInviteCodes();
 
   // Setup max invite uses input limits.

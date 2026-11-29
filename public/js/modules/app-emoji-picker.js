@@ -251,6 +251,8 @@ _pickerCatalogNotice(catalogs) {
 _expressionTabs(active, select) {
   const row = document.createElement('div');
   row.className = 'emoji-section-row';
+  row.setAttribute('role', 'tablist');
+  row.setAttribute('aria-label', t('habitat.expressionTabs'));
   const sections = { gif: 'app.input_bar.gif_label', sticker: 'emoji.section_sticker', emoji: 'emoji.section_emoji' };
   const edit = this._activeEditTextarea;
   const editingMessage = edit && edit.id !== 'thread-input' && edit.id !== 'dm-pip-input';
@@ -265,13 +267,36 @@ _expressionTabs(active, select) {
     button.className = 'emoji-section-tab' + (active === section ? ' active' : '');
     button.dataset.expression = section;
     button.textContent = t(key);
-    button.setAttribute('aria-pressed', String(active === section));
+    button.setAttribute('role', 'tab');
+    button.setAttribute('aria-selected', String(active === section));
+    button.tabIndex = active === section ? 0 : -1;
+    if (active === section) {
+      button.id = 'expression-tab-' + section;
+      button.setAttribute('aria-controls', 'expression-panel-' + section);
+    }
+    button.addEventListener('keydown', event => {
+      const tabs = [...row.children];
+      const index = tabs.indexOf(button);
+      const forward = document.documentElement.dir === 'rtl' ? -1 : 1;
+      const next = { Home: 0, End: tabs.length - 1, ArrowRight: index + forward, ArrowLeft: index - forward }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      // Habitat fork: arrows explore the tabs. Enter or Space opens the section and its search.
+      const target = tabs[(next + tabs.length) % tabs.length];
+      for (const tab of tabs) tab.tabIndex = tab === target ? 0 : -1;
+      target.focus();
+    });
     button.addEventListener('click', event => {
       event.stopPropagation();
       if (active !== section) select(section);
     });
     row.appendChild(button);
   }
+  row.addEventListener('focusout', event => {
+    if (!row.contains(event.relatedTarget)) {
+      for (const tab of row.children) tab.tabIndex = tab.dataset.expression === active ? 0 : -1;
+    }
+  });
   return row;
 },
 
@@ -351,6 +376,9 @@ _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji
 
     const browser = document.createElement('div');
     browser.className = 'emoji-browser';
+    browser.id = 'expression-panel-sticker';
+    browser.setAttribute('role', 'tabpanel');
+    browser.setAttribute('aria-labelledby', 'expression-tab-sticker');
     picker.appendChild(browser);
     if (packs.length > 1) {
       const packRow = document.createElement('div');
@@ -499,6 +527,9 @@ _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji
   // Habitat fork: the category rail and the scrollable grid share a row below search.
   const browser = document.createElement('div');
   browser.className = 'emoji-browser';
+  browser.id = 'expression-panel-emoji';
+  browser.setAttribute('role', 'tabpanel');
+  browser.setAttribute('aria-labelledby', 'expression-tab-emoji');
   picker.appendChild(browser);
   browser.appendChild(tabRow);
 

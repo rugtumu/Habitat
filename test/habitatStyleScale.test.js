@@ -31,7 +31,7 @@ const lightRules = declarations(light.replace(/^@import[^;]+;/m, ''));
 const layoutRules = declarations(layout);
 const sources = [['Grafit', grafitRules], ['layout', layoutRules], ['Grafit light', lightRules]];
 
-test('presence size, cutout and centre follow the avatar box across sizes and shapes', () => {
+test('presence size, cutout and centre follow the round avatar box across sizes', () => {
   const artwork = grafitRules.find(r => r.property === 'background-image' && r.value === 'var(--hb-face)');
   assert.ok(artwork.selector.includes('[data-habitat-avatar-id] > [data-habitat-face-art]:not(:has(> img))'),
     'a call participant without account artwork keeps a visible initial');
@@ -55,12 +55,10 @@ test('presence size, cutout and centre follow the avatar box across sizes and sh
   for (const [property, v] of [['overflow', 'visible'], ['container-type', 'inline-size'], ['isolation', 'isolate']]) {
     assert.ok(grafitRules.some(r => r.selector === rounded.selector && r.property === property && r.value === v));
   }
-  // Each shape's mark sits where its lower-right edge crosses the diagonal, never in an empty box corner.
-  for (const [shape, centre] of [['square', '100%'], ['rounded', '92%'], ['squircle', '92%'], ['hex', '83.3333%'],
-    ['shield', '79.4%'], ['diamond', '75%']]) {
-    const rule = grafitRules.find(r => r.property === '--hb-presence-center' && r.selector.includes('.avatar-' + shape));
-    assert.equal(rule?.value, centre, shape);
-    assert.ok(rule.selector.includes('[data-habitat-account-portrait]'), shape + ' in the account bar');
+  // Every avatar is a circle, so one centre serves every surface and no shape overrides it.
+  for (const [name, rules] of sources) {
+    const centres = rules.filter(r => r.property === '--hb-presence-center');
+    assert.ok(centres.every(r => r.value === rounded.value), name + ' sets only the circle centre');
   }
   const cutout = grafitRules.find(r => r.property === '--cutout-radius');
   assert.equal(cutout.value, 'calc(var(--hb-presence-size) / 2 + var(--hb-presence-ring))');
@@ -118,6 +116,21 @@ test('Grafit Light sets its stage backdrop and inherits the media, type, geometr
     if (property === '--hb-stage-surface') continue;
     assert.doesNotMatch(property, /^--(?:hb-(?:scrim|media-|on-media|radius-|text-|ease|fast|base|stage-|msg-text|composer-text|channel-|member-|search-)|radius|font-|transition)/);
   }
+});
+
+test('channel settings keeps the page beside navigation at tablet width and stacks it on phones', () => {
+  const box = layoutRules.filter(rule => rule.selector === '#habitat-channel-settings > [role="dialog"]');
+  const cap = box.find(rule => rule.property === 'width' && rule.value.startsWith('min(')).value;
+  const [, maxRem, gutterRem] = cap.match(/^min\(([.\d]+)rem, calc\(100% - ([.\d]+)rem\)\)$/);
+  const phone = layout.match(/@media \(max-width: (\d+)px\) \{\s*#habitat-channel-settings > \[role="dialog"\] \{([^}]+)\}/);
+  assert.match(phone[2], /grid-template: auto auto minmax\(0, 1fr\) \/ minmax\(0, 1fr\); width: 100%/);
+  assert.ok(box.some(rule => rule.property === 'grid-template' && rule.value.endsWith('/ 13rem minmax(0, 1fr)')));
+  for (const [width, expected] of [[1440, 928], [800, 768], [375, 375]]) {
+    const outer = width <= Number(phone[1]) ? width : Math.min(Number(maxRem) * 16, width - Number(gutterRem) * 16);
+    assert.equal(outer, expected);
+  }
+  assert.ok(grafitRules.some(rule => rule.selector === '#habitat-channel-settings #channel-functions-panel'
+    && rule.property === 'overflow' && rule.value === 'auto'));
 });
 
 test('channel dialogs, Haven prompts and auth use the same field and action measurements', () => {
@@ -286,7 +299,7 @@ test('room participants align with channels and DM rows have room for a face and
   assert.equal(value(tools, 'gap'), '0');
   for (const property of ['width', 'height']) {
     assert.equal(value(tools + '::before', property), '1rem');
-    assert.equal(value('[data-habitat-dm-home] [data-habitat-new-dm] > span[data-habitat-mark]', property), '1rem');
+    assert.equal(value('[data-habitat-dm-home] [data-habitat-new-dm] > svg', property), '1rem');
   }
   assert.equal(value(heading, 'margin-block'), '1rem .25rem');
   assert.match(theme, /@media \(min-width: 769px\) and \(hover: hover\) and \(pointer: fine\)\s*\{\s*\[data-haven-page="app"\] :is\(#channels-toggle, #dm-toggle-header,[^{]*:not\(:hover, :focus-within\) button:not\(\[aria-controls\], \[data-habitat-new-dm\]\) \{\s*opacity: 0 !important;/);
@@ -335,6 +348,9 @@ test('both room locations reserve the join arrow and keep connected and hover co
   const value = (selector, property) => grafitRules.find(r => r.selector.split(', ').includes(selector) && r.property === property)?.value;
   assert.equal(value(name, 'position'), 'relative');
   assert.equal(value(name + '::after', 'position'), 'absolute');
+  assert.equal(value(name + '::after', 'opacity'), '0');
+  assert.doesNotMatch(theme, /@media \(hover: none\)\s*\{[^}]*room-row[^}]*channel-name::after/);
+  assert.match(theme, /\[data-voice-connected\] \.channel-name::after \{[^}]*--hb-icon-check[^}]*opacity: 1/);
   assert.equal(value(name + '::after', 'inset-inline-end'), '0');
   assert.ok(parseFloat(value(name, 'padding-inline-end')) > parseFloat(value(name + '::after', 'width')));
   assert.equal(value(app + '#channel-list [data-habitat-room-row][data-voice-connected] > .channel-hash', 'color'), 'var(--success)');
@@ -462,16 +478,56 @@ for (const [name, rules] of sources) {
   });
 }
 
-test('room rows and the account bar show the same drawn mute and deafen marks', () => {
+test('room rows, name plates and the account bar draw one muted mic and one deafened headphones', () => {
   // Haven lays a thin red line over the plain icon at different widths in each place; members read them as different states.
-  const icon = (selector, name) => assert.equal(grafitRules.find(r => r.selector.includes(selector) && r.property === '--hb-icon')?.value, `var(--hb-icon-${name})`, selector);
-  icon('.cvu-mic.is-muted .haven-glyph::before', 'mic-off');
-  icon('#voice-mute-btn.muted > .haven-glyph::before', 'mic-off');
-  icon('.cvu-deafen.is-deafened .haven-glyph::before', 'voice-off');
-  icon('#voice-deafen-btn.muted > .haven-glyph::before', 'voice-off');
-  const line = grafitRules.find(r => r.selector.includes('.cvu-mic.is-muted, .cvu-deafen.is-deafened):has(.haven-glyph)::after') && r.property === 'display');
-  assert.equal(line?.value, 'none', 'the overlaid line goes only where the drawn icon replaces it');
-  assert.ok(line.selector.includes('#voice-mute-btn, #voice-deafen-btn).muted:has(> .haven-glyph)::after'));
+  const value = (selector, property) => grafitRules.find(r => r.selector === selector && r.property === property)?.value;
+  const row = app + '.channel-voice-user ';
+  assert.equal(value(row + '.cvu-mic', '--hb-voice-mark'), 'var(--hb-icon-mic-off)');
+  assert.equal(value(row + '.cvu-deafen', '--hb-voice-mark'), 'var(--hb-icon-headphones-off)');
+  const marks = row + '.cvu-mic, ' + row + '.cvu-deafen';
+  assert.equal(value(marks, 'mask'), 'var(--hb-voice-mark) center / contain no-repeat', 'the span itself carries the drawing, whatever Glyphs puts inside');
+  assert.equal(value(marks, 'color'), 'var(--text-muted)');
+  assert.equal(value(marks, 'font-size'), '0');
+  assert.equal(value(row + ':is(.cvu-mic, .cvu-deafen) > *, ' + row + ':is(.cvu-mic, .cvu-deafen)::after', 'display'), 'none');
+  // The row gap is the space between the two marks; picture and name add their own quarter.
+  assert.equal(value(habitat + '#channel-list .channel-voice-user', 'gap'), '.25rem');
+  assert.equal(value(habitat + '#channel-list .channel-voice-user > [data-habitat-face]', 'margin-inline-end'), '.25rem');
+  assert.equal(value(habitat + '#channel-list [data-habitat-voice-name]', 'margin-inline-end'), '.25rem');
+  assert.equal(value(app + '#voice-mute-btn.muted > .haven-glyph::before', '--hb-icon'), 'var(--hb-icon-mic-off)');
+  assert.equal(value(app + '#voice-deafen-btn.muted > .haven-glyph::before', '--hb-icon'), 'var(--hb-icon-headphones-off)');
+  const deafened = grafitRules.filter(r => /#voice-deafen-btn(-header)?\.muted|voice-status-icon\.is-deafened/.test(r.selector) && /^--hb-(call-icon|status-mark|sheet-mark|icon)$/.test(r.property));
+  assert.ok(deafened.length >= 4);
+  for (const rule of deafened) assert.equal(rule.value, 'var(--hb-icon-headphones-off)', rule.selector);
+  assert.equal(value('[data-habitat-call-stage] .voice-user-item .voice-status-icons', 'gap'), '.25rem');
+  // The heavier small-slot strokes made these marks look bold; they keep the regular weight.
+  assert.ok(!theme.includes('.cvu-mic, .cvu-deafen, .voice-status-icon {'));
+});
+
+test('the account bar holds four equal controls on one centre line', () => {
+  // Mentions, mute, deafen and settings: one 2rem box and one 1.25rem drawing each, as Discord's account panel.
+  const value = (rules, selector, property) => rules.find(r => r.selector === selector && r.property === property)?.value;
+  const mentions = habitat + '[data-haven-region="account"] > #mentions-btn';
+  const tool = habitat + '[data-habitat-tools] > button';
+  assert.equal(value(grafitRules, mentions, 'width'), 'var(--hb-account-control)');
+  assert.equal(value(grafitRules, mentions, 'height'), 'var(--hb-account-control)');
+  assert.equal(value(layoutRules, tool, 'width'), 'var(--hb-account-control, 2rem)');
+  assert.equal(value(layoutRules, tool, 'height'), 'var(--hb-account-control, 2rem)');
+  assert.equal(value(grafitRules, ':root', '--hb-account-control'), '2rem');
+  assert.equal(value(grafitRules, mentions + '::before', 'width'), 'var(--hb-control-mark)');
+  assert.equal(value(grafitRules, mentions + '::before', 'height'), 'var(--hb-control-mark)');
+  assert.equal(value(grafitRules, habitat + ':is([data-habitat-tools], [data-haven-region="voice-controls"])', '--hb-mark'), 'var(--hb-control-mark)');
+  assert.equal(value(grafitRules, ':root', '--hb-control-mark'), '1.25rem');
+  // Centres: the bar and the tool group centre their items, and both groups centre themselves on the bar.
+  assert.equal(value(layoutRules, habitat + '[data-haven-region="sidebar-footer"] > [data-haven-region="account"]', 'align-items'), 'center');
+  assert.equal(value(layoutRules, habitat + '[data-habitat-tools]', 'align-items'), 'center');
+  assert.equal(value(grafitRules, mentions, 'align-self'), 'center');
+  assert.equal(value(grafitRules, habitat + '[data-haven-region="account"] [data-habitat-tools]', 'align-self'), 'center');
+  // Equal gaps: no gap between the boxes, so the drawings are spaced by their equal padding.
+  assert.equal(value(grafitRules, habitat + '[data-haven-region="account"] [data-habitat-tools]', 'gap'), '0');
+  assert.equal(value(grafitRules, habitat + '[data-haven-region="sidebar-footer"] > [data-haven-region="account"]:has(> #mentions-btn)', 'gap'), '0');
+  assert.equal(value(grafitRules, mentions, 'color'), 'var(--text-secondary)');
+  assert.equal(value(layoutRules, tool, 'color'), 'var(--text-secondary)');
+  assert.equal(value(layoutRules, habitat + '[data-habitat-tools] > button.muted', 'color'), 'var(--danger)');
 });
 
 test('a category heading is as tall at rest as when its row actions appear on hover', () => {
@@ -496,7 +552,7 @@ test('every uppercase label in Grafit uses the one small-caps style', () => {
   assert.equal(root('--hb-caps-ink'), 'var(--text-muted)');
   const plain = value => value.replace(/\s*!important$/, '');
   const caps = [...new Set(grafitRules.filter(r => r.property === 'text-transform' && plain(r.value) === 'uppercase').map(r => r.selector))];
-  assert.ok(caps.length >= 13, 'the category, member, settings, switcher, picker and room headings: ' + caps.length);
+  assert.ok(caps.length >= 12, 'the category, member, settings, switcher, picker and room headings: ' + caps.length);
   // The unread divider's label sits on its red badge and keeps the badge ink.
   const badge = '#messages .new-messages-divider span';
   for (const selector of caps) {

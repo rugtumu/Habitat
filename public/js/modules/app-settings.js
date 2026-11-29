@@ -346,7 +346,12 @@ _bindSettings() {
   const overflow = document.getElementById('composer-overflow');
   const menus = [actionsBox, overflow].filter(Boolean);
   this._closeComposerMenu = () => {
-    menus.forEach(m => m.classList.remove('open'));
+    // Habitat fork: release menu roles before these tools return to the inline composer.
+    for (const menu of menus.filter(node => node.classList.contains('open'))) {
+      if (menu.contains(document.activeElement)) plusBtn?.focus({ preventScroll: true });
+      menu.classList.remove('open');
+      menu.dispatchEvent(new CustomEvent('habitat:composer-menu', { bubbles: true }));
+    }
     plusBtn?.setAttribute('aria-expanded', 'false');
   };
   if (plusBtn && actionsBox) {
@@ -357,11 +362,12 @@ _bindSettings() {
       this._closeComposerMenu();
       menu.classList.toggle('open', open);
       plusBtn.setAttribute('aria-expanded', String(open));
+      if (open) menu.dispatchEvent(new CustomEvent('habitat:composer-menu', { bubbles: true }));
     });
     // Picking a tool closes the menu; the tool's own picker takes over.
     menus.forEach(m => m.addEventListener('click', (e) => {
       if ((m === overflow || document.documentElement.hasAttribute('data-compact-composer')) && e.target.closest('button')) setTimeout(() => this._closeComposerMenu(), 0);
-    }));
+    }, true));
     document.addEventListener('click', (e) => {
       if (menus.some(m => m.classList.contains('open')) && !e.target.closest('.input-actions-box, .composer-overflow') && e.target !== plusBtn) this._closeComposerMenu();
     });

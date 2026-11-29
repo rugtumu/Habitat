@@ -38,7 +38,7 @@ _emojiChooserWords(emoji) {
   return (this.emojiNames?.[emoji] || '').toLowerCase();
 },
 
-_chooseEmoji(anchor) {
+_chooseEmoji(anchor, { plainText = false } = {}) {
   this._emojiChooserClose?.(null);
   return new Promise((resolve) => {
     const pop = document.createElement('div');
@@ -56,7 +56,8 @@ _chooseEmoji(anchor) {
       let html = '';
       const seen = new Set();
       for (const g of groups) {
-        const items = g.items.filter(e => !seen.has(e) && (!q || (NAMED.test(e) ? this._emojiChooserWords(e).includes(q) : this._emojiSearchScore(e, q) >= 0)));
+        // Habitat fork: a plain-text status can display Unicode emoji directly.
+        const items = g.items.filter(e => !(plainText && NAMED.test(e)) && !seen.has(e) && (!q || (NAMED.test(e) ? this._emojiChooserWords(e).includes(q) : this._emojiSearchScore(e, q) >= 0)));
         if (!items.length) continue;
         items.forEach(e => seen.add(e));
         html += `<div class="emoji-chooser-label">${this._escapeHtml(t(`emoji.categories.${g.key}`))}</div>`
@@ -103,7 +104,8 @@ _chooseEmoji(anchor) {
     document.addEventListener('keydown', onKey, true);
 
     draw();
-    document.body.appendChild(pop);
+    // Habitat fork: a modal status editor owns the chooser so its search stays interactive.
+    (anchor.closest?.('dialog[open]') || document.body).appendChild(pop);
     place();
     search.focus();
   });

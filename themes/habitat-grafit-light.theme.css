@@ -21,6 +21,8 @@
 
   --hb-rail:       #e0e5e4;
   --hb-stage-surface: var(--bg-tertiary);
+  /* Notices use the graphite rail from the dark palette. */
+  --hb-toast-surface: #14171a;
   --hb-video-track: #858e8c;
   --hb-video-danger: #ffaaa0;
   --hb-menu-fill: var(--accent);
@@ -64,6 +66,7 @@
   --text-secondary: #414c49;
   --hb-muted-on-paper: #5f6b68;
   --text-muted:    #4e5956;
+  --hb-initial-ink: #060908;
   --hb-name-weight: 27%;
   --hb-mention-gold: #facb49;
   --text-link:     #0b6470;
@@ -114,6 +117,12 @@
 [data-haven-page] :is(.channel-ctx-menu, .user-context-menu, .voice-user-menu, [data-habitat-menu], .msg-toolbar-overflow, .thread-msg-overflow, #status-picker)
     :is(.danger, .user-ctx-danger, #logout-btn, [data-action="delete"]):is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"]) {
   background: var(--hb-menu-danger); color: var(--danger-text);
+}
+
+#toast-container .toast { background: var(--hb-toast-surface); }
+/* The global focus ring reads against paper. These buttons sit on graphite. */
+html[data-haven-theme-api] #toast-container button:focus-visible {
+  outline-color: var(--hb-on-media) !important;
 }
 
 /* Both the directory and a category contain the original channel row. */
@@ -281,10 +290,43 @@
 .rac-user-item.active, .rac-channel-item.active, .channel-roles-member.selected,
 .channel-roles-role-item.active { background: var(--bg-active); }
 
+/* The list already keeps closed posts opaque. Feed and gallery cards also carry actions. */
+#messages:is(.forum-feed, .forum-gallery) .forum-topic-closed { opacity: 1; }
+#messages.forum-gallery .forum-topic-body { background: var(--hb-media-plate); }
+#messages.forum-gallery :is(.forum-topic-title, .forum-topic-meta, .forum-topic-author, .forum-topic-replies,
+    .forum-topic-edit, .forum-close-btn) { color: var(--hb-on-media); }
+#messages.forum-gallery .forum-unread-dot { background: var(--hb-on-media); }
+#messages.forum-gallery .forum-topic-author { -webkit-text-fill-color: currentColor; }
+#messages.forum-gallery :is(.forum-topic-edit, .forum-topic-muted) { opacity: 1; }
+#messages.forum-gallery :is(.forum-close-btn, .forum-vote) { border-color: var(--hb-on-media); }
+#messages.forum-gallery .forum-vote.active { background: var(--accent); color: var(--accent-text); }
+html[data-haven-theme-api] #messages.forum-gallery .forum-topic-body :focus-visible {
+  outline-color: var(--hb-on-media) !important; outline-offset: -.125rem !important;
+}
+
+/* The initials sit directly on Haven’s twelve username swatches. */
+.thread-participant-initial, .thread-msg-avatar-initial, #messages.forum-feed .forum-topic-avatar[style] {
+  color: var(--hb-initial-ink);
+}
+#thread-messages .spoiler { --hb-spoiler-fill: color-mix(in srgb, var(--text-muted) 70%, var(--bg-primary)); }
+.thread-preview-empty, [data-haven-page="auth"] .auth-version { opacity: 1; }
+#all-members-modal .aml-member-channels { opacity: 1; }
+#perm-matrix-overlay .perm-user-badge { color: var(--text-secondary); opacity: 1; }
+
 .thread-message:hover { background: color-mix(in srgb, var(--bg-hover) 55%, transparent); }
 @media (hover: none) and (pointer: coarse) {
   #messages > :is(.message, .message-compact).msg-selected { background: var(--bg-hover); }
 }
+
+/* Keep hidden sounds identifiable in the manager and both compact boards. */
+:is(#soundboard-grid, #sb-pip-grid, #sb-sidebar-grid) .soundboard-btn.hidden-sound {
+  opacity: 1; border-style: dashed; border-color: var(--hb-control-edge);
+}
+:is(#sb-pip-grid, #sb-sidebar-grid) :is(.sb-hotkey-set, .sb-hide-btn) { opacity: 1; }
+:is(#soundboard-grid, #sb-pip-grid, #sb-sidebar-grid) .soundboard-btn.sb-dragging {
+  opacity: 1; outline: .0625rem dashed var(--hb-control-edge); outline-offset: -.125rem;
+}
+#music-queue-modal .music-queue-row.dragging { opacity: 1; background: var(--bg-active); }
 
 .mic-meter, .music-pip-vol, .toast-action-btn:hover, .music-search-picker-cancel:hover,
 .music-pip-btn:hover, .donor-chip:hover { background: var(--bg-active); }
@@ -317,12 +359,38 @@
   --border-light: var(--hb-control-edge);
   --border-color: var(--hb-control-edge);
 }
+/* These edges are painted by a wrapper or button, outside the field token scope. */
+.habitat-status-field:not(:focus-within), .pinned-item-actions > button,
+#search-panel-list .search-result-jump { border-color: var(--hb-control-edge); }
+[data-haven-page="app"] #quick-switcher-input {
+  outline: .0625rem solid var(--hb-control-edge); outline-offset: -.0625rem;
+}
+#jump-to-bottom[data-habitat-present] { border-block-start: .0625rem solid var(--hb-control-edge); }
+
+/* Paper-on-paper selections need a mark while keyboard focus is on the search field. */
+[data-haven-page="auth"] .auth-tabs .auth-tab.active,
+:is(#emoji-picker, #gif-picker) :is(.emoji-section-tab, .emoji-tab, .gif-tab).active,
+#search-panel .sfp-sort-btn[aria-pressed="true"], [data-habitat-thread-order] input:checked + span,
+[data-haven-page="app"] .quick-switcher-item.selected {
+  background-image: linear-gradient(var(--accent) 0 0);
+  background-size: 100% .125rem; background-position: bottom; background-repeat: no-repeat;
+}
+
+.library-field input::file-selector-button {
+  outline: .0625rem solid var(--hb-control-edge); outline-offset: -.0625rem;
+}
+
 /* Dialogs draw the focus ring inside the checked jade track. */
 :where(.modal, [role="dialog"], dialog) :is(.plugin-toggle input:checked:focus-visible + .plugin-toggle-slider,
     .forum-state-switch input:checked:focus-visible + span),
 html[data-toggle-style="switch"] :where(.modal, [role="dialog"], dialog)
     :is(.toggle-row, .checkbox-row, .status-activity-toggle) > input[type="checkbox"]:not(.backup-include):checked:focus-visible {
   outline-color: var(--accent-text) !important;
+}
+
+/* Settings and role switches put their focus ring outside the track, on paper. */
+:root :is(#settings-modal, #role-modal, #perm-matrix-overlay) input[type="checkbox"]:checked:focus-visible {
+  outline-color: var(--accent) !important; outline-offset: .125rem !important;
 }
 
 #message-input-area:where(:not(:focus-within, :has(> [data-blocked]))), #thread-panel .thread-input-area {
@@ -362,6 +430,9 @@ input[type="range"]:not(:where(.stream-audio-controls *, .fullscreen-stream-cell
   background: var(--track-bg); border-color: var(--hb-control-edge);
 }
 
+#manage-servers-list .manage-server-drag-handle { opacity: 1; }
+#manage-servers-list .manage-server-row.dragging { opacity: 1; background: var(--bg-active); }
+
 .manage-server-actions button.danger-action:hover {
   background: color-mix(in srgb, var(--danger) 12%, var(--bg-card));
 }
@@ -379,6 +450,20 @@ input[type="range"]:not(:where(.stream-audio-controls *, .fullscreen-stream-cell
   box-shadow: var(--hb-elev-popover);
 }
 .modal:not(.has-profile-theme), .donors-modal-box, .risky-download-modal { box-shadow: var(--hb-elev-dialog); }
+
+/* Thread uploads use the same thumbnail control outside the main queue. */
+#thread-image-queue-bar .image-queue-remove {
+  background: var(--hb-media-plate); color: var(--hb-on-media);
+}
+#thread-image-queue-bar .image-queue-remove:is(:hover, :focus-visible) {
+  opacity: 1; background: var(--danger); color: var(--danger-text);
+}
+html[data-haven-theme-api] #thread-image-queue-bar .image-queue-remove:focus-visible {
+  outline-color: var(--hb-on-media) !important; outline-offset: -.125rem !important;
+}
+@media (hover: none) {
+  #thread-image-queue-bar .image-queue-remove { opacity: 1; }
+}
 
 /* The fullscreen canvas surrounds the same tiles as the inline stage. */
 [data-haven-page="app"] [data-haven-region="message-area"] > [data-habitat-call-stage]:is(:fullscreen, :-webkit-full-screen) {

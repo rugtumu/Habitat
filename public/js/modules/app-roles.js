@@ -186,7 +186,7 @@ _renderRoleSidebar() {
   // leveled roles
   const leveledRoles = this._allRoles.filter(r => r.level > 0);
   html += leveledRoles.map(r =>
-    `<button type="button" class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}" title="${this._escapeHtml(r.name)}">
+    `<button type="button" class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}" aria-pressed="${this._selectedRoleId === r.id}" title="${this._escapeHtml(r.name)}">
       <span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span>
       <span class="role-name">${this._escapeHtml(r.name)}</span>
       <span class="role-sidebar-level">Lv.${r.level}</span>
@@ -200,7 +200,7 @@ _renderRoleSidebar() {
     html += '<div class="role-sidebar-section-label">' + t('modals.role_management.groups_label') + '</div>';
   }
   html += groups.map(r =>
-    `<button type="button" class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}" title="${this._escapeHtml(r.name)}">
+    `<button type="button" class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}" aria-pressed="${this._selectedRoleId === r.id}" title="${this._escapeHtml(r.name)}">
       <span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span>
       <span class="role-name">${this._escapeHtml(r.name)}</span>
     </button>`
@@ -213,6 +213,7 @@ _renderRoleSidebar() {
       this._selectedRoleId = parseInt(id, 10);
       this._renderRoleSidebar();
       this._renderRoleDetail();
+      list.querySelector('[aria-pressed="true"]')?.focus();
     });
   });
 },
@@ -262,8 +263,16 @@ _renderRoleDetail() {
   // The role's own settings scroll; the buttons that act on the role as a
   // whole sit below them and stay in view.
   panel.innerHTML = `
+    <div class="role-sections">
+      <div role="tablist" aria-label="${this._escapeHtml(role.name)}">
+        <button type="button" role="tab" id="role-display-tab" aria-controls="role-display-pane">${t('habitat.roleDisplay')}</button>
+        <button type="button" role="tab" id="role-perms-tab" aria-controls="role-perms-pane">${t('settings.admin.role_form.permissions')}</button>
+      </div>
+      <button class="btn-sm" id="role-members-btn" aria-haspopup="dialog"><span data-habitat-mark="members" aria-hidden="true">👥</span> ${t('settings.admin.role_form.members')}</button>
+    </div>
     <div class="role-detail-scroll">
     <div class="role-detail-form">
+    <div role="tabpanel" id="role-display-pane" aria-labelledby="role-display-tab">
       <label class="select-row"><span>${t('settings.admin.role_form.name')}</span>
         <input type="text" class="settings-text-input" id="role-edit-name" value="${this._escapeHtml(role.name)}" maxlength="30">
       </label>
@@ -316,7 +325,8 @@ _renderRoleDetail() {
         <h5 class="settings-section-subtitle" style="margin-top:.75rem;">${t('settings.admin.role_form.channel_access')}</h5>
         <small class="muted-text">${t('settings.admin.role_form.channel_access_hint')}</small>
       </div>
-      <h5 class="settings-section-subtitle" style="margin-top:.75rem;">${t('settings.admin.role_form.permissions')}</h5>
+    </div>
+    <div role="tabpanel" id="role-perms-pane" aria-labelledby="role-perms-tab" hidden>
       <p class="perm-admin-note" id="perm-admin-note">${role.level === 0 ? t('settings.admin.role_form.level_0_role_note') : t('settings.admin.role_form.admin_only_note')}</p>
       <div id="role-permissions-list" style="${role.level === 0 ? 'display:none;' : ''}">
         ${allPerms.map(p => {
@@ -324,19 +334,42 @@ _renderRoleDetail() {
           const adminOnly = ADMIN_ONLY_PERMS.includes(p);
           return `
           <label class="toggle-row${adminOnly ? ' perm-admin-only' : ''}"${locked ? ` style="opacity:.55" title="${t('settings.admin.role_form.permissions_held_only')}"` : ''}>
-            <span>${permLabels[p] || p.replace(/_/g, ' ')}</span>
+            <span>${permLabels[p] || p.replace(/_/g, ' ')}<small class="role-perm-hint">${this._escapeHtml(t(`habitat.permissionHints.${p}`))}</small></span>
             <input type="checkbox" class="role-perm-checkbox" data-perm="${p}" ${rolePerms.includes(p) ? 'checked' : ''}${locked ? ' disabled' : ''}>
           </label>`;
         }).join('')}
       </div>
     </div>
     </div>
+    </div>
     <div class="role-detail-actions">
-      <button class="btn-sm" id="role-members-btn"><span data-habitat-mark="members" aria-hidden="true">👥</span> ${t('settings.admin.role_form.members')}</button>
       <button class="btn-sm" id="duplicate-role-btn"><span data-habitat-mark="clipboard" aria-hidden="true">📋</span> ${t('settings.admin.role_form.duplicate')}</button>
       <button class="btn-sm danger" id="delete-role-btn">${t('settings.admin.role_form.delete')}</button>
     </div>
   `;
+
+  // Habitat fork: switching sections keeps unsaved values in the same form.
+  const tabs = [...panel.querySelectorAll('[role="tab"]')];
+  const selectTab = (index) => {
+    tabs.forEach((tab, i) => {
+      const selected = i === index;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+    });
+    this._rolePermissionView = index === 1 ? role.id : null;
+  };
+  selectTab(this._rolePermissionView === role.id ? 1 : 0);
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => selectTab(i));
+    tab.addEventListener('keydown', e => {
+      const next = { ArrowLeft: 1 - i, ArrowRight: 1 - i, Home: 0, End: 1 }[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      selectTab(next);
+      tabs[next].focus();
+    });
+  });
 
   // Toggle permissions visibility based on the current role level.
   this._updateRoleLevelPermsVis('role-edit-level', 'role-permissions-list', 'perm-admin-note');
@@ -491,7 +524,7 @@ _renderRoleDetail() {
   // being re-shown above. Viewing members stays available (read-only).
   this._applyRoleEditGate(panel, role, {
     actionButtonIds: ['save-role-btn', 'delete-role-btn', 'duplicate-role-btn'],
-    keepEnabledIds: ['role-members-btn'],
+    keepEnabledIds: ['role-members-btn', 'role-display-tab', 'role-perms-tab'],
     formSelector: '.role-detail-form'
   });
 },
@@ -579,7 +612,10 @@ _openRoleMembersModal(role) {
   document.getElementById('role-members-search').value = '';
 
   const listEl = document.getElementById('role-members-list');
-  listEl.innerHTML = `<p class="rac-placeholder" style="padding:16px;text-align:center">${t('modals.common.loading')}</p>`;
+  // Habitat fork: only the current member search can replace the list or receive focus.
+  const searchEl = document.getElementById('role-members-search');
+  const freshSearch = searchEl.cloneNode(true);
+  searchEl.parentNode.replaceChild(freshSearch, searchEl);
 
   modal.style.display = 'flex';
   modal.style.zIndex = '100004';
@@ -603,7 +639,8 @@ _openRoleMembersModal(role) {
       const hasRole = u.currentRoles.some(r => (r.role_id ?? r.id) === role.id && !r.channel_id);
       const color = this._getUserColor(u.username);
       const initial = (u.displayName || u.username).charAt(0).toUpperCase();
-      const shapeStyle = u.avatarShape === 'square' ? 'border-radius:4px' : '';
+      // Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
+      const shapeStyle = '';
       const avatarHtml = u.avatar
         ? `<img class="rac-user-avatar" src="${this._escapeHtml(u.avatar)}" alt="${initial}" style="${shapeStyle}">`
         : `<span class="rac-user-avatar" style="background-color:${color};${shapeStyle}">${initial}</span>`;
@@ -614,7 +651,7 @@ _openRoleMembersModal(role) {
         ${avatarHtml}
         <span title="${this._escapeHtml(this._getNickname(u.id, u.displayName))}" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${this._escapeHtml(this._getNickname(u.id, u.displayName))}</span>
         ${badgeHtml}
-        <button class="btn-sm${hasRole ? ' danger' : ''} role-member-toggle-btn" data-uid="${u.id}" data-has="${hasRole}" style="flex-shrink:0;min-width:4rem">
+        <button class="btn-sm${hasRole ? ' danger' : ''} role-member-toggle-btn" data-uid="${u.id}" data-has="${hasRole}" ${!this.user?.isAdmin && role.level >= (this.user?.effectiveLevel || 0) ? 'disabled' : ''} style="flex-shrink:0;min-width:4rem">
           ${t(hasRole ? 'settings.admin.roles_remove' : 'settings.admin.roles_assign')}
         </button>
       </div>`;
@@ -632,24 +669,28 @@ _openRoleMembersModal(role) {
             btn.disabled = false;
             return;
           }
-          this._roleEmit('get-role-assignment-data', {}, (r) => {
-            if (!r.error) { cachedData = r; renderList(r.users, document.getElementById('role-members-search').value); }
-          });
+          if (freshSearch.isConnected) load();
         });
       });
     });
   };
 
-  this._roleEmit('get-role-assignment-data', {}, (res) => {
-    if (res.error) { this._showToast(res.error, 'error'); return; }
-    cachedData = res;
-    renderList(res.users, '');
-  });
-
-  const searchEl = document.getElementById('role-members-search');
-  // Replace old listener by cloning
-  const freshSearch = searchEl.cloneNode(true);
-  searchEl.parentNode.replaceChild(freshSearch, searchEl);
+  const load = () => {
+    const pending = HabitatSurface.line('modals.common.loading');
+    cachedData = null;
+    listEl.replaceChildren(pending);
+    this.socket.timeout(10000).emit('get-role-assignment-data', {}, (err, res) => {
+      if (pending.parentElement !== listEl || modal.style.display === 'none') return;
+      if (err || !Array.isArray(res?.users)) {
+        listEl.replaceChildren(HabitatSurface.line(res?.error || 'toasts.role_server_no_response', load));
+        return;
+      }
+      cachedData = res;
+      renderList(res.users, freshSearch.value);
+    });
+  };
+  load();
+  requestAnimationFrame(() => { if (freshSearch.isConnected && modal.style.display === 'flex') freshSearch.focus(); });
   freshSearch.addEventListener('input', (e) => {
     if (cachedData) renderList(cachedData.users, e.target.value);
   });
@@ -657,8 +698,14 @@ _openRoleMembersModal(role) {
   const closeBtn = document.getElementById('role-members-close-btn');
   const freshClose = closeBtn.cloneNode(true);
   closeBtn.parentNode.replaceChild(freshClose, closeBtn);
-  freshClose.addEventListener('click', () => { modal.style.display = 'none'; });
-  modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
+  const close = () => {
+    modal.style.display = 'none';
+    modal.removeEventListener('modal-dismiss', close);
+    document.getElementById('role-members-btn')?.focus();
+  };
+  freshClose.addEventListener('click', close);
+  modal.addEventListener('modal-dismiss', close);
+  modal.onclick = (e) => { if (e.target === modal) close(); };
 },
 
 _loadRoleChannelAccess(roleId) {
@@ -768,7 +815,8 @@ _renderChannelRolesMembers() {
 
   list.innerHTML = sorted.map(m => {
     const sel = this._channelRolesSelectedUser === m.id ? ' selected' : '';
-    const shapeClass = m.avatarShape === 'square' ? ' square' : '';
+    // Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
+    const shapeClass = '';
     // No avatar: the initial letter, as in the role assignment list, so no
     // login name is sent to an outside avatar service.
     const avatarHtml = m.avatar

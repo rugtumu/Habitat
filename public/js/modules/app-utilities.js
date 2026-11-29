@@ -1113,11 +1113,21 @@ _showToast(message, type = 'info', action = null, duration) {
   dismiss.innerHTML = '<span data-habitat-mark="close" aria-hidden="true">×</span>';
   toast.append(label, dismiss);
 
+  // Habitat fork: only the message is announced. Its buttons stay in the visual toast.
+  const announcement = document.createElement('span');
+  announcement.textContent = message;
+  let opener = document.activeElement;
   let button, timer, deadline, remaining;
   let hovered = false, focused = false;
   const remove = () => {
     clearTimeout(timer);
+    const restore = toast.contains(document.activeElement);
     toast.remove();
+    announcement.remove();
+    if (restore) {
+      if (opener && opener !== document.body && opener.getClientRects().length) opener.focus({ preventScroll: true });
+      if (!opener || opener === document.body || document.activeElement !== opener) document.getElementById('message-input')?.focus({ preventScroll: true });
+    }
     const index = active.indexOf(notice);
     if (index !== -1) active.splice(index, 1);
   };
@@ -1145,6 +1155,7 @@ _showToast(message, type = 'info', action = null, duration) {
       }
       if (button.textContent !== action.label) button.textContent = action.label;
     } else if (button) {
+      if (document.activeElement === button) dismiss.focus();
       button.remove();
       button = null;
       focused = toast.contains(document.activeElement);
@@ -1164,13 +1175,18 @@ _showToast(message, type = 'info', action = null, duration) {
   dismiss.addEventListener('click', remove);
   toast.addEventListener('mouseenter', () => { hovered = true; sync(); });
   toast.addEventListener('mouseleave', () => { hovered = false; sync(); });
-  toast.addEventListener('focusin', () => { focused = true; sync(); });
+  toast.addEventListener('focusin', e => {
+    if (e.relatedTarget && !toast.contains(e.relatedTarget)) opener = e.relatedTarget;
+    focused = true;
+    sync();
+  });
   toast.addEventListener('focusout', e => { focused = toast.contains(e.relatedTarget); sync(); });
 
   const notice = { message, type, restart };
   active.push(notice);
   restart(action, duration);
-  region.appendChild(toast);
+  region.appendChild(announcement);
+  container.appendChild(toast);
 },
 
 // Habitat fork: record the first display on the account so even a reload with the notice open counts.

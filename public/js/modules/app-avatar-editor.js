@@ -21,17 +21,16 @@ _updateAvatarPreview() {
   this._applyAvatarPreviewShape();
 },
 
-// The Edit Profile preview takes the chosen shape, unsaved picks included,
-// so the picture and its Shape buttons right under it agree.
+// The Edit Profile preview is always a circle, like every other avatar.
 _applyAvatarPreviewShape() {
   const preview = document.getElementById('avatar-upload-preview');
   if (!preview) return;
-  const shape = this._pendingAvatarShape || this.user.avatarShape || 'circle';
-  preview.classList.remove('avatar-circle', 'avatar-rounded', 'avatar-squircle', 'avatar-hex', 'avatar-diamond');
-  preview.classList.add('avatar-' + shape);
-  // Habitat fork: A matching backing gives clipped pictures the same card-coloured ring.
+  // Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
+  preview.classList.remove('avatar-rounded', 'avatar-squircle', 'avatar-hex', 'avatar-diamond', 'avatar-square');
+  preview.classList.add('avatar-circle');
+  // Habitat fork: a card-coloured backing ring behind the picture.
   const ring = preview.parentElement.querySelector('.profile-popup-avatar-ring');
-  if (ring) ring.className = 'profile-popup-avatar-ring avatar-' + shape;
+  if (ring) ring.className = 'profile-popup-avatar-ring avatar-circle';
 },
 
 // Border preview mirrors the avatar preview; the empty state is a muted dot
@@ -498,7 +497,8 @@ _renderBorderEditor() {
 
   const avatarUrl = this._pendingAvatarRemoved ? null : (this._pendingAvatarPreviewUrl || this.user.avatar);
   const borderUrl = this._pendingBorderRemoved ? null : (this._pendingBorderPreviewUrl || this.user.border);
-  const shapeClass = 'avatar-' + (this._pendingAvatarShape || this.user.avatarShape || 'circle');
+  // Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
+  const shapeClass = 'avatar-circle';
   const editingAvatar = this._editTarget === 'avatar';
   // The image the tools act on; the action rows below only show when there is one.
   const subjectUrl = editingAvatar ? this._avatarEditSource : borderUrl;
@@ -1067,19 +1067,12 @@ _setupAvatarUpload() {
       return;
     }
 
-    // Shape buttons
+    // Shape buttons. Habitat fork: the picker is hidden and its buttons ignored.
     const shapeBtn = e.target.closest('.avatar-shape-btn');
     if (shapeBtn) {
       e.preventDefault();
-      const container = document.getElementById('avatar-shape-picker');
-      if (container) container.querySelectorAll('.avatar-shape-btn').forEach(b => b.classList.remove('active'));
-      shapeBtn.classList.add('active');
-      this._pendingAvatarShape = shapeBtn.dataset.shape;
-      this._applyAvatarPreviewShape();
-      this._markAvatarUnsaved();
       return;
     }
-
     // Upload button → trigger file picker
     if (e.target.closest('#avatar-upload-btn')) {
       e.preventDefault();
@@ -1140,8 +1133,8 @@ _setupAvatarUpload() {
         this._applyAvatarEdits();
       } else {
         this._commitBorderDraft();
-        // Habitat fork: Done returns to a preview of the newly fitted frame.
-        this._refreshProfileEditorFrame();
+        // Habitat fork: a fitted frame updates both the preview and the staged changes bar.
+        this._markAvatarUnsaved();
       }
       const modal = document.getElementById('border-crop-modal');
       if (modal) modal.style.display = 'none';
@@ -1259,14 +1252,15 @@ async _pendingAvatarColor() {
 _markAvatarUnsaved() {
   // Habitat fork: The card shows the staged border, including a cleared frame or a new crop.
   this._refreshProfileEditorFrame();
-  const status = document.getElementById('avatar-save-status');
-  if (status) { status.textContent = t('media_runtime.avatar.unsaved'); status.style.color = 'var(--warning, orange)'; }
+  // Habitat fork: file pickers and crops finish outside the profile form’s input event.
+  this._syncProfileSaveBar();
 },
 
 // Commit pending avatar + shape to the server via HTTP (not socket!)
 // Habitat fork: Edit Profile collects refusals in one notice. The separate avatar button gives its own feedback.
 async _commitAvatarSettings(reportRefusal) {
-  const status = document.getElementById('avatar-save-status');
+  // Habitat fork: only the complete profile save can confirm all pending changes.
+  const status = reportRefusal ? null : document.getElementById('avatar-save-status');
   if (status) { status.textContent = t('media_runtime.avatar.saving'); status.style.color = 'var(--text-secondary)'; }
 
   try {

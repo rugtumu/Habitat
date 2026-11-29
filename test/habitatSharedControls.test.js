@@ -81,8 +81,10 @@ test('media and sound controls centre the mask even when the fallback text still
   expectRule('[data-haven-page="app"] #sound-modal .soundboard-btn .sb-hide-btn',
     { width: '1.5rem', height: '1.5rem', display: 'inline-flex', ...centered });
   expectRule('[data-haven-page="app"] #sound-modal .soundboard-btn .sb-hide-btn::before', { width: small, height: small });
-  expectRule('#sound-modal .custom-sound-item .btn-xs, #music-queue-modal .music-queue-remove-btn',
-    { '--hb-button-mark': regular, ...centered });
+  expectRule('#sound-modal .custom-sound-item .btn-xs', { '--hb-button-mark': regular });
+  expectRule(':is(#custom-emojis-list, #stickers-list, #custom-sounds-list) .custom-sound-item .btn-xs',
+    { display: 'grid', 'place-items': 'center', padding: '0' });
+  expectRule('#music-queue-modal .music-queue-remove-btn', { '--hb-button-mark': regular, ...centered });
   expectRule('.image-lightbox .lightbox-bar button',
     { '--hb-button-mark': regular, width: '2.5rem', height: '2.5rem', display: 'inline-flex', ...centered });
   expectRule('.image-lightbox .lightbox-zoom-btn > svg', { width: regular, height: regular });

@@ -749,6 +749,8 @@ _syncSettingsNav() {
     // Habitat fork: delegates can choose update policy in Operations.
     'section-update-preferences': ['manage_server'],
     'section-extension-updates': [],
+    // Habitat fork: only full admins manage local extensions and developer controls.
+    'section-plugins': [],
     'section-branding':     ['manage_server'],
     'section-channel-types': ['manage_server'],
     'section-presence':     [],
@@ -1476,7 +1478,7 @@ async _renderAdminThemeList() {
     const compatibility = theme.compatible === false
       ? ` [${t('settings.plugins_section.incompatible_theme')}]`
       : '';
-    descSpan.textContent = `${theme.description || ''}${compatibility}`;
+    descSpan.textContent = `${globalThis.HavenThemeCompat?.descriptionFor?.(theme, t) ?? theme.description ?? ''}${compatibility}`;
     if (theme.compatible === false) {
       label.style.opacity = '0.65';
       label.title = t('settings.plugins_section.incompatible_theme_hint');

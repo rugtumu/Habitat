@@ -73,7 +73,7 @@ test('channel rows use the navigation sizes, palette states and focus-accessible
   assert.match(account, /height: 3\.25rem/);
 });
 
-test('Messages replaces the skyline with one search header and uses the full drawer width until Close receives keyboard focus', () => {
+test('Messages replaces the skyline with one search header and reserves room for the visible drawer Close button', () => {
   const header = '[data-habitat-header]';
   const withSearch = ':has(> [data-habitat-nav])';
   const skyline = header + ':not(' + withSearch + ')';
@@ -84,8 +84,18 @@ test('Messages replaces the skyline with one search header and uses the full dra
   assert.match(search, /background: var\(--bg-secondary\)/);
   assert.match(rule(layout, 'html[data-habitat-layout] ' + header + withSearch
     + ' > :is(.brand, [data-habitat-menu-button], [data-habitat-menu])'), /display: none/);
-  assert.match(rule(layout, 'html[data-habitat-layout] #mobile-sidebar-close:not(:focus-visible)'), /opacity: 0; pointer-events: none/);
+  assert.match(rule(layout, 'html[data-habitat-layout] #mobile-sidebar-close'), /position: relative; order: 1/);
   assert.match(rule(layout, header + ' [data-habitat-jump] > span'), /white-space: nowrap; text-overflow: ellipsis/);
+});
+
+test('the reviewed audio, picker and search controls reserve 44px in both axes for coarse pointers', () => {
+  const block = theme.slice(theme.indexOf('/* Give each adjacent touch action')).split('@media (max-width:')[0];
+  assert.match(block, /@media \(pointer: coarse\)/);
+  for (const selector of ['.sb-favorite', '.sb-hide-btn', '.sb-hotkey-set', '.sb-hotkey-clear', '.music-pip-btn',
+    '.emoji-section-tab', '.emoji-tab-row', '.gif-tab', '.sticker-pack-btn', '.reaction-category-rail', '.search-result-jump']) {
+    assert.ok(block.includes(selector), selector);
+  }
+  assert.match(block, /min-width: 2\.75rem; min-height: 2\.75rem;/);
 });
 
 test('the phone rail distinguishes unread Messages and a blocked field spans the former Add track', () => {

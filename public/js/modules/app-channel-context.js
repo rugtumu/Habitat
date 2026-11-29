@@ -32,6 +32,8 @@ _initChannelContextMenu() {
 },
 
 _openChannelCtxMenu(code, btnEl, pointer) {
+  // Habitat fork: restore the actions before calculating access for a different channel.
+  this._ctxMenuEl?._closeChannelSettings?.();
   // One menu at a time: a DM menu left open sat on top of this one (#5744).
   this._closeDmCtxMenu?.();
   this._ctxMenuChannel = code;
@@ -64,7 +66,8 @@ _openChannelCtxMenu(code, btnEl, pointer) {
   }
   // Webhook button: also accessible to users with manage_webhooks permission
   const webhooksCtxBtn = menu.querySelector('[data-action="webhooks"]');
-  const canManageWebhooks = canManageChannels || this._hasPerm('manage_webhooks');
+  // Habitat fork: channel webhook reads require manage_webhooks even when the member can create channels.
+  const canManageWebhooks = isAdmin || this._hasPerm('manage_webhooks');
   if (webhooksCtxBtn) {
     webhooksCtxBtn.style.display = canManageWebhooks ? '' : 'none';
   }
@@ -92,7 +95,16 @@ _openChannelCtxMenu(code, btnEl, pointer) {
   const markReadBtn = menu.querySelector('[data-action="mark-read"]');
   // A forum's dot comes from replies in its topics, which are counted apart
   // from channel messages, so it needs the button too.
-  if (markReadBtn) markReadBtn.style.display = (this.unreadCounts[code] > 0 || (this.forumUnread?.[code] || 0) > 0) ? '' : 'none';
+  // Habitat fork: keep the channel's read state visible and put bulk read in server actions.
+  const habitat = document.documentElement?.hasAttribute?.('data-habitat-layout');
+  const textChannel = habitat && !this._isVoiceOnlyChannel?.(code);
+  const bulkRead = menu.querySelector('[data-action="mark-all-read"]');
+  if (bulkRead) bulkRead.style.display = habitat ? 'none' : '';
+  if (markReadBtn) {
+    const unread = this.unreadCounts[code] > 0 || (this.forumUnread?.[code] || 0) > 0;
+    markReadBtn.disabled = habitat && !unread;
+    markReadBtn.style.display = habitat || unread ? '' : 'none';
+  }
   const copyChannelLinkBtn = menu.querySelector('[data-action="copy-channel-link"]');
   if (copyChannelLinkBtn) {
     const canShare = !!(ch && !ch.is_dm && !ch.is_private && ch.code_visibility !== 'private');
@@ -120,7 +132,7 @@ _openChannelCtxMenu(code, btnEl, pointer) {
   }
   // Hide "Leave Channel" for admins (always in all channels)
   const leaveBtn = menu.querySelector('[data-action="leave-channel"]');
-  if (leaveBtn) leaveBtn.style.display = isAdmin ? 'none' : '';
+  if (leaveBtn) leaveBtn.style.display = isAdmin || textChannel ? 'none' : '';
   // (#5409) Admins can't leave channels (they need access to all of them), so
   // give them a local-only "Hide Channel" to declutter their sidebar instead.
   const hideBtn = menu.querySelector('[data-action="hide-channel"]');
@@ -186,8 +198,8 @@ _openChannelCtxMenu(code, btnEl, pointer) {
   const inThisChannel = inVoice && this.voice.currentChannel === code;
   const isVoiceOff = ch && ch.voice_enabled === 0;
   const _noVP = !this.user?.isAdmin && !this.user?.isGuest && !this._hasPerm('use_voice');
-  if (joinVoiceBtn) joinVoiceBtn.style.display = (inThisChannel || isVoiceOff || _noVP) ? 'none' : '';
-  if (leaveVoiceBtn) leaveVoiceBtn.style.display = inVoice ? '' : 'none';
+  if (joinVoiceBtn) joinVoiceBtn.style.display = (textChannel || inThisChannel || isVoiceOff || _noVP) ? 'none' : '';
+  if (leaveVoiceBtn) leaveVoiceBtn.style.display = (habitat ? inThisChannel && !textChannel : inVoice) ? '' : 'none';
   // Habitat fork: a right-click supplies its screen position while the real row stays the focus return.
   const rect = pointer ? { left: pointer.clientX, top: pointer.clientY, bottom: pointer.clientY } : btnEl.getBoundingClientRect();
   menu.style.display = 'block';
@@ -592,6 +604,8 @@ _updateChannelFunctionsPanel(ch) {
 },
 
 _closeChannelCtxMenu() {
+  // Habitat fork: release the borrowed controls before a channel action opens its own dialog.
+  this._ctxMenuEl?._closeChannelSettings?.();
   if (this._ctxMenuEl) this._ctxMenuEl.style.display = 'none';
   const cfnPanel = document.getElementById('channel-functions-panel');
   // Habitat fork: the portalled child must leave the top layer with its parent.
@@ -889,6 +903,13 @@ _focusContextMenu(menu, opener, focusFirst = true) {
       case rtl ? 'ArrowLeft' : 'ArrowRight': {
         const trigger = items[i];
         if (!trigger?.hasAttribute('aria-haspopup')) return;
+        // Habitat fork: Edit Channel transfers keyboard focus to its dialog.
+        if (trigger.getAttribute('aria-haspopup') === 'dialog') {
+          event.preventDefault();
+          event.stopPropagation();
+          trigger.click();
+          return;
+        }
         if (trigger.getAttribute('aria-expanded') !== 'true') trigger.click();
         next = visibleItems(trigger.nextElementSibling)[0];
         break;

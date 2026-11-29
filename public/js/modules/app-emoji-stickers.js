@@ -16,6 +16,9 @@ _setupEmojiManagement() {
   const openEmojiBtn = document.getElementById('open-emoji-manager-btn');
   if (openEmojiBtn) {
     openEmojiBtn.addEventListener('click', () => {
+      // Habitat fork: show the current server limit each time the manager opens.
+      const limit = document.getElementById('emoji-file-limit');
+      if (limit) limit.textContent = t('habitat.library.limit', { max: parseInt(this.serverSettings?.max_emoji_kb) || 256 });
       document.getElementById('emoji-modal').style.display = 'flex';
     });
   }
@@ -47,18 +50,21 @@ _setupEmojiManagement() {
   });
 
   uploadBtn.addEventListener('click', async () => {
+    // Habitat fork: keep upload errors at the field that needs attention.
     const file = fileInput.files[0];
     const name = nameInput ? nameInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() : '';
-    if (!file) return this._showToast(t('media_runtime.emoji.select_file'), 'error');
-    if (!name) return this._showToast(t('media_runtime.emoji.enter_name'), 'error');
+    if (!file) return HabitatForm.invalid(fileInput, t('media_runtime.emoji.select_file'));
+    if (nameInput?.value.trim() && !/^[a-z0-9_-]+$/.test(nameInput.value.trim())) return HabitatForm.invalid(nameInput, t('habitat.library.shortcode'));
+    if (!name) return HabitatForm.invalid(nameInput, t('media_runtime.emoji.enter_name'));
 
     // Use cropped blob for non-GIF uploads, otherwise raw file
     const uploadBlob = (this._croppedEmojiBlob && file.type !== 'image/gif')
       ? this._croppedEmojiBlob
       : file;
     const maxEmojiKb = parseInt(this.serverSettings?.max_emoji_kb) || 256;
-    if (uploadBlob.size > maxEmojiKb * 1024) return this._showToast(t('media_runtime.emoji.too_large', { max: maxEmojiKb }), 'error');
+    if (uploadBlob.size > maxEmojiKb * 1024) return HabitatForm.invalid(fileInput, t('media_runtime.emoji.too_large', { max: maxEmojiKb }));
 
+    HabitatForm.clear(fileInput);
     const formData = new FormData();
     formData.append('emoji', uploadBlob, file.name);
     formData.append('name', name);
@@ -73,7 +79,7 @@ _setupEmojiManagement() {
       if (!res.ok) {
         let errMsg = t('toasts.upload_failed_status', { status: res.status });
         try { const d = await res.json(); errMsg = d.error || errMsg; } catch { /* no JSON error body: keep the status message */ }
-        return this._showToast(errMsg, 'error');
+        return HabitatForm.invalid(fileInput, errMsg);
       }
       this._showToast(t('media_runtime.emoji.uploaded', { name }), 'success');
       fileInput.value = '';
@@ -95,6 +101,10 @@ _setupEmojiManagement() {
     bulkInput.addEventListener('change', async () => {
       const files = Array.from(bulkInput.files);
       if (!files.length) return;
+      if (files.length > 50) {
+        bulkInput.value = '';
+        return HabitatForm.invalid(bulkInput, t('habitat.library.batch'));
+      }
       const maxEmojiKb = parseInt(this.serverSettings?.max_emoji_kb) || 256;
       const formData = new FormData();
       let skipped = 0;
@@ -104,7 +114,7 @@ _setupEmojiManagement() {
       }
       if ([...formData.entries()].length === 0) {
         bulkInput.value = '';
-        return this._showToast(t('media_runtime.all_files_too_large', { max: maxEmojiKb }), 'error');
+        return HabitatForm.invalid(bulkInput, t('media_runtime.all_files_too_large', { max: maxEmojiKb }));
       }
       try {
         const uploadCount = files.length - skipped;
@@ -117,14 +127,16 @@ _setupEmojiManagement() {
         if (!res.ok) {
           let errMsg = t('toasts.upload_failed_status', { status: res.status });
           try { const d = await res.json(); errMsg = d.error || errMsg; } catch { /* no JSON error body: keep the status message */ }
-          return this._showToast(errMsg, 'error');
+          bulkInput.value = '';
+          return HabitatForm.invalid(bulkInput, errMsg);
         }
         const data = await res.json();
         const count = data.uploaded?.length || 0;
         const errCount = (data.errors?.length || 0) + skipped;
         let msg = t(count === 1 ? 'media_runtime.emoji.uploaded_one' : 'media_runtime.emoji.uploaded_other', { count });
         if (errCount) msg += ' ' + t('media_runtime.skipped', { count: errCount });
-        this._showToast(msg, count ? 'success' : 'error');
+        if (errCount) HabitatForm.invalid(bulkInput, msg);
+        else this._showToast(msg, 'success');
         this._loadCustomEmojis();
       } catch {
         this._showToast(t('media_runtime.bulk_upload_failed'), 'error');
@@ -365,6 +377,8 @@ async _loadStandardEmojis() {
     this.emojis = Object.values(this.emojiCategories).flat();
     // Built-in keywords are richer than Unicode's bare names, so let them win
     // where they exist and use the Unicode name to fill every other gap.
+    // Habitat fork: reaction controls use the Unicode name before search synonyms replace it.
+    this._unicodeEmojiNames = data.names;
     this.emojiNames = { ...data.names, ...this.emojiNames };
     // People Haven leaves out (see src/emoji.js) are not offered by search
     // or :autocomplete either.
@@ -379,6 +393,10 @@ async _loadStandardEmojis() {
 
 async _loadCustomEmojis() {
   this._pickerCatalogState('CustomEmojis', 'loading');
+  // Habitat fork: distinguish an unavailable library from an empty one, including when refreshes overlap.
+  const list = document.getElementById('custom-emojis-list');
+  list?.replaceChildren(HabitatSurface.line('modals.common.loading'));
+  const request = this._emojiListRequest = {};
   // Habitat fork: keep slow response bodies within the catalog deadline.
   const deadline = HabitatSurface.deadline(10000);
   try {
@@ -387,10 +405,15 @@ async _loadCustomEmojis() {
     });
     if (!res.ok) throw new Error('Catalog unavailable');
     const data = await res.json();
+    if (this._emojiListRequest !== request) return;
     this.customEmojis = data.emojis || []; // [{name, url}]
     this._renderEmojiList(this.customEmojis);
     this._pickerCatalogState('CustomEmojis', 'ready');
-  } catch { this._pickerCatalogState('CustomEmojis', 'failed'); }
+  } catch {
+    if (this._emojiListRequest !== request) return;
+    this._pickerCatalogState('CustomEmojis', 'failed');
+    list?.replaceChildren(HabitatSurface.line('surface.catalog_failed', () => this._loadCustomEmojis()));
+  }
   finally { deadline.clear(); }
 },
 
@@ -399,15 +422,15 @@ _renderEmojiList(emojis) {
   if (!list) return;
 
   if (emojis.length === 0) {
-    list.innerHTML = `<p class="muted-text">${t('modals.emoji_mgmt.no_emojis')}</p>`;
+    list.innerHTML = `<p class="surface-state library-empty" role="status">${t('modals.emoji_mgmt.no_emojis')}</p>`;
     return;
   }
 
   list.innerHTML = emojis.map(e => `
     <div class="custom-sound-item">
-      <img src="${this._escapeHtml(e.url)}" alt=":${this._escapeHtml(e.name)}:" class="custom-emoji-preview" style="width:24px;height:24px;vertical-align:middle;margin-right:6px;">
+      <img src="${this._escapeHtml(e.url)}" alt="" width="32" height="32" class="custom-emoji-preview library-image">
       <span class="custom-sound-name">:${this._escapeHtml(e.name)}:</span>
-      <button class="btn-xs emoji-delete-btn" data-name="${this._escapeHtml(e.name)}" title="${t('media_runtime.delete')}">&#x1F5D1;</button>
+      <button class="btn-xs emoji-delete-btn" data-name="${this._escapeHtml(e.name)}" title="${t('media_runtime.delete')}" aria-label="${t('media_runtime.delete')} :${this._escapeHtml(e.name)}:"><span data-habitat-mark="trash" aria-hidden="true">&#x1F5D1;</span></button>
     </div>
   `).join('');
 
@@ -438,6 +461,10 @@ _renderEmojiList(emojis) {
 
 async _loadStickers() {
   this._pickerCatalogState('Stickers', 'loading');
+  // Habitat fork: distinguish an unavailable library from an empty one, including when refreshes overlap.
+  const list = document.getElementById('stickers-list');
+  list?.replaceChildren(HabitatSurface.line('modals.common.loading'));
+  const request = this._stickerListRequest = {};
   // Habitat fork: keep slow response bodies within the catalog deadline.
   const deadline = HabitatSurface.deadline(10000);
   try {
@@ -446,10 +473,15 @@ async _loadStickers() {
     });
     if (!res.ok) throw new Error('Catalog unavailable');
     const data = await res.json();
+    if (this._stickerListRequest !== request) return;
     this.stickers = data.stickers || [];
     this._renderStickerList(this.stickers);
     this._pickerCatalogState('Stickers', 'ready');
-  } catch { this._pickerCatalogState('Stickers', 'failed'); }
+  } catch {
+    if (this._stickerListRequest !== request) return;
+    this._pickerCatalogState('Stickers', 'failed');
+    list?.replaceChildren(HabitatSurface.line('surface.stickers_failed', () => this._loadStickers()));
+  }
   finally { deadline.clear(); }
 },
 
@@ -457,23 +489,23 @@ _renderStickerList(stickers) {
   const list = document.getElementById('stickers-list');
   if (!list) return;
   if (!stickers || stickers.length === 0) {
-    list.innerHTML = `<p class="muted-text">${t('modals.sticker_mgmt.no_stickers')}</p>`;
+    list.innerHTML = `<p class="surface-state library-empty" role="status">${t('modals.sticker_mgmt.no_stickers')}</p>`;
     return;
   }
   // Group by pack for display
-  const packs = {};
+  const packs = Object.create(null);
   stickers.forEach(s => {
     const p = s.pack_name || t('media_runtime.sticker.general_pack');
     (packs[p] = packs[p] || []).push(s);
   });
   list.innerHTML = Object.keys(packs).sort().map(pack => `
-    <div class="sticker-pack-group" style="margin-top:8px">
-      <div style="font-size:0.75rem;font-weight:600;margin-bottom:4px;color:var(--text-secondary)">${this._escapeHtml(pack)}</div>
+    <div class="sticker-pack-group">
+      <div class="library-pack-name">${this._escapeHtml(pack)}</div>
       ${packs[pack].map(s => `
         <div class="custom-sound-item">
-          <img src="${this._escapeHtml(s.url)}" alt=":${this._escapeHtml(s.name)}:" style="width:48px;height:48px;vertical-align:middle;margin-right:8px;object-fit:contain;border-radius:4px;background:var(--bg-secondary)">
+          <img src="${this._escapeHtml(s.url)}" alt="" width="48" height="48" class="library-image">
           <span class="custom-sound-name">:${this._escapeHtml(s.name)}:</span>
-          <button class="btn-xs sticker-delete-btn" data-name="${this._escapeHtml(s.name)}" title="${t('media_runtime.delete')}">&#x1F5D1;</button>
+          <button class="btn-xs sticker-delete-btn" data-name="${this._escapeHtml(s.name)}" title="${t('media_runtime.delete')}" aria-label="${t('media_runtime.delete')} :${this._escapeHtml(s.name)}:"><span data-habitat-mark="trash" aria-hidden="true">&#x1F5D1;</span></button>
         </div>
       `).join('')}
     </div>
@@ -512,6 +544,9 @@ _setupStickerManagement() {
 
   if (openBtn && modal) {
     openBtn.addEventListener('click', () => {
+      // Habitat fork: show the current server limit each time the manager opens.
+      const limit = document.getElementById('sticker-file-limit');
+      if (limit) limit.textContent = t('habitat.library.limit', { max: parseInt(this.serverSettings?.max_sticker_kb) || 1024 });
       modal.style.display = 'flex';
       this._loadStickers();
     });
@@ -522,11 +557,14 @@ _setupStickerManagement() {
 
   if (uploadBtn && fileInput) {
     uploadBtn.addEventListener('click', async () => {
+      // Habitat fork: keep upload errors at the field that needs attention.
       const file = fileInput.files[0];
-      if (!file) return this._showToast(t('media_runtime.sticker.choose_file'), 'error');
+      if (!file) return HabitatForm.invalid(fileInput, t('media_runtime.sticker.choose_file'));
+      if (nameInput?.value.trim() && !/^[a-z0-9_-]+$/.test(nameInput.value.trim())) return HabitatForm.invalid(nameInput, t('habitat.library.shortcode'));
       const maxKb = parseInt(this.serverSettings?.max_sticker_kb) || 1024;
-      if (file.size > maxKb * 1024) return this._showToast(t('media_runtime.sticker.too_large', { max: maxKb }), 'error');
+      if (file.size > maxKb * 1024) return HabitatForm.invalid(fileInput, t('media_runtime.sticker.too_large', { max: maxKb }));
 
+      HabitatForm.clear(fileInput);
       const formData = new FormData();
       formData.append('sticker', file, file.name);
       const name = (nameInput?.value || '').trim();
@@ -543,7 +581,7 @@ _setupStickerManagement() {
         if (!res.ok) {
           let errMsg = t('toasts.upload_failed_status', { status: res.status });
           try { const d = await res.json(); errMsg = d.error || errMsg; } catch { /* no JSON error body: keep the status message */ }
-          return this._showToast(errMsg, 'error');
+          return HabitatForm.invalid(fileInput, errMsg);
         }
         const data = await res.json();
         this._showToast(t('media_runtime.sticker.uploaded', { name: data.name }), 'success');
@@ -560,6 +598,10 @@ _setupStickerManagement() {
     bulkInput.addEventListener('change', async () => {
       const files = Array.from(bulkInput.files || []);
       if (!files.length) return;
+      if (files.length > 50) {
+        bulkInput.value = '';
+        return HabitatForm.invalid(bulkInput, t('habitat.library.batch'));
+      }
 
       const maxKb = parseInt(this.serverSettings?.max_sticker_kb) || 1024;
       const formData = new FormData();
@@ -573,7 +615,7 @@ _setupStickerManagement() {
       }
       if ([...formData.entries()].length === 0) {
         bulkInput.value = '';
-        return this._showToast(t('media_runtime.all_files_too_large', { max: maxKb }), 'error');
+        return HabitatForm.invalid(bulkInput, t('media_runtime.all_files_too_large', { max: maxKb }));
       }
 
       const pack = (packInput?.value || '').trim();
@@ -590,7 +632,8 @@ _setupStickerManagement() {
         if (!res.ok) {
           let errMsg = t('toasts.upload_failed_status', { status: res.status });
           try { const d = await res.json(); errMsg = d.error || errMsg; } catch { /* no JSON error body: keep the status message */ }
-          return this._showToast(errMsg, 'error');
+          bulkInput.value = '';
+          return HabitatForm.invalid(bulkInput, errMsg);
         }
 
         const data = await res.json();
@@ -598,7 +641,8 @@ _setupStickerManagement() {
         const errCount = (data.errors?.length || 0) + skipped;
         let msg = t(count === 1 ? 'media_runtime.sticker.uploaded_one' : 'media_runtime.sticker.uploaded_other', { count });
         if (errCount) msg += ' ' + t('media_runtime.skipped', { count: errCount });
-        this._showToast(msg, count ? 'success' : 'error');
+        if (errCount) HabitatForm.invalid(bulkInput, msg);
+        else this._showToast(msg, 'success');
         this._loadStickers();
       } catch {
         this._showToast(t('media_runtime.bulk_upload_failed'), 'error');

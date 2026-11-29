@@ -111,3 +111,21 @@ test('Manage Server can find release preferences while the update and shutdown c
     assert.equal(r.navItem('section-update').style.display !== 'none', !!user.isAdmin);
   }
 });
+
+test('only full admins can find local extensions, the layout picker and experimental controls', () => {
+  for (const user of [{ permissions: [] }, { permissions: ['manage_server'] }, { isAdmin: true, permissions: [] }]) {
+    const result = search('Local mic talk indicator', user);
+    const advanced = result.unit('section-plugins');
+    assert.equal(advanced.inPanel, true);
+    assert.equal(advanced.hidden, !user.isAdmin);
+    assert.equal(hidden(advanced), !user.isAdmin);
+    assert.equal(result.navItem(advanced.id).style.display === 'none', !user.isAdmin);
+  }
+  const body = HTML.slice(HTML.indexOf('id="settings-body-user"'), HTML.indexOf('id="settings-body-admin"'));
+  assert.doesNotMatch(body, /id="(?:layout-picker|plugin-list|theme-list|pref-debug-[^"]+)"/);
+  for (const id of ['extension-safe-mode-notice', 'layout-style-subsection', 'show-status-bar']) assert.ok(body.includes('id="' + id + '"'));
+  const advanced = HTML.slice(HTML.indexOf('id="section-plugins"'), HTML.indexOf('<!-- Server Branding -->'));
+  for (const id of ['layout-picker', 'plugin-list', 'theme-list']) assert.ok(advanced.includes('id="' + id + '"'));
+  const developer = advanced.match(/<details class="settings-developer[^"]*">([\s\S]*?)<\/details>/)[1];
+  assert.equal((developer.match(/id="pref-debug-/g) || []).length, 8);
+});

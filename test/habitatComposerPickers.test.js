@@ -183,7 +183,13 @@ test('the three expression sections preserve the sending context and opener in e
     const choose = (panel, active, next) => {
       const buttons = panel.querySelectorAll('.emoji-section-tab');
       assert.deepEqual(buttons.map(b => b.dataset.expression), ['gif', 'sticker', 'emoji']);
-      assert.deepEqual(buttons.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.expression), [active]);
+      assert.deepEqual(buttons.filter(b => b.getAttribute('aria-selected') === 'true').map(b => b.dataset.expression), [active]);
+      assert.equal(buttons[0].parentNode.getAttribute('role'), 'tablist');
+      assert.ok(buttons.every(b => b.getAttribute('role') === 'tab'));
+      const selected = buttons.find(b => b.dataset.expression === active);
+      assert.equal(selected.getAttribute('aria-controls'), 'expression-panel-' + active);
+      selected.dispatch('keydown', { key: 'End' });
+      assert.equal(document.activeElement, buttons.at(-1));
       buttons.find(b => b.dataset.expression === next).dispatch('click');
     };
     choose(picker, 'emoji', 'gif');
@@ -236,4 +242,24 @@ test('full reactions share shortcode previews, category marks and the saved skin
   assert.equal(preview.textContent, '😀:grinning:');
   browser.querySelector('.reaction-full-btn').dispatch('click');
   assert.deepEqual(sent, ['👋🏽']);
+});
+
+test('an unconfigured GIF picker has one role-specific status and keeps key entry in Admin', () => {
+  const { app, add } = setup();
+  const grid = add('gif-grid');
+  for (const admin of [false, true]) {
+    app.user = { isAdmin: admin };
+    app._showGifSetupGuide(grid);
+    assert.match(grid.innerHTML, /role="status"/);
+    assert.ok(grid.innerHTML.includes(admin ? 'habitat.gifSetupNote' : 'gifs.setup.unavailable_desc'));
+    assert.doesNotMatch(grid.innerHTML, /<input|<ol/);
+  }
+  assert.match(read('public/app.html'), /id="admin-giphy-key-input"/);
+});
+
+test('Add uses the shared palette shadow, a bounded popover and a fixed icon column on touch', () => {
+  assert.match(theme, /\.open\[role="menu"\] \{[^}]*box-shadow: var\(--hb-elev-popover\)/);
+  assert.match(theme, /\.open\[role="menu"\]:not\(\[data-habitat-sheet\]\) \{[^}]*width: 15rem/);
+  assert.match(theme, /\[role="menu"\]\.open > button::before \{[^}]*width: 1\.25rem; height: 1\.25rem/);
+  assert.match(theme, /@media \(pointer: coarse\) \{\s*#message-input-area \[role="menu"\]\.open > button \{ min-height: 3rem/);
 });

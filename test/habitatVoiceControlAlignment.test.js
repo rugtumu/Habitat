@@ -52,7 +52,7 @@ test('every real and mirrored dock action has one centered drawing before and af
   for (const id of [...ids, 'voice-mute-btn', 'voice-mute-btn-header', 'voice-deafen-btn', 'voice-deafen-btn-header', 'open-settings-btn']) {
     assert.ok(mapped.some(rule => new RegExp('#' + id + '(?=[,):]|$)').test(rule.selector)), id);
   }
-  for (const [id, off, on] of [['voice-mute-btn', 'mic', 'mic-off'], ['voice-deafen-btn', 'headphones', 'voice-off']]) {
+  for (const [id, off, on] of [['voice-mute-btn', 'mic', 'mic-off'], ['voice-deafen-btn', 'headphones', 'headphones-off']]) {
     for (const [suffix, icon] of [['', off], ['[aria-pressed="true"]', on]]) {
       assert.ok(mapped.some(rule => rule.selector.includes('[data-habitat-for="' + id + '"]' + suffix + ')')
         && rule.body.includes('var(--hb-icon-' + icon + ')')), id + ' ' + icon);

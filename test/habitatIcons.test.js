@@ -260,3 +260,21 @@ test('small slots gain stroke weight while the selected controls keep their own 
   assert.match(css, /\[data-habitat-inbox\]\[aria-pressed="true"\] > svg \{ mask-image: var\(--hb-icon-forum-on\)/);
   assert.match(css, /\[aria-controls="dm-pane"\]\[aria-selected="true"\] > \[data-habitat-mark\] \{ --hb-mark-image: var\(--hb-icon-forum-on\)/);
 });
+
+test('the account bar and voice marks share one stroke weight and slashes cut a clean channel', () => {
+  // A heavier gear and small-slot mute marks looked bolder than their neighbours in the account bar and room list.
+  for (const name of ['at', 'mic', 'mic-off', 'headphones', 'headphones-off', 'gear']) {
+    assert.equal(typeof icons.ICONS[name], 'string', `${name} is one drawing with no heavier second stroke`);
+    const strokes = [...icons.svg(name).matchAll(/stroke-width='([\d.]+)'/g)].map(match => match[1]);
+    assert.equal(strokes[0], '1.75', name);
+  }
+  for (const name of ['mic-off', 'headphones-off', 'bell-off', 'eye-off']) {
+    const svg = icons.svg(name);
+    assert.match(svg, /<mask id='gap'>.*stroke='black' stroke-width='2\.125' stroke-linecap='butt'\/><\/mask>/, name);
+    assert.match(svg, /mask='url\(%23gap\)'\/><path d='M4\.5 4\.5l15 15'\/><\/svg>$/, `${name} draws its slash over the cut drawing`);
+  }
+  assert.equal(icons.GLYPHS['fa-ear-deaf'], 'headphones-off');
+  const css = icons.block();
+  assert.ok(css.includes('--hb-icon-headphones-off: url('));
+  assert.ok(!css.includes('.cvu-mic, .cvu-deafen, .voice-status-icon {'), 'voice marks keep the regular weight');
+});

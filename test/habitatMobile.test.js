@@ -103,7 +103,7 @@ const { CSS: layout } = require('../plugins/HabitatLayout.plugin.js');
 
 test('the installed splash uses the Grafit rail and the Light status bar keeps its measured inset', () => {
   const manifest = JSON.parse(read('public/manifest.webmanifest'));
-  const rail = theme.match(/--hb-rail:\s*(#[a-f0-9]+);/)[1];
+  const rail = theme.match(/--hb-dark-rail:\s*(#[a-f0-9]+);/)[1];
   assert.deepEqual([manifest.background_color, manifest.theme_color], [rail, rail]);
   for (const [style, standalone, measured, expected] of [
     ['default', true, 0, 0], ['default', true, 12, 12], ['default', false, 0, 47],
@@ -268,7 +268,11 @@ test('touch phone pickers occupy the bottom of the viewport and reserve their he
   assert.match(css, /#message-area\[data-habitat-picker-open\][^}]*padding-block-end: var\(--hb-picker-height\)/);
   assert.match(css, /\[data-habitat-sheet\]:not\(\.has-profile-theme\)::before,[^{]+\.has-profile-theme\[data-habitat-sheet\]::after\s*\{[^}]*width: 2.5rem; height: var\(--hb-sheet-handle-height\);/);
   assert.match(css, /border-radius: var\(--hb-radius-xl\); border-end-start-radius: 0; border-end-end-radius: 0/);
-  assert.match(css, /--hb-sheet-handle-height: .3125rem;\s*padding: calc\(\.5rem \+ var\(--hb-sheet-handle-height\) \+ 1rem\)/);
+  assert.match(theme, /--hb-radius-xl: 1.25rem;/);
+  assert.match(theme, /--hb-sheet-handle-height: .3125rem;/);
+  assert.match(theme, /#music-queue-modal\) > \.modal::before \{[^}]*height: var\(--hb-sheet-handle-height\)/);
+  assert.match(css, /#message-context-menu\[data-habitat-sheet\] \[data-habitat-quick-react\] button \{ min-height: 3rem;/);
+  assert.match(css, /padding: calc\(\.5rem \+ var\(--hb-sheet-handle-height\) \+ 1rem\)/);
   assert.match(css, /#messages \{ --hb-touch-action-space: 0rem; \}/);
   assert.match(css, /\.msg-dots-btn:not\(:focus-visible\)[^}]*clip-path: inset\(50%\)/);
 });
@@ -299,7 +303,7 @@ test('sort choices and status activities share the touch sheet label column', ()
 test('the phone account and rail sheets draw each action once before its label', () => {
   const css = media(theme, '(max-width: 768px) and (pointer: coarse)');
   for (const [button, mark] of [['add-server-btn', 'plus'], ['manage-servers-btn', 'gear'], ['sync-servers-btn', 'refresh'],
-    ['voice-mute-btn', 'mic'], ['voice-mute-btn.muted', 'mic-off'], ['voice-deafen-btn', 'headphones'], ['voice-deafen-btn.muted', 'voice-off']]) {
+    ['voice-mute-btn', 'mic'], ['voice-mute-btn.muted', 'mic-off'], ['voice-deafen-btn', 'headphones'], ['voice-deafen-btn.muted', 'headphones-off']]) {
     assert.ok(css.includes('#' + button + ' { --hb-sheet-mark: var(--hb-icon-' + mark + '); }'), button);
   }
   const audio = '#habitat-menu-account[data-habitat-sheet] :is(#voice-mute-btn, #voice-deafen-btn)';
@@ -368,10 +372,11 @@ test('the compact Members drawer has room for the header toggle and the tablet h
   assert.match(media(layout, '(min-width: 769px)'), /#voice-join-mobile \{ display: none;/);
   const compact = media(layout, '(max-width: 900px)');
   assert.match(compact, /\[data-habitat-member-heading\]:has\(> \[data-habitat-room-members\]\) \{\s*display: flex; align-items: center;[^}]*position: sticky;/);
-  assert.match(compact, /\[data-habitat-member-heading\] > \.panel-title \{ margin-block: 0;/);
-  const phoneTheme = media(theme, '(max-width: 768px)');
-  assert.match(phoneTheme, /\[data-habitat-member-heading\]:has\(> \[data-habitat-room-members\]\) \.title-emoji \{ display: none;/);
-  assert.match(phoneTheme, /\[data-habitat-member-heading\] \[data-habitat-room-members\] > \[data-habitat-mark\] \{ width: 1\.25rem; height: 1\.25rem;/);
+  assert.match(compact, /\[data-habitat-member-heading\] > \.panel-title \{ flex: 1 1 auto; margin-block: 0;/);
+  assert.match(layout, /\[data-habitat-room-members\]:has\(~ #search-panel\[data-search-view="mentions"\]\[style\*="flex"\]\) \{\s*display: none;/);
+  const compactTheme = media(theme, '(max-width: 900px)');
+  assert.match(compactTheme, /\[data-habitat-member-heading\]:has\(> \[data-habitat-room-members\]\) \.title-emoji \{ display: none;/);
+  assert.match(compactTheme, /\[data-habitat-member-heading\] \[data-habitat-room-members\] > \[data-habitat-mark\] \{ width: 1\.25rem; height: 1\.25rem;/);
 });
 
 test('Haven already fixes the full reaction panel to both phone viewport edges', () => {
@@ -477,4 +482,21 @@ test('tapping channel options is handled before the row can switch conversations
   click(button);
   assert.ok(stopped);
   assert.deepEqual(calls, [['room', button]]);
+});
+
+test('sidebar headings expose only their translated title and sort buttons have their own names', () => {
+  const html = read('public/app.html');
+  assert.match(html, /class="logo-sm" hidden aria-hidden="true"><\/span>/);
+  for (const [id, title, key] of [
+    ['channels-toggle', 'channels-heading-label', 'channels.arrange.button'],
+    ['dm-toggle-header', 'dm-heading-label', 'channels.dm_sort'],
+  ]) {
+    const heading = html.match(new RegExp('<h5 [^>]*id="' + id + '"[^>]*>[\\s\\S]*?</h5>'))[0];
+    assert.ok(heading.includes('aria-labelledby="' + title + '"'));
+    assert.ok(heading.includes('id="' + title + '" class="section-label-text"'));
+    assert.ok(heading.includes('data-i18n-aria-label="' + key + '"'));
+    assert.match(heading, /<svg aria-hidden="true"[^>]+><path/);
+    assert.doesNotMatch(heading, /⇅/);
+  }
+  assert.match(html, /id="manage-servers-add-btn"><span data-habitat-mark="plus" aria-hidden="true"><\/span><span data-i18n="app.sidebar.add_server"/);
 });

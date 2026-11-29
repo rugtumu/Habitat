@@ -370,6 +370,8 @@ _listenFeatureEvents() {
 
   // ── Webhook events ──────────────────────────────
   this.socket.on('webhook-created', (wh) => {
+    // Habitat fork: a delayed token belongs only to the channel that requested it.
+    if (wh.channel_code !== document.getElementById('webhook-modal')._channelCode) return;
     // Show token once
     const reveal = document.getElementById('webhook-token-reveal');
     const urlDisplay = document.getElementById('webhook-url-display');
@@ -978,7 +980,10 @@ _listenAdminAndPrefs() {
     // Habitat fork: a saved show choice can arrive after the first channel render.
     const hideBadges = (s) => s?.hide_disabled_channel_badges !== 'false';
     const redrawChannels = hideBadges(this.serverSettings) !== hideBadges(settings);
-    this.serverSettings = settings;
+    // Habitat fork: the derived name feeds the sidebar, home rail and mutual-server label.
+    // Only the inherited Haven default gets the product name. Keep the configured name verbatim.
+    this.serverSettings = !settings.server_name && settings.server_name_effective === 'Haven'
+      ? { ...settings, server_name_effective: 'Habitat' } : settings;
     if (redrawChannels) this._renderChannels?.();
     // Idle detection starts during app initialization, before this async
     // settings payload arrives. Re-plan its initial timer with server values.
@@ -1007,7 +1012,9 @@ _listenAdminAndPrefs() {
   });
 
   this.socket.on('server-setting-changed', (data) => {
-    this.serverSettings[data.key] = data.value;
+    // Habitat fork: clearing a configured name restores the same brand as the initial snapshot.
+    this.serverSettings[data.key] = data.key === 'server_name_effective' && !this.serverSettings.server_name && data.value === 'Haven'
+      ? 'Habitat' : data.value;
     if (data.key.startsWith('auto_away_')) this._refreshIdleTimeout?.();
     if (data.key === 'gif_search_available') this._syncGifButton();
     this._applyServerSettings();

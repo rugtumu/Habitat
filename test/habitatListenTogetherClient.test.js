@@ -20,7 +20,7 @@ test('Listen Together brings back a minimized player before it offers to share a
   panel.style.display = 'none';
   app._musicActive = false;
   assert.equal(app._revealMusicPlayer(), false, 'nothing playing: share dialog');
-  assert.match(read('public/js/modules/app-voice-controls.js'), /if \(!this\._revealMusicPlayer\?\.\(\)\) this\._openMusicModal\(\);/);
+  assert.match(read('public/js/modules/app-voice-controls.js'), /if \(!this\._revealMusicPlayer\?\.\(\)\) this\._openMusicModal\(e\.isTrusted \? e\.currentTarget : document\.activeElement\);/);
 });
 
 test('moving to another voice room closes the old room\'s player', () => {

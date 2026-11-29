@@ -543,12 +543,13 @@ _setTopicBarFolded(folded) {
   }
 },
 
-async _editTopic() {
-  const channel = this.channels.find(c => c.code === this.currentChannel);
+// Habitat fork: the settings dialog may edit a channel other than the open conversation.
+async _editTopic(code = this.currentChannel) {
+  const channel = this.channels.find(c => c.code === code);
   const current = channel?.topic || '';
   const newTopic = await this._showPromptModal(t('channels.topic_modal_title'), t('channels.topic_modal_hint'), current);
   if (newTopic === null) return; // cancelled
-  this.socket.emit('set-channel-topic', { code: this.currentChannel, topic: newTopic.slice(0, 256) });
+  this.socket.emit('set-channel-topic', { code, topic: newTopic.slice(0, 256) });
 },
 
 // Marks the main pane as showing a DM, so it cannot be taken for a

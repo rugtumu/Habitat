@@ -803,6 +803,8 @@ _openWebhookModal(channelCode) {
 },
 
 _renderWebhookList(webhooks, channelCode) {
+  // Habitat fork: the channel editor shares this socket with the server-wide bot manager.
+  if (!channelCode || channelCode !== document.getElementById('webhook-modal')._channelCode) return;
   const container = document.getElementById('webhook-list');
   if (!webhooks.length) {
     container.innerHTML = `<p style="opacity:0.5;font-size:0.85rem">${t('channels.no_webhooks')}</p>`;

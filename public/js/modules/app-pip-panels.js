@@ -4,7 +4,6 @@
 
 import { fitPiPRect, rectToSave } from './pip-geometry.js?v=4.24.6';
 
-const PIP_AVATAR_SHAPES = ['circle', 'rounded', 'squircle', 'hex', 'diamond', 'square'];
 
 export default {
 
@@ -572,11 +571,7 @@ _refreshDMPipHeader(ch, partnerName) {
     // Habitat fork: use the same DM roster and visibility rules as the sidebar.
     const onlinePartner = this._dmPartnerPresence(ch);
     const avatarUrl = (onlinePartner && onlinePartner.avatar) || (ch.dm_target && ch.dm_target.avatar);
-    const rawShape = (onlinePartner && onlinePartner.avatarShape)
-      || (ch.dm_target && ch.dm_target.avatarShape);
-    const shape = PIP_AVATAR_SHAPES.includes(rawShape) ? rawShape : 'circle';
-    // The shape goes on the picture, not the wrap: the hexagon and diamond
-    // are cut with clip-path, which would cut the status dot off too.
+    // Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
     avatarWrap.className = 'dm-pip-avatar-wrap';
     // Habitat fork: expose the status label while the picture and decorative initial stay silent.
     if (ch.is_group) avatarWrap.setAttribute('aria-hidden', 'true');
@@ -590,11 +585,11 @@ _refreshDMPipHeader(ch, partnerName) {
     // A group has no single partner whose status the dot could show.
     const statusDot = ch.is_group ? '' : `<span class="dm-pip-status-dot ${statusClass}" role="img" aria-label="${statusLabel}" title="${statusLabel}"></span>`;
     if (avatarUrl) {
-      avatarWrap.innerHTML = `<span class="dm-pip-avatar-face avatar-${shape}" aria-hidden="true"><img src="${this._escapeHtml(avatarUrl)}" alt=""></span>${statusDot}`;
+      avatarWrap.innerHTML = `<span class="dm-pip-avatar-face avatar-circle" aria-hidden="true"><img src="${this._escapeHtml(avatarUrl)}" alt=""></span>${statusDot}`;
     } else {
       const initial = (partnerName || '?').charAt(0).toUpperCase();
       const color = this._getUserColor(partnerName || '');
-      avatarWrap.innerHTML = `<span class="dm-pip-avatar-face avatar-${shape}" aria-hidden="true" style="background-color:${this._escapeHtml(color)}"><span class="dm-pip-avatar-initial">${this._escapeHtml(initial)}</span></span>${statusDot}`;
+      avatarWrap.innerHTML = `<span class="dm-pip-avatar-face avatar-circle" aria-hidden="true" style="background-color:${this._escapeHtml(color)}"><span class="dm-pip-avatar-initial">${this._escapeHtml(initial)}</span></span>${statusDot}`;
     }
   }
 },

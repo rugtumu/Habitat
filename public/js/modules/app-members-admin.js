@@ -424,8 +424,8 @@ _renderAllMembers(members) {
     }
 
     const avatarUrl = m.avatar ? m.avatar : '';
-    // Habitat fork: use the same face shape and badge anchor as the channel member list.
-    const avatarShape = 'avatar-' + this._escapeHtml(m.avatarShape || 'circle');
+    // Habitat fork: a circle with the same badge anchor as the channel member list.
+    const avatarShape = 'avatar-circle';
     const avatarHtml = avatarUrl
       ? `<img src="${this._escapeHtml(avatarUrl)}" class="aml-avatar ${avatarShape}" alt="">`
       : `<div class="aml-avatar aml-avatar-default ${avatarShape}">${this._escapeHtml(m.displayName.charAt(0).toUpperCase())}</div>`;
@@ -764,7 +764,7 @@ _showAdminActionModal(action, userId, username) {
   };
   title.textContent = `${labels[action] || action}: ${username}`;
   desc.textContent = action === 'ban'
-    ? t('modals.admin_action.desc_ban')
+    ? t('habitat.banHistory')
     : action === 'mute'
       ? t('modals.admin_action.desc_mute')
       : action === 'delete-user'
@@ -846,6 +846,11 @@ _showAdminActionModal(action, userId, username) {
   document.getElementById('admin-scrub-scope').value = 'channel';
   modal.style.display = 'flex';
   modal.style.zIndex = '100002';
+  // Habitat fork: the opening key must finish before Cancel receives focus.
+  this._adminActionOpener = document.activeElement;
+  requestAnimationFrame(() => {
+    if (modal.style.display === 'flex') document.getElementById('cancel-admin-action-btn').focus();
+  });
 },
 
 // ── Admin password reset (#5300) ───────────────────────

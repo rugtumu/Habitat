@@ -22,7 +22,7 @@ const HabitatSurface = (() => {
 
   // These socket reads send a separate event, without an acknowledgement or request ID.
   // Replacing the pending line on success, navigation or retry invalidates its deadline.
-  function wait(host, errorKey, retry, socket) {
+  function wait(host, errorKey, retry, socket, offlineRole = 'alert') {
     if (!host) return;
     const pending = line('thread_list.loading');
     pending.dataset.surface = 'loading';
@@ -30,6 +30,8 @@ const HabitatSurface = (() => {
     const fail = () => {
       if (pending.parentElement !== host) return;
       const error = line(errorKey, retry);
+      // Habitat fork: an already-offline profile switch should announce its Retry politely.
+      if (socket?.connected === false) error.setAttribute('role', offlineRole);
       error.dataset.surface = 'failed';
       host.replaceChildren(error);
     };

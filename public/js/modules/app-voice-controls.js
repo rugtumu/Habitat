@@ -18,11 +18,12 @@ _bindVoiceControls() {
   document.getElementById('voice-leave-sidebar-btn').addEventListener('click', () => this._leaveVoice());
   document.getElementById('voice-cam-btn').addEventListener('click', () => this._toggleWebcam());
   document.getElementById('screen-share-btn').addEventListener('click', () => this._toggleScreenShare());
-  document.getElementById('voice-soundboard-btn')?.addEventListener('click', () => this._openSoundModal('soundboard'));
+  // Habitat fork: a tap can open an audio dialog without focusing its button.
+  document.getElementById('voice-soundboard-btn')?.addEventListener('click', e => this._openSoundModal('soundboard', e.isTrusted ? e.currentTarget : document.activeElement));
   // Habitat fork: the layout has no header slot for Haven's "music playing" button,
   // so Listen Together first brings back a player that was minimized.
-  document.getElementById('voice-listen-together-btn')?.addEventListener('click', () => {
-    if (!this._revealMusicPlayer?.()) this._openMusicModal();
+  document.getElementById('voice-listen-together-btn')?.addEventListener('click', e => {
+    if (!this._revealMusicPlayer?.()) this._openMusicModal(e.isTrusted ? e.currentTarget : document.activeElement);
   });
   document.getElementById('screen-share-minimize').addEventListener('click', () => this._hideScreenShare());
   document.getElementById('screen-share-close').addEventListener('click', () => this._closeScreenShare());
@@ -41,7 +42,7 @@ _bindVoiceControls() {
   });
 
   // Music controls
-  document.getElementById('music-share-btn')?.addEventListener('click', () => this._openMusicModal());
+  document.getElementById('music-share-btn')?.addEventListener('click', e => this._openMusicModal(e.currentTarget));
   document.getElementById('share-music-btn').addEventListener('click', () => this._shareMusic());
   document.getElementById('share-music-playlist-btn')?.addEventListener('click', () => this._shareMusicPlaylist());
   document.getElementById('cancel-music-btn').addEventListener('click', () => this._closeMusicModal());
@@ -52,7 +53,7 @@ _bindVoiceControls() {
   document.getElementById('music-close-btn').addEventListener('click', () => {
     this._minimizeMusicPanel();
   });
-  document.getElementById('music-queue-btn')?.addEventListener('click', () => this._openMusicQueueModal());
+  document.getElementById('music-queue-btn')?.addEventListener('click', e => this._openMusicQueueModal(e.currentTarget));
   document.getElementById('close-music-queue-btn')?.addEventListener('click', () => this._closeMusicQueueModal());
   document.getElementById('shuffle-music-queue-btn')?.addEventListener('click', () => this._shuffleMusicQueue());
   document.getElementById('music-queue-modal')?.addEventListener('click', (e) => {

@@ -12,7 +12,7 @@ function harness(moduleName) {
   const doc = makeDocument();
   const context = {
     document: doc, module: {}, localStorage: new Map(), console,
-    t: (key, args) => args?.name ? key + ' ' + args.name : key,
+    t: (key, args) => key === 'habitat.queuePosition' ? `Position ${args.current} of ${args.total}` : args?.name ? key + ' ' + args.name : key,
     AbortController, setTimeout, clearTimeout,
   };
   context.localStorage.setItem = context.localStorage.set;
@@ -57,6 +57,8 @@ test('favorites precede the saved order, survive search, and have a separate nat
   const tile = grid.children[1];
   assert.deepEqual(tile.querySelectorAll('button').map(b => b.className), ['sb-play', 'sb-favorite', 'sb-hide-btn', 'sb-hotkey-set']);
   assert.ok(tile.querySelectorAll('button').every(b => !b.querySelector('button')));
+  assert.equal(tile.querySelector('.sb-play').getAttribute('title'), 'habitat.playSound Sea');
+  assert.match(tile.querySelector('.sb-play').getAttribute('aria-description'), /soundMove/);
   tile.querySelector('.sb-play').dispatch('click');
   assert.equal(app.lastPlayed, '/Sea');
   tile.querySelector('.sb-favorite').onclick();
@@ -110,7 +112,7 @@ test('overlapping sound sources clear the playing tile only when the final clip 
   assert.match(play.getAttribute('aria-label'), /soundPlaying A/);
   clips[1](-1);
   assert.equal(tile.classList.contains('sb-playing'), false);
-  assert.equal(play.getAttribute('aria-label'), 'A');
+  assert.equal(play.getAttribute('aria-label'), 'habitat.playSound A');
 });
 
 test('sound read failures keep Retry in the panel and a successful retry clears the error', async () => {
@@ -168,6 +170,7 @@ test('queue position keys reuse the permission-gated room reorder event', () => 
     user: { isAdmin: true }, voice: { currentChannel: 'room' }, socket: { emit: (...args) => sent.push(args) } });
   app._renderMusicQueueModal();
   const grip = body.querySelector('[role="slider"]');
+  assert.equal(grip.getAttribute('aria-valuetext'), 'Position 1 of 3');
   grip.dispatch('keydown', { key: 'ArrowUp' });
   assert.equal(sent.length, 0);
   grip.dispatch('keydown', { key: 'End' });

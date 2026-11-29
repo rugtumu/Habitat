@@ -58,7 +58,8 @@ _renderRacUsers(filter = '') {
   list.innerHTML = users.map(u => {
     const color = this._getUserColor(u.username);
     const initial = u.displayName.charAt(0).toUpperCase();
-    const shapeStyle = u.avatarShape === 'square' ? 'border-radius:4px' : '';
+    // Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
+    const shapeStyle = '';
     const avatarInner = u.avatar
       ? `<img src="${this._escapeHtml(u.avatar)}" alt="${initial}" style="${shapeStyle}">`
       : initial;
@@ -641,6 +642,8 @@ _renderRacConfig() {
 },
 
 _racSaveChanges() {
+  // Habitat fork: an acknowledgement from a closed channel editor must not reset a newer draft.
+  const draft = this._racPendingChanges;
   const scopeKeys = Object.keys(this._racPendingChanges);
   if (scopeKeys.length === 0) return;
 
@@ -677,6 +680,7 @@ _racSaveChanges() {
   const total = ops.length;
 
   const onDone = () => {
+    if (this._racPendingChanges !== draft) return;
     if (errors.length) {
       this._showToast(t('settings.admin.roles_save_errors', { count: errors.length, error: errors[0] }), 'error');
     } else {
@@ -685,8 +689,9 @@ _racSaveChanges() {
     }
     this._racPendingChanges = {};
     document.getElementById('rac-save-btn').disabled = true;
+    const refreshedDraft = this._racPendingChanges;
     this._roleEmit('get-role-assignment-data', {}, (res) => {
-      if (!res.error) {
+      if (this._racPendingChanges === refreshedDraft && !res.error) {
         this._racData = res;
         this._renderRacUsers(document.getElementById('rac-user-search')?.value || '');
         this._renderRacChannels();
@@ -723,8 +728,9 @@ _initRoleAssignCenter() {
   });
 
   // Save button
-  document.getElementById('rac-save-btn')?.addEventListener('click', () => {
-    this._racSaveChanges();
+  document.getElementById('rac-save-btn')?.addEventListener('click', event => {
+    // Habitat fork: the channel dialog borrows Save with a draft scoped to that channel.
+    (event.currentTarget._habitatChannelEditor || this)._racSaveChanges();
   });
 
   // Close on overlay (outside) click

@@ -4,7 +4,7 @@
  * Habitat fork: the Habitat icon set.
  *
  * The icons are drawn for Habitat on a 24 unit grid: 1.75 stroke, round caps
- * and joins. Small marks use 2.25 strokes and selected controls use silhouettes. Framed icons carry one 45 degree cut corner, taken from
+ * and joins. Small marks use 2.25 strokes (the mute and deafen marks keep 1.75) and selected controls use silhouettes. Framed icons carry one 45 degree cut corner, taken from
  * the leaf shards in the logo.
  *
  * They reach the interface through the Haven Glyphs plugin. That plugin swaps
@@ -32,11 +32,29 @@ const CAMERA = 'M3.5 7h8l3 3v7h-11zM14.5 10.5l6-3v9l-6-3';
 const FOLDER = 'M3.5 6.5h6l2 2.5h9v10h-17z';
 const SHIELD = 'M12 3.5 19 6v6c0 4-3 7-7 8.5-4-1.5-7-4.5-7-8.5V6z';
 const CLOCK = RING + 'M12 7.5V12l3 2';
+const HEADPHONES = 'M4.5 20v-8a7.5 7.5 0 0 1 15 0v8M4.5 14.5H6A1.5 1.5 0 0 1 7.5 16v2.5A1.5 1.5 0 0 1 6 20H4.5zM19.5 14.5H18a1.5 1.5 0 0 0-1.5 1.5v2.5A1.5 1.5 0 0 0 18 20h1.5z';
+
+// One stroke weight throughout: eight teeth around a hub, computed so the
+// teeth stay even. The older gear drew its spokes with a heavier stroke, and
+// beside the mic and headphones in the account bar it looked bolder than both.
+function gearPath() {
+  const point = (radius, degrees) => {
+    const angle = degrees * Math.PI / 180;
+    return `${+(12 + radius * Math.sin(angle)).toFixed(2)} ${+(12 - radius * Math.cos(angle)).toFixed(2)}`;
+  };
+  const outline = [];
+  for (let tooth = 0; tooth < 8; tooth++) {
+    const middle = tooth * 45;
+    outline.push(point(6.5, middle - 14), point(8.75, middle - 8), point(8.75, middle + 8), point(6.5, middle + 14));
+  }
+  return 'M' + outline.join('L') + 'zM12 9.25a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5z';
+}
 
 // name: path data, or [path data, second path drawn with a heavier butt stroke]
 const ICONS = {
   hash: 'M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16',
-  at: 'M15.5 9v5c0 2.7 4.5 2.2 4.5-3.2C20 6.6 16.4 3.7 12 3.7a8.3 8.3 0 1 0 4 15.6M15.5 11.7c0-4.5-6.9-4.1-6.9.6 0 4.9 6.9 4.3 6.9-.6Z',
+  // A geometric @ on the same 8.5 radius as the ring icons, so it reads as a drawn mark beside the gear and mic.
+  at: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM15.5 8.5v4.25a2.25 2.25 0 0 0 4.5 0V12a8.5 8.5 0 1 0-3.4 6.8',
   voice: SPEAKER + 'M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11',
   'voice-off': SPEAKER + 'M16 9.5l5 5M21 9.5l-5 5',
   megaphone: 'M5 10.2v3.6M5 10.2 18.5 5.5v13L5 13.8M8.5 14.9l1 4.1h2.3l-.9-3.3',
@@ -49,15 +67,13 @@ const ICONS = {
   minus: 'M5 12h14',
   mic: MIC,
   'mic-off': MIC + SLASH,
-  headphones: 'M4.5 14v-2a7.5 7.5 0 0 1 15 0v2M4.5 14h3v5.5h-3zM16.5 14h3v5.5h-3z',
+  headphones: HEADPHONES,
+  'headphones-off': HEADPHONES + SLASH,
   screen: 'M3.5 5h17v11h-17zM9 20h6M12 16v4',
   camera: CAMERA,
   call: 'M6.5 3.5h3l1.5 4-2 1.5c1 2.5 3 4.5 5.5 5.5l1.5-2 4 1.5v3c0 1-1 2-2 2C10.5 19 5 13.5 4.5 5.5c0-1 1-2 2-2z',
   hangup: 'M3.5 14.5c0-2 3.5-4.5 8.5-4.5s8.5 2.5 8.5 4.5v1.2l-4 .8-.9-2.6c-1.2-.4-2.4-.5-3.6-.5s-2.4.1-3.6.5l-.9 2.6-4-.8z',
-  gear: [
-    'M12 6.4a5.6 5.6 0 1 0 0 11.2 5.6 5.6 0 0 0 0-11.2zM12 9.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z',
-    'M12 3.2v3M12 17.8v3M3.2 12h3M17.8 12h3M5.8 5.8l2.1 2.1M16.1 16.1l2.1 2.1M5.8 18.2l2.1-2.1M16.1 7.9l2.1-2.1'
-  ],
+  gear: gearPath(),
   bell: BELL,
   'bell-off': BELL + SLASH,
   pin: 'M9 4h6l-1 5.5 3 3.5H7l3-3.5zM12 13v7',
@@ -234,7 +250,7 @@ const GLYPHS = {
   'fa-scroll': 'file', 'fa-newspaper': 'file', 'fa-note-sticky': 'sticker',
   'fa-ruler': 'ruler', 'fa-compass': 'compass', 'fa-icons': 'sliders',
   'fa-film': 'play', 'fa-clapperboard': 'play', 'fa-lightbulb': 'bulb',
-  'fa-arrow-right-arrow-left': 'swap', 'fa-computer-mouse': 'mouse', 'fa-ear-deaf': 'voice-off',
+  'fa-arrow-right-arrow-left': 'swap', 'fa-computer-mouse': 'mouse', 'fa-ear-deaf': 'headphones-off',
   'fa-snowflake': 'snow', 'fa-fire': 'flame', 'fa-icicles': 'ice',
   'fa-ticket': 'ticket', 'fa-cube': 'box', 'fa-window-maximize': 'window',
   'fa-gem': 'diamond', 'fa-diamond': 'diamond', 'fa-down-left-and-up-right-to-center': 'compress',
@@ -304,7 +320,7 @@ function encode(markup) {
 }
 
 // Voice status and settings categories also use these masks without the Glyphs plugin.
-const EXTRA = ['dot', 'hash', 'at', 'invite', 'signal', 'access', 'puzzle', 'bot', 'call', 'paw', 'apple', 'flag', 'gif', 'sticker',
+const EXTRA = ['dot', 'headphones-off', 'hash', 'at', 'invite', 'signal', 'access', 'puzzle', 'bot', 'call', 'paw', 'apple', 'flag', 'gif', 'sticker',
   'play', 'grip', 'broom', 'bolt', 'candle', 'cloud', 'crop', 'cross', 'distort', 'drop', 'flame', 'ice', 'move', 'opacity', 'radiation', 'rain', 'ring', 'snow', 'sun', 'water', 'window'];
 
 function svg(name, weight = 1.75) {
@@ -312,9 +328,20 @@ function svg(name, weight = 1.75) {
   if (!spec) throw new Error(`Unknown Habitat icon: ${name}`);
   const [main, heavy] = Array.isArray(spec) ? spec : [spec];
   const extra = heavy ? `<path d='${heavy}' stroke-width='2.8' stroke-linecap='butt'/>` : '';
-  return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' "
-    + `stroke-width='${weight}' stroke-linecap='round' stroke-linejoin='round'>`
-    + `<path d='${main}'/>${extra}</svg>`;
+  const open = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' "
+    + `stroke-width='${weight}' stroke-linecap='round' stroke-linejoin='round'>`;
+  // A slashed icon cuts a clear channel through its drawing along the upper
+  // side of the slash, as Discord's muted mic and deafened headphones do.
+  // Drawn over the shape, the slash merged with the mic's outline into one
+  // dark knot at 16px; a channel on both sides erased the headphone's cup.
+  if (!heavy && main.endsWith(SLASH)) {
+    const cut = weight / 2 + 1.25;
+    const shift = +(cut / 2 / Math.SQRT2).toFixed(2);
+    const channel = `M${4.5 + shift} ${4.5 - shift}l15 15`;
+    return open + `<mask id='gap'><rect width='24' height='24' fill='white' stroke='none'/><path d='${channel}' stroke='black' stroke-width='${cut}' stroke-linecap='butt'/></mask>`
+      + `<path d='${main.slice(0, -SLASH.length)}' mask='url(%23gap)'/><path d='${SLASH}'/></svg>`;
+  }
+  return open + `<path d='${main}'/>${extra}</svg>`;
 }
 
 // Private channels keep their kind's icon with a small lock in the lower
@@ -381,7 +408,6 @@ function block() {
     ['#invite-code-create > summary, #sound-modal .sound-section-label', 'chevron-right'],
     ['.dm-privacy', 'lock unlock warning info chevron-right chevron-down'],
     ['#dm-private-tag', 'lock'],
-    ['.cvu-mic, .cvu-deafen, .voice-status-icon', 'mic-off voice-off'],
     ['[data-habitat-camera-mark]', 'camera'],
     ['.viewer-eye, .sb-hide-btn, .spoiler-media-tag', 'eye eye-off'],
     ['.file-info > .file-download-link', 'download'],

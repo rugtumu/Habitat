@@ -38,7 +38,7 @@ function editor() {
   Object.assign(app, {
     user: { id: 7, username: 'film', displayName: 'Film Room', bio: 'saved', avatarShape: 'circle' },
     userStatus: 'invisible', socket: { connected: true }, _getUserColor: () => '#abcdef',
-    _syncBirthdayEditor() {}, _loadRoles() {}, _updateAvatarPreview() {}, _resetAvatarEditState() {},
+    _nowZonedParts: () => ({ year: 2026, monthIndex: 0, day: 1 }), _avatarShape: 'circle', _loadRoles() {}, _updateAvatarPreview() {}, _resetAvatarEditState() {},
     _resetBannerEditState() {}, _safeHexColor: value => value,
     _escapeHtml: text => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;'),
   });
@@ -66,7 +66,11 @@ test('the resizable profile editor puts all fields beside the preview when they 
   assert.equal(layout.querySelectorAll('#avatar-upload-preview').length, 1);
   assert.match(css, /#rename-modal > \.modal \{[^}]*container: profile-editor \/ inline-size/);
   assert.match(css, /@container profile-editor \(min-width: 38rem\)[^}]*grid-template-areas: "fields preview"/);
-  assert.match(css, /#rename-modal :is\(\.settings-section-subtitle, \.form-group > label:not\(\.toggle-row\)\) \{[^}]*font: var\(--hb-caps-font\)[^}]*text-transform: uppercase/);
+  assert.match(css, /#rename-modal :is\(\.settings-section-subtitle,[^}]+var\(--hb-text-md\)[^}]*text-transform: none/);
+  assert.match(css, /#rename-modal \.toggle-row input\[type="checkbox"\] \{[^}]*width: 2\.5rem; height: 1\.5rem/);
+  assert.match(css, /#rename-modal \.profile-editor-body \{[^}]*overflow-y: auto/);
+  assert.match(css, /#rename-modal #profile-save-bar\[hidden\] \{ display: none/);
+  assert.equal(fields.querySelectorAll('.profile-image-actions').length, 3);
   assert.match(css, /#rename-modal :is\(#rename-input, #edit-profile-bio, #edit-profile-birthday, #animate-profile-select\) \{[^}]*background: var\(--bg-input\)/);
   assert.match(css, /#rename-modal #profile-theme-preview \{[^}]*flex-direction: row[^}]*aspect-ratio: auto/);
 });
@@ -96,7 +100,7 @@ test('opening and typing preview the draft as text and reopening discards the ca
   assert.equal(display.textContent, 'Film Room');
 });
 
-test('native picture editors paint the staged color, banner image and avatar shape in the card', async () => {
+test('native picture editors paint the staged color, banner image and a round avatar in the card', async () => {
   const { get, app, card } = editor();
   const banner = card.querySelector('#banner-color-preview');
   banner.prepend = child => banner.append(child);
@@ -110,14 +114,15 @@ test('native picture editors paint the staged color, banner image and avatar sha
   app._pendingBannerRemoved = true;
   app._renderBannerEditor();
   assert.equal(banner.querySelector('img'), null);
-  app._pendingAvatarShape = 'squircle';
-  app._applyAvatarPreviewShape();
-  assert.equal(card.querySelector('#avatar-upload-preview').classList.contains('avatar-squircle'), true);
-  const ring = card.querySelector('.profile-popup-avatar-ring');
-  assert.equal(ring.className, 'profile-popup-avatar-ring avatar-squircle');
+  // A shape saved before the picker was removed still previews as a circle.
+  app.user.avatarShape = 'squircle';
   app._pendingAvatarShape = 'diamond';
   app._applyAvatarPreviewShape();
-  assert.equal(ring.className, 'profile-popup-avatar-ring avatar-diamond');
+  const preview = card.querySelector('#avatar-upload-preview');
+  assert.equal(preview.classList.contains('avatar-circle'), true);
+  assert.equal(preview.classList.contains('avatar-diamond'), false);
+  const ring = card.querySelector('.profile-popup-avatar-ring');
+  assert.equal(ring.className, 'profile-popup-avatar-ring avatar-circle');
   assert.equal(ring.getAttribute('aria-hidden'), 'true');
   assert.equal(get('banner-color-input').value, '#186d58');
 });
@@ -152,4 +157,53 @@ test('the card previews the enabled theme, presence and staged frame independent
   app._pendingBorderRemoved = true;
   app._markAvatarUnsaved();
   assert.equal(face.querySelector('.pfp-border'), null);
+});
+
+test('profile actions appear on a staged edit and disappear when all changes are reverted', () => {
+  const { get, app } = editor();
+  app._openRenameModal();
+  const bar = get('profile-save-bar'), modal = get('rename-modal');
+  assert.equal(bar.hidden, true);
+  get('edit-profile-bio').value = 'new bio';
+  modal.dispatch('input');
+  assert.equal(bar.hidden, false);
+  assert.equal(get('avatar-save-status').textContent, 'media_runtime.avatar.unsaved');
+  get('edit-profile-birthday-hidden').checked = true;
+  get('edit-profile-bio').value = 'saved';
+  modal.dispatch('input');
+  assert.equal(bar.hidden, false);
+  get('edit-profile-birthday-hidden').checked = false;
+  modal.dispatch('change');
+  assert.equal(bar.hidden, true);
+  app._pendingBannerFile = {};
+  app._markAvatarUnsaved();
+  assert.equal(bar.hidden, false);
+  app._pendingBannerFile = null;
+  app._markAvatarUnsaved();
+  assert.equal(bar.hidden, true);
+});
+
+test('selecting a profile image shows only its original controls and leaves the editor clean', () => {
+  const { app, get } = editor();
+  app._openRenameModal();
+  const picker = get('profile-image-target');
+  const panels = get('rename-modal').querySelectorAll('[data-profile-image]');
+  for (const target of ['banner', 'border', 'avatar']) {
+    picker.value = target;
+    picker.dispatch('change');
+    const shown = panels.filter(panel => !panel.hidden);
+    assert.equal(shown.length, 1);
+    assert.ok(shown[0].querySelector('#' + target + '-upload-btn'));
+    assert.ok(shown[0].querySelector('#' + target + '-remove-btn'));
+    assert.equal(get('profile-save-bar').hidden, true);
+  }
+});
+
+test('small server dialogs suppress only Expand and use a separate Grafit mark for Add', () => {
+  const page = read('public/app.html');
+  assert.match(css, /:is\(#manage-servers-modal, #add-server-modal, #server-sync-modal\) \.modal-expand-btn:has\(\[data-habitat-mark="expand"\]\) \{ display: none/);
+  for (const id of ['add-server-btn', 'manage-servers-add-btn']) {
+    const button = page.match(new RegExp('id="' + id + '"[^>]*>([\\s\\S]*?)</button>'))[1];
+    assert.match(button, /data-habitat-mark="plus" aria-hidden="true"/);
+  }
 });

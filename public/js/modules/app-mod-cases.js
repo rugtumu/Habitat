@@ -4,7 +4,8 @@
 // time, and can look at their own record (without notes or names).
 // Server side: src/modCases.js, src/socketHandlers/modCases.js.
 
-const TYPE_ICON = { warn: '⚠️', note: '📝', kick: '👢', mute: '🔇', unmute: '🔊', ban: '⛔', unban: '✅' };
+// Habitat fork: each case uses the corresponding Grafit action mark.
+const TYPE_ICON = { __proto__: null, warn: 'warning', note: 'edit', kick: 'logout', mute: 'mic-off', unmute: 'voice', ban: 'ban', unban: 'check-circle' };
 
 export default {
 
@@ -19,14 +20,26 @@ _setupModCases() {
   if (this.socket.connected) fetchPending();
 },
 
-_modOverlay(html) {
+// Habitat fork: a prompt names its field so focus starts there; other
+// dialogs start on their Cancel, OK or Close button.
+_modOverlay(html, focusSelector) {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   overlay.style.display = 'flex';
   overlay.style.zIndex = '100002';
   overlay.innerHTML = `<div class="modal mod-cases-modal">${html}</div>`;
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', overlay.querySelector('h3').textContent.trim());
+  const opener = document.activeElement;
   document.body.appendChild(overlay);
-  const close = () => overlay.remove();
+  const focus = overlay.querySelector(focusSelector || '[data-act="cancel"], [data-act="ok"], [data-act="close"]');
+  requestAnimationFrame(() => { if (overlay.isConnected) focus?.focus(); });
+  const close = () => {
+    if (!overlay.isConnected) return;
+    overlay.remove();
+    if (opener?.isConnected) opener.focus();
+  };
   // Habitat fork: close this editor only when its overlay is dismissed.
   overlay.addEventListener('modal-dismiss', close);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
@@ -49,7 +62,7 @@ _nextModWarning() {
   const esc = (s) => this._escapeHtml(String(s ?? ''));
   const when = w.createdAt ? new Date(w.createdAt.endsWith('Z') ? w.createdAt : w.createdAt.replace(' ', 'T') + 'Z').toLocaleString() : '';
   const { overlay, close } = this._modOverlay(`
-    <h3 style="margin-top:0">⚠️ ${esc(t('mod_cases.warning_title'))}</h3>
+    <h3 style="margin-top:0"><span data-habitat-mark="warning" aria-hidden="true"></span> ${esc(t('mod_cases.warning_title'))}</h3>
     <p class="muted-text" style="margin:0 0 8px">${esc(t('mod_cases.warning_intro'))}</p>
     <blockquote class="mod-case-reason">${esc(w.reason)}</blockquote>
     ${when ? `<p class="muted-text" style="margin:8px 0 0;font-size:.78rem">${esc(when)}</p>` : ''}
@@ -73,19 +86,18 @@ _openWarnDialog(userId, name) {
   const esc = (s) => this._escapeHtml(String(s ?? ''));
   const levels = [1, 2, 3, 5, 10];
   const { overlay, close } = this._modOverlay(`
-    <h3 style="margin-top:0">⚠️ ${esc(t('mod_cases.warn_title', { name }))}</h3>
+    <h3 style="margin-top:0"><span data-habitat-mark="warning" aria-hidden="true"></span> ${esc(t('mod_cases.warn_title', { name }))}</h3>
     <p class="muted-text" style="margin:0 0 8px">${esc(t('mod_cases.warn_desc'))}</p>
-    <textarea class="settings-textarea mod-case-input" rows="3" maxlength="500" placeholder="${esc(t('mod_cases.reason_placeholder'))}"></textarea>
+    <textarea class="settings-textarea mod-case-input" rows="3" maxlength="500" placeholder="${esc(t('mod_cases.reason_placeholder'))}" aria-label="${esc(t('mod_cases.reason_placeholder'))}"></textarea>
     <label class="mod-case-severity">${esc(t('mod_cases.severity'))}
       <select class="settings-select">${levels.map(n => `<option value="${n}">${n}</option>`).join('')}</select>
     </label>
     <small class="settings-hint" style="display:block">${esc(t('mod_cases.severity_hint'))}</small>
     <div class="modal-actions" style="margin-top:12px">
       <button class="btn-sm" data-act="cancel">${esc(t('modals.common.cancel'))}</button>
-      <button class="btn-sm btn-accent" data-act="warn">${esc(t('mod_cases.warn'))}</button>
-    </div>`);
+      <button class="btn-sm btn-danger-fill" data-act="warn">${esc(t('mod_cases.warn'))}</button>
+    </div>`, 'textarea');
   const input = overlay.querySelector('textarea');
-  setTimeout(() => input.focus(), 0);
   overlay.querySelector('[data-act="cancel"]').addEventListener('click', close);
   overlay.querySelector('[data-act="warn"]').addEventListener('click', () => {
     const reason = input.value.trim();
@@ -103,12 +115,12 @@ _openModHistory(userId, name) {
   const esc = (s) => this._escapeHtml(String(s ?? ''));
   const self = userId === this.user?.id;
   const { overlay, close } = this._modOverlay(`
-    <h3 style="margin-top:0">📋 ${esc(self ? t('mod_cases.my_history') : t('mod_cases.history_title', { name }))}</h3>
+    <h3 style="margin-top:0"><span data-habitat-mark="clipboard" aria-hidden="true"></span> ${esc(self ? t('mod_cases.my_history') : t('mod_cases.history_title', { name }))}</h3>
     <div class="mod-case-summary muted-text"></div>
     <div class="mod-case-list"><p class="muted-text">${esc(t('mod_cases.loading'))}</p></div>
     <div class="mod-case-note" hidden>
-      <textarea class="settings-textarea mod-case-input" rows="2" maxlength="500" placeholder="${esc(t('mod_cases.note_placeholder'))}"></textarea>
-      <button class="btn-sm" data-act="note">📝 ${esc(t('mod_cases.add_note'))}</button>
+      <textarea class="settings-textarea mod-case-input" rows="2" maxlength="500" placeholder="${esc(t('mod_cases.note_placeholder'))}" aria-label="${esc(t('mod_cases.note_placeholder'))}"></textarea>
+      <button class="btn-sm" data-act="note"><span data-habitat-mark="edit" aria-hidden="true"></span> ${esc(t('mod_cases.add_note'))}</button>
     </div>
     <div class="modal-actions" style="margin-top:12px">
       <button class="btn-sm" data-act="close">${esc(t('modals.common.close'))}</button>
@@ -116,13 +128,18 @@ _openModHistory(userId, name) {
   overlay.querySelector('[data-act="close"]').addEventListener('click', close);
 
   const render = () => {
-    this.socket.emit('get-mod-history', { userId }, (res) => {
-      if (!overlay.isConnected) return;
-      const listEl = overlay.querySelector('.mod-case-list');
-      if (!res || !res.ok) { listEl.innerHTML = `<p class="muted-text">${esc(res?.error || t('mod_cases.failed'))}</p>`; return; }
+    const listEl = overlay.querySelector('.mod-case-list');
+    const pending = HabitatSurface.line('mod_cases.loading');
+    listEl.replaceChildren(pending);
+    this.socket.timeout(10000).emit('get-mod-history', { userId }, (err, res) => {
+      if (!overlay.isConnected || pending.parentElement !== listEl) return;
+      if (err || !res?.ok) {
+        listEl.replaceChildren(HabitatSurface.line(res?.error || 'mod_cases.failed', render));
+        return;
+      }
       overlay.querySelector('.mod-case-summary').textContent = t('mod_cases.points', { points: res.points, days: res.pointsDays });
       overlay.querySelector('.mod-case-note').hidden = !res.canAdd;
-      if (!res.cases.length) { listEl.innerHTML = `<p class="muted-text">${esc(t(self ? 'mod_cases.none_self' : 'mod_cases.none'))}</p>`; return; }
+      if (!res.cases.length) { listEl.innerHTML = `<p class="surface-state" role="status">${esc(t(self ? 'mod_cases.none_self' : 'mod_cases.none'))}</p>`; return; }
       listEl.innerHTML = res.cases.map(c => {
         const when = new Date(c.createdAt.endsWith('Z') ? c.createdAt : c.createdAt.replace(' ', 'T') + 'Z').toLocaleString();
         const meta = [
@@ -136,7 +153,7 @@ _openModHistory(userId, name) {
         const revokeBtn = res.canRevoke && !c.revoked && c.type !== 'note'
           ? `<button class="btn-xs" data-revoke="${c.id}">${esc(t('mod_cases.revoke'))}</button>` : '';
         return `<div class="mod-case-row${c.revoked ? ' is-revoked' : ''}">
-          <span class="mod-case-icon">${TYPE_ICON[c.type] || '•'}</span>
+          <span class="mod-case-icon" data-habitat-mark="${TYPE_ICON[c.type] || 'clipboard'}" aria-hidden="true"></span>
           <div class="mod-case-body">
             <div class="mod-case-meta">${esc(meta)} ${revoked}</div>
             ${c.reason ? `<div class="mod-case-text">${esc(c.reason)}</div>` : ''}
@@ -145,7 +162,7 @@ _openModHistory(userId, name) {
         </div>`;
       }).join('');
       listEl.querySelectorAll('[data-revoke]').forEach(btn => btn.addEventListener('click', async () => {
-        if (!(await this._showConfirmModal(t('mod_cases.revoke_confirm'), '', { confirmLabel: t('mod_cases.revoke') }))) return;
+        if (!(await this._showConfirmModal(t('mod_cases.revoke_confirm'), '', { danger: true, confirmLabel: t('mod_cases.revoke') }))) return;
         this.socket.emit('revoke-mod-case', { id: parseInt(btn.dataset.revoke, 10) }, (r) => {
           if (!r || !r.ok) { this._showToast(r?.error || t('mod_cases.failed'), 'error'); return; }
           render();

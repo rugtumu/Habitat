@@ -43,7 +43,8 @@
       file: theme.file,
       name: theme.name || theme.file.replace(/\.theme\.css$/i, ''),
       author: theme.author || '',
-      description: theme.description || '',
+      // Habitat fork: gallery tooltips and search use the same copy as Admin.
+      description: globalThis.HavenThemeCompat?.descriptionFor?.(theme, globalThis.t) ?? theme.description ?? '',
       icon: theme.icon || '',
       swatch: theme.swatch || null,
       published: !!theme.published,

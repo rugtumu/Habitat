@@ -29,7 +29,8 @@ _syncMusicMembership() {
   };
 },
 
-_openMusicModal() {
+// Habitat fork: the music dialog and queue return to the calling control, including touch openers.
+_openMusicModal(opener) {
   if (!this.voice || !this.voice.inVoice) {
     this._showToast(t('toasts.join_voice_first'), 'error');
     return;
@@ -39,7 +40,7 @@ _openMusicModal() {
   document.getElementById('music-link-preview').classList.remove('active');
   this._syncMusicMembership();
   this._updateMusicModalButtons(null);
-  document.getElementById('music-modal').style.display = 'flex';
+  this._openSurfaceDialog(document.getElementById('music-modal'), opener);
   requestAnimationFrame(() => {
     if (document.getElementById('music-modal').style.display !== 'flex') return;
     document.getElementById(matchMedia('(pointer: coarse)').matches ? 'music-modal-heading' : 'music-link-input').focus();
@@ -47,7 +48,7 @@ _openMusicModal() {
 },
 
 _closeMusicModal() {
-  document.getElementById('music-modal').style.display = 'none';
+  this._closeSurfaceDialog(document.getElementById('music-modal'));
 },
 //Determine playlist ID
 _getYouTubePlaylistInfo(url) {
@@ -468,14 +469,14 @@ _truncateMusicQueueTitle(title, max = 54) {
   return title.slice(0, Math.max(0, max - 1)).trimEnd() + '…';
 },
 
-_openMusicQueueModal() {
+_openMusicQueueModal(opener) {
   this._renderMusicQueueModal();
-  document.getElementById('music-queue-modal').style.display = 'flex';
+  this._openSurfaceDialog(document.getElementById('music-queue-modal'), opener);
   document.getElementById('music-queue-modal-heading')?.focus();
 },
 
 _closeMusicQueueModal() {
-  document.getElementById('music-queue-modal').style.display = 'none';
+  this._closeSurfaceDialog(document.getElementById('music-queue-modal'));
 },
 //Table modal for queue management
 _renderMusicQueueModal() {
@@ -499,7 +500,7 @@ _renderMusicQueueModal() {
   const focusedGrip = document.activeElement?.closest('.music-queue-drag-handle')?.closest('.music-queue-row')?.dataset.entryId;
   body.innerHTML = queue.map((item, idx) => `
     <tr class="music-queue-row" data-entry-id="${this._escapeHtml(item.id)}" draggable="${canManage ? 'true' : 'false'}">
-      <td class="music-queue-col-handle">${canManage ? `<span class="music-queue-drag-handle" role="slider" tabindex="0" aria-label="${this._escapeHtml(item.title || t('voice_runtime.untitled_track'))}" aria-valuemin="1" aria-valuemax="${queue.length}" aria-valuenow="${idx + 1}" aria-orientation="vertical" title="${t('habitat.queueMove')}"><span data-habitat-mark="grip" aria-hidden="true">⋮⋮</span></span>` : ''}</td>
+      <td class="music-queue-col-handle">${canManage ? `<span class="music-queue-drag-handle" role="slider" tabindex="0" aria-label="${this._escapeHtml(item.title || t('voice_runtime.untitled_track'))}" aria-valuemin="1" aria-valuemax="${queue.length}" aria-valuenow="${idx + 1}" aria-valuetext="${t('habitat.queuePosition', { current: idx + 1, total: queue.length })}" aria-orientation="vertical" title="${t('habitat.queueMove')}"><span data-habitat-mark="grip" aria-hidden="true">⋮⋮</span></span>` : ''}</td>
       <td class="music-queue-col-pos"><span class="music-queue-pos">${idx + 1}</span></td>
       <td class="music-queue-col-requested-by">
         <span class="music-queue-requestor" title="${this._escapeHtml(item.username || t('app.messages.unknown_user'))}">${this._escapeHtml(this._truncateMusicQueueTitle(item.username || t('app.messages.unknown_user'), 24))}</span>
@@ -1166,7 +1167,7 @@ _popOutMusicPlayer() {
 
     // ── PiP controls ──
     document.getElementById('music-pip-popin').addEventListener('click', () => this._popInMusicPlayer());
-    document.getElementById('music-pip-queue-btn').addEventListener('click', () => this._openMusicQueueModal());
+    document.getElementById('music-pip-queue-btn').addEventListener('click', e => this._openMusicQueueModal(e.currentTarget));
     document.getElementById('music-pip-close').addEventListener('click', () => this._stopMusic());
     document.getElementById('music-pip-pp').addEventListener('click', () => {
       this._toggleMusicPlayPause();

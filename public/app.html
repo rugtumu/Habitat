@@ -34,7 +34,8 @@
         <div id="server-list" data-haven-region="server-list"></div>
         <!-- // Habitat fork: menu rows keep their translated names while a tooltip owns the title. -->
         <button class="server-icon add-server" id="add-server-btn" data-i18n-aria-label="app.sidebar.add_server" aria-label="Add Server" data-i18n-title="app.sidebar.add_server" title="Add Server">
-          <span class="server-icon-text">+</span>
+          <!-- // Habitat fork: the rail uses the same drawn Add mark before the layout moves this button. -->
+          <span class="server-icon-text" data-habitat-mark="plus" aria-hidden="true">+</span>
         </button>
         <button class="server-icon manage-servers" id="manage-servers-btn" data-i18n-aria-label="app.sidebar.manage_servers" aria-label="Manage Servers" data-i18n-title="app.sidebar.manage_servers" title="Manage Servers">
           <span class="server-icon-text">⚙</span>
@@ -50,9 +51,10 @@
         <div class="sidebar-resize-handle" id="sidebar-resize-handle"></div>
         <div class="sidebar-header">
           <div class="brand">
-            <span class="logo-sm">⬡</span>
+            <!-- // Habitat fork: retain the custom server icon anchor without a default glyph. -->
+            <span class="logo-sm" hidden aria-hidden="true"></span>
             <!-- Habitat fork: the server rail uses this same name when branding changes. -->
-            <span class="brand-text" id="sidebar-brand-name">HABITAT</span>
+            <span class="brand-text" id="sidebar-brand-name">Habitat</span>
           </div>
           <button id="mobile-sidebar-close" class="mobile-panel-close" data-i18n-title="modals.common.close" data-i18n-aria-label="app.actions.close_sidebar" title="Close" aria-label="Close sidebar">&times;</button>
           <div class="user-bar" data-haven-region="account">
@@ -178,13 +180,15 @@
 
           <div class="sidebar-split" id="sidebar-split" data-mod-id="channels">
           <div class="sidebar-section channel-section" id="channels-pane" data-haven-region="channels">
-            <h5 class="section-label channels-toggle" id="channels-toggle" style="cursor:pointer;user-select:none"><span class="channels-toggle-arrow" id="channels-toggle-arrow">▾</span><span class="section-label-text" style="flex:1" data-i18n="app.sidebar.channels">Channels</span><button class="icon-btn small" id="sub-channel-panel-btn" data-i18n-title="app.actions.sub_channel_subscriptions" title="Sub-channel subscriptions" style="font-size:0.85rem;padding:2px 6px;opacity:0.6;position:relative;z-index:2;display:none">📡</button><button class="icon-btn small arrange-channels-btn" id="arrange-channels-btn" data-i18n-title="channels.arrange.button" title="Arrange my channels" style="font-size:0.85rem;padding:2px 6px;opacity:0.6;position:relative;z-index:2">⇅</button><button class="icon-btn small" id="organize-channels-btn" data-i18n-title="app.actions.organize_channels" title="Organize channels" style="display:none;font-size:0.85rem;padding:2px 6px;opacity:0.6;position:relative;z-index:2">📋</button></h5>
+            <!-- // Habitat fork: name the heading from its label independently of the action buttons. -->
+            <h5 class="section-label channels-toggle" id="channels-toggle" aria-labelledby="channels-heading-label" style="cursor:pointer;user-select:none"><span class="channels-toggle-arrow" id="channels-toggle-arrow">▾</span><span id="channels-heading-label" class="section-label-text" style="flex:1" data-i18n="app.sidebar.channels">Channels</span><button class="icon-btn small" id="sub-channel-panel-btn" data-i18n-title="app.actions.sub_channel_subscriptions" title="Sub-channel subscriptions" style="font-size:0.85rem;padding:2px 6px;opacity:0.6;position:relative;z-index:2;display:none">📡</button><button class="icon-btn small arrange-channels-btn" id="arrange-channels-btn" aria-label="Arrange my channels" data-i18n-aria-label="channels.arrange.button" data-i18n-title="channels.arrange.button" title="Arrange my channels" style="font-size:0.85rem;padding:2px 6px;opacity:0.6;position:relative;z-index:2"><svg aria-hidden="true" focusable="false" width="1rem" height="1rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19V5m-4 4 4-4 4 4m4-4v14m-4-4 4 4 4-4"/></svg></button><button class="icon-btn small" id="organize-channels-btn" data-i18n-title="app.actions.organize_channels" title="Organize channels" style="display:none;font-size:0.85rem;padding:2px 6px;opacity:0.6;position:relative;z-index:2">📋</button></h5>
             <!-- Habitat fork: named lists keep their keyboard entry point when their rows are rebuilt. -->
             <div class="channel-list" id="channel-list" role="list" tabindex="0" data-i18n-aria-label="app.sidebar.channels" aria-label="Channels"></div>
           </div>
           <div class="sidebar-split-handle" id="sidebar-split-handle" data-i18n-title="app.actions.drag_to_resize" title="Drag to resize"></div>
           <div class="sidebar-section dm-section-pane" id="dm-pane" data-haven-region="direct-messages">
-            <h5 class="section-label dm-section-label dm-toggle" id="dm-toggle-header" style="cursor:pointer;user-select:none"><span class="dm-toggle-arrow" id="dm-toggle-arrow">▾</span><span class="section-label-text" style="flex:1" data-i18n="app.sidebar.direct_messages">Direct Messages</span><span style="display:flex;align-items:center;gap:4px;position:relative;z-index:2"><span class="dm-unread-count" id="dm-unread-badge" style="display:none"></span><button class="icon-btn small" id="new-group-dm-btn" data-i18n-title="groups.new_group" title="New group DM" style="font-size:0.85rem;padding:2px 6px;opacity:0.6">👥</button><button class="icon-btn small" id="dm-sort-btn" data-i18n-title="channels.dm_sort" title="Sort DMs" aria-haspopup="menu" aria-expanded="false" style="font-size:0.85rem;padding:2px 6px;opacity:0.6">⇅</button><button class="icon-btn small" id="organize-dms-btn" data-i18n-title="app.actions.organize_dms" title="Organize DMs" style="font-size:0.85rem;padding:2px 6px;opacity:0.6">📋</button></span></h5>
+            <!-- // Habitat fork: name the heading from its label independently of the action buttons. -->
+            <h5 class="section-label dm-section-label dm-toggle" id="dm-toggle-header" aria-labelledby="dm-heading-label" style="cursor:pointer;user-select:none"><span class="dm-toggle-arrow" id="dm-toggle-arrow">▾</span><span id="dm-heading-label" class="section-label-text" style="flex:1" data-i18n="app.sidebar.direct_messages">Direct Messages</span><span style="display:flex;align-items:center;gap:4px;position:relative;z-index:2"><span class="dm-unread-count" id="dm-unread-badge" style="display:none"></span><button class="icon-btn small" id="new-group-dm-btn" data-i18n-title="groups.new_group" title="New group DM" style="font-size:0.85rem;padding:2px 6px;opacity:0.6">👥</button><button class="icon-btn small" id="dm-sort-btn" aria-label="Sort DMs" data-i18n-aria-label="channels.dm_sort" data-i18n-title="channels.dm_sort" title="Sort DMs" aria-haspopup="menu" aria-expanded="false" style="font-size:0.85rem;padding:2px 6px;opacity:0.6"><svg aria-hidden="true" focusable="false" width="1rem" height="1rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h11M4 18h6"/></svg></button><button class="icon-btn small" id="organize-dms-btn" data-i18n-title="app.actions.organize_dms" title="Organize DMs" style="font-size:0.85rem;padding:2px 6px;opacity:0.6">📋</button></span></h5>
             <div class="dm-list-scroll" id="dm-list" role="list" tabindex="0" data-i18n-aria-label="app.sidebar.direct_messages" aria-label="Direct messages"><p class="surface-state" role="status" data-i18n="thread_list.loading">Loading…</p></div>
           </div>
         </div>
@@ -633,11 +637,11 @@
             <div id="composer-overflow" class="composer-overflow"></div>
             <div id="emoji-picker" class="emoji-picker" style="display:none"></div>
             <div id="gif-picker" class="gif-picker" style="display:none">
-              <!-- Habitat fork: search comes first in the tab order and the two collections sit beside their results. -->
+              <!-- // Habitat fork: the active GIF tab names its results panel, with search before the collections. -->
               <div class="gif-picker-header">
                 <input type="text" id="gif-search-input" data-i18n-placeholder="header.gif_search_placeholder" placeholder="Search GIFs..." maxlength="100" autocomplete="off">
               </div>
-              <div class="emoji-browser">
+              <div class="emoji-browser" id="expression-panel-gif" role="tabpanel" aria-labelledby="expression-tab-gif">
                 <div class="gif-picker-tabs">
                   <button type="button" class="gif-tab active" data-gif-tab="search" data-i18n="gifs.tab_search">Search</button>
                   <button type="button" class="gif-tab" data-gif-tab="favorites" data-i18n="gifs.tab_favorites">★ Favorites</button>
@@ -861,8 +865,8 @@
   <div id="audio-container" style="display:none"></div>
 
   <!-- Toast notifications -->
-  <!-- Habitat fork: announce each notice once, with urgency determined by its type. -->
-  <div id="toast-container"><div role="status" aria-atomic="false"></div><div role="alert" aria-atomic="false"></div></div>
+  <!-- // Habitat fork: pre-mount text-only announcement regions beside the visible notices. -->
+  <div id="toast-container"><div class="tp-sr-only" role="status" aria-atomic="false"></div><div class="tp-sr-only" role="alert" aria-atomic="false"></div></div>
 
   <!-- Move Messages Toolbar (floating above messages) -->
   <div id="move-msg-toolbar" class="move-msg-toolbar" style="display:none">
@@ -1219,11 +1223,11 @@
         </div>
       </section>
       <div class="profile-editor-fields">
-      <!-- Display Name -->
-      <p class="modal-desc" data-i18n="modals.edit_profile.display_name_desc">Letters, numbers, underscores, and spaces (2-20 chars)</p>
+      <!-- // Habitat fork: keep the name requirements with the field they describe. -->
       <div class="form-group">
-        <label for="rename-input" data-i18n="modals.edit_profile.display_name_label">Display Name</label>
-        <input type="text" id="rename-input" data-i18n-placeholder="modals.edit_profile.display_name_placeholder" placeholder="New display name..." maxlength="20">
+        <label for="rename-input" data-i18n="modals.edit_profile.display_name_label">Display name</label>
+        <input type="text" id="rename-input" aria-describedby="profile-name-help" data-i18n-placeholder="modals.edit_profile.display_name_placeholder" placeholder="New display name..." maxlength="20">
+        <small id="profile-name-help" data-i18n="modals.edit_profile.display_name_desc">Letters, numbers, underscores, and spaces (2-20 chars)</small>
       </div>
 
       <!-- Bio -->
@@ -1233,33 +1237,51 @@
       </div>
 
       <div class="avatar-settings edit-profile-avatar">
-        <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.avatar_title">Avatar</h5>
-        <div class="avatar-upload-row" style="margin-bottom: 0.75rem;">
-          <button type="button" class="btn-sm" id="avatar-upload-btn" data-i18n="modals.edit_profile.upload_btn">Upload</button>
-          <button type="button" class="btn-sm" id="avatar-crop-btn" data-i18n="modals.edit_profile.edit_btn" disabled>Edit</button>
-          <button type="button" class="btn-sm" id="avatar-remove-btn" data-i18n="modals.edit_profile.clear_btn">Clear</button>
-          <input type="file" id="avatar-file-input" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none">
+        <!-- // Habitat fork: choose one image to upload, edit or clear with its original controls. -->
+        <label class="settings-section-subtitle" for="profile-image-target" data-i18n="surface.image">Image</label>
+        <select id="profile-image-target" class="form-select">
+          <option value="avatar" data-i18n="modals.edit_profile.avatar_title">Avatar</option>
+          <option value="banner" data-i18n="modals.edit_profile.banner_title">Banner</option>
+          <option value="border" data-i18n="modals.edit_profile.border_title">Border</option>
+        </select>
+        <div data-profile-image="avatar">
+          <div class="avatar-upload-row" style="margin-bottom: 0.75rem;">
+            <div class="profile-image-actions">
+              <button type="button" class="btn-sm" id="avatar-upload-btn" data-i18n="modals.edit_profile.upload_btn">Upload</button>
+              <button type="button" class="btn-sm" id="avatar-crop-btn" data-i18n="modals.edit_profile.edit_btn" disabled>Edit</button>
+              <button type="button" class="btn-sm" id="avatar-remove-btn" data-i18n="modals.edit_profile.clear_btn">Clear</button>
+            </div>
+            <input type="file" id="avatar-file-input" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none">
+          </div>
+          <small class="muted-text" style="display:block;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.avatar_hint">JPG, PNG, GIF (animated!), WebP · Max 2 MB</small>
+          <small class="muted-text" id="avatar-edit-note" style="display:none;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.avatar_edit_animated">Animated images can't be edited.</small>
         </div>
-        <small class="muted-text" style="display:block;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.avatar_hint">JPG, PNG, GIF (animated!), WebP · Max 2 MB</small>
-        <small class="muted-text" id="avatar-edit-note" style="display:none;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.avatar_edit_animated">Animated images can't be edited.</small>
-        <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.shape_title">Shape</h5>
-        <div class="avatar-shape-picker" id="avatar-shape-picker">
-          <button type="button" class="avatar-shape-btn active" data-shape="circle" data-i18n-title="modals.edit_profile.shape_circle" title="Circle" data-i18n-aria-label="modals.edit_profile.shape_circle" aria-label="Circle"><div class="shape-preview shape-circle"></div></button>
-          <button type="button" class="avatar-shape-btn" data-shape="rounded" data-i18n-title="modals.edit_profile.shape_rounded" title="Rounded" data-i18n-aria-label="modals.edit_profile.shape_rounded" aria-label="Rounded"><div class="shape-preview shape-rounded"></div></button>
-          <button type="button" class="avatar-shape-btn" data-shape="squircle" data-i18n-title="modals.edit_profile.shape_squircle" title="Squircle" data-i18n-aria-label="modals.edit_profile.shape_squircle" aria-label="Squircle"><div class="shape-preview shape-squircle"></div></button>
-          <button type="button" class="avatar-shape-btn" data-shape="hex" data-i18n-title="modals.edit_profile.shape_hexagon" title="Hexagon" data-i18n-aria-label="modals.edit_profile.shape_hexagon" aria-label="Hexagon"><div class="shape-preview shape-hex"></div></button>
-          <button type="button" class="avatar-shape-btn" data-shape="diamond" data-i18n-title="modals.edit_profile.shape_diamond" title="Diamond" data-i18n-aria-label="modals.edit_profile.shape_diamond" aria-label="Diamond"><div class="shape-preview shape-diamond"></div></button>
+        <div data-profile-image="banner" hidden>
+          <div class="avatar-upload-row" style="margin-bottom: 0.75rem;">
+            <div class="profile-image-actions">
+              <button type="button" class="btn-sm" id="banner-upload-btn" data-i18n="modals.edit_profile.upload_btn">Upload</button>
+              <button type="button" class="btn-sm" id="banner-edit-btn" data-i18n="modals.edit_profile.edit_btn" disabled>Edit</button>
+              <button type="button" class="btn-sm" id="banner-remove-btn" data-i18n="modals.edit_profile.clear_btn" disabled>Clear</button>
+            </div>
+            <input type="file" id="banner-file-input" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none">
+          </div>
+          <small class="muted-text" id="banner-hint" style="display:block;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1"></small>
+          <small class="muted-text" id="banner-edit-note" style="display:none;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.avatar_edit_animated">Animated images can't be edited.</small>
         </div>
+        <div data-profile-image="border" hidden>
+          <div class="avatar-upload-row" style="margin-bottom: 0.75rem;">
+            <div class="avatar-upload-preview" id="border-upload-preview"></div>
+            <div class="profile-image-actions">
+              <button type="button" class="btn-sm" id="border-upload-btn" data-i18n="modals.edit_profile.upload_btn">Upload</button>
+              <button type="button" class="btn-sm" id="border-crop-btn" data-i18n="modals.edit_profile.edit_btn">Edit</button>
+              <button type="button" class="btn-sm" id="border-remove-btn" data-i18n="modals.edit_profile.clear_btn">Clear</button>
+            </div>
+            <input type="file" id="border-file-input" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none">
+          </div>
+          <small class="muted-text" style="display:block;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.border_hint">JPG, PNG, GIF (animated!), WebP · Max 2 MB</small>
+        </div>
+        <!-- Habitat fork: every avatar is a circle, so Edit Profile offers no shape picker. -->
         <!-- Banner: a picture over a color that is picked, or left to follow the avatar -->
-        <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.banner_title">Banner</h5>
-        <div class="avatar-upload-row" style="margin-bottom: 0.75rem;">
-          <button type="button" class="btn-sm" id="banner-upload-btn" data-i18n="modals.edit_profile.upload_btn">Upload</button>
-          <button type="button" class="btn-sm" id="banner-edit-btn" data-i18n="modals.edit_profile.edit_btn" disabled>Edit</button>
-          <button type="button" class="btn-sm" id="banner-remove-btn" data-i18n="modals.edit_profile.clear_btn" disabled>Clear</button>
-          <input type="file" id="banner-file-input" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none">
-        </div>
-        <small class="muted-text" id="banner-hint" style="display:block;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1"></small>
-        <small class="muted-text" id="banner-edit-note" style="display:none;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.avatar_edit_animated">Animated images can't be edited.</small>
         <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.banner_color_title">Banner color</h5>
         <div class="banner-color-row">
           <input type="color" id="banner-color-input" data-i18n-title="modals.edit_profile.banner_color_pick" title="Pick a banner color">
@@ -1296,15 +1318,6 @@
 
       <!-- Avatar Customizer -->
       <div class="avatar-settings" style="margin-bottom: 1rem;">
-        <h5 class="settings-section-subtitle" style="margin-top:0" data-i18n="modals.edit_profile.border_title">Border</h5>
-        <div class="avatar-upload-row" style="margin-bottom: 0.75rem;">
-          <div class="avatar-upload-preview" id="border-upload-preview"></div>
-          <button type="button" class="btn-sm" id="border-upload-btn" data-i18n="modals.edit_profile.upload_btn">Upload</button>
-          <button type="button" class="btn-sm" id="border-crop-btn" data-i18n="modals.edit_profile.edit_btn">Edit</button>
-          <button type="button" class="btn-sm" id="border-remove-btn" data-i18n="modals.edit_profile.clear_btn">Clear</button>
-          <input type="file" id="border-file-input" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none">
-        </div>
-        <small class="muted-text" style="display:block;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.border_hint">JPG, PNG, GIF (animated!), WebP · Max 2 MB</small>
         <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.animate_title">Animated profile</h5>
         <select id="animate-profile-select" class="form-select" style="width:100%;margin-bottom:0.5rem" data-i18n-title="modals.edit_profile.animate_title" title="Animated profile">
           <option value="trigger" data-i18n="modals.edit_profile.animate_trigger">Trigger</option>
@@ -1349,8 +1362,9 @@
       </div>
       </div>
 
-      <div class="modal-actions">
-        <span id="avatar-save-status" class="settings-hint" style="flex:1"></span>
+      <!-- // Habitat fork: only staged edits need a footer in the profile editor. -->
+      <div class="modal-actions" id="profile-save-bar" hidden>
+        <span id="avatar-save-status" role="status" class="settings-hint" style="flex:1"></span>
         <button class="btn-sm" id="cancel-rename-btn" data-i18n="modals.common.cancel">Cancel</button>
         <button class="btn-sm btn-accent" id="save-rename-btn" data-i18n="modals.common.save">Save</button>
       </div>
@@ -1445,17 +1459,19 @@
   </div>
 
   <!-- Admin Action Modal (Kick/Ban/Mute/Delete) -->
-  <div class="modal-overlay" id="admin-action-modal" style="display:none">
+  <!-- // Habitat fork: announce the dialog by its visible heading. -->
+  <div class="modal-overlay" id="admin-action-modal" role="dialog" aria-modal="true" aria-labelledby="admin-action-title" aria-describedby="admin-action-desc" style="display:none">
     <div class="modal">
       <h3 id="admin-action-title" data-i18n="modals.admin_action.title">Moderate User</h3>
       <p class="modal-desc" id="admin-action-desc"></p>
       <div class="form-group" id="admin-reason-group">
-        <label data-i18n="modals.admin_action.reason_label">Reason (optional)</label>
+        <label for="admin-action-reason" data-i18n="modals.admin_action.reason_label">Reason (optional)</label>
         <input type="text" id="admin-action-reason" data-i18n-placeholder="modals.admin_action.reason_placeholder" placeholder="Reason..." maxlength="200">
       </div>
       <div class="form-group" id="admin-duration-group" style="display:none">
-        <label data-i18n="modals.admin_action.duration_label">Duration (minutes)</label>
-        <input type="number" id="admin-action-duration" value="10" min="1" max="43200" step="1">
+        <label for="admin-action-duration" data-i18n="modals.admin_action.duration_label">Duration (minutes)</label>
+        <input type="number" id="admin-action-duration" required list="admin-duration-presets" value="10" min="1" max="43200" step="1">
+        <datalist id="admin-duration-presets"><option value="5"></option><option value="10"></option><option value="60"></option><option value="1440"></option><option value="10080"></option></datalist>
       </div>
       <div class="form-group" id="admin-scrub-group" style="display:none">
         <label class="toggle-row">
@@ -1463,7 +1479,7 @@
           <input type="checkbox" id="admin-scrub-checkbox">
         </label>
         <div id="admin-scrub-scope-row" style="display:none;margin-top:6px;">
-          <label data-i18n="modals.admin_action.scope_label">Scope</label>
+          <label for="admin-scrub-scope" data-i18n="modals.admin_action.scope_label">Scope</label>
           <select id="admin-scrub-scope" class="settings-select" style="width:100%;margin-top:4px;">
             <option value="channel" data-i18n="modals.admin_action.scope_channel">This channel only</option>
             <option value="server" data-i18n="modals.admin_action.scope_server">Server-wide</option>
@@ -1477,7 +1493,7 @@
           <input type="checkbox" id="admin-purge-checkbox">
         </label>
         <div id="admin-purge-message-row" style="display:none;margin-top:6px;">
-          <label data-i18n="modals.admin_action.purge_message_label">Replacement text (optional)</label>
+          <label for="admin-purge-message" data-i18n="modals.admin_action.purge_message_label">Replacement text (optional)</label>
           <input type="text" id="admin-purge-message" maxlength="200" data-i18n-placeholder="modals.admin_action.purge_message_placeholder" placeholder="User banned.">
         </div>
         <small class="settings-hint" data-i18n="modals.admin_action.purge_hint">Replaces the user's messages with placeholder text instead of deleting them. Default: "User banned."</small>
@@ -1551,10 +1567,9 @@
           <div class="settings-nav-item" data-target="section-delete-account">⚠️ <span data-i18n="settings.nav.account">Account</span></div>
 
           <div class="settings-nav-group-label" data-i18n="settings.nav.group_advanced">Advanced</div>
-          <div class="settings-nav-item" data-target="section-plugins">🧩 <span data-i18n="settings.nav.plugins">Plugins &amp; Themes</span></div>
           <div class="settings-nav-item" data-target="section-desktop-shortcuts" id="desktop-shortcuts-nav" style="display:none">⌨️ <span data-i18n="settings.nav.shortcuts">Shortcuts</span></div>
           <div class="settings-nav-item" data-target="section-desktop-app" id="desktop-app-nav" style="display:none">🖥️ <span data-i18n="settings.nav.desktop_app">Desktop App</span></div>
-          <div class="settings-nav-item" data-target="section-debug">🐞 <span data-i18n="settings.nav.debug">Debug</span></div>
+          <div class="settings-nav-item" data-target="section-debug"><span data-i18n="settings.status_bar_section.title">Status Bar</span></div>
           </div>
           <div class="settings-nav-admin-group" style="display:none">
           <div class="settings-nav-group-label settings-nav-admin" style="display:none" data-i18n="settings.nav.group_server">Server</div>
@@ -1562,6 +1577,7 @@
           <!-- Habitat fork: release preferences have their own permission in Operations. -->
           <div class="settings-nav-item settings-nav-admin" data-target="section-update-preferences" style="display:none">🔔 <span data-i18n="settings.admin.update_early_label">Early access updates</span></div>
           <div class="settings-nav-item settings-nav-admin" data-target="section-extension-updates" style="display:none">🧩 <span data-i18n="settings.nav.extension_updates">Extension Updates</span></div>
+          <div class="settings-nav-item settings-nav-admin" data-target="section-plugins" style="display:none"><span data-i18n="settings.nav.group_advanced">Advanced</span></div>
           <div class="settings-nav-item settings-nav-admin" data-target="section-branding" style="display:none">🏠 <span data-i18n="settings.nav.branding">Branding</span></div>
           <div class="settings-nav-item settings-nav-admin" data-target="section-channel-types" style="display:none">🏷️ <span data-i18n="settings.nav.channel_types">Channel Types</span></div>
           <div class="settings-nav-item settings-nav-admin" data-target="section-presence" style="display:none">🟢 <span data-i18n="settings.nav.presence">Presence &amp; Activity</span></div>
@@ -1610,6 +1626,14 @@
       <!-- Habitat fork: sections appear in reading order within each settings page. -->
       <div class="settings-section" id="section-appearance">
         <h5 class="settings-section-title"><span data-i18n="settings.nav.group_appearance">Appearance</span></h5>
+        <div id="extension-safe-mode-notice" style="display:none;margin:10px 0 12px;padding:10px;border:1px solid var(--warning);border-radius:var(--radius);background:var(--bg-tertiary)">
+          <strong id="extension-safe-mode-title" data-i18n="settings.plugins_section.safe_mode_title">Extension Safe Mode</strong>
+          <p id="extension-safe-mode-desc" class="settings-hint" style="margin:4px 0 10px" data-i18n="settings.plugins_section.safe_mode_desc">Custom themes and plugins are suppressed for this session. You can reset them or exit without changing your saved choices.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-sm btn-danger-fill" id="extension-reset-btn" data-i18n="settings.plugins_section.reset_customizations">Reset themes and plugins</button>
+            <button class="btn-sm" id="extension-safe-mode-exit-btn" data-i18n="settings.plugins_section.exit_safe_mode">Exit Safe Mode</button>
+          </div>
+        </div>
       </div>
       <div class="settings-section" id="section-layout">
         <h5 class="settings-section-title"><span data-i18n="settings.layout.title">Layout</span></h5>
@@ -1645,14 +1669,8 @@
             </button>
           </div>
         </div>
-        <div class="settings-subsection" id="layout-style-subsection">
-          <small class="settings-group-label"><span data-i18n="settings.layout.style.title">Sidebar Layout</span></small>
-          <!-- Original, then every layout plugin on this server (theme.js) -->
-          <select class="settings-select" id="layout-picker" aria-label="Sidebar layout" data-i18n-aria-label="settings.layout.style.title">
-            <option value="" data-i18n="app.theme.layout_original">Original</option>
-          </select>
-          <small class="settings-hint" data-i18n="settings.layout.style.hint">Original is Haven's own layout. The others come from layout plugins on this server. Saved per browser.</small>
-        </div>
+        <!-- // Habitat fork: the layout plugin adds the member’s swipe preference here. -->
+        <div id="layout-style-subsection"></div>
         <div class="settings-subsection" id="layout-categories-subsection">
           <small class="settings-group-label"><span data-i18n="settings.layout.categories.title">Channel Categories</span></small>
           <select id="category-layout-select" class="settings-select">
@@ -2013,27 +2031,6 @@
         </div>
       </div>
 
-      <!-- Plugins & Themes Section -->
-      <div class="settings-section" id="section-plugins">
-        <h5 class="settings-section-title"><span data-i18n="settings.plugins_section.title">Plugins & Themes</span></h5>
-        <p class="settings-hint" data-i18n-html="settings.plugins_section.hint">Drop <code>.plugin.js</code> files into the <code>plugins/</code> folder and <code>.theme.css</code> files into the <code>themes/</code> folder, then refresh.</p>
-        <div id="extension-safe-mode-notice" style="display:none;margin:10px 0 12px;padding:10px;border:1px solid var(--warning);border-radius:var(--radius);background:var(--bg-tertiary)">
-          <strong id="extension-safe-mode-title" data-i18n="settings.plugins_section.safe_mode_title">Extension Safe Mode</strong>
-          <p id="extension-safe-mode-desc" class="settings-hint" style="margin:4px 0 10px" data-i18n="settings.plugins_section.safe_mode_desc">Custom themes and plugins are suppressed for this session. You can reset them or exit without changing your saved choices.</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn-sm btn-danger-fill" id="extension-reset-btn" data-i18n="settings.plugins_section.reset_customizations">Reset themes and plugins</button>
-            <button class="btn-sm" id="extension-safe-mode-exit-btn" data-i18n="settings.plugins_section.exit_safe_mode">Exit Safe Mode</button>
-          </div>
-        </div>
-        <div style="display:flex;gap:8px;margin-bottom:12px;">
-          <button class="btn-sm btn-accent" id="plugin-refresh-btn">🔄 <span data-i18n="settings.plugins_section.refresh_btn">Refresh</span></button>
-        </div>
-        <h6 style="margin:10px 0 6px;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted)" data-i18n="settings.plugins_section.plugins_label">Plugins</h6>
-        <div id="plugin-list" class="plugin-list"></div>
-        <h6 style="margin:14px 0 6px;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted)" data-i18n="settings.plugins_section.themes_label">Themes</h6>
-        <div id="theme-list" class="plugin-list"></div>
-      </div>
-
       <!-- Desktop Shortcuts Section (only shown in Haven Desktop) -->
       <div class="settings-section" id="section-desktop-shortcuts" style="display:none">
         <h5 class="settings-section-title"><span data-i18n="settings.desktop_shortcuts_section.title">Desktop Shortcuts</span></h5>
@@ -2132,86 +2129,6 @@
         <div class="desktop-pref-row" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border)">
           <span class="settings-hint" id="desktop-version-info" style="opacity:0.6"></span>
         </div>
-      </div>
-
-      <!-- Debug Section -->
-      <div class="settings-section" id="section-debug">
-        <h5 class="settings-section-title"><span data-i18n="settings.debug_section.title">Debug</span></h5>
-        <p class="settings-desc" data-i18n="settings.debug_section.desc">Experimental client-side toggles. These don't change anything on the server.</p>
-
-        <!-- The status bar (debug footer) was a section of its own for one switch. -->
-        <div class="desktop-pref-row">
-          <label class="toggle-row">
-            <input type="checkbox" id="show-status-bar">
-            <span class="toggle-label" data-i18n="settings.status_bar_section.show">Show Status Bar</span>
-          </label>
-          <p class="settings-hint" data-i18n="settings.status_bar_section.hint">Show the status bar at the bottom of the screen with server, ping, channel, and online info.</p>
-        </div>
-
-        <div class="desktop-pref-row">
-          <label class="toggle-row">
-            <input type="checkbox" id="pref-debug-local-talk-indicator">
-            <span class="toggle-label" data-i18n="settings.debug_section.local_talk_indicator">Local mic talk indicator</span>
-          </label>
-          <p class="settings-hint" data-i18n="settings.debug_section.local_talk_indicator_hint">Highlight your own avatar the moment your mic crosses the talk threshold, instead of waiting for the server to echo it back. Default off: the server echo is usually preferred because it confirms your audio actually reached the server.</p>
-        </div>
-
-        <div class="desktop-pref-row">
-          <label class="toggle-row">
-            <input type="checkbox" id="pref-debug-screen-share-voice-proc">
-            <span class="toggle-label" data-i18n="settings.debug_section.screen_share_voice_proc">Apply voice processing to screen-share audio</span>
-          </label>
-          <p class="settings-hint" data-i18n="settings.debug_section.screen_share_voice_proc_hint">Re-enable echo cancellation, noise suppression, and auto gain control on the audio captured from your screen share. Default off as of 3.17.3 because these filters mangle music and game audio. Turn this on if you're sharing voice content (tutorial narration, a podcast, a meeting) where the cleanup actually helps. Does not affect your microphone, which always gets full voice processing.</p>
-        </div>
-
-        <div class="desktop-pref-row">
-          <label class="toggle-row">
-            <input type="checkbox" id="pref-debug-stereo-stream-audio">
-            <span class="toggle-label" data-i18n="settings.debug_section.stereo_stream_audio">Stereo stream audio (experimental)</span>
-          </label>
-          <p class="settings-hint" data-i18n="settings.debug_section.stereo_stream_audio_hint">Plays the sound of screen shares in stereo, at a higher bitrate meant for music and games. Turn it on to hear streams in stereo; on servers that use the voice relay, the person sharing needs it on too. Uses more bandwidth. Rejoin voice after changing it. Experimental: if voice acts up, turn it off.</p>
-        </div>
-
-        <div class="desktop-pref-row">
-          <label class="toggle-row">
-            <input type="checkbox" id="pref-debug-screen-audio-direct">
-            <span class="toggle-label" data-i18n="settings.debug_section.screen_audio_webaudio">Web Audio mixing for screen-share audio</span>
-          </label>
-          <p class="settings-hint" data-i18n="settings.debug_section.screen_audio_webaudio_hint">By default Haven plays incoming screen-share audio straight through the audio element, which keeps it in sync with the video over a TURN/relay connection. Turn this on to route it through Haven's Web Audio mixer instead, which unlocks the per-stream volume boost above 100% but can cause audio stutter and audio/video desync over a relay (it's fine on a local network). Leave it off if a screen share's audio stutters or drifts out of sync. (#5426)</p>
-        </div>
-
-        <div class="settings-group">
-          <label class="toggle-row">
-            <input type="checkbox" id="pref-debug-screen-relay-profile">
-            <span class="toggle-label" data-i18n="settings.debug_section.screen_relay_profile">Gentler screen share for relay connections</span>
-          </label>
-          <p class="settings-hint" data-i18n="settings.debug_section.screen_relay_profile_hint">Turn this on if your screen share stutters and drifts out of sync for viewers, but only when the call goes through a TURN server and never on your local network. It lowers the video bitrate back to the pre-3.18.1 values and lets the encoder drop frames when the connection is struggling, instead of holding the framerate and letting the backlog grow. Picture quality will be lower. Only the person sharing needs it on. (#5426)</p>
-        </div>
-
-        <div class="settings-group">
-          <label class="toggle-row">
-            <input type="checkbox" id="pref-debug-recover-muted-streams">
-            <span class="toggle-label" data-i18n="settings.debug_section.recover_muted_streams">Recover streams that freeze</span>
-          </label>
-          <p class="settings-hint" data-i18n="settings.debug_section.recover_muted_streams_hint">Turn this on if someone's stream freezes for you while you can still hear them, and only leaving and rejoining fixes it. Haven then reloads the stream for you, and asks the person sharing to resend it if that doesn't help. It can also reload a stream that is only showing a still screen, so leave it off unless you see the freeze. Only the person watching needs it on.</p>
-        </div>
-
-        <div class="settings-group">
-          <label class="toggle-row">
-            <input type="checkbox" id="pref-debug-screen-relay-auto" checked>
-            <span class="toggle-label" data-i18n="settings.debug_section.screen_relay_auto">Soften screen share automatically for relayed viewers</span>
-          </label>
-          <p class="settings-hint" data-i18n="settings.debug_section.screen_relay_auto_hint">On by default. When a viewer can only be reached through a TURN relay, your share to that one viewer uses the gentler profile above, while viewers on a direct connection keep the full-quality one. Turn this off if you would rather the toggle above be the only thing that decides. (#5426)</p>
-        </div>
-
-        <div class="desktop-pref-row">
-          <label class="toggle-row">
-            <input type="checkbox" id="pref-debug-voice-glare-ice-fix">
-            <span class="toggle-label" data-i18n="settings.debug_section.voice_glare_ice_fix">Repair voice audio after a reconnect (experimental)</span>
-          </label>
-          <p class="settings-hint" data-i18n="settings.debug_section.voice_glare_ice_fix_hint">If you sometimes rejoin a voice call and still can't hear one or more people until you leave and rejoin, turn this on. When two people reconnect at the same moment their connections can collide mid-repair and one direction of audio stays dead; this makes Haven re-run the repair so the audio comes back on its own. Off by default while it's still being tested. (#5444)</p>
-        </div>
-
         <!-- Desktop-only debug setting: shown when running in Haven Desktop -->
         <div class="desktop-pref-row" id="pref-force-sdr-row" style="display:none">
           <label class="toggle-row">
@@ -2253,6 +2170,20 @@
           </label>
           <p class="settings-hint" data-i18n="settings.debug_section.linux_x11_hint">Linux only. Runs Haven Desktop through X11 (XWayland) instead of native Wayland. Try it if the window flickers, which some Nvidia cards do on Wayland. In this mode screen sharing may only list some windows. Requires restart to take effect.</p>
         </div>
+      </div>
+
+      <!-- // Habitat fork: the status bar remains a personal preference. -->
+      <div class="settings-section" id="section-debug">
+        <h5 class="settings-section-title"><span data-i18n="settings.status_bar_section.title">Status Bar</span></h5>
+
+        <div class="desktop-pref-row">
+          <label class="toggle-row">
+            <input type="checkbox" id="show-status-bar">
+            <span class="toggle-label" data-i18n="settings.status_bar_section.show">Show Status Bar</span>
+          </label>
+          <p class="settings-hint" data-i18n="settings.status_bar_section.hint">Show the status bar at the bottom of the screen with server, ping, channel, and online info.</p>
+        </div>
+
       </div>
 
       <!-- Chat Behavior -->
@@ -2962,6 +2893,94 @@
           <div id="extension-update-results" class="plugin-list"></div>
         </div>
 
+      <!-- // Habitat fork: Operations permission filtering also covers local extensions and developer options. -->
+      <div class="admin-settings" id="section-plugins" hidden style="display:none">
+        <h5 class="settings-section-subtitle"><span data-i18n="settings.nav.group_advanced">Advanced</span></h5>
+        <div class="settings-subsection">
+          <small class="settings-group-label"><span data-i18n="settings.layout.style.title">Sidebar Layout</span></small>
+          <!-- Original, then every layout plugin on this server (theme.js) -->
+          <select class="settings-select" id="layout-picker" aria-label="Sidebar layout" data-i18n-aria-label="settings.layout.style.title">
+            <option value="" data-i18n="app.theme.layout_original">Original</option>
+          </select>
+          <small class="settings-hint" data-i18n="settings.layout.style.hint">Original is Haven's own layout. The others come from layout plugins on this server. Saved per browser.</small>
+        </div>
+        <p class="settings-hint" data-i18n-html="settings.plugins_section.hint">Drop <code>.plugin.js</code> files into the <code>plugins/</code> folder and <code>.theme.css</code> files into the <code>themes/</code> folder, then refresh.</p>
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <button class="btn-sm" id="plugin-refresh-btn"><span data-habitat-mark="refresh" aria-hidden="true"></span> <span data-i18n="settings.plugins_section.refresh_btn">Refresh</span></button>
+        </div>
+        <h6 style="margin:10px 0 6px;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted)" data-i18n="settings.plugins_section.plugins_label">Plugins</h6>
+        <div id="plugin-list" class="plugin-list"></div>
+        <h6 style="margin:14px 0 6px;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted)" data-i18n="settings.plugins_section.themes_label">Themes</h6>
+        <div id="theme-list" class="plugin-list"></div>
+        <details class="settings-developer connection-advanced">
+          <summary data-i18n="habitat.developerOptions">Developer options</summary>
+        <p class="settings-desc" data-i18n="settings.debug_section.desc">Experimental client-side toggles. These don't change anything on the server.</p>
+        <div class="desktop-pref-row">
+          <label class="toggle-row">
+            <input type="checkbox" id="pref-debug-local-talk-indicator">
+            <span class="toggle-label" data-i18n="settings.debug_section.local_talk_indicator">Local mic talk indicator</span>
+          </label>
+          <p class="settings-hint" data-i18n="settings.debug_section.local_talk_indicator_hint">Highlight your own avatar the moment your mic crosses the talk threshold, instead of waiting for the server to echo it back. Default off: the server echo is usually preferred because it confirms your audio actually reached the server.</p>
+        </div>
+
+        <div class="desktop-pref-row">
+          <label class="toggle-row">
+            <input type="checkbox" id="pref-debug-screen-share-voice-proc">
+            <span class="toggle-label" data-i18n="settings.debug_section.screen_share_voice_proc">Apply voice processing to screen-share audio</span>
+          </label>
+          <p class="settings-hint" data-i18n="settings.debug_section.screen_share_voice_proc_hint">Re-enable echo cancellation, noise suppression, and auto gain control on the audio captured from your screen share. Default off as of 3.17.3 because these filters mangle music and game audio. Turn this on if you're sharing voice content (tutorial narration, a podcast, a meeting) where the cleanup actually helps. Does not affect your microphone, which always gets full voice processing.</p>
+        </div>
+
+        <div class="desktop-pref-row">
+          <label class="toggle-row">
+            <input type="checkbox" id="pref-debug-stereo-stream-audio">
+            <span class="toggle-label" data-i18n="settings.debug_section.stereo_stream_audio">Stereo stream audio (experimental)</span>
+          </label>
+          <p class="settings-hint" data-i18n="settings.debug_section.stereo_stream_audio_hint">Plays the sound of screen shares in stereo, at a higher bitrate meant for music and games. Turn it on to hear streams in stereo; on servers that use the voice relay, the person sharing needs it on too. Uses more bandwidth. Rejoin voice after changing it. Experimental: if voice acts up, turn it off.</p>
+        </div>
+
+        <div class="desktop-pref-row">
+          <label class="toggle-row">
+            <input type="checkbox" id="pref-debug-screen-audio-direct">
+            <span class="toggle-label" data-i18n="settings.debug_section.screen_audio_webaudio">Web Audio mixing for screen-share audio</span>
+          </label>
+          <p class="settings-hint" data-i18n="settings.debug_section.screen_audio_webaudio_hint">By default Haven plays incoming screen-share audio straight through the audio element, which keeps it in sync with the video over a TURN/relay connection. Turn this on to route it through Haven's Web Audio mixer instead, which unlocks the per-stream volume boost above 100% but can cause audio stutter and audio/video desync over a relay (it's fine on a local network). Leave it off if a screen share's audio stutters or drifts out of sync. (#5426)</p>
+        </div>
+
+        <div class="settings-group">
+          <label class="toggle-row">
+            <input type="checkbox" id="pref-debug-screen-relay-profile">
+            <span class="toggle-label" data-i18n="settings.debug_section.screen_relay_profile">Gentler screen share for relay connections</span>
+          </label>
+          <p class="settings-hint" data-i18n="settings.debug_section.screen_relay_profile_hint">Turn this on if your screen share stutters and drifts out of sync for viewers, but only when the call goes through a TURN server and never on your local network. It lowers the video bitrate back to the pre-3.18.1 values and lets the encoder drop frames when the connection is struggling, instead of holding the framerate and letting the backlog grow. Picture quality will be lower. Only the person sharing needs it on. (#5426)</p>
+        </div>
+
+        <div class="settings-group">
+          <label class="toggle-row">
+            <input type="checkbox" id="pref-debug-recover-muted-streams">
+            <span class="toggle-label" data-i18n="settings.debug_section.recover_muted_streams">Recover streams that freeze</span>
+          </label>
+          <p class="settings-hint" data-i18n="settings.debug_section.recover_muted_streams_hint">Turn this on if someone's stream freezes for you while you can still hear them, and only leaving and rejoining fixes it. Haven then reloads the stream for you, and asks the person sharing to resend it if that doesn't help. It can also reload a stream that is only showing a still screen, so leave it off unless you see the freeze. Only the person watching needs it on.</p>
+        </div>
+
+        <div class="settings-group">
+          <label class="toggle-row">
+            <input type="checkbox" id="pref-debug-screen-relay-auto" checked>
+            <span class="toggle-label" data-i18n="settings.debug_section.screen_relay_auto">Soften screen share automatically for relayed viewers</span>
+          </label>
+          <p class="settings-hint" data-i18n="settings.debug_section.screen_relay_auto_hint">On by default. When a viewer can only be reached through a TURN relay, your share to that one viewer uses the gentler profile above, while viewers on a direct connection keep the full-quality one. Turn this off if you would rather the toggle above be the only thing that decides. (#5426)</p>
+        </div>
+
+        <div class="desktop-pref-row">
+          <label class="toggle-row">
+            <input type="checkbox" id="pref-debug-voice-glare-ice-fix">
+            <span class="toggle-label" data-i18n="settings.debug_section.voice_glare_ice_fix">Repair voice audio after a reconnect (experimental)</span>
+          </label>
+          <p class="settings-hint" data-i18n="settings.debug_section.voice_glare_ice_fix_hint">If you sometimes rejoin a voice call and still can't hear one or more people until you leave and rejoin, turn this on. When two people reconnect at the same moment their connections can collide mid-repair and one direction of audio stays dead; this makes Haven re-run the repair so the audio comes back on its own. Off by default while it's still being tested. (#5444)</p>
+        </div>
+        </details>
+      </div>
+
         <!-- Server Branding -->
         <div class="admin-settings" id="section-branding">
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.branding_title">Server Branding</span></h5>
@@ -3504,7 +3523,7 @@
 
           <!-- (#12) SSO / OIDC -->
           <small class="settings-group-label" style="margin-top:8px;display:block"><span data-i18n="settings.admin.oidc_group">Single sign-on (OIDC)</span></small>
-          <small class="settings-hint" style="display:block" data-i18n-html="settings.admin.oidc_desc">Let members sign in with an account from your own identity provider (Authentik, Keycloak, Authelia, Auth0 and anything else that speaks OpenID Connect) instead of a Haven password. Fill in the issuer address and client ID here, then put the client secret in your .env file as OIDC_CLIENT_SECRET and restart. The secret is deliberately kept out of the database so your backups never carry it. Register this address with your provider as the redirect URI: <code>https://your-haven-address/api/auth/oidc/callback</code></small>
+          <small class="settings-hint" style="display:block" data-i18n-html="settings.admin.oidc_desc">Let members sign in with an account from your own identity provider (Authentik, Keycloak, Authelia, Auth0 and anything else that speaks OpenID Connect) instead of a Haven password. Fill in the issuer address and client ID here, then put the client secret in your .env file as OIDC_CLIENT_SECRET and restart. The secret is deliberately kept out of the database so your backups never carry it. Register this address with your provider as the redirect URI: <code>https://chat.example.org/api/auth/oidc/callback</code></small>
           <small class="settings-hint" style="display:block;margin-top:6px" data-i18n="settings.admin.oidc_e2e_note">Encrypted DMs are unlocked by a key derived from what you type when you sign in, and an SSO member never types a password here. They are asked to set a separate encryption passphrase on their first sign-in, and for it again on each new device. Nobody, including you, can reset that passphrase for them.</small>
           <label class="toggle-row" style="margin-top:8px">
             <span data-i18n="settings.admin.oidc_enabled_label">Enable SSO sign-in</span>
@@ -4344,9 +4363,10 @@
 
 
   <!-- Role Management Modal -->
-  <div class="modal-overlay" id="role-modal" style="display:none" data-habitat-window>
+  <!-- // Habitat fork: announce the dialog by its visible heading. -->
+  <div class="modal-overlay" id="role-modal" role="dialog" aria-modal="true" aria-labelledby="role-management-heading" style="display:none" data-habitat-window>
     <div class="modal modal-wide role-management-modal">
-      <h3><span data-habitat-mark="crown" aria-hidden="true">👑</span> <span data-i18n="modals.role_management.title">Role Management</span></h3>
+      <h3 id="role-management-heading"><span data-habitat-mark="crown" aria-hidden="true">👑</span> <span data-i18n="modals.role_management.title">Role Management</span></h3>
       <div class="role-editor-layout">
         <div class="role-sidebar">
           <div id="role-list-sidebar" class="role-list-sidebar"></div>
@@ -4357,18 +4377,19 @@
         </div>
       </div>
       <div class="modal-actions">
-        <button class="btn-sm btn-accent" id="save-role-btn" data-i18n="modals.common.save" style="display:none">Save</button>
         <button class="btn-sm" id="close-role-modal-btn" data-i18n="modals.common.close">Close</button>
+        <button class="btn-sm btn-accent" id="save-role-btn" data-i18n="modals.common.save" style="display:none">Save</button>
       </div>
     </div>
   </div>
 
   <!-- Role Members Modal (assign/remove role directly from role detail) -->
-  <div class="modal-overlay" id="role-members-modal" style="display:none" data-habitat-window>
+  <!-- // Habitat fork: announce the dialog by its visible heading. -->
+  <div class="modal-overlay" id="role-members-modal" role="dialog" aria-modal="true" aria-labelledby="role-members-modal-title" style="display:none" data-habitat-window>
     <div class="modal" style="width:min(28.75rem, 100%);max-height:80vh;display:flex;flex-direction:column;gap:0">
       <h3 style="margin-bottom:4px"><span data-habitat-mark="members" aria-hidden="true">👥</span> <span id="role-members-modal-title"></span></h3>
       <p class="muted-text" style="font-size:0.75rem;margin-bottom:10px" data-i18n="modals.role_management.members_scope_hint">Server-wide assignment only. For channel-specific roles, use the Role Assignment menu in member management.</p>
-      <input type="text" id="role-members-search" class="settings-text-input" data-i18n-placeholder="modals.role_management.search_members" placeholder="Search members…" style="margin-bottom:10px;flex-shrink:0">
+      <input type="text" id="role-members-search" class="settings-text-input" data-i18n-aria-label="modals.role_management.search_members" aria-label="Search members" data-i18n-placeholder="modals.role_management.search_members" placeholder="Search members…" style="margin-bottom:10px;flex-shrink:0">
       <div id="role-members-list" style="overflow-y:auto;flex:1;border:1px solid var(--border);border-radius:6px;min-height:100px"></div>
       <div class="modal-actions" style="margin-top:12px;flex-shrink:0">
         <button class="btn-sm" id="role-members-close-btn" data-i18n="modals.common.close">Close</button>
@@ -4379,7 +4400,8 @@
   <!-- Assign Role Modal -->
   <div class="modal-overlay" id="assign-role-modal" style="display:none">
     <div class="modal" style="width:440px">
-      <h3>👑 <span data-i18n="modals.assign_role.title">Assign Role</span></h3>
+      <!-- // Habitat fork: keep the role mark separate from its translated title. -->
+      <h3><span data-habitat-mark="crown" aria-hidden="true">👑</span> <span data-i18n="modals.assign_role.title">Assign Role</span></h3>
       <p id="assign-role-user-label" class="muted-text"></p>
 
       <label class="assign-role-field-label" data-i18n="modals.assign_role.role_label">Roles</label>
@@ -4402,7 +4424,8 @@
   <!-- Centralized Role Assignment (3-pane) Modal -->
   <div class="modal-overlay" id="role-assign-center-modal" style="display:none">
     <div class="modal role-assign-center-box">
-      <h3>👑 <span data-i18n="modals.role_assign_center.title">Role Assignment</span></h3>
+      <!-- // Habitat fork: reuse the role editor heading mark in assignment. -->
+      <h3><span data-habitat-mark="crown" aria-hidden="true">👑</span> <span data-i18n="modals.role_assign_center.title">Role Assignment</span></h3>
       <p class="muted-text role-assign-center-subtitle" data-i18n="modals.role_assign_center.subtitle">Select a user, then a channel, then configure their role.</p>
 
       <div class="rac-layout">
@@ -4438,7 +4461,7 @@
 
       <div class="modal-actions rac-footer">
         <!-- Habitat fork: opening role management is secondary to saving this assignment. -->
-        <button class="btn-sm" id="rac-manage-roles-btn" style="display:none" data-i18n-title="modals.role_assign_center.manage_roles_title" title="Open role management">⚙️ <span data-i18n="modals.role_assign_center.manage_roles_btn">Manage Roles</span></button>
+        <button class="btn-sm" id="rac-manage-roles-btn" style="display:none" data-i18n-title="modals.role_assign_center.manage_roles_title" title="Open role management"><span data-habitat-mark="gear" aria-hidden="true">⚙️</span> <span data-i18n="modals.role_assign_center.manage_roles_btn">Manage Roles</span></button>
         <div class="rac-footer-right">
           <button class="btn-sm" id="rac-cancel-btn" data-i18n="modals.common.cancel">Cancel</button>
           <button class="btn-sm btn-accent" id="rac-save-btn" data-i18n="modals.role_assign_center.save_btn" disabled>Save Changes</button>
@@ -4529,11 +4552,14 @@
 
       <!-- TAB: Manage (admin only) -->
       <div class="sound-tab-content" id="sound-tab-manage">
-        <small class="settings-hint" style="display:block;margin-bottom:.75rem" data-i18n="modals.sound_manager.upload_hint">Upload audio files for custom sounds (max 1 MB each, mp3/ogg/wav/webm)</small>
-        <div class="whitelist-add-row">
-          <input type="text" id="sound-name-input" data-i18n-placeholder="modals.sound_manager.name_placeholder" placeholder="Sound name..." maxlength="30" class="settings-text-input">
-          <input type="file" id="sound-file-input" accept="audio/*">
-          <button class="btn-sm btn-accent" id="sound-upload-btn" data-i18n="modals.sound_manager.upload_btn">Upload</button>
+        <!-- // Habitat fork: shared upload fields keep file requirements and validation beside each control. -->
+        <div class="library-upload">
+          <div class="library-field"><label><span data-i18n="habitat.library.name">Name</span><input type="text" id="sound-name-input" data-i18n-placeholder="modals.sound_manager.name_placeholder" placeholder="Sound name..." maxlength="30" class="settings-text-input"></label></div>
+          <div class="library-field"><label><span data-i18n="habitat.library.file">File</span><input type="file" aria-describedby="sound-requirements" id="sound-file-input" accept="audio/mpeg,audio/ogg,audio/wav,audio/webm"></label></div>
+          <p class="library-requirements" id="sound-requirements"><span data-i18n="habitat.library.audio">MP3, Ogg, WAV or WebM.</span> <span id="sound-file-limit"></span></p>
+          <div class="library-upload-actions">
+            <button class="btn-sm btn-accent" id="sound-upload-btn" data-i18n="modals.sound_manager.upload_btn">Upload</button>
+          </div>
         </div>
         <div id="custom-sounds-list" style="margin-top:.75rem;">
           <p class="muted-text" data-i18n="modals.sound_manager.no_custom_sounds">No custom sounds uploaded</p>
@@ -4549,25 +4575,23 @@
   <!-- (soundboard sidebar panel is now in-flow before #right-sidebar) -->
 
   <!-- Emoji Management Modal -->
-  <div class="modal-overlay" id="emoji-modal" style="display:none">
-    <div class="modal" style="width:520px">
-      <h3>😎 <span data-i18n="modals.emoji_mgmt.title">Emoji Management</span></h3>
-      <small class="settings-hint" style="display:block;margin-bottom:12px" data-i18n="settings.admin.emojis_upload_hint">Upload images for custom server emojis (max 256 KB, png/gif/webp). Name must be lowercase, no spaces.</small>
-      <div class="whitelist-add-row">
-        <input type="text" id="emoji-name-input" data-i18n-placeholder="modals.emoji_mgmt.name_placeholder" placeholder="emoji_name" maxlength="30" class="settings-text-input">
-        <input type="file" id="emoji-file-input" accept="image/png,image/gif,image/webp,image/jpeg" style="max-width:120px;font-size:0.6875rem">
-        <button class="btn-sm btn-accent" id="emoji-upload-btn" data-i18n="modals.emoji_mgmt.upload_btn">Upload</button>
-      </div>
-      <div style="margin-top:6px;text-align:center">
-        <label class="btn-sm" style="cursor:pointer;display:inline-block" data-i18n-title="modals.emoji_mgmt.bulk_title" title="Select multiple images (names auto-generated from filenames)">
-          📦 <span data-i18n="modals.emoji_mgmt.bulk_upload">Bulk Upload</span>
-          <input type="file" id="emoji-bulk-input" accept="image/png,image/gif,image/webp,image/jpeg" multiple style="display:none">
-        </label>
+  <div class="modal-overlay" id="emoji-modal" data-habitat-window role="dialog" aria-modal="true" aria-labelledby="emoji-manager-heading" style="display:none">
+    <div class="modal" style="width:40rem">
+      <h3 id="emoji-manager-heading"><span data-habitat-mark="emoji" aria-hidden="true">😎</span> <span data-i18n="modals.emoji_mgmt.title">Emoji Management</span></h3>
+      <!-- // Habitat fork: shared upload fields keep file requirements and validation beside each control. -->
+      <div class="library-upload">
+        <div class="library-field"><label><span data-i18n="habitat.library.name">Name</span><input type="text" id="emoji-name-input" data-i18n-placeholder="modals.emoji_mgmt.name_placeholder" placeholder="emoji_name" maxlength="30" class="settings-text-input"></label></div>
+        <div class="library-field"><label><span data-i18n="habitat.library.file">File</span><input type="file" aria-describedby="emoji-requirements" id="emoji-file-input" accept="image/png,image/gif,image/webp,image/jpeg"></label></div>
+        <p class="library-requirements" id="emoji-requirements"><span data-i18n="habitat.library.images">PNG, GIF, WebP or JPEG. Choose up to 50 images per bulk upload.</span> <span id="emoji-file-limit"></span> <span data-i18n="habitat.library.shortcode">Use lowercase letters (a–z), numbers, hyphens or underscores.</span></p>
+        <div class="library-upload-actions">
+          <label class="btn-sm library-bulk" style="position:relative;overflow:hidden" data-i18n-title="modals.emoji_mgmt.bulk_title" title="Select multiple images (names auto-generated from filenames)"><span data-habitat-mark="box" aria-hidden="true">📦</span> <span data-i18n="modals.emoji_mgmt.bulk_upload">Bulk Upload</span><input type="file" id="emoji-bulk-input" accept="image/png,image/gif,image/webp,image/jpeg" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer" multiple></label>
+          <button class="btn-sm btn-accent" id="emoji-upload-btn" data-i18n="modals.emoji_mgmt.upload_btn">Upload</button>
+        </div>
       </div>
       <div id="emoji-crop-preview-row" style="display:none;align-items:center;gap:10px;margin-top:8px;padding:8px;background:var(--bg-tertiary);border-radius:var(--radius-sm)">
         <img id="emoji-crop-thumb" src="" alt="" style="width:32px;height:32px;border-radius:4px;object-fit:cover;border:1px solid var(--border)">
         <span class="settings-hint" style="flex:1" data-i18n="modals.emoji_mgmt.crop_applied">Crop applied, ready to upload</span>
-        <button class="btn-xs" id="emoji-recrop-btn" data-i18n-title="modals.emoji_mgmt.recrop_title" title="Re-open cropper">✏️ <span data-i18n="modals.emoji_mgmt.adjust_btn">Adjust</span></button>
+        <button class="btn-xs" id="emoji-recrop-btn" data-i18n-title="modals.emoji_mgmt.recrop_title" title="Re-open cropper"><span data-habitat-mark="edit" aria-hidden="true">✏️</span> <span data-i18n="modals.emoji_mgmt.adjust_btn">Adjust</span></button>
       </div>
       <div id="custom-emojis-list" style="margin-top:12px;">
         <p class="muted-text" data-i18n="modals.emoji_mgmt.no_emojis">No custom emojis uploaded</p>
@@ -4579,21 +4603,19 @@
   </div>
 
   <!-- Sticker Management Modal -->
-  <div class="modal-overlay" id="sticker-modal" style="display:none">
-    <div class="modal" style="width:520px">
-      <h3>🖼️ <span data-i18n="modals.sticker_mgmt.title">Sticker Management</span></h3>
-      <small class="settings-hint" style="display:block;margin-bottom:12px" data-i18n="modals.sticker_mgmt.upload_hint">Upload sticker images (max 1 MB, png/gif/webp). Group stickers into packs by setting the same pack name. Sticker name must be lowercase, no spaces.</small>
-      <div class="whitelist-add-row">
-        <input type="text" id="sticker-name-input" data-i18n-placeholder="modals.sticker_mgmt.name_placeholder" placeholder="sticker_name (optional)" maxlength="40" class="settings-text-input">
-        <input type="text" id="sticker-pack-input" data-i18n-placeholder="modals.sticker_mgmt.pack_placeholder" placeholder="Pack name (optional)" maxlength="40" class="settings-text-input">
-        <input type="file" id="sticker-file-input" accept="image/png,image/gif,image/webp,image/jpeg" style="max-width:120px;font-size:0.6875rem">
-        <button class="btn-sm btn-accent" id="sticker-upload-btn" data-i18n="modals.sticker_mgmt.upload_btn">Upload</button>
-      </div>
-      <div style="margin-top:6px;text-align:center">
-        <label class="btn-sm" style="cursor:pointer;display:inline-block" data-i18n-title="modals.sticker_mgmt.bulk_title" title="Select multiple images - names auto-generated from filenames; optional pack applies to all">
-          📦 <span data-i18n="modals.emoji_mgmt.bulk_upload">Bulk Upload</span>
-          <input type="file" id="sticker-bulk-input" accept="image/png,image/gif,image/webp,image/jpeg" multiple style="display:none">
-        </label>
+  <div class="modal-overlay" id="sticker-modal" data-habitat-window role="dialog" aria-modal="true" aria-labelledby="sticker-manager-heading" style="display:none">
+    <div class="modal" style="width:40rem">
+      <h3 id="sticker-manager-heading"><span data-habitat-mark="sticker" aria-hidden="true">🖼️</span> <span data-i18n="modals.sticker_mgmt.title">Sticker Management</span></h3>
+      <!-- // Habitat fork: shared upload fields keep file requirements and validation beside each control. -->
+      <div class="library-upload">
+        <div class="library-field"><label><span data-i18n="habitat.library.optionalName">Name (optional)</span><input type="text" id="sticker-name-input" data-i18n-placeholder="modals.sticker_mgmt.name_placeholder" placeholder="sticker_name (optional)" maxlength="40" class="settings-text-input"></label></div>
+        <div class="library-field"><label><span data-i18n="habitat.library.pack">Pack (optional)</span><input type="text" id="sticker-pack-input" data-i18n-placeholder="modals.sticker_mgmt.pack_placeholder" placeholder="Pack name (optional)" maxlength="40" class="settings-text-input"></label></div>
+        <div class="library-field"><label><span data-i18n="habitat.library.file">File</span><input type="file" aria-describedby="sticker-requirements" id="sticker-file-input" accept="image/png,image/gif,image/webp,image/jpeg"></label></div>
+        <p class="library-requirements" id="sticker-requirements"><span data-i18n="habitat.library.images">PNG, GIF, WebP or JPEG. Choose up to 50 images per bulk upload.</span> <span id="sticker-file-limit"></span> <span data-i18n="habitat.library.shortcode">Use lowercase letters (a–z), numbers, hyphens or underscores.</span></p>
+        <div class="library-upload-actions">
+          <label class="btn-sm library-bulk" style="position:relative;overflow:hidden" data-i18n-title="modals.sticker_mgmt.bulk_title" title="Select multiple images - names auto-generated from filenames; optional pack applies to all"><span data-habitat-mark="box" aria-hidden="true">📦</span> <span data-i18n="modals.emoji_mgmt.bulk_upload">Bulk Upload</span><input type="file" id="sticker-bulk-input" accept="image/png,image/gif,image/webp,image/jpeg" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer" multiple></label>
+          <button class="btn-sm btn-accent" id="sticker-upload-btn" data-i18n="modals.sticker_mgmt.upload_btn">Upload</button>
+        </div>
       </div>
       <div id="stickers-list" style="margin-top:12px;">
         <p class="muted-text" data-i18n="modals.sticker_mgmt.no_stickers">No stickers uploaded</p>
@@ -4607,13 +4629,14 @@
   <!-- Emoji Crop Modal -->
   <div class="modal-overlay" id="emoji-crop-modal" style="display:none">
     <div class="modal" style="width:320px;text-align:center">
-      <h3 style="margin-bottom:6px">✂️ <span data-i18n="modals.emoji_crop.title">Crop Emoji</span></h3>
+      <!-- // Habitat fork: the crop controls share the manager’s line icons. -->
+      <h3 style="margin-bottom:6px"><span data-habitat-mark="crop" aria-hidden="true">✂️</span> <span data-i18n="modals.emoji_crop.title">Crop Emoji</span></h3>
       <small class="settings-hint" style="display:block;margin-bottom:10px" data-i18n="modals.emoji_crop.hint">Drag to reposition · Slider to zoom</small>
       <canvas id="emoji-crop-canvas" width="256" height="256" style="border-radius:var(--radius);cursor:grab;display:block;margin:0 auto 10px;border:2px solid var(--accent);max-width:100%;touch-action:none"></canvas>
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;padding:0 4px">
-        <span style="font-size:0.8125rem" data-i18n-title="modals.emoji_crop.zoom_out" title="Zoom out">🔍</span>
-        <input type="range" id="emoji-crop-zoom" min="100" max="500" value="100" step="1" style="flex:1;accent-color:var(--accent)">
-        <span style="font-size:0.8125rem" data-i18n-title="modals.emoji_crop.zoom_in" title="Zoom in">🔎</span>
+        <span style="font-size:0.8125rem" data-i18n-title="modals.emoji_crop.zoom_out" title="Zoom out" data-habitat-mark="minus" aria-hidden="true">🔍</span>
+        <input type="range" id="emoji-crop-zoom" aria-label="Zoom" data-i18n-aria-label="habitat.library.zoom" min="100" max="500" value="100" step="1" style="flex:1;accent-color:var(--accent)">
+        <span style="font-size:0.8125rem" data-i18n-title="modals.emoji_crop.zoom_in" title="Zoom in" data-habitat-mark="plus" aria-hidden="true">🔎</span>
       </div>
       <div class="modal-actions">
         <button class="btn-sm" id="emoji-crop-cancel-btn" data-i18n="modals.common.cancel">Cancel</button>
@@ -4635,21 +4658,22 @@
   </div>
 
   <!-- Audit Log Modal -->
-  <div class="modal-overlay" id="audit-log-modal" style="display:none">
+  <!-- // Habitat fork: announce the dialog by its visible heading. -->
+  <div class="modal-overlay" id="audit-log-modal" role="dialog" aria-modal="true" aria-labelledby="audit-log-heading" style="display:none">
     <div class="modal modal-wide" style="width:760px">
-      <h3>📜 <span data-i18n="modals.audit_log.title">Audit Log</span></h3>
+      <h3 id="audit-log-heading"><span data-habitat-mark="clipboard" aria-hidden="true">📜</span> <span data-i18n="modals.audit_log.title">Audit Log</span></h3>
       <p class="modal-desc" data-i18n="modals.audit_log.desc">A record of admin and moderator actions on this server.</p>
       <div class="modal-flex-body">
         <div class="audit-log-toolbar">
-          <label class="organize-toolbar-label" data-i18n="modals.audit_log.filter_action">Action:</label>
+          <label for="audit-log-filter-action" class="organize-toolbar-label" data-i18n="modals.audit_log.filter_action">Action:</label>
           <select id="audit-log-filter-action">
             <option value="" data-i18n="modals.audit_log.all_actions">All actions</option>
           </select>
-          <label class="organize-toolbar-label" data-i18n="modals.audit_log.filter_actor">Actor:</label>
-          <input type="text" id="audit-log-filter-actor" data-i18n-placeholder="settings.admin.whitelist_username_placeholder" placeholder="Username..." maxlength="40" style="width:140px">
-          <button class="btn-sm btn-accent" id="audit-log-refresh-btn">🔄 <span data-i18n="modals.audit_log.refresh">Refresh</span></button>
+          <label for="audit-log-filter-actor" class="organize-toolbar-label" data-i18n="modals.audit_log.filter_actor">Actor:</label>
+          <input type="text" id="audit-log-filter-actor" data-i18n-placeholder="settings.admin.whitelist_username_placeholder" placeholder="Username..." maxlength="40">
+          <button class="btn-sm btn-accent" id="audit-log-refresh-btn"><span data-habitat-mark="refresh" aria-hidden="true">🔄</span> <span data-i18n="modals.audit_log.refresh">Refresh</span></button>
           <div class="organize-spacer"></div>
-          <button class="btn-sm btn-accent" id="audit-log-export-btn">📥 <span data-i18n="modals.audit_log.export">Export JSON</span></button>
+          <button class="btn-sm" id="audit-log-export-btn"><span data-habitat-mark="download" aria-hidden="true">📥</span> <span data-i18n="modals.audit_log.export">Export JSON</span></button>
         </div>
         <div id="audit-log-list" class="audit-log-list">
           <div class="audit-log-empty" data-i18n="modals.audit_log.loading">Loading...</div>
@@ -4744,10 +4768,10 @@
   </div>
 
   <!-- Invite Links Modal -->
-  <!-- // Habitat fork: Invite opens on a link, with the full manager available from its footer. -->
-  <div class="modal-overlay" id="invite-links-modal" style="display:none" data-habitat-window>
+  <!-- // Habitat fork: the heading names the dialog and takes focus while its link loads. -->
+  <div class="modal-overlay" id="invite-links-modal" role="dialog" aria-modal="true" aria-labelledby="invite-links-heading" style="display:none" data-habitat-window>
     <div class="modal modal-wide" style="max-width:40rem;max-height:85vh;display:flex;flex-direction:column">
-      <h3><span data-habitat-mark="link" aria-hidden="true">🔗</span> <span data-i18n="settings.admin.invite_links_title" data-habitat-prefix="🔗">Invite Links</span></h3>
+      <h3 id="invite-links-heading" tabindex="-1"><span data-habitat-mark="link" aria-hidden="true">🔗</span> <span data-i18n="settings.admin.invite_links_title" data-habitat-prefix="🔗">Invite Links</span></h3>
       <small class="settings-hint" style="display:block;margin-bottom:0.5rem" data-i18n="settings.admin.invite_links_hint">Shareable links open the channels you choose. Each link can have a use limit or expiry.</small>
       <div id="invite-codes-list" style="overflow-y:auto;flex:1;min-height:3.75rem;display:flex;flex-direction:column;gap:0.5rem;padding-right:0.125rem">
         <p class="surface-state" role="status" data-i18n="settings.admin.invite_links_loading">Loading invite links…</p>
@@ -4873,10 +4897,11 @@
       <h3 id="manage-servers-title" data-i18n="modals.manage_servers.title">Manage Servers</h3>
       <p class="modal-desc" data-i18n="modals.manage_servers.desc">Edit or remove your linked servers</p>
       <div id="manage-servers-list" class="manage-servers-list"></div>
-      <!-- Habitat fork: put the primary action at the end of the footer. -->
+      <!-- // Habitat fork: keep the Add mark separate from its translated action. -->
       <div class="modal-actions">
         <button class="btn-sm" id="manage-servers-close-btn" data-i18n="modals.common.close">Close</button>
-        <button class="btn-sm btn-accent" id="manage-servers-add-btn" data-i18n="modals.manage_servers.add_btn">+ Add Server</button>
+        <!-- // Habitat fork: the action label already names the operation. -->
+        <button class="btn-sm btn-accent" id="manage-servers-add-btn"><span data-habitat-mark="plus" aria-hidden="true"></span><span data-i18n="app.sidebar.add_server">Add Server</span></button>
       </div>
     </div>
   </div>

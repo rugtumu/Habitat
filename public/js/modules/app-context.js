@@ -191,7 +191,7 @@ _showUserContextMenu(e, targetUserId, targetNameOverride) {
     // Moderation history (#5759): a warning with a reason, notes, and the
     // record of everything done to this member.
     if ((canMod || canBan || this._hasPerm('view_audit_log')) && targetUserId !== this.user?.id) addBtn(`📋 ${t('mod_cases.history')}`, () => {
-      this._hideUserContextMenu();
+      this._hideUserContextMenu(true);
       this._openModHistory(targetUserId, targetName);
     });
     if (canMod) addBtn(`⌛ ${t('users.gear_menu.unmute')}`, () => {
@@ -199,23 +199,23 @@ _showUserContextMenu(e, targetUserId, targetNameOverride) {
       this.socket.emit('unmute-user', { userId: targetUserId });
     });
     if ((canMod || canBan) && targetUserId !== this.user?.id) addBtn(`⚠️ ${t('mod_cases.warn')}`, () => {
-      this._hideUserContextMenu();
+      this._hideUserContextMenu(true);
       this._openWarnDialog(targetUserId, targetName);
     });
     if (canMod) addBtn(`👢 ${t('users.gear_menu.kick')}`, () => {
-      this._hideUserContextMenu();
+      this._hideUserContextMenu(true);
       this._showAdminActionModal('kick', targetUserId, targetName);
     }, true);
     if (canMod) addBtn(`⏳ ${t('users.gear_menu.mute')}`, () => {
-      this._hideUserContextMenu();
+      this._hideUserContextMenu(true);
       this._showAdminActionModal('mute', targetUserId, targetName);
     }, true);
     if (canBan) addBtn(`⛔ ${t('users.gear_menu.ban')}`, () => {
-      this._hideUserContextMenu();
+      this._hideUserContextMenu(true);
       this._showAdminActionModal('ban', targetUserId, targetName);
     }, true);
     if (isAdmin) addBtn(`🗑️ ${t('users.gear_menu.delete_user')}`, () => {
-      this._hideUserContextMenu();
+      this._hideUserContextMenu(true);
       this._showAdminActionModal('delete-user', targetUserId, targetName);
     }, true);
     if (canResetPassword) addBtn(`🔑 ${t('users.gear_menu.reset_password')}`, () => {
@@ -251,7 +251,7 @@ _placeUserContextMenu(menu, e) {
   }, 0);
 },
 
-_hideUserContextMenu() {
+_hideUserContextMenu(restoreFocus = false) {
   // Habitat fork: Escape can dismiss the menu without an outside click.
   if (this._userContextCloser) {
     document.removeEventListener('click', this._userContextCloser, true);
@@ -259,6 +259,8 @@ _hideUserContextMenu() {
     this._userContextCloser = null;
   }
   const existing = document.getElementById('user-context-menu');
+  // Habitat fork: moderation dialogs return to the member who opened the menu.
+  if (restoreFocus) existing?._anchorEl?.focus();
   if (existing) existing.remove();
 },
 

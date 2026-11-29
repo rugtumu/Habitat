@@ -94,7 +94,8 @@ _forumAvatarHtml(msg) {
   const name = String(msg && msg.username || '?');
   const initial = this._escapeHtml(name.charAt(0).toUpperCase() || '?');
   const color = this._getUserColor ? this._getUserColor(name) : 'var(--accent)';
-  const shape = msg && msg.avatar_shape ? ` avatar-${this._escapeHtml(String(msg.avatar_shape))}` : '';
+  // Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
+  const shape = ' avatar-circle';
   if (msg && msg.avatar) {
     return `<div class="forum-topic-avatar${shape}"><img ${this._imgSrcAttr(msg.avatar)} alt=""></div>`;
   }

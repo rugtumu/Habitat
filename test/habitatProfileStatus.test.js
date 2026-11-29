@@ -8,7 +8,8 @@ const Layout = require('../plugins/HabitatLayout.plugin');
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
 
 test('profile and status labels are in every catalog and in both layout fallbacks', () => {
-  const keys = ['aboutMe', 'messageProfile', 'editProfileNote', 'profilePreview', 'statusDndHint', 'statusInvisibleHint'];
+  const keys = ['aboutMe', 'messageProfile', 'editProfileNote', 'profilePreview', 'statusDndHint', 'statusInvisibleHint',
+    'customStatusTitle', 'customStatusField', 'presenceField', 'shortcutsTitle', ...Object.keys(Layout.TEXT.en).filter(key => key.startsWith('keys'))];
   const catalogs = path.join(__dirname, '../public/locales');
   for (const file of fs.readdirSync(catalogs).filter(name => name.endsWith('.json'))) {
     const labels = JSON.parse(read('public/locales/' + file)).habitat;

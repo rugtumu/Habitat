@@ -378,3 +378,21 @@ test('foreground diagnostics keep severity reports while healthy and background 
   app._perfDiag.stop();
   assert.equal(listeners.size, 0);
 });
+
+test('server branding only swaps the inherited Haven name on initial load and updates', () => {
+  const listeners = new Map();
+  const app = client(['socket-events'], makeDocument(), { setInterval() {} });
+  Object.assign(app, { socket: { on: (event, handler) => listeners.set(event, handler) },
+    _applyServerSettings() {}, _syncGifButton() {}, _renderChannelTemplates() {}, _maybeShowSetupWizard() {} });
+  app._listenAdminAndPrefs();
+  for (const [saved, effective, expected] of [
+    ['', 'Haven', 'Habitat'], ['', 'North Haven', 'North Haven'], ['Haven', 'Haven', 'Haven'],
+  ]) {
+    const snapshot = { server_name: saved, server_name_effective: effective };
+    listeners.get('server-settings')(snapshot);
+    assert.equal(app.serverSettings.server_name_effective, expected);
+    assert.equal(snapshot.server_name_effective, effective);
+    listeners.get('server-setting-changed')({ key: 'server_name_effective', value: effective });
+    assert.equal(app.serverSettings.server_name_effective, expected);
+  }
+});

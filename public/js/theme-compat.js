@@ -135,6 +135,17 @@
   // A theme opts into the Seasonal group with `@section Seasonal` (or
   // `@category Holiday`) in its header.
   const isSeasonalTheme = theme => /^(seasonal|holiday)$/i.test(String(theme?.section || theme?.category || ''));
+  // Habitat fork: translate bundled metadata while keeping descriptions supplied by other authors.
+  function descriptionFor(theme, translate) {
+    const slug = /^([a-z0-9-]+)\.theme\.css$/.exec(theme.file)?.[1];
+    if (slug && typeof translate === 'function') {
+      const key = 'habitat.themeDescriptions.' + slug;
+      const value = translate(key);
+      if (value && value !== key) return value;
+    }
+    return theme.description || '';
+  }
+
   function urlWithoutSafeMode(locationLike) {
     try {
       const url = new URL(locationLike?.href || globalThis.location.href);
@@ -208,6 +219,7 @@
     resetLocalCustomizations,
     urlWithoutSafeMode,
     isSeasonalTheme,
+    descriptionFor,
     colorSchemeFor,
   };
 });

@@ -685,6 +685,12 @@ window.HavenPluginLoader = (function () {
     const container = document.getElementById('plugin-list');
     const themeContainer = document.getElementById('theme-list');
     if (!container || !themeContainer) return;
+    // Habitat fork: only full admins need the raw switches. The gallery redraws for everyone above.
+    if (!window.app?.user?.isAdmin) {
+      container.replaceChildren();
+      themeContainer.replaceChildren();
+      return;
+    }
     // Habitat fork: the settings switches need the adjacent card name and a stable focus target through redraws.
     const focused = document.activeElement?.closest?.('#plugin-list input, #theme-list input')?.id;
     const namedSwitch = (card, file, name) => {
@@ -752,7 +758,7 @@ window.HavenPluginLoader = (function () {
         card.innerHTML = `
           <div class="plugin-card-info">
             <div class="plugin-card-name">${escHtml(themeRecord.meta.name || file)}</div>
-            <div class="plugin-card-desc">${escHtml(themeRecord.meta.description || '')}</div>
+            <div class="plugin-card-desc">${escHtml(window.HavenThemeCompat?.descriptionFor?.(themeRecord.meta, t) ?? themeRecord.meta.description ?? '')}</div>
             <div class="plugin-card-meta">${escHtml(themeRecord.meta.author || '')}${themeRecord.meta.version ? ' • v' + escHtml(themeRecord.meta.version) : ''} • ${escHtml(compatibilityLabel)}${publishLabel}${suppressedLabel}</div>
           </div>
           <label class="plugin-toggle">

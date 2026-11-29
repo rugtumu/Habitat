@@ -19,6 +19,12 @@ const TYPE_GROUPS = [
   ]],
 ];
 const NEEDS_VOICE = ['streams', 'music', 'soundboard'];
+// Habitat fork: seed IDs survive edits. A renamed seed and any later custom type keep their stored names.
+const SETTINGS_SEEDS = {
+  1: ['Voice only', 'voice'],
+  2: ['Text only', 'text'],
+  3: ['Announcements', 'announcements'],
+};
 const QUICK_ICONS = ['🔊', '💬', '📢', '🎧', '🎮', '🎵', '🎨', '🛠️', '⭐', '🔒'];
 
 export default {
@@ -66,13 +72,13 @@ _channelTypeBadge(ch) {
 },
 
 // "Voice chat, Music, Soundboard": what a type switches on, in words.
-_channelTypeSummary(fns) {
+_channelTypeSummary(fns, withIcons = true) {
   const on = [];
   for (const [, , rows] of TYPE_GROUPS) {
     for (const [key, icon, label] of rows) {
       if (!fns[key]) continue;
       if (key === 'reactions' && !fns.text) continue; // nothing to react to
-      on.push(`${icon} ${this._ctLabel(`fn.${key}`, label)}`);
+      on.push((withIcons ? icon + ' ' : '') + this._ctLabel(`fn.${key}`, label));
     }
   }
   return on.length ? on.join(' · ') : this._ctLabel('summary_none', 'Nothing switched on');
@@ -89,15 +95,21 @@ _renderChannelTypesSettings() {
     return;
   }
   list.innerHTML = types.map(type => {
+    // Habitat fork: only translate unchanged seed names. Custom names and stored icons belong to the server.
+    const seed = SETTINGS_SEEDS[type.id];
+    const nameKey = seed && type.name === seed[0] ? 'habitat.templateNames.' + seed[1] : '';
+    const localizedName = nameKey && t(nameKey);
+    const name = localizedName && localizedName !== nameKey ? localizedName : type.name;
+    const mark = type.functions.read_only ? 'megaphone' : type.functions.voice ? 'voice' : 'hash';
     const used = type.channelCount === 0 ? this._ctLabel('used_by_none', 'Not used yet')
       : type.channelCount === 1 ? this._ctLabel('used_by_one', 'Used by 1 channel')
       : this._ctLabel('used_by', `Used by ${type.channelCount} channels`, { count: type.channelCount });
     return `
       <div class="ct-card" data-id="${type.id}">
-        <div class="ct-card-icon">${this._escapeHtml(type.icon)}</div>
+        <div class="ct-card-icon" aria-hidden="true"><span data-habitat-mark="${mark}"></span></div>
         <div class="ct-card-body">
-          <div class="ct-card-name">${this._escapeHtml(type.name)} <span class="ct-card-used">${this._escapeHtml(used)}</span></div>
-          <div class="ct-card-summary">${this._escapeHtml(this._channelTypeSummary(type.functions))}</div>
+          <div class="ct-card-name">${this._escapeHtml(name)} <span class="ct-card-used">${this._escapeHtml(used)}</span></div>
+          <div class="ct-card-summary">${this._escapeHtml(this._channelTypeSummary(type.functions, false))}</div>
         </div>
         <div class="ct-card-actions">
           <button type="button" class="btn-sm" data-ct="edit">${this._escapeHtml(this._ctLabel('edit', 'Edit'))}</button>

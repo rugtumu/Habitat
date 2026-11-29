@@ -373,9 +373,10 @@ _renderPermUserDetail() {
       const tag = exception
         ? `<span class="perm-user-exception" title="${esc(t('settings.admin.perm_matrix.exception_hint'))}">${esc(t(exceptions[perm] ? 'settings.admin.perm_matrix.exception_added' : 'settings.admin.perm_matrix.exception_removed'))}</span>`
         : '';
+      // Habitat fork: explain the effect beside the member override switch.
       rows += `<label class="perm-user-perm${exception ? ' is-exception' : ''}${draft.pending ? ' perm-pending' : ''}">
         <input type="checkbox" data-perm-member="${user.id}" data-user-perm="${perm}" ${on ? 'checked' : ''} ${locked ? 'disabled' : ''}>
-        <span>${esc(t(`permissions.${perm}`))}</span>${tag}
+        <span>${esc(t(`permissions.${perm}`))}<small class="role-perm-hint">${esc(t(`habitat.permissionHints.${perm}`))}</small></span>${tag}
       </label>`;
     }
   }

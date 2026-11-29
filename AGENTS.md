@@ -48,14 +48,17 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - At the start of loaded channel history, the title and hint scroll with the first message as list pseudo-elements. A DM introduction shows the partner’s face, display name, username and profile action, or the group’s name and mark. Put it inside the first message so pagination keeps its original rows. Empty introductions sit beside the list. The default composer’s Add menu starts with Upload. On phones the round Add and Send controls flank the pill containing the draft and emoji. Send keeps its place, muted until there is text or an upload. The typing row reserves 20px on phones and 24px elsewhere, plus the bottom safe area while the keyboard is closed. The opening unread banner overlays the top of the message list. Its button dismisses the count for the open conversation.
 - Channel, DM, member and message lists use one roving row stop. Preserve channel codes, user IDs and message IDs on redraw. The focused row’s own buttons stay reachable with Tab.
 - In the touch phone drawer, hold a channel, DM or list heading for its actions. Only the permitted Add button stays visible on a resting heading.
+- Every avatar is a circle, with its presence mark on the circle's edge (85.3553%). Edit Profile has no shape picker, and each avatar builder ignores the shape Haven still stores per account; the stored value stays untouched. `test/habitatCircleAvatars.test.js` covers the builders.
 - Member rows open profiles. Group online members by the highest visible role supplied for this channel that is shown separately (`list_separately`, a switch in the role editor; the server sends it as `listRole`), then show Online and Offline. Sort names alphabetically within each group and count only search matches. A member who chose Invisible sees their own row under Offline. Birthday marks appear beside member names and on profiles. On touch the profile carries the DM and moderation actions. Another member’s default card can show a personal note saved in this browser.
-- The default message toolbar shows React, Reply, Edit on your own messages, and More. Quote is under More. Personal orders fill available slots. The message context menu offers four quick reactions and the full picker when reactions are available. Left and Right move within that row. Up and Down traverse the menu.
+- The default message toolbar shows React, Reply, Edit on your own messages, and More. More opens the full message context menu, including Quote. Personal orders fill available slots. The message context menu offers four quick reactions and the full picker when reactions are available. Left and Right move within that row. Up and Down traverse the menu.
 - On touch phones a 450ms hold opens the message action sheet. Preserve scrolling, selection, media actions and the keyboard and screen-reader path through the dots. Show the dots on keyboard focus and use the freed trailing space for message text.
 - List placeholders use `.surface-state` on the status line. Keep interactive lists outside live regions. A read that waits for a server reply needs a deadline and a Retry action in its own panel.
 - Group a public search page by channel. The Mentions inbox keeps time order and identifies the channel and server on each result. Threads use known forum titles and closed state. Opening the list must not fetch replies and mark a thread read.
 - Popovers use the Grafit surface, edge, shadow and directional entrance tokens. Keep tooltip timing and title ownership in Haven’s tooltip module, and context-menu navigation in the shared keyboard handler.
 - Touch phones use bottom sheets for action menus, status, profiles and pickers. Keep the sheet above the drawer and its dismissing scrim, with room for the home indicator and landscape cutouts. Opening emoji, GIF or full reaction search focuses the panel. Tapping its search field brings up the keyboard.
 - Desktop Settings fills the viewport. Keep its five member pages, four admin pages, permission filtering, member category list on phones and native admin category picker. Profile & account opens with the member's card. The admin save bar, with Reset, appears only after an edit to a field Save applies (`ADMIN_SAVED_FIELDS` in `app-settings-pages.js`).
+- Edit Channel opens the channel settings dialog. Its permission editor uses channel-scoped assignments, and its Invites and Webhooks pages follow the selected channel’s available actions.
+- Invite, server-rail and audio dialogs contain Tab and return focus to the launching control on dismissal.
 - Prompts focus the input. Confirmations focus the primary action, or Cancel for a destructive action or an external-link warning. Defer focus until the opening keystroke has finished and restore it on dismissal.
 - Layout labels belong under `habitat` in all thirteen locale catalogs. The new Messages labels ship in English and Turkish. The other eleven catalogs use the English wording until translated. The plugin keeps English and Turkish fallbacks.
 - Turkish (`public/locales/tr.json`) is Habitat's own locale and the default when the server has not chosen a language; an admin can choose another, and each member can choose their own. At the owner's request this is the one place the fork touches the server: `tr` is accepted in the two `default_locale` lists in `src/`.
@@ -88,7 +91,7 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   open the account menu, with dedicated Status and Settings buttons.
 - Phone swipes follow the finger in either direction. Leave vertical scroll,
   horizontal scrollers, selections, call media and the system edges alone.
-  Swipe to open panels defaults on beside the Sidebar Layout picker. Switching
+  Swipe to open panels defaults on in Interface & accessibility. Switching
   it off restores Haven’s edge gestures. Focus follows the open drawer.
   Browser Back dismisses the front surface, opens the channel list, then leaves.
   The native shell handles its own Back. A same-URL history entry can survive
@@ -97,7 +100,8 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   15rem on desktop. Its header button shows or hides the list. On tablets
   and phones the same button sits beside the Members title in the open drawer
   and returns to the header on dismissal. Invite people leads the server menu when Haven
-  allows it. The voice roster stays on the stage and each room lists its
+  allows it. All members is a server menu row and a small icon button beside the
+  Members title; both follow Haven's own button for permission. The voice roster stays on the stage and each room lists its
   participants on the left.
 - Tapping the phone title or More opens the channel sheet. The channel name and topic
   sit above round Search, Pins, Threads, Files and available Join call controls.
@@ -134,10 +138,17 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   when a member's state changes. Anything that
   should happen once per person (the join and leave effects, the avatars on
   the stage) is keyed by who is there, never by which element is new.
+- Muted and deafened are one pair everywhere: `mic-off` and `headphones-off`,
+  drawn at the regular 1.75 stroke with a cut channel beside the slash. Room
+  rows show them at 1rem in quiet grey, stage name plates on their plate, and
+  the account bar in the danger colour. Mentions, mute, deafen and settings in
+  the account bar are four equal 2rem buttons with 1.25rem drawings.
 - Desktop call controls mirror Haven's real buttons, including availability.
-  Pointer movement or a touch on the stage wakes the dock for 2.5 seconds.
+  The dock is always shown in a fixed band below the tiles; the grid
+  reserves that band, so nothing moves. Only in whole-stage fullscreen does
+  it fade in place after 2.5 seconds without pointer movement or a touch;
+  keyboard focus, hover on the dock and an open call menu keep it shown.
   Tapping a tile also enlarges it. Its own controls keep their actions.
-  The dock stays available to keyboard users.
   The compact stage keeps Haven's touch controls. A shared screen can be
   opened from the participant's Watch stream button with a pointer or keyboard.
   More opens call settings, connection details, Soundboard, Listen Together
@@ -147,6 +158,18 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   A bar above the composer returns to the live call or toggles mute while
   the stage is closed. Voice settings open below the stage, and their close
   button returns focus to More.
+- A DM call opens the stage as a band above the conversation
+  (`data-habitat-dm-call`). Without a camera or screen it shows faces in a
+  row with a green ring for the speaker (`HabitatLayout.dmCallShape` returns
+  `faces`), and never the room's tile grid or enlargement. A picture turns it
+  into tiles side by side in a band the member resizes. The dock stays
+  visible. The band, the DM header ("Aramada · 03:12") and the DM row's phone
+  mark read `app._dmCallInfo`. `_syncDmCalls` in `app-calls.js` derives each
+  call from Haven's voice counts. It runs from `_labelCallButton`, plays the
+  caller's ringback until a second person joins, and draws the closing line
+  for whoever has the DM open. The server stores only missed calls.
+  The incoming card focuses Accept unless the member is typing. Escape puts
+  it away without declining. Do Not Disturb silences the ring.
 
 - A server banner larger than a 4K frame is shown, and uploaded, as a copy
   scaled down to one (`_showBanner` and `_bannerCopy` in
@@ -178,9 +201,9 @@ HAVEN_DATA_DIR=/tmp/habitat-dev PORT=3100 HOST=127.0.0.1 FORCE_HTTP=true ADMIN_U
 ```
 
 Register as `admin` to get an admin account. Then set the look in the browser:
-choose **Habitat Grafit** or **Habitat Grafit Light** in **Themes** (in Settings > Interface & accessibility > Appearance or in the
-server-name menu with the Habitat layout),
-**Habitat** in Settings > Layout and **Glyphs** in Interface Icons. Publish both
+choose **Habitat Grafit** or **Habitat Grafit Light** in **Themes** (Settings > Interface & accessibility > Appearance, also opened by Themes in the
+Habitat server-name menu),
+**Habitat** in Settings > Admin > Operations > Advanced and **Glyphs** in Interface Icons. Publish both
 Grafit cards so members can choose either and server templates include the
 imported sheet. To make Light the server default, select it in Settings >
 Admin > Branding > Appearance & Welcome > Default Theme and click **Save Settings**.

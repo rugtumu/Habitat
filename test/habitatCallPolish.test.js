@@ -46,7 +46,7 @@ test('tile menus clear the corner and the nameplate uses compact mute marks', ()
   const theme = read('themes/habitat-grafit.theme.css');
   assert.match(theme, /\[data-habitat-call-stage\] \.voice-user-menu-btn \{\s*position: absolute; inset: 1\.75rem \.75rem auto auto; width: 2rem; height: 2rem;/);
   assert.match(theme, /\.voice-user-item \.voice-status-icon \{\s*width: var\(--hb-control-mark-sm\); height: var\(--hb-control-mark-sm\); font-size: 0;[^}]+mask: var\(--hb-status-mark, var\(--hb-icon-mic-off\)\)/);
-  assert.match(theme, /\.voice-status-icon\.is-deafened \{ --hb-status-mark: var\(--hb-icon-voice-off\); \}/);
+  assert.match(theme, /\.voice-status-icon\.is-deafened \{ --hb-status-mark: var\(--hb-icon-headphones-off\); \}/);
   assert.match(theme, /\.voice-status-icon > :is\(\.haven-glyph, svg\),\s*\[data-habitat-call-stage\] \.voice-status-icon::after \{ display: none; \}/);
   assert.match(theme, /\.voice-user-item \.user-item-name,[^{]+\{[^}]+background: var\(--hb-media-plate\)/);
   assert.match(theme, /\.voice-user-item:not\(\[data-habitat-on-camera\]\) \{[^}]+var\(--hb-face-bg, var\(--accent\)\) 28%/);
@@ -96,14 +96,18 @@ test('camera and share keep their own marks while they are on', () => {
   assert.match(theme, /:is\(#screen-share-btn, \[data-habitat-for="screen-share-btn"\]\) \{ --hb-call-icon: var\(--hb-icon-screen\); \}/);
 });
 
-test('the floating dock uses the same idle state as its scrim and clears an open strip', () => {
+test('the dock keeps a fixed band below the tiles with no scrim over the pictures', () => {
   const { CSS } = require('../plugins/HabitatLayout.plugin.js');
-  assert.match(CSS, /:is\(\.webcam-tile, \.screen-share-tile\):not\([^}]+::after \{[^}]*linear-gradient\([^}]*opacity: var\(--hb-dock-opacity, 0\)/);
-  assert.match(CSS, /--hb-stage-bottom: var\(--hb-dock-clearance, var\(--hb-stage-pad\)\)/);
-  assert.match(CSS, /--hb-dock-opacity: 1;[^}]*--hb-dock-clearance: 5rem/);
+  assert.doesNotMatch(CSS, /:is\(\.webcam-tile, \.screen-share-tile\):not\([^}]+::after \{[^}]*linear-gradient/);
+  assert.match(CSS, /\[data-habitat-call-stage\]:has\(> \[data-habitat-stage-controls\]\) \{\s*--hb-stage-bottom: 5rem;\s*\}/);
+  assert.doesNotMatch(CSS, /--hb-dock-clearance/);
   assert.match(CSS, /\[data-habitat-stage-controls\] \{[^}]*inset: auto auto \.75rem 50%/);
+  assert.doesNotMatch(CSS.match(/\[data-habitat-stage-controls\] \{[^}]*\}/)[0], /transition/);
   assert.match(CSS, /\[data-habitat-stage-controls\] > button \{[^}]*width: min\(3\.5rem,[^}]*aspect-ratio: 1[^}]*var\(--hb-media-plate\)[^}]*var\(--hb-elev-raised\)/);
-  assert.match(read('themes/habitat-grafit.theme.css'), /:is\(\[data-habitat-stage-controls\], \[data-haven-region="voice-controls"\]\[data-habitat-call-bar\]\) \{ --hb-mark: 1\.5rem; \}/);
+  const theme = read('themes/habitat-grafit.theme.css');
+  assert.match(theme, /:is\(\[data-habitat-stage-controls\], \[data-haven-region="voice-controls"\]\[data-habitat-call-bar\]\) \{ --hb-mark: 1\.5rem; \}/);
+  // Fade only: the dock never slides, and the theme animates its opacity alone.
+  assert.match(theme, /\[data-habitat-stage-controls\] \{ transition: opacity var\(--hb-base\) var\(--hb-ease\); \}/);
 });
 
 test('the stage keeps stream volume above the name, reveals it to keyboard and touch, and uses readable fullscreen ink', () => {
@@ -169,7 +173,8 @@ test('a picture frame keeps to the avatar everywhere, so every face is the same 
   const theme = read('themes/habitat-grafit.theme.css');
   assert.match(theme, /\[data-haven-page="app"\] \.avatar-circle ~ \.pfp-border \{ clip-path: circle\(50%\); \}/);
   assert.doesNotMatch(theme, /circle\(62\.5%\)|inset\(-12\.5%/);
-  assert.match(theme, /\.avatar-squircle ~ \.pfp-border \{ clip-path: inset\(0 round 28%\); \}/);
+  // Every avatar is a circle, so no other outline is left for a frame to follow.
+  assert.doesNotMatch(theme, /\.avatar-(squircle|rounded|square|hex|diamond) ~ \.pfp-border/);
 });
 
 test('pop out has its own mark, unlike full screen', () => {

@@ -796,14 +796,16 @@ _setupToolbarIconPicker() {
   const renderOrderList = () => {
     if (!orderList) return;
     orderList.innerHTML = '';
+    // Habitat fork: the translated button title names each decorative line arrow.
+    const chevron = points => `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="${points}"/></svg>`;
     currentOrder.forEach((key, index) => {
       const row = document.createElement('div');
       row.className = 'toolbar-order-item';
       row.innerHTML = `
         <span class="toolbar-order-item-label">${actionLabels[key] || key}</span>
         <div class="toolbar-order-item-controls">
-          <button type="button" class="toolbar-order-move" data-dir="up" data-key="${key}" ${index === 0 ? 'disabled' : ''} title="${t('media_runtime.move_up')}">▲</button>
-          <button type="button" class="toolbar-order-move" data-dir="down" data-key="${key}" ${index === currentOrder.length - 1 ? 'disabled' : ''} title="${t('media_runtime.move_down')}">▼</button>
+          <button type="button" class="toolbar-order-move" data-dir="up" data-key="${key}" ${index === 0 ? 'disabled' : ''} title="${t('media_runtime.move_up')}">${chevron('6,15 12,9 18,15')}</button>
+          <button type="button" class="toolbar-order-move" data-dir="down" data-key="${key}" ${index === currentOrder.length - 1 ? 'disabled' : ''} title="${t('media_runtime.move_down')}">${chevron('6,9 12,15 18,9')}</button>
         </div>
       `;
       orderList.appendChild(row);

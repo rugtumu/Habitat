@@ -213,7 +213,8 @@ _showServerMuteMenu(e, { own = false, url = null } = {}) {
     const act = ev.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
     close();
-    if (act === 'edit') { this._editServer(url); return; }
+    // Habitat fork: the transient menu is gone when Edit Server returns focus.
+    if (act === 'edit') { this._editServer(url, menu._anchorEl?.querySelector('.server-visit') || menu._anchorEl); return; }
     if (own) { this._setServerMute(act); return; }
     desktop.set(origin, act === 'off' ? null : act)
       .then(() => this._refreshDesktopMutes())

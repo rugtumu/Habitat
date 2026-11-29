@@ -20,8 +20,7 @@ _canSetUpGifs() {
 
 // No GIF provider on this server: the button would only open an empty
 // picker, so members don't get it (#5654). Whoever can add a key still does,
-// since the picker is where it is set up, and Settings > GIF Search says
-// whether one is in place.
+// so the picker can point them to the key field in Settings > GIF Search.
 _syncGifButton() {
   const none = this.serverSettings?.gif_search_available === 'false';
   document.documentElement.toggleAttribute('data-no-gif', none && !this._canSetUpGifs());
@@ -241,6 +240,10 @@ _switchGifTab(tab) {
     el.classList.toggle('active', el.dataset.gifTab === this._gifTab);
     // Habitat fork: the collection rail exposes its icon labels and selected state.
     el.title = t(el.dataset.gifTab === 'favorites' ? 'emoji.categories.favorites' : 'gifs.tab_search');
+    if (el.dataset.gifTab === 'favorites') {
+      el.setAttribute('data-i18n', 'emoji.categories.favorites');
+      el.textContent = el.title;
+    }
     el.setAttribute('aria-label', el.title);
     el.setAttribute('aria-pressed', String(el.dataset.gifTab === this._gifTab));
   });
@@ -306,44 +309,9 @@ async _gifResults(url) {
 },
 
 _showGifSetupGuide(grid) {
-  if (this._canSetUpGifs()) {
-    // GIPHY is the supported provider. Tenor is no longer offered here;
-    // an existing tenor_api_key still works on the server if no GIPHY key is set.
-    grid.innerHTML = `
-      <div class="gif-setup-guide">
-        <h3>${t('gifs.setup.title')}</h3>
-        <p>${t('gifs.setup.powered_by')}</p>
-        <ol>
-          <li>${t('gifs.setup.step_1')}</li>
-          <li>${t('gifs.setup.step_2')}</li>
-          <li>${t('gifs.setup.step_3')}</li>
-          <li>${t('gifs.setup.step_4')}</li>
-          <li>${t('gifs.setup.step_5')}</li>
-        </ol>
-        <div class="gif-setup-input-row">
-          <input type="text" id="gif-provider-key-input" placeholder="${t('gifs.setup.key_placeholder')}" spellcheck="false" autocomplete="off" />
-          <button id="gif-provider-key-save">${t('gifs.setup.save_btn')}</button>
-        </div>
-        <p class="gif-setup-note">${t('gifs.setup.note')}</p>
-      </div>`;
-    const saveBtn = document.getElementById('gif-provider-key-save');
-    const input = document.getElementById('gif-provider-key-input');
-    saveBtn.addEventListener('click', () => {
-      const key = input.value.trim();
-      if (!key || !this._saveGiphyKey(key)) return;
-      grid.innerHTML = `<div class="surface-state gif-picker-empty" role="status">${t('gifs.setup.saved')}</div>`;
-      setTimeout(() => this._loadTrendingGifs(), 500);
-    });
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') saveBtn.click();
-    });
-  } else {
-    grid.innerHTML = `
-      <div class="gif-setup-guide">
-        <h3>${t('gifs.setup.unavailable_title')}</h3>
-        <p>${t('gifs.setup.unavailable_desc')}</p>
-      </div>`;
-  }
+  // Habitat fork: server credentials belong in Admin settings. Keep the picker focused on finding GIFs.
+  const key = this._canSetUpGifs() ? 'habitat.gifSetupNote' : 'gifs.setup.unavailable_desc';
+  grid.innerHTML = `<div class="surface-state gif-picker-empty" role="status">${t(key)}</div>`;
 },
 
 _renderGifGrid(results) {

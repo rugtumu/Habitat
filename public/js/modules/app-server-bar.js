@@ -72,6 +72,7 @@ _setupServerBar() {
     setTimeout(() => el.classList.remove('bounce'), 400);
   });
 
+  // Habitat fork: every way out of a rail dialog restores its visible trigger.
   document.getElementById('add-server-btn').addEventListener('click', () => {
     this._editingServerUrl = null;
     // Habitat fork: reset invite and validation state each time the shared form opens.
@@ -80,7 +81,7 @@ _setupServerBar() {
     this._serverFieldError();
     document.getElementById('add-server-modal').removeAttribute('data-opening-invite');
     document.getElementById('add-server-modal-title').textContent = t('modals.add_server.title');
-    document.getElementById('add-server-modal').style.display = 'flex';
+    this._openSurfaceDialog(document.getElementById('add-server-modal'), document.getElementById('add-server-btn'));
     document.getElementById('add-server-name-input').value = '';
     document.getElementById('server-url-input').value = '';
     document.getElementById('server-url-input').disabled = false;
@@ -91,7 +92,7 @@ _setupServerBar() {
   });
 
   document.getElementById('cancel-server-btn').addEventListener('click', () => {
-    document.getElementById('add-server-modal').style.display = 'none';
+    this._closeSurfaceDialog(document.getElementById('add-server-modal'));
     document.getElementById('server-url-input').disabled = false;
     this._editingServerUrl = null;
   });
@@ -115,7 +116,7 @@ _setupServerBar() {
 
   // Close modal on overlay click
   document.getElementById('add-server-modal').addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) e.currentTarget.style.display = 'none';
+    if (e.target === e.currentTarget) this._closeSurfaceDialog(e.currentTarget);
   });
 
   // ── Manage Servers gear button & modal ──────────────
@@ -123,13 +124,13 @@ _setupServerBar() {
     this._openManageServersModal();
   });
   document.getElementById('manage-servers-close-btn')?.addEventListener('click', () => {
-    document.getElementById('manage-servers-modal').style.display = 'none';
+    this._closeSurfaceDialog(document.getElementById('manage-servers-modal'));
   });
   document.getElementById('manage-servers-modal')?.addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) e.currentTarget.style.display = 'none';
+    if (e.target === e.currentTarget) this._closeSurfaceDialog(e.currentTarget);
   });
   document.getElementById('manage-servers-add-btn')?.addEventListener('click', () => {
-    document.getElementById('manage-servers-modal').style.display = 'none';
+    this._closeSurfaceDialog(document.getElementById('manage-servers-modal'));
     document.getElementById('add-server-btn').click();
   });
 
@@ -140,8 +141,7 @@ _setupServerBar() {
   const retry = document.getElementById('server-sync-retry');
   const closeSync = document.getElementById('server-sync-close');
   closeSync.addEventListener('click', () => {
-    syncDialog.style.display = 'none';
-    (document.querySelector('[data-habitat-servers-button]') || document.getElementById('sync-servers-btn')).focus();
+    this._closeSurfaceDialog(syncDialog);
   });
   retry.addEventListener('click', () => document.getElementById('sync-servers-btn').click());
   const syncFailed = () => {
@@ -150,7 +150,7 @@ _setupServerBar() {
   };
   document.getElementById('sync-servers-btn')?.addEventListener('click', async () => {
     const btn = document.getElementById('sync-servers-btn');
-    syncDialog.style.display = 'flex';
+    this._openSurfaceDialog(syncDialog, btn);
     closeSync.focus();
     if (btn.classList.contains('spinning')) return;
     retry.hidden = true;
@@ -368,7 +368,7 @@ async _addServer() {
     if (!destination) return this._serverFieldError('server-url-input', 'habitat.invalidServerAddress');
     if (destination.invite) {
       window.open(destination.target.href, '_blank', 'noopener');
-      document.getElementById('add-server-modal').style.display = 'none';
+      this._closeSurfaceDialog(document.getElementById('add-server-modal'));
       return;
     }
   }
@@ -388,7 +388,7 @@ async _addServer() {
     catch (err) { console.warn('[Desktop] could not share the server name', err); }
     if (!edited) return;
     this._editingServerUrl = null;
-    document.getElementById('add-server-modal').style.display = 'none';
+    this._closeSurfaceDialog(document.getElementById('add-server-modal'));
     this._renderServerBar();
     this._showToast(t('toasts.server_updated', { name }), 'success');
     this._pushServerListToServer();
@@ -400,7 +400,7 @@ async _addServer() {
     // Adding new server
     const icon = iconInput || null;
     if (this.serverManager.add(name, url, icon, { userInitiated: true, customName: true })) {
-      document.getElementById('add-server-modal').style.display = 'none';
+      this._closeSurfaceDialog(document.getElementById('add-server-modal'));
       this._renderServerBar();
       this._showToast(t('toasts.server_added', { name }), 'success');
       this._pushServerListToServer();
@@ -445,7 +445,7 @@ async _addServerThroughDesktop(name, url, icon, autoPull) {
     return this._showToast(t('servers.desktop_not_changed'), 'error');
   }
   this.serverManager.add(name, finalUrl, icon, { userInitiated: true, customName: true });
-  document.getElementById('add-server-modal').style.display = 'none';
+  this._closeSurfaceDialog(document.getElementById('add-server-modal'));
   this._renderServerBar();
   this._showToast(t('toasts.server_added', { name }), 'success');
   this._pushServerListToServer();
@@ -478,7 +478,7 @@ _autoPullServerIcon(url) {
   }
 },
 
-_editServer(url) {
+_editServer(url, opener = document.activeElement) {
   const server = this.serverManager.servers.find(s => s.url === url);
   if (!server) return;
   // Habitat fork: editing a saved entry cannot open an invite.
@@ -492,13 +492,13 @@ _editServer(url) {
   document.getElementById('server-url-input').disabled = true;
   document.getElementById('add-server-icon-input').value = server.icon || '';
   document.getElementById('save-server-btn').textContent = t('modals.common.save');
-  document.getElementById('add-server-modal').style.display = 'flex';
+  this._openSurfaceDialog(document.getElementById('add-server-modal'), opener);
   document.getElementById('add-server-name-input').focus();
 },
 
 _openManageServersModal() {
   this._renderManageServersList();
-  document.getElementById('manage-servers-modal').style.display = 'flex';
+  this._openSurfaceDialog(document.getElementById('manage-servers-modal'), document.getElementById('manage-servers-btn'));
   // Habitat fork: focus a visible action before the rail menu closes.
   document.getElementById('manage-servers-add-btn').focus();
 },
@@ -508,10 +508,19 @@ _renderManageServersList() {
   // Second addresses of a server stay listed here, with a note, so one can
   // be deleted; the rail shows only the first.
   const servers = this.serverManager.otherServers(window.location.origin);
-  container.innerHTML = '';
-  // Habitat fork: let the empty list use the member’s current language.
-  container.dataset.emptyLabel = t('servers.no_servers');
-  if (servers.length === 0) return;
+  // Habitat fork: the current server belongs in the list, outside remote reorder and removal.
+  const origin = window.location.origin;
+  const brand = document.getElementById('sidebar-brand-name');
+  const name = brand?.dataset.originalText || brand?.textContent.trim() || window.location.host;
+  const esc = text => this._escapeHtml(text);
+  const icon = document.getElementById('home-server')?.querySelector('img');
+  container.innerHTML = `<div class="manage-server-row manage-server-home">
+    <div class="manage-server-icon">${icon?.src && icon.style.display !== 'none'
+      ? `<img src="${esc(icon.src)}" alt="">` : esc(this._serverInitials(name))}</div>
+    <div class="manage-server-info"><div class="manage-server-name">${esc(name)}</div>
+      <div class="manage-server-url">${esc(origin)}</div></div>
+    <span class="manage-server-status">${esc(t('app.sidebar.this_server'))}</span>
+  </div>`;
 
   let dragSrcRow = null;
 
@@ -582,7 +591,7 @@ _renderManageServersList() {
         container.insertBefore(dragSrcRow, row.nextSibling);
       }
       // Persist the new order
-      const orderedUrls = [...container.querySelectorAll('.manage-server-row')].map(r => r.dataset.url);
+      const orderedUrls = [...container.querySelectorAll('.manage-server-row[data-url]')].map(r => r.dataset.url);
       this.serverManager.reorder(orderedUrls);
       this._renderServerBar();
       this._pushServerListToServer();
@@ -596,7 +605,7 @@ _renderManageServersList() {
       }
     });
     row.querySelector('.manage-server-edit').addEventListener('click', () => {
-      document.getElementById('manage-servers-modal').style.display = 'none';
+      this._closeSurfaceDialog(document.getElementById('manage-servers-modal'));
       this._editServer(s.url);
     });
     row.querySelector('.manage-server-delete').addEventListener('click', () => {

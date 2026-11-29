@@ -834,8 +834,12 @@ _bindChannelMenu() {
   document.getElementById('webhook-copy-url-btn')?.addEventListener('click', () => {
     const urlEl = document.getElementById('webhook-url-display');
     const markCopied = () => {
-      document.getElementById('webhook-copy-url-btn').textContent = '✅ ' + t('common.copied');
-      setTimeout(() => { document.getElementById('webhook-copy-url-btn').textContent = '📋 ' + t('common.copy'); }, 2000);
+      // Habitat fork: keep the line icon and update only its translated copy label.
+      const label = document.querySelector('#webhook-copy-url-btn [data-i18n]');
+      if (label) {
+        label.textContent = t('common.copied');
+        setTimeout(() => { label.textContent = t('modals.webhook.copy_btn'); }, 2000);
+      }
     };
     navigator.clipboard.writeText(urlEl.value).then(markCopied).catch(() => {
       try {
@@ -918,10 +922,11 @@ _bindChannelMenu() {
     });
   }
   // Rename channel / sub-channel
-  document.querySelector('[data-action="rename-channel"]')?.addEventListener('click', async () => {
+  document.querySelector('[data-action="rename-channel"]')?.addEventListener('click', async event => {
     const code = this._ctxMenuChannel;
     if (!code) return;
-    this._closeChannelCtxMenu();
+    // Habitat fork: return from the name prompt to the open Overview page.
+    if (!event.currentTarget.closest('#habitat-channel-settings')) this._closeChannelCtxMenu();
     const ch = this.channels.find(c => c.code === code);
     if (!ch) return;
     const name = await this._showPromptModal(t('modals.rename_channel.title'), t('modals.rename_channel.prompt', { name: ch.name }), ch.name, {
@@ -938,6 +943,8 @@ _bindChannelMenu() {
   });
   // Close context menu on outside click
   document.addEventListener('click', (e) => {
+    // Habitat fork: a nested confirmation may receive clicks while channel settings owns the controls.
+    if (this._ctxMenuEl?._closeChannelSettings) return;
     if (!e.target.closest('.channel-ctx-menu') && !e.target.closest('.channel-more-btn') && !e.target.closest('.channel-functions-panel')) {
       this._closeChannelCtxMenu();
     }

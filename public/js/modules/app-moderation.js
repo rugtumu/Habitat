@@ -28,26 +28,28 @@ _setupAuditLog() {
 
   // Every action reads as a phrase from the locale file; one with no phrase
   // yet shows its own name with spaces. The icon goes by what was acted on.
+  // Habitat fork: action families use the same line marks as the server menus.
   const ICONS = {
-    user_kick: '👢', user_ban: '🚫', user_unban: '✅', user_mute: '🔇', user_unmute: '🔊',
-    user_warn: '⚠️', user_delete: '🗑️', user_scrub: '🧹', voice_kick: '🎙️', admin_transfer: '👑',
-    admin_recover: '👑', roles_reset: '🎭', message_delete: '🗑️', messages_bulk_delete: '🗑️',
-    message_pin: '📌', message_unpin: '📌', message_protect: '🛡️', message_unprotect: '🛡️',
-    channel_create: '➕', channel_delete: '🗑️', channel_rename: '✏️', user_rename: '✏️',
-    dm_delete: '🗑️', server_update: '⬆️', backup_restore: '💾',
+    __proto__: null,
+    user_kick: 'logout', user_ban: 'ban', user_unban: 'check-circle', user_mute: 'mic-off', user_unmute: 'voice',
+    user_warn: 'warning', user_delete: 'trash', user_scrub: 'trash', voice_kick: 'voice', admin_transfer: 'crown',
+    admin_recover: 'crown', roles_reset: 'shield', message_delete: 'trash', messages_bulk_delete: 'trash',
+    message_pin: 'pin', message_unpin: 'pin', message_protect: 'shield', message_unprotect: 'shield',
+    channel_create: 'plus', channel_delete: 'trash', channel_rename: 'edit', user_rename: 'edit',
+    dm_delete: 'trash', server_update: 'arrow-up', backup_restore: 'download',
   };
   const ICON_PREFIXES = [
-    ['role_', '🎭'], ['user_', '👤'], ['channel_', '#️⃣'], ['message', '💬'], ['topic_', '💬'],
-    ['webhook_', '🤖'], ['ferry_', '🌉'], ['badge_', '🏅'], ['tag_', '🏷️'], ['emoji_', '😀'],
-    ['sticker_', '🖼️'], ['sound_', '🔉'], ['backup_', '💾'], ['ip_', '🚫'], ['automod_', '🤖'],
-    ['invite_', '🔗'], ['server_', '⚙️'], ['whitelist_', '📋'], ['registration_', '📋'],
+    ['role_', 'shield'], ['user_', 'user'], ['channel_', 'hash'], ['message', 'forum'], ['topic_', 'forum'],
+    ['webhook_', 'bot'], ['ferry_', 'link'], ['badge_', 'shield'], ['tag_', 'tag'], ['emoji_', 'emoji'],
+    ['sticker_', 'image'], ['sound_', 'voice-low'], ['backup_', 'download'], ['ip_', 'ban'], ['automod_', 'bot'],
+    ['invite_', 'link'], ['server_', 'gear'], ['whitelist_', 'clipboard'], ['registration_', 'clipboard'],
   ];
   const actionLabel = (action) => {
     const key = `modals.audit_log.actions.${action}`;
     const label = t(key);
     return label && label !== key ? label : String(action).replace(/_/g, ' ');
   };
-  const actionIcon = (action) => ICONS[action] || (ICON_PREFIXES.find(([pre]) => action.startsWith(pre)) || [null, '•'])[1];
+  const actionIcon = (action) => ICONS[action] || (ICON_PREFIXES.find(([pre]) => action.startsWith(pre)) || [null, 'clipboard'])[1];
 
   const _esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const _formatTime = (iso) => {
@@ -108,7 +110,7 @@ _setupAuditLog() {
       const row = document.createElement('div');
       row.className = 'audit-log-row';
       row.innerHTML = `
-        <span class="audit-icon">${actionIcon(r.action)}</span>
+        <span class="audit-icon" data-habitat-mark="${_esc(actionIcon(r.action))}" aria-hidden="true"></span>
         <div class="audit-body">
           <div class="audit-line">
             <span class="audit-actor">${_esc(r.actor_username || t('modals.audit_log.system'))}</span>
@@ -207,9 +209,10 @@ _setupAuditLog() {
   })());
   loadMoreBtn?.addEventListener('click', () => load(true));
   exportBtn?.addEventListener('click', async () => {
-    const label = exportBtn.textContent;
+    const caption = exportBtn.querySelector('[data-i18n]') || exportBtn;
+    const label = caption.textContent;
     exportBtn.disabled = true;
-    exportBtn.textContent = t('modals.audit_log.exporting');
+    caption.textContent = t('modals.audit_log.exporting');
     try {
       const rows = await fetchAll();
       const out = rows.map(r => {
@@ -229,7 +232,7 @@ _setupAuditLog() {
       this._showToast?.(err.serverReason || t('modals.audit_log.load_failed'), 'error');
     } finally {
       exportBtn.disabled = false;
-      exportBtn.textContent = label;
+      caption.textContent = label;
     }
   });
 },

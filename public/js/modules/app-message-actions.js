@@ -506,10 +506,26 @@ _bindMessageActions() {
     });
   }
 
+  // Habitat fork: the main feed's More opens the same permission-checked menu as a right-click.
+  const feed = document.getElementById('messages');
+  const openFullMenu = event => {
+    const button = event.target.closest('.msg-toolbar-more-btn');
+    const row = button?.closest('[data-msg-id]');
+    if (!row || !document.documentElement.hasAttribute('data-habitat-layout')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = button.getBoundingClientRect();
+    this._showMessageContextMenu({ target: button, clientX: rect.left, clientY: rect.bottom }, row);
+  };
+  feed?.addEventListener('click', openFullMenu);
+  feed?.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown') openFullMenu(event);
+  });
   // Keep toolbar overflow menus visible: flip below when top space is too small.
   const updateToolbarOverflowDirection = (e) => {
     const moreWrap = e.target.closest('.msg-toolbar-more, .thread-msg-more');
     if (!moreWrap || moreWrap.contains(e.relatedTarget)) return;
+    if (feed?.contains(moreWrap) && document.documentElement.hasAttribute('data-habitat-layout')) return;
     const overflow = moreWrap.querySelector('.msg-toolbar-overflow, .thread-msg-overflow');
     if (!overflow) return;
 
@@ -520,6 +536,7 @@ _bindMessageActions() {
       more.setAttribute('aria-haspopup', 'menu');
       this._focusContextMenu(overflow, more, false);
       more.onkeydown = event => {
+        if (feed?.contains(more) && document.documentElement.hasAttribute('data-habitat-layout')) return;
         if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' '].includes(event.key)) return;
         overflow.style.display = '';
         overflow.onkeydown(event);

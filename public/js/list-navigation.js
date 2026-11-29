@@ -7,6 +7,7 @@
   // it as one moved focus to another row, jumped history to the newest
   // message and sent the next letters to that message instead of the composer.
   let pointer = false;
+  const mac = /Mac|iPhone|iPad|iPod/i.test(window.navigator?.platform || '');
   document.addEventListener('keydown', event => { pointer = false; reverseTab = event.key === 'Tab' && event.shiftKey; }, true);
   document.addEventListener('pointerdown', () => { pointer = true; reverseTab = false; }, true);
 
@@ -177,8 +178,11 @@
         if (!event.repeat) row.click();
       } else if (list.id !== 'online-users' && !messages && (k === 'ArrowLeft' || k === 'ArrowRight')) {
         expand(row, k === 'ArrowRight');
-      } else if (messages && ['e', 'r', 'Delete'].includes(k)) {
-        const action = { e: 'edit', r: 'reply', Delete: 'delete' }[k];
+      } else if (messages && ['e', 'r', 'Delete', 'Backspace'].includes(k)) {
+        // Habitat fork: the key a Mac keyboard labels delete sends Backspace,
+        // so there it asks to delete too; elsewhere Backspace is left alone.
+        if (k === 'Backspace' && !mac) return;
+        const action = { e: 'edit', r: 'reply', Delete: 'delete', Backspace: 'delete' }[k];
         const button = row.querySelector('.msg-toolbar button[data-action="' + action + '"]:not([hidden])');
         if (!button || button.disabled) return;
         if (!event.repeat) {

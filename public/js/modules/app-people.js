@@ -9,12 +9,13 @@ _avatarMaxMb() {
   return n >= 1 && n <= 10 ? n : 2;
 },
 
-// Your own picture in the account bar at the top of the sidebar, in your
-// chosen shape, or your initial on your color when you have none.
+// Your own picture in the account bar at the top of the sidebar, or your
+// initial on your color when you have none.
 _renderUserBarAvatar() {
   const face = document.getElementById('user-bar-face');
   if (!face || !this.user || !this.user.username) return;
-  face.className = 'user-bar-face avatar-' + (this.user.avatarShape || 'circle');
+  // Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
+  face.className = 'user-bar-face avatar-circle';
   // Habitat fork: the default avatar follows the account across views and renames.
   face.dataset.habitatAvatarId = this.user.id;
   const initial = this.user.username.charAt(0).toUpperCase();
@@ -281,6 +282,20 @@ _bindPeople() {
 
   document.getElementById('save-rename-btn').addEventListener('click', () => this._saveRename());
 
+  // Habitat fork: group choices and native fields can be reverted before saving.
+  const editor = document.getElementById('rename-modal');
+  for (const event of ['input', 'change']) {
+    editor.addEventListener(event, () => this._syncProfileSaveBar());
+  }
+
+  // Habitat fork: keep each image’s file input, editor and format hint together.
+  const imageTarget = document.getElementById('profile-image-target');
+  imageTarget.addEventListener('change', () => {
+    for (const panel of editor.querySelectorAll('[data-profile-image]')) {
+      panel.hidden = panel.dataset.profileImage !== imageTarget.value;
+    }
+  });
+
   // Add persona button (#86, #5349)
   const addPersonaBtn = document.getElementById('add-persona-btn');
   if (addPersonaBtn) addPersonaBtn.addEventListener('click', () => this._showPersonaEditor?.(null));
@@ -363,21 +378,42 @@ _openRenameModal() {
   this._resetAvatarEditState();
   this._resetBorderEditState();
   this._resetBannerEditState();
-  // Sync shape picker buttons
-  const picker = document.getElementById('avatar-shape-picker');
-  if (picker) {
-    const currentShape = this.user.avatarShape || localStorage.getItem('haven_avatar_shape') || 'circle';
-    picker.querySelectorAll('.avatar-shape-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.shape === currentShape);
-    });
-    this._pendingAvatarShape = currentShape;
-  }
+  // Habitat fork: the shape picker is gone; reset any pick so Save never sends one.
+  this._pendingAvatarShape = this._avatarShape;
   this._applyAvatarPreviewShape?.();
   // Habitat fork: Opening again previews the saved identity and frame after a cancelled draft.
   this._refreshProfileEditorText();
   this._refreshProfileEditorFrame();
   this._refreshBannerColorPreview();
   this._refreshProfileThemePreview();
+  // Habitat fork: reopening discards the previous draft and its footer.
+  this._syncProfileSaveBar();
+},
+
+// Habitat fork: compare the draft to saved state, including fields accepted during a partial save.
+_syncProfileSaveBar() {
+  if (!this._profileEditSession) return;
+  const field = id => document.getElementById(id);
+  const groups = field('user-profile-groups-manager');
+  const changedGroup = Array.from(groups.querySelectorAll('.user-group-checkbox'))
+    .some(input => input.checked !== input.defaultChecked);
+  const name = field('rename-input').value.normalize('NFC').trim().replace(/\s+/g, ' ');
+  const dirty = name !== (this.user.displayName || this.user.username)
+    || field('edit-profile-bio').value.trim() !== (this.user.bio || '')
+    || (!this.user.birthday && field('edit-profile-birthday').value)
+    || field('edit-profile-birthday-hidden').checked !== (this.user.birthdayHidden === true)
+    || field('edit-profile-birthday-hide-year').checked !== (this.user.birthdayHideYear !== false)
+    || this._pendingBannerColor !== (this.user.bannerColor || null)
+    || this._pendingProfileTheme?.top !== this.user.profileTheme?.top
+    || this._pendingProfileTheme?.bottom !== this.user.profileTheme?.bottom
+    || this._pendingAnimateProfile !== this._animateProfile || this._pendingAvatarShape !== this._avatarShape
+    || (this.user.border && JSON.stringify(this._borderOps || []) !== JSON.stringify(this.user.borderTransform || []))
+    || changedGroup || this._pendingAvatarFile || this._pendingAvatarRemoved || this._pendingBorderFile
+    || this._pendingBorderRemoved || this._pendingBannerFile || this._pendingBannerRemoved;
+  document.getElementById('profile-save-bar').hidden = !dirty;
+  const status = field('avatar-save-status');
+  const message = dirty ? t('media_runtime.avatar.unsaved') : '';
+  if (status.textContent !== message) status.textContent = message;
 },
 
 // Habitat fork: SQLite marks automod refusals by surface. The PostgreSQL preview
@@ -594,6 +630,8 @@ _renderUserProfileGroupsList() {
   manager.style.display = 'none';
   manager.innerHTML = '';
   managerSaveBtn.style.display = 'none';
+  // Habitat fork: saving groups independently clears their staged changes.
+  this._syncProfileSaveBar();
 
   if (availableGroups.length > 0) {
     // Make Sure non manager parts are visible:

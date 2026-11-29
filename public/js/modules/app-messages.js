@@ -1255,9 +1255,10 @@ _createMessageEl(msg, prevMsg) {
   const overflowActions = toolbarActions.slice(visibleActions.length);
   const coreToolbarBtns = visibleActions.map(a => a.html).join('');
   const overflowToolbarBtns = overflowActions.map(a => a.html).join('');
+  // Habitat fork: personal toolbar slots can exhaust the overflow while the full message menu still has actions.
   const moreMenuHtml = overflowActions.length
-    ? `<div class="msg-toolbar-more"><button class="msg-toolbar-more-btn" type="button" aria-label="${t('users.more_actions')}">${icons.more}</button><div class="msg-toolbar-overflow">${overflowToolbarBtns}</div></div>`
-    : '';
+    ? `<div class="msg-toolbar-more"><button class="msg-toolbar-more-btn" type="button" aria-haspopup="menu" aria-label="${t('users.more_actions')}">${icons.more}</button><div class="msg-toolbar-overflow">${overflowToolbarBtns}</div></div>`
+    : `<div hidden data-habitat-full-more><button class="msg-toolbar-more-btn" type="button" aria-haspopup="menu" aria-label="${t('users.more_actions')}">${icons.more}</button></div>`;
   // Habitat fork: a second Delete that only shows while Shift is held (see
   // _bindMessageActions), for when the member's own bar keeps it under More.
   const shiftDeleteHtml = canDelete && !visibleActions.some(a => a.key === 'delete')
@@ -1327,9 +1328,8 @@ _createMessageEl(msg, prevMsg) {
   const initial = this._escapeHtml(msg.username.charAt(0).toUpperCase());
   // Look up user's role from online users list (falls back to channelMembers for offline users)
   const onlineUser = this._memberById(msg.user_id);
-  // Use the message sender's avatar_shape (from server), not the local user's preference
-  const msgShape = msg.avatar_shape || (onlineUser && onlineUser.avatarShape) || 'circle';
-  const shapeClass = 'avatar-' + msgShape;
+  // Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
+  const shapeClass = 'avatar-circle';
 
   // For imported Discord messages, use the stored Discord avatar or a generic Discord icon
   let avatarHtml;
@@ -1514,8 +1514,8 @@ _promoteCompactToFull(compactEl) {
   const onlineUser = this._memberById(userId);
   // Prefer the avatar stored on the compact element (set at render time from server data).
   // Fall back to the online-users list so newly-uploaded avatars still appear.
-  const msgShape = compactEl.dataset.avatarShape || (onlineUser && onlineUser.avatarShape) || 'circle';
-  const shapeClass = 'avatar-' + msgShape;
+  // Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
+  const shapeClass = 'avatar-circle';
   const avatar = compactEl.dataset.avatar || (onlineUser && onlineUser.avatar) || null;
   // Border fit stored on the compact element (offline-safe), same as avatar above.
   const border = compactEl.dataset.border || (onlineUser && onlineUser.border) || null;

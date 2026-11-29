@@ -21,7 +21,7 @@ function declarations(body) {
 const entries = declarations(roots(light)[0]);
 const tokens = Object.fromEntries(entries);
 const color = name => tokens['--' + name];
-const media = new Set(['--hb-scrim', '--hb-media-surface', '--hb-media-plate', '--hb-media-plate-hover',
+const media = new Set(['--hb-dark-rail', '--hb-scrim', '--hb-media-surface', '--hb-media-plate', '--hb-media-plate-hover',
   '--hb-on-media', '--hb-on-media-fill']);
 
 function check(fg, bg, minimum, label) {
@@ -101,7 +101,7 @@ test('offline status text remains readable on both member-row surfaces in each p
 });
 
 const darkPalette = Object.fromEntries(declarations(roots(base)[0]));
-const palettes = [darkPalette, { ...darkPalette, ...tokens }];
+const palettes = [{ ...darkPalette, '--hb-rail': darkPalette['--hb-dark-rail'] }, { ...darkPalette, ...tokens }];
 
 test('toasts keep centred 16px marks, readable status colours and room for a wrapped label in both palettes', () => {
   const core = read('public/css/style-profile-servers-modals.css');
@@ -109,7 +109,7 @@ test('toasts keep centred 16px marks, readable status colours and room for a wra
   assert.match(core, /translate: 0 var\(--toast-enter-y, -\.25rem\)/);
   assert.match(base, /html\[data-habitat-layout="compact"\] body\[data-haven-page="app"\] #toast-container \{\s*--toast-enter-y: \.25rem;/);
   assert.match(base, /#toast-container \{ width: min\(26rem, calc\(100% - 1\.5rem\)\)/);
-  assert.match(base, /#toast-container \.toast \{[^}]*max-width: 100%;[^}]*padding: \.5rem \.75rem;[^}]*background: var\(--hb-media-surface\)/);
+  assert.match(base, /#toast-container \.toast \{[^}]*max-width: 100%;[^}]*padding: \.5rem \.75rem;[^}]*background: var\(--hb-dark-rail\)/);
   assert.match(base, /#toast-container \.toast::before \{[^}]*width: 1rem; height: 1rem;/);
   assert.match(base, /#toast-container \.toast-dismiss \{[^}]*place-items: center;[^}]*gap: 0;/);
   assert.match(base, /#toast-container \.toast-dismiss > span \{ width: 1rem; height: 1rem;/);
@@ -118,7 +118,8 @@ test('toasts keep centred 16px marks, readable status colours and room for a wra
   const tintFraction = fraction(base, /#toast-container \.toast::before \{([^}]+)/);
   for (const palette of palettes) {
     const white = palette['--hb-on-media'].replace(/^#fff$/, '#ffffff');
-    const surface = palette['--hb-media-surface'];
+    const surface = palette['--hb-dark-rail'];
+    assert.equal(darkPalette['--hb-rail'], 'var(--hb-dark-rail)');
     check(white, surface, 4.5, 'toast label');
     for (const tint of ['accent', 'success', 'warning', 'danger']) {
       check(mix(palette['--' + tint], tintFraction, white), surface, 3, 'toast ' + tint + ' mark');
@@ -314,7 +315,7 @@ test('call controls retain readable ink on paper, glass and the fullscreen stage
   hasLightStyle(':is(:fullscreen, :-webkit-full-screen) #voice-users > .surface-state', 'color: var(--text-muted)');
   assert.match(layout, /\.webcam-tile, \.screen-share-tile\) \{[^{}]*background: var\(--hb-media-surface\)/);
   assert.match(layout, /\[data-habitat-tools\] > button\.muted \{[^{}]*color: var\(--danger\)/);
-  assert.match(base, /\.channel-voice-user :is\(\.cvu-mic\.is-muted, \.cvu-deafen\.is-deafened\) \{\s*color: var\(--text-muted\)/);
+  assert.match(base, /\.channel-voice-user \.cvu-deafen \{\s*order: 2;[^}]*color: var\(--text-muted\);/);
   for (const surface of ['bg-secondary', 'bg-hover', 'hb-rail', 'hb-rail-hover']) pair('danger', surface, 3);
   pair('danger-text', 'danger', 4.5);
 
@@ -365,7 +366,7 @@ test('the speaking ring clears 3:1 on default, coloured and photo tiles', () => 
 test('both voice room locations keep a green connected speaker and readable occupancy and audio marks', () => {
   assert.match(light, /#channel-list \.channel-item\[data-habitat-room-row\]\[data-voice-connected\] > \.channel-hash \{ color: var\(--success\)/);
   assert.match(base, /\.channel-item\[data-habitat-room-row\] \[data-habitat-limit\] \{[^}]*background: var\(--bg-tertiary\); color: var\(--text-muted\)/);
-  assert.match(base, /\.channel-voice-user :is\(\.cvu-mic\.is-muted, \.cvu-deafen\.is-deafened\) \{\s*color: var\(--text-muted\)/);
+  assert.match(base, /\.channel-voice-user \.cvu-deafen \{\s*order: 2;[^}]*color: var\(--text-muted\);/);
   assert.match(read('plugins/HabitatLayout.plugin.js'), /\[data-habitat-tools\] > button\.muted \{[^}]*color: var\(--danger\)/);
   assert.match(light, /\[data-habitat-menu="account"\] > :is\(#voice-mute-btn, #voice-deafen-btn\)\.muted:not\(:hover, :focus-visible\) \{ color: var\(--danger\)/);
   assert.match(light, /#channel-list \.ch-disabled-badge::after \{ background: var\(--danger\)/);
@@ -656,4 +657,77 @@ test('the stage dock More button keeps the dark round surface of its siblings', 
   const selector = '[data-haven-page="app"] [data-habitat-stage-controls] > .voice-panel-btn[data-habitat-call-more]';
   hasLightStyle(selector, 'border-radius: 50%; color: var(--hb-on-media); background-color: var(--hb-media-plate)');
   hasLightStyle(selector + ':enabled:hover', 'color: var(--hb-on-media); background-color: var(--hb-media-plate-hover)');
+});
+
+test('paper fields and selected controls retain distinct edges while focus moves', () => {
+  for (const selector of ['.habitat-status-field:not(:focus-within)', '.pinned-item-actions > button', '#search-panel-list .search-result-jump']) {
+    hasLightStyle(selector, 'border-color: var(--hb-control-edge)');
+  }
+  for (const selector of ['#quick-switcher-input', '.library-field input::file-selector-button']) {
+    hasLightStyle(selector, 'outline: .0625rem solid var(--hb-control-edge)');
+  }
+  hasLightStyle('#jump-to-bottom[data-habitat-present]', 'border-block-start: .0625rem solid var(--hb-control-edge)');
+  for (const selector of ['.auth-tabs .auth-tab.active', '.gif-tab).active', '.sfp-sort-btn[aria-pressed="true"]',
+    '[data-habitat-thread-order] input:checked + span', '.quick-switcher-item.selected']) {
+    hasLightStyle(selector, 'background-image: linear-gradient(var(--accent) 0 0)');
+  }
+  const switchFocus = ':is(#settings-modal, #role-modal, #perm-matrix-overlay) input[type="checkbox"]:checked:focus-visible';
+  hasLightStyle(switchFocus, 'outline-color: var(--accent) !important');
+  hasLightStyle(switchFocus, 'outline-offset: .125rem !important');
+  for (const face of ['bg-card', 'bg-input', 'bg-active', 'bg-hover']) {
+    pair('hb-control-edge', face, 3);
+    pair('accent', face, 3);
+  }
+});
+
+test('secondary text and reorderable items keep their ink in Light', () => {
+  for (const selector of ['.auth-version', '.thread-preview-empty', '.perm-user-badge', '.aml-member-channels',
+    '.soundboard-btn.hidden-sound', ':is(.sb-hotkey-set, .sb-hide-btn)', '.soundboard-btn.sb-dragging', '.manage-server-drag-handle',
+    '.manage-server-row.dragging', '.music-queue-row.dragging', '.forum-topic-closed']) {
+    hasLightStyle(selector, 'opacity: 1');
+  }
+  hasLightStyle('.soundboard-btn.hidden-sound', 'border-style: dashed');
+  for (const face of ['bg-card', 'bg-tertiary', 'bg-active']) {
+    for (const ink of ['text-secondary', 'text-muted', 'accent']) pair(ink, face, 4.5);
+  }
+});
+
+test('gallery metadata, thread attachment actions and toast focus use ink for their backing', () => {
+  const white = color('accent-text');
+  const plate = darkPalette['--hb-media-plate'].match(/[\d.]+/g).map(Number);
+  const brightest = mix(plate.slice(0, 3), plate[3], '#ffffff');
+  hasLightStyle('#messages.forum-gallery .forum-topic-body', 'background: var(--hb-media-plate)');
+  for (const selector of ['#messages.forum-gallery :is(.forum-topic-title', '.forum-topic-meta, .forum-topic-author, .forum-topic-replies', '.forum-topic-edit, .forum-close-btn)']) {
+    hasLightStyle(selector, 'color: var(--hb-on-media)');
+  }
+  hasLightStyle('#messages.forum-gallery .forum-topic-author', '-webkit-text-fill-color: currentColor');
+  hasLightStyle('#messages.forum-gallery .forum-unread-dot', 'background: var(--hb-on-media)');
+  hasLightStyle('#messages.forum-gallery .forum-topic-body :focus-visible', 'outline-color: var(--hb-on-media)');
+  hasLightStyle('.image-queue-remove:is(:hover, :focus-visible)', 'opacity: 1');
+  hasLightStyle('#thread-image-queue-bar .image-queue-remove:focus-visible', 'outline-color: var(--hb-on-media)');
+  assert.match(light, /@media \(hover: none\)\s*\{\s*#thread-image-queue-bar \.image-queue-remove \{ opacity: 1;/);
+  hasLightStyle('#toast-container button:focus-visible', 'outline-color: var(--hb-on-media)');
+  hasLightStyle('#toast-container .toast', 'background: var(--hb-toast-surface)');
+  // The dark rail is a token that names the shared dark rail colour.
+  const darkRail = darkPalette['--hb-rail'].replace(/^var\((--[\w-]+)\)$/, (_, name) => darkPalette[name]);
+  assert.equal(color('hb-toast-surface'), darkRail);
+  check(white, brightest, 4.5, 'gallery caption on a white frame');
+  check(white, color('danger'), 4.5, 'focused remove action');
+  check(white, color('hb-toast-surface'), 4.5, 'graphite toast');
+  const tint = fraction(base, /#toast-container \.toast::before \{([^}]+)/);
+  for (const ink of ['accent', 'success', 'warning', 'danger']) {
+    check(mix(color(ink), tint, white), color('hb-toast-surface'), 3, ink + ' toast icon');
+  }
+});
+
+test('thread and forum initials remain legible on every username swatch', () => {
+  const swatches = read('public/js/modules/app-utilities.js').match(/_getUserColor\(username\)\s*\{[^}]*?const colors = \[([^\]]+)\]/)[1]
+    .match(/#[\da-f]{6}/gi);
+  for (const selector of ['.thread-participant-initial', '.thread-msg-avatar-initial', '#messages.forum-feed .forum-topic-avatar[style]']) {
+    hasLightStyle(selector, 'color: var(--hb-initial-ink)');
+  }
+  for (const swatch of swatches) check(color('hb-initial-ink'), swatch, 4.5, 'initial on ' + swatch);
+  const spoiler = '--hb-spoiler-fill: color-mix(in srgb, var(--text-muted) 70%, var(--bg-primary))';
+  hasLightStyle('#thread-messages .spoiler', spoiler);
+  check(mix(color('text-muted'), .7, color('bg-primary')), color('bg-secondary'), 3, 'concealed thread spoiler');
 });

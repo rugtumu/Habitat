@@ -261,6 +261,25 @@ _surfaceTrigger(button, menuId = button?.closest?.('[data-habitat-menu]')?.id) {
   return trigger;
 },
 
+// Habitat fork: persistent dialogs share an opener across retries and every dismissal path.
+_openSurfaceDialog(modal, opener = document.activeElement) {
+  if (!('_dialogOpener' in modal)) {
+    modal._dialogOpener = this._surfaceTrigger(opener?.getClientRects().length ? opener : document.activeElement);
+    modal.addEventListener('modal-dismiss', () => {
+      modal.style.display = 'none';
+      const trigger = modal._dialogOpener;
+      delete modal._dialogOpener;
+      this._focusSurfaceOpener(this._surfaceTrigger(trigger));
+    }, { once: true });
+  }
+  modal.style.display = 'flex';
+},
+
+_closeSurfaceDialog(modal) {
+  modal.style.display = 'none';
+  modal.dispatchEvent(new CustomEvent('modal-dismiss'));
+},
+
 // Habitat fork: the gallery's close button and Escape return to the same visible opener.
 _closeThemePopup(popup) {
   popup.style.display = 'none';
@@ -357,6 +376,19 @@ _bindEscapeShortcuts() {
     return false;
   };
   document.addEventListener('keydown', e => {
+    // Habitat fork: contain both Tab directions in the front dialog, including from a heading.
+    if (e.key === 'Tab') {
+      const modal = e.target.closest?.('.modal-overlay') || (e.target === document.body && top('.modal-overlay'));
+      if (!modal || !('_dialogOpener' in modal)) return;
+      const stops = [...modal.querySelectorAll('button, input, textarea, select, summary, a[href], [tabindex]')]
+        .filter(el => el.tabIndex >= 0 && !el.disabled && !el.matches(':disabled') && !el.closest('[inert]') && el.getClientRects().length);
+      const first = stops[0], last = stops.at(-1);
+      if (first && (e.target === (e.shiftKey ? first : last) || !stops.includes(e.target))) {
+        consume(e);
+        (e.shiftKey ? last : first).focus();
+      }
+      return;
+    }
     if (e.key !== 'Escape' || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.shiftKey) {
       // Chrome on Windows and Linux reserves Shift+Esc for its task manager.
@@ -642,22 +674,22 @@ _bindMemberSearch() {
     userSearch?.focus();
   });
 
-  document.getElementById('open-invite-links-btn')?.addEventListener('click', () => {
-    this._openInviteLinksModal();
+  document.getElementById('open-invite-links-btn')?.addEventListener('click', e => {
+    this._openInviteLinksModal(false, e.currentTarget);
   });
-  document.getElementById('right-btn-invite-popout')?.addEventListener('click', () => {
+  document.getElementById('right-btn-invite-popout')?.addEventListener('click', e => {
     // Habitat fork: inviting someone opens directly on a shareable link.
-    this._openInviteLinksModal(true);
+    this._openInviteLinksModal(true, e.currentTarget);
   });
-  document.getElementById('aml-view-invite-btn')?.addEventListener('click', () => {
-    this._openInviteLinksModal();
+  document.getElementById('aml-view-invite-btn')?.addEventListener('click', e => {
+    this._openInviteLinksModal(false, e.currentTarget);
   });
   document.getElementById('close-invite-links-btn')?.addEventListener('click', () => {
     const modal = document.getElementById('invite-links-modal');
-    if (modal) modal.style.display = 'none';
+    if (modal) this._closeSurfaceDialog(modal);
   });
   document.getElementById('invite-links-modal')?.addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) e.currentTarget.style.display = 'none';
+    if (e.target === e.currentTarget) this._closeSurfaceDialog(e.currentTarget);
   });
 },
 
@@ -838,6 +870,9 @@ _askUploadRetry(file, target, error) {
   const row = document.createElement('div');
   row.className = 'habitat-upload-error';
   const reason = document.createElement('span');
+  // Habitat fork: each retry and removal describes the file that failed.
+  this._uploadErrorId = (this._uploadErrorId || 0) + 1;
+  reason.id = 'upload-error-' + this._uploadErrorId;
   reason.setAttribute('role', 'alert');
   reason.textContent = [target, file.name, error?.message || t('toasts.upload_failed')].join(' · ');
   row.appendChild(reason);
@@ -856,6 +891,7 @@ _askUploadRetry(file, target, error) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = t(label);
+      button.setAttribute('aria-describedby', reason.id);
       button.addEventListener('click', () => finish(retry), { once: true });
       row.appendChild(button);
     }

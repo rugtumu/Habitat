@@ -4,7 +4,7 @@
 const SETTINGS_PAGES = {
   user: [
     // The two desktop sections are hidden in a browser and simply do not show.
-    ['look', '🎨', 'settings.pages.interface', 'Interface & accessibility', ['section-appearance', 'section-layout', 'section-toolbar-icons', 'section-banner-display', 'section-role-display', 'section-zoom', 'section-toggle-style', 'section-language', 'section-plugins', 'section-desktop-shortcuts', 'section-desktop-app', 'section-debug']],
+    ['look', '🎨', 'settings.pages.interface', 'Interface & accessibility', ['section-appearance', 'section-layout', 'section-toolbar-icons', 'section-banner-display', 'section-role-display', 'section-zoom', 'section-toggle-style', 'section-language', 'section-desktop-shortcuts', 'section-desktop-app', 'section-debug']],
     // Habitat fork: content filters remain in Chat & media after retiring score badges.
     ['chat', '💬', 'settings.pages.chat', 'Chat & media', ['section-chat-behavior', 'section-image-display', 'section-embed-size', 'section-reaction-size', 'section-content-privacy']],
     ['voice', '🎧', 'settings.pages.voice', 'Voice & video', ['section-call-settings']],
@@ -17,7 +17,7 @@ const SETTINGS_PAGES = {
     ['people', '👥', 'settings.pages.people_safety', 'People & safety', ['section-members', 'section-roles', 'section-badges', 'section-moderation', 'section-security', 'section-automod', 'section-whitelist', 'section-invite', 'section-guests', 'section-audit-log', 'section-people-danger']],
     ['content', '😎', 'settings.pages.content_integrations', 'Content & integrations', ['section-emojis', 'section-stickers', 'section-gifs', 'section-sounds-admin', 'section-uploads', 'section-tags-admin', 'section-bots', 'section-ferry', 'section-import']],
     // Habitat fork: release preferences stay on Operations for delegated managers.
-    ['network', '🛠️', 'settings.pages.operations', 'Operations', ['section-update', 'section-update-preferences', 'section-extension-updates', 'section-connectivity', 'section-privacy', 'section-large-server', 'section-tunnel', 'section-backup', 'section-template', 'section-cleanup', 'section-operations-danger']]
+    ['network', '🛠️', 'settings.pages.operations', 'Operations', ['section-update', 'section-update-preferences', 'section-extension-updates', 'section-plugins', 'section-connectivity', 'section-privacy', 'section-large-server', 'section-tunnel', 'section-backup', 'section-template', 'section-cleanup', 'section-operations-danger']]
   ]
 };
 // Habitat fork: the fields that wait for the admin Save button (_saveAdminSettings).
@@ -153,7 +153,7 @@ _setupSettingsPages() {
     if (e.target.id !== 'settings-search') return;
     const query = e.target.value.trim().toLowerCase();
     modal.classList.toggle('sp-search', !!query);
-    for (const details of modal.querySelectorAll('details.toolbar-order-wrap')) {
+    for (const details of modal.querySelectorAll('details.toolbar-order-wrap, details.settings-developer')) {
       if (query && !details.hasAttribute('data-before-search')) details.dataset.beforeSearch = String(details.open);
       if (details.hasAttribute('data-before-search')) {
         details.open = details.dataset.beforeSearch === 'true' || (!!query && details.textContent.toLowerCase().includes(query));
@@ -163,6 +163,15 @@ _setupSettingsPages() {
   });
   document.querySelectorAll('#settings-tab-bar .settings-tab').forEach(tab => tab.addEventListener('click', () => setTimeout(() => this._showSettingsPage(tab.dataset.tab === 'admin' ? 'admin' : 'user'), 0)));
   document.getElementById('open-settings-btn')?.addEventListener('click', () => setTimeout(() => { this._showSettingsPage('user'); this._showSettingsPage('admin'); }, 0));
+  // Habitat fork: ownership can transfer while Advanced is open. Reapply Settings permissions on that transition.
+  this.socket?.on('session-info', ({ isAdmin }) => {
+    const advanced = document.getElementById('section-plugins');
+    if (modal.style.display !== 'flex' || !advanced || advanced.hidden === !isAdmin) return;
+    const side = modal.querySelector('.settings-tab-admin.active') && this._hasAnyAdminSettingsAccess() ? 'admin' : 'user';
+    this._syncSettingsNav();
+    this._switchSettingsTab(side);
+    this._showSettingsPage(side);
+  });
   this._showSettingsPage('user');
 },
 _spMemberActions(tr) {
@@ -344,7 +353,9 @@ _spRangeReadouts(modal) {
 _spTips(root, tr) {
   const rows = '.toggle-row, .select-row, .checkbox-row, .volume-row', heads = 'h5, h6, .settings-group-label, .settings-section-title, .settings-section-subtitle';
   const mk = () => {
-    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'sp-tip-btn', textContent: 'ⓘ' });
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'sp-tip-btn' });
+    // Habitat fork: draw the help mark without adding a character to the control name.
+    b.innerHTML = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.1"/></svg>';
     b._tips = [];
     b.setAttribute('aria-expanded', 'false');
     b.setAttribute('aria-label', tr('settings.pages.more_info', 'More info'));
@@ -357,7 +368,7 @@ _spTips(root, tr) {
     let p = h.previousElementSibling, btn = null;
     for (let i = 0; p && i < 4 && !btn; i++, p = p.previousElementSibling) {
       const span = p.matches(rows) && p.querySelector(':scope > span');
-      btn = p._spBtn || (span ? span.after(mk()) || span.nextElementSibling : p.matches(heads) && !p.hasAttribute('data-i18n') ? p.appendChild(mk()) : null);
+      btn = p._spBtn || (span ? span.after(mk()) || span.nextElementSibling : p.matches(heads) && !p.hasAttribute('data-i18n') ? p.after(mk()) || p.nextElementSibling : null);
       if (p.matches(rows) || p.matches(heads)) break;
     }
     if (!btn) return;
@@ -403,7 +414,8 @@ _spAccountCard(s, show) {
   const face = s.card.querySelector('.sp-account-face'), art = face.firstElementChild;
   // The same account number gives Grafit's drawn face, as in the account bar.
   face.dataset.habitatAvatarId = String(user.id ?? '');
-  art.className = 'avatar-' + (user.avatarShape || 'circle');
+  // Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
+  art.className = 'avatar-circle';
   const initial = user.username.charAt(0).toUpperCase();
   art.replaceChildren(initial);
   art.style.backgroundColor = this._getUserColor?.(user.username) || '';

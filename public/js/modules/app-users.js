@@ -73,11 +73,18 @@ _renderOnlineUsers(users) {
     group.members.push(user);
   }
   const groups = [...roles.values()].sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
-  el.innerHTML = [...groups, online, offline].filter(group => group.members.length).map(group => {
+  const html = [...groups, online, offline].filter(group => group.members.length).map(group => {
     group.members.sort((a, b) => a.username.toLowerCase().localeCompare(b.username.toLowerCase()));
     const heading = `<h6 class="user-group-label${group === offline ? ' offline-label' : ''}">${this._escapeHtml(group.name)} — ${group.members.length}</h6>`;
     return heading + group.members.map(user => this._renderUserItem(user)).join('');
   }).join('');
+  // Habitat fork: most presence broadcasts (voice activity, deltas for other
+  // people) draw the same list. Rebuilding it reparsed every row, rebound its
+  // buttons and restarted the icon and avatar observers for no change.
+  const drawn = this._onlineUsersDrawn;
+  if (drawn && drawn.html === html && drawn.list === el && el.firstChild === drawn.first && el.childNodes?.length === drawn.count) return;
+  el.innerHTML = html;
+  this._onlineUsersDrawn = { html, list: el, first: el.firstChild, count: el.childNodes?.length };
 
   // Re-point the hover card at the rebuilt row. This list is redrawn on every
   // presence update (someone talking in voice triggers one every few seconds)
@@ -134,7 +141,8 @@ _renderUserItem(u) {
   // Avatar: image or letter fallback
   const color = this._getUserColor(u.username);
   const initial = this._escapeHtml(u.username.charAt(0).toUpperCase());
-  const shapeClass = 'avatar-' + (u.avatarShape || 'circle');
+  // Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
+  const shapeClass = 'avatar-circle';
   const avatarImg = u.avatar
     ? `<img class="user-item-avatar user-item-avatar-img ${shapeClass}"${this._animAttr(u.animateProfile)} src="${this._escapeHtml(u.avatar)}" alt="${initial}"><div class="user-item-avatar ${shapeClass}" style="background-color:${color};display:none">${initial}</div>`
     : `<div class="user-item-avatar ${shapeClass}" style="background-color:${color}">${initial}</div>`;
@@ -202,13 +210,8 @@ _renderUserItem(u) {
   const modBtns = (dmBtn || gearBtn)
     ? `<div class="user-admin-actions">${dmBtn}${gearBtn}</div>`
     : '';
-  // The name gets a line to itself. Everything used to sit on one row, so a
-  // custom status and an activity together squeezed the username down to a
-  // couple of characters and an ellipsis. Whatever the person is doing now
-  // goes on a smaller second line underneath, and only one thing is shown
-  // there: a game beats music (picked in _sidebarActivityHtml), and any
-  // activity beats a custom status, which is the least specific of the three.
-  const subLine = activityHtml || statusTextHtml;
+  // Habitat fork: keep the member’s chosen status visible here as it is on their profile.
+  const subLine = statusTextHtml || activityHtml;
   const subLineHtml = subLine ? `<div class="user-item-sub">${subLine}</div>` : '';
 
   // Habitat fork: keep the birthday beside the profile button so its accessible name stays intact.
@@ -660,7 +663,7 @@ _profileStatusTextHtml(text) {
  * clear) all update live without reopening it. Driven by the online-users
  * broadcasts the client already receives, so no new traffic.
  */
-_refreshOpenProfileCard(record, statusOnly = false) {
+_refreshOpenProfileCard(record, statusOnly = false, textChanged = false) {
   if (this._openProfileUserId == null) return;
   const popup = document.getElementById('profile-popup');
   if (!popup) return;
@@ -680,7 +683,7 @@ _refreshOpenProfileCard(record, statusOnly = false) {
     dot.setAttribute('aria-label', dot.title);
   }
   // Habitat fork: a socket transition only changes the dot; the last profile fields still apply.
-  if (statusOnly) return;
+  if (statusOnly && !textChanged) return;
 
   // online-users fires on every join, leave, status change and activity poll,
   // not only when this user changed, so compare before writing. Rewriting the
@@ -693,6 +696,7 @@ _refreshOpenProfileCard(record, statusOnly = false) {
     statusSlot.innerHTML = this._profileStatusTextHtml(u.statusText);
   }
 
+  if (statusOnly) return;
   const slot = popup.querySelector('#profile-popup-activity-slot');
   const activityKey = JSON.stringify(u.activity || null);
   if (slot && this._openProfileActivityKey !== activityKey) {
@@ -856,7 +860,8 @@ _showProfilePopup(profile) {
   const currentNick = !isSelf ? (this._nicknames[profile.id] || '') : '';
   const color = this._getUserColor(profile.username);
   const initial = this._escapeHtml(profile.username.charAt(0).toUpperCase());
-  const shapeClass = 'avatar-' + (profile.avatarShape || 'circle');
+  // Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
+  const shapeClass = 'avatar-circle';
 
   const avatarHtml = profile.avatar
     ? `<img class="profile-popup-avatar ${shapeClass}"${this._animAttr(profile.animateProfile)} src="${this._escapeHtml(profile.avatar)}" alt="${initial}">`

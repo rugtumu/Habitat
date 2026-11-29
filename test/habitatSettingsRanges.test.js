@@ -11,11 +11,15 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const css = read('themes/habitat-grafit.theme.css');
 const pages = read('public/js/modules/app-settings-pages.js');
 
-test('Settings restores the native filled track and thumb across slider classes in both engines', () => {
-  assert.match(css, /#settings-modal input\[type="range"\] \{[^}]*appearance: auto;[^}]*accent-color: var\(--accent\)/);
-  for (const part of ['-webkit-slider-runnable-track', '-webkit-slider-thumb', '-moz-range-track', '-moz-range-progress', '-moz-range-thumb']) {
-    assert.ok(css.includes(`#settings-modal input[type="range"]::${part} { all: revert; }`), part);
+test('Settings draws a 4px track and a 16px thumb with keyboard focus and system contrast support', () => {
+  assert.match(css, /#settings-modal input\[type="range"\] \{[^}]*appearance: none;[^}]*height: 1\.5rem/);
+  for (const part of ['-webkit-slider-runnable-track', '-moz-range-track']) {
+    assert.match(css.split('input[type="range"]::' + part + ' {')[1], /^[^}]*height: \.25rem;[^}]*var\(--hb-control-edge\)/);
   }
+  for (const part of ['-webkit-slider-thumb', '-moz-range-thumb']) {
+    assert.match(css.split('input[type="range"]::' + part + ' {')[1], /^[^}]*width: 1rem; height: 1rem;[^}]*background: var\(--accent\)/);
+  }
+  assert.match(css, /@media \(forced-colors: active\) \{\s*#settings-modal input\[type="range"\] \{ appearance: auto;/);
   assert.match(css, /\.toolbar-slots-row,[^{}]*\.rgb-slider-row \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(4rem, 32%\) auto;/);
   assert.match(css, /\[data-habitat-range-value\]::after \{\s*content: attr\(data-habitat-range-value\) \/ "";/);
 });

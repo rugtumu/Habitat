@@ -77,7 +77,7 @@ test('a refused profile name describes its field until edited and preserves its 
 });
 
 // Extend the repository fixture only with the browser operations used by list navigation.
-function navigation() {
+function navigation(platform = 'Win32') {
   const doc = makeDocument();
   const observers = new Map();
   const create = doc.createElement;
@@ -137,7 +137,7 @@ function navigation() {
     constructor(type, init) { this.type = type; Object.assign(this, init); }
   }
   vm.runInNewContext(read('public/js/list-navigation.js'), { document: doc, MutationObserver: Observer, NodeFilter,
-    CSS: { escape: String }, window: { app: {}, getSelection: () => ({ isCollapsed: true }) }, MouseEvent });
+    CSS: { escape: String }, window: { app: {}, navigator: { platform }, getSelection: () => ({ isCollapsed: true }) }, MouseEvent });
   return { doc, element, observers };
 }
 
@@ -343,6 +343,23 @@ test('message keys use the available toolbar action and never delete without ask
   assert.equal(key('e', { target: element('textarea') }).defaultPrevented, false);
   // Shift+Delete is left alone: from the keyboard a deletion always asks first.
   assert.deepEqual(clicks, [['edit', false], ['reply', false], ['delete', false]]);
+});
+
+test('the key a Mac labels delete asks to delete the focused message; elsewhere Backspace is left alone', () => {
+  for (const [platform, expected] of [['MacIntel', ['delete']], ['Win32', []]]) {
+    const { doc, element } = navigation(platform);
+    const list = doc.getElementById('messages');
+    const row = element('li');
+    row.setAttribute('data-msg-id', '7');
+    list.append(row);
+    list.dispatch('focusin');
+    const clicks = [];
+    row.querySelector = selector => /data-action="delete"/.test(selector) ? { dispatchEvent: () => clicks.push('delete') } : null;
+    const event = list.dispatch('keydown', { key: 'Backspace', target: row });
+    list.dispatch('keydown', { key: 'Backspace', target: row, shiftKey: true });
+    assert.deepEqual(clicks, expected, platform);
+    assert.equal(event.defaultPrevented, platform === 'MacIntel');
+  }
 });
 
 test('message names include the author and time and follow the visible excerpt', () => {
