@@ -356,3 +356,15 @@ for (const [name, rules] of sources) {
     }
   });
 }
+
+test('room rows and the account bar show the same drawn mute and deafen marks', () => {
+  // Haven lays a thin red line over the plain icon at different widths in each place; members read them as different states.
+  const icon = (selector, name) => assert.equal(grafitRules.find(r => r.selector.includes(selector) && r.property === '--hb-icon')?.value, `var(--hb-icon-${name})`, selector);
+  icon('.cvu-mic.is-muted .haven-glyph::before', 'mic-off');
+  icon('#voice-mute-btn.muted > .haven-glyph::before', 'mic-off');
+  icon('.cvu-deafen.is-deafened .haven-glyph::before', 'voice-off');
+  icon('#voice-deafen-btn.muted > .haven-glyph::before', 'voice-off');
+  const line = grafitRules.find(r => r.selector.includes('.cvu-mic.is-muted, .cvu-deafen.is-deafened):has(.haven-glyph)::after') && r.property === 'display');
+  assert.equal(line?.value, 'none', 'the overlaid line goes only where the drawn icon replaces it');
+  assert.ok(line.selector.includes('#voice-mute-btn, #voice-deafen-btn).muted:has(> .haven-glyph)::after'));
+});

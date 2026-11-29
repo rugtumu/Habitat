@@ -1337,6 +1337,21 @@ html[data-habitat-layout] [data-haven-region="account"] [data-habitat-tools] { g
   margin-left: 0;
 }
 
+/* Muted and deafened use the drawn slashed icons, as the call bar does, in
+   place of Haven's red line laid over the plain icon. The room rows and the
+   account bar buttons then show the same two marks. */
+[data-haven-page="app"] .channel-voice-user :is(.cvu-mic.is-muted, .cvu-deafen.is-deafened) {
+  color: var(--danger);
+}
+[data-haven-page="app"] .channel-voice-user .cvu-mic.is-muted .haven-glyph::before,
+[data-haven-page="app"] #voice-mute-btn.muted > .haven-glyph::before { --hb-icon: var(--hb-icon-mic-off); }
+[data-haven-page="app"] .channel-voice-user .cvu-deafen.is-deafened .haven-glyph::before,
+[data-haven-page="app"] #voice-deafen-btn.muted > .haven-glyph::before { --hb-icon: var(--hb-icon-voice-off); }
+[data-haven-page="app"] .channel-voice-user :is(.cvu-mic.is-muted, .cvu-deafen.is-deafened):has(.haven-glyph)::after,
+[data-haven-page="app"] [data-habitat-tools] > :is(#voice-mute-btn, #voice-deafen-btn).muted:has(> .haven-glyph)::after {
+  display: none;
+}
+
 /* The call controls, once the Habitat layout has docked them under the voice
    bar: one row of equal buttons. Leaving is already on the voice bar right
    above, so the second leave button and its divider go. */
