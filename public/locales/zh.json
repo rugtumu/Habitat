@@ -3296,6 +3296,8 @@
         "mentionable_hint": "会出现在 @ 列表中，@名称 会通知拥有该角色的所有人。装饰和游戏角色可以关闭。",
         "show_on_profile": "在资料卡上显示",
         "show_on_profile_hint": "关闭：角色不显示在资料卡上。管理角色的人仍会看到它（变淡显示）。",
+        "list_separately": "Show members separately in the member list",
+        "list_separately_hint": "On: online members with this role get their own group under the role's name. Off: they appear under the next role shown separately, or under Online.",
         "hidden_on_profile_title": "只有管理角色的人能在资料卡上看到此角色",
         "auto_assign": "自动分配给新成员",
         "auto_assign_hint": "新用户注册或加入频道时将自动获得此身份组。",

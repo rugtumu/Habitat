@@ -3512,6 +3512,8 @@
         "mentionable_hint": "Shown in the @ list, and @Name pings everyone with the role. Turn it off for cosmetic and game roles.",
         "show_on_profile": "Show on profile cards",
         "show_on_profile_hint": "Off: the role is left off profile cards. People who manage roles still see it there, dimmed.",
+        "list_separately": "Show members separately in the member list",
+        "list_separately_hint": "On: online members with this role get their own group under the role's name. Off: they appear under the next role shown separately, or under Online.",
         "hidden_on_profile_title": "Only people who manage roles see this one on profile cards",
         "auto_assign": "Auto-assign to new members",
         "auto_assign_hint": "New users will automatically receive this role when they register or join a channel.",

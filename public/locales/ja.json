@@ -2102,6 +2102,8 @@
         "mentionable_hint": "@リストに表示され、@名前 でこのロールの全員に通知します。飾りやゲーム用のロールはオフに。",
         "show_on_profile": "プロフィールカードに表示",
         "show_on_profile_hint": "オフ：プロフィールカードに表示しません。ロールを管理する人には薄く表示されます。",
+        "list_separately": "Show members separately in the member list",
+        "list_separately_hint": "On: online members with this role get their own group under the role's name. Off: they appear under the next role shown separately, or under Online.",
         "hidden_on_profile_title": "ロールを管理する人だけがプロフィールカードでこれを見られます"
       },
       "import_files_progress": "{{count}} 件のファイルをコピー済み",

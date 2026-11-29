@@ -865,6 +865,16 @@ function setupSocketHandlers(io, db, opts = {}) {
       if (!roles.has(id)) roles.set(id, getUserHighestRole(id, channel ? channel.id : null));
       return roles.get(id);
     };
+    // Habitat fork: the member list groups by the highest role that is shown
+    // separately there, which can sit below the role that colours the name.
+    const listRoles = new Map();
+    const listRoleOf = (id) => {
+      if (!listRoles.has(id)) {
+        const role = getUserAllRoles(id, channel ? channel.id : null).find(r => !r.transparent && r.list_separately !== 0);
+        listRoles.set(id, role ? { id: role.id, name: role.name, level: role.level } : null);
+      }
+      return listRoles.get(id);
+    };
     // A channel's required roles (#5703): someone added by hand keeps their
     // membership when they lack the roles, but the channel is hidden from
     // them, so they are not listed in it either. Admins always pass.
@@ -907,6 +917,7 @@ function setupSocketHandlers(io, db, opts = {}) {
         isGuest: statusMap[m.id]?.isGuest || false,
         birthday: statusMap[m.id]?.birthday || null,
         role: roleOf(m.id),
+        listRole: listRoleOf(m.id),
         // null unless the user opted in; getPublicActivity applies their
         // privacy prefs, so nothing filtered here can leak downstream.
         activity: globalOnlineIds.has(m.id) ? activity.getPublicActivity(m.id) : null
@@ -928,6 +939,7 @@ function setupSocketHandlers(io, db, opts = {}) {
             isGuest: statusMap[s.user.id]?.isGuest || !!s.user.isGuest,
             birthday: statusMap[s.user.id]?.birthday || null,
             role: roleOf(s.user.id),
+            listRole: listRoleOf(s.user.id),
             activity: activity.getPublicActivity(s.user.id)
           });
         }

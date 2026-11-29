@@ -3332,6 +3332,8 @@
         "mentionable_hint": "Widoczna na liście @, a @Nazwa powiadamia wszystkich z tą rolą. Wyłącz dla ról ozdobnych i gier.",
         "show_on_profile": "Pokazuj na kartach profilu",
         "show_on_profile_hint": "Wyłączone: roli nie ma na kartach profilu. Zarządzający rolami nadal ją widzą, przygaszoną.",
+        "list_separately": "Show members separately in the member list",
+        "list_separately_hint": "On: online members with this role get their own group under the role's name. Off: they appear under the next role shown separately, or under Online.",
         "hidden_on_profile_title": "Tylko zarządzający rolami widzą ją na kartach profilu",
         "auto_assign": "Automatyczne przypisywanie nowym członkom",
         "auto_assign_hint": "Nowi użytkownicy automatycznie otrzymają tę rolę po rejestracji lub dołączeniu do kanału.",

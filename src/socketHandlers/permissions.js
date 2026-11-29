@@ -232,7 +232,7 @@ module.exports = function createPermissions(db) {
 
     const serverRows = db.prepare(`
       SELECT r.id, r.name, COALESCE(ur.custom_level, r.level) as level,
-             r.color, r.color2, r.color_shimmer, r.icon, r.transparent, r.scope, ur.channel_id
+             r.color, r.color2, r.color_shimmer, r.icon, r.transparent, r.list_separately, r.scope, ur.channel_id
       FROM roles r JOIN user_roles ur ON r.id = ur.role_id
       WHERE ur.user_id = ? AND ur.channel_id IS NULL
     `).all(userId);
@@ -244,7 +244,7 @@ module.exports = function createPermissions(db) {
         const placeholders = chain.map(() => '?').join(',');
         const chRows = db.prepare(`
           SELECT r.id, r.name, COALESCE(ur.custom_level, r.level) as level,
-                 r.color, r.color2, r.color_shimmer, r.icon, r.transparent, r.scope, ur.channel_id
+                 r.color, r.color2, r.color_shimmer, r.icon, r.transparent, r.list_separately, r.scope, ur.channel_id
           FROM roles r JOIN user_roles ur ON r.id = ur.role_id
           WHERE ur.user_id = ? AND ur.channel_id IN (${placeholders})
         `).all(userId, ...chain);
@@ -257,6 +257,8 @@ module.exports = function createPermissions(db) {
     // gradient leaves the gradient fields out instead of sending empty ones.
     for (const r of out) {
       if (!r.color2) { delete r.color2; delete r.color_shimmer; }
+      // Habitat fork: only a role kept out of its own member list group carries the flag.
+      if (r.list_separately !== 0) delete r.list_separately;
     }
     out.sort((a, b) => (b.level || 0) - (a.level || 0));
     return out;

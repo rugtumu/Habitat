@@ -2956,6 +2956,8 @@
         "mentionable_hint": "Aparece na lista de @, e @Nome avisa todos com o cargo. Desative para cargos decorativos e de jogos.",
         "show_on_profile": "Mostrar nos cartões de perfil",
         "show_on_profile_hint": "Desativado: o cargo não aparece nos cartões de perfil. Quem gerencia cargos ainda o vê, esmaecido.",
+        "list_separately": "Show members separately in the member list",
+        "list_separately_hint": "On: online members with this role get their own group under the role's name. Off: they appear under the next role shown separately, or under Online.",
         "hidden_on_profile_title": "Só quem gerencia cargos vê este nos cartões de perfil",
         "auto_assign": "Atribuir automaticamente a novos membros",
         "auto_assign_hint": "Novos usuários receberão automaticamente este cargo ao se cadastrar ou entrar em um canal.",

@@ -3332,6 +3332,8 @@
         "mentionable_hint": "Aparece en la lista de @, y @Nombre avisa a todos con el rol. Desactívalo para roles decorativos y de juegos.",
         "show_on_profile": "Mostrar en las tarjetas de perfil",
         "show_on_profile_hint": "Desactivado: el rol no aparece en las tarjetas de perfil. Quien gestiona roles lo sigue viendo, atenuado.",
+        "list_separately": "Show members separately in the member list",
+        "list_separately_hint": "On: online members with this role get their own group under the role's name. Off: they appear under the next role shown separately, or under Online.",
         "hidden_on_profile_title": "Solo quien gestiona roles ve este en las tarjetas de perfil",
         "auto_assign": "Asignar automáticamente a nuevos miembros",
         "auto_assign_hint": "Los nuevos usuarios recibirán este rol automáticamente al registrarse o unirse a un canal.",

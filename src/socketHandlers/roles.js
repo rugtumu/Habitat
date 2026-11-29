@@ -765,6 +765,10 @@ module.exports = function register(socket, ctx) {
       if (data.showOnProfile !== undefined) {
         updates.push('show_on_profile = ?'); values.push(data.showOnProfile ? 1 : 0);
       }
+      // Habitat fork: the member list switch is stored like the other per-role switches.
+      if (data.listSeparately !== undefined) {
+        updates.push('list_separately = ?'); values.push(data.listSeparately ? 1 : 0);
+      }
       if (data.icon !== undefined) {
         const safeIcon = (isString(data.icon, 1, 512) && /^\/uploads\//i.test(data.icon)) ? data.icon : null;
         updates.push('icon = ?'); values.push(safeIcon);
@@ -863,6 +867,7 @@ module.exports = function register(socket, ctx) {
     if (!!after.transparent !== !!role.transparent) details.transparent = !!after.transparent;
     if (!!after.mentionable !== !!role.mentionable) details.mentionable = !!after.mentionable;
     if (!!after.show_on_profile !== !!role.show_on_profile) details.showOnProfile = !!after.show_on_profile;
+    if (!!after.list_separately !== !!role.list_separately) details.listSeparately = !!after.list_separately;
     if (after.icon !== role.icon) details.icon = after.icon ? 'changed' : 'removed';
     if (after.link_channel_access !== role.link_channel_access) details.linkChannelAccess = !!after.link_channel_access;
     if (after.max_upload_mb !== role.max_upload_mb) details.maxUploadMb = after.max_upload_mb;

@@ -1480,6 +1480,9 @@ function initDatabase() {
   // and whether the role shows on profile cards for everyone or for staff only.
   addColumn('roles', 'mentionable', 'INTEGER NOT NULL DEFAULT 1');
   addColumn('roles', 'show_on_profile', 'INTEGER NOT NULL DEFAULT 1');
+  // Habitat fork: whether a role gets its own group in the member list (Discord's
+  // "display role members separately"). On by default, which was the only behaviour.
+  addColumn('roles', 'list_separately', 'INTEGER NOT NULL DEFAULT 1');
 
   // ── Migration: gradient role colors ─────────────────────
   // A role can draw names as a gradient from `color` to `color2`, and

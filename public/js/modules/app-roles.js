@@ -289,6 +289,12 @@ _renderRoleDetail() {
         <input type="checkbox" id="role-edit-show-on-profile" ${role.show_on_profile === 0 ? '' : 'checked'}>
       </label>
       <small class="muted-text">${t('settings.admin.role_form.show_on_profile_hint')}</small>
+      <!-- Habitat fork: Discord's "display role members separately", stored per role. -->
+      <label class="toggle-row" style="margin-top:.5rem;">
+        <span>${t('settings.admin.role_form.list_separately')}</span>
+        <input type="checkbox" id="role-edit-list-separately" ${role.list_separately === 0 ? '' : 'checked'}>
+      </label>
+      <small class="muted-text">${t('settings.admin.role_form.list_separately_hint')}</small>
       <label class="select-row"><span>${t('settings.admin.role_form.upload_cap')}</span>
         <input type="number" class="settings-number-input" id="role-edit-upload-mb" value="${role.max_upload_mb || ''}" min="1" max="102400" placeholder="${this._escapeHtml(t('settings.admin.role_form.upload_cap_placeholder', { mb: parseInt(this.serverSettings?.max_upload_mb, 10) || 25 }))}">
       </label>
@@ -399,6 +405,7 @@ _renderRoleDetail() {
       transparent: document.getElementById('role-edit-transparent').checked,
       mentionable: document.getElementById('role-edit-mentionable')?.checked !== false,
       showOnProfile: document.getElementById('role-edit-show-on-profile')?.checked !== false,
+      listSeparately: document.getElementById('role-edit-list-separately')?.checked !== false,
       icon: this._pendingRoleIcon !== undefined ? this._pendingRoleIcon : role.icon,
       autoAssign: document.getElementById('role-edit-auto-assign').checked,
       // Channel access lives on the channel now, as Required roles (#5649).

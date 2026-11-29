@@ -47,11 +47,13 @@ _renderOnlineUsers(users) {
   const offline = { name: t('app.profile.offline'), members: [] };
   for (const member of users) {
     const user = member.role?.transparent ? { ...member, role: null } : member;
+    // Habitat fork: group under the highest role shown separately; an older server sends no listRole.
+    const groupRole = 'listRole' in user ? user.listRole : user.role;
     // Habitat fork: Invisible belongs in Offline while its own dot keeps the member's chosen label.
     const state = this._statusDotClass(user);
     let group = state === 'offline' || state === 'invisible' ? offline : online;
-    if (group === online && user.role) {
-      const { id, name, level = 0 } = user.role;
+    if (group === online && groupRole) {
+      const { id, name, level = 0 } = groupRole;
       const key = id ?? name;
       if (!roles.has(key)) roles.set(key, { name, level, members: [] });
       group = roles.get(key);

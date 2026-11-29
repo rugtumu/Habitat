@@ -1949,6 +1949,8 @@
         "mentionable_hint": "Steht in der @-Liste, und @Name pingt alle mit der Rolle. Für Deko- und Spielrollen ausschalten.",
         "show_on_profile": "Auf Profilkarten zeigen",
         "show_on_profile_hint": "Aus: Die Rolle fehlt auf Profilkarten. Wer Rollen verwaltet, sieht sie dort weiter, abgeblendet.",
+        "list_separately": "Show members separately in the member list",
+        "list_separately_hint": "On: online members with this role get their own group under the role's name. Off: they appear under the next role shown separately, or under Online.",
         "hidden_on_profile_title": "Nur wer Rollen verwaltet, sieht diese auf Profilkarten",
         "channel_access_hint": "Welche Kanäle eine Rolle öffnet, wird im jeweiligen Kanal festgelegt: Rechtsklick auf den Kanal → Kanalfunktionen → Erforderliche Rollen. Wer die Rolle hat, ist Mitglied und wird beim Erhalt der Rolle hinzugefügt und beim Verlust entfernt.",
         "reapply_access_tooltip": "Wendet die obigen Regeln für den Kanalzugriff erneut auf alle Personen an, die diese Rolle bereits innehaben. Nützlich nach Änderungen an den Kontrollkästchen für Gewähren/Entziehen: So werden bestehende Mitglieder an die aktuelle Konfiguration angepasst, ohne dass du die Rolle neu zuweisen musst.",

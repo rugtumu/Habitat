@@ -3512,6 +3512,8 @@
         "mentionable_hint": "Rol, @ listesinde görünür. @RolAdı biçiminde rolden bahsedildiğinde bu role sahip herkese bildirim gider. Yalnızca görünüm için kullanılan rollerde ve oyun rollerinde bu seçeneği kapat.",
         "show_on_profile": "Profil kartlarında göster",
         "show_on_profile_hint": "Bu seçeneği kapatırsan rol profil kartlarında gizlenir. Rolleri yönetenler rolü kartta yine görür, ancak rol soluk görünür.",
+        "list_separately": "Üye listesinde ayrı göster",
+        "list_separately_hint": "Açık: bu rolü taşıyan çevrimiçi üyeler, üye listesinde rolün adıyla ayrı bir grupta görünür. Kapalı: bir sonraki ayrı gösterilen rolün grubunda ya da Çevrimiçi altında görünürler.",
         "hidden_on_profile_title": "Bu rolü profil kartlarında yalnızca rolleri yönetenler görür",
         "auto_assign": "Yeni üyelere otomatik ata",
         "auto_assign_hint": "Yeni kullanıcılar kayıt olduklarında veya bir kanala katıldıklarında bu rolü otomatik olarak alır.",
