@@ -56,6 +56,9 @@ async _joinVoice(roomCode = this.currentChannel) {
   // voice.join() auto-leaves old channel if connected
   // Habitat fork: browsing a text room while microphone permission is pending must not move the roster.
   const joinedCode = roomCode;
+  // Habitat fork: moving between rooms skips _leaveVoice, which left the old room's
+  // player running. The new room sends its own track on join, if it has one.
+  if (this.voice?.inVoice && this.voice.currentChannel !== joinedCode) this._hideMusicPanel?.();
   success = await this.voice.join(joinedCode);
   if (success) {
     const joinedUser = {

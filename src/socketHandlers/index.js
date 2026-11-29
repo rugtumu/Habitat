@@ -422,6 +422,24 @@ function setupSocketHandlers(io, db, opts = {}) {
    * changes; the activity engine ignores no-op updates, so calling it often is
    * cheap and calling it too rarely is what causes stale "listening to" lines.
    */
+  // Habitat fork: an emptied room keeps its track and queue for a few minutes.
+  // Reloading the page, or stepping into another room, while alone in a call
+  // otherwise threw Listen Together away before you could come back to it.
+  const EMPTY_ROOM_MUSIC_MS = 5 * 60 * 1000;
+  const musicClearTimers = new Map();
+  function clearMusicWhenEmpty(code) {
+    syncMusicActivity(code);
+    clearTimeout(musicClearTimers.get(code));
+    const timer = setTimeout(() => {
+      musicClearTimers.delete(code);
+      if (voiceUsers.get(code)?.size) return;
+      activeMusic.delete(code);
+      musicQueues.delete(code);
+    }, EMPTY_ROOM_MUSIC_MS);
+    timer.unref?.();
+    musicClearTimers.set(code, timer);
+  }
+
   function syncMusicActivity(code) {
     if (!state.activity) return;
     const room = voiceUsers.get(code);
@@ -650,9 +668,7 @@ function setupSocketHandlers(io, db, opts = {}) {
     }
     if (room.size === 0) {
       voiceUsers.delete(code);
-      activeMusic.delete(code);
-      syncMusicActivity(code);
-      musicQueues.delete(code);
+      clearMusicWhenEmpty(code);
       try {
         const ch = db.prepare('SELECT id, is_temp_voice FROM channels WHERE code = ?').get(code);
         if (ch && ch.is_temp_voice && !pendingTempDelete.has(code)) {
@@ -1167,11 +1183,7 @@ function setupSocketHandlers(io, db, opts = {}) {
 
     broadcastVoiceUsers(code);
     broadcastStreamInfo(code);
-    if (voiceRoom.size === 0) {
-      activeMusic.delete(code);
-      syncMusicActivity(code);
-      musicQueues.delete(code);
-    }
+    if (voiceRoom.size === 0) clearMusicWhenEmpty(code);
 
     let stillInVoice = false;
     for (const [, room] of voiceUsers) {

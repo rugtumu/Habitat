@@ -19,7 +19,11 @@ _bindVoiceControls() {
   document.getElementById('voice-cam-btn').addEventListener('click', () => this._toggleWebcam());
   document.getElementById('screen-share-btn').addEventListener('click', () => this._toggleScreenShare());
   document.getElementById('voice-soundboard-btn')?.addEventListener('click', () => this._openSoundModal('soundboard'));
-  document.getElementById('voice-listen-together-btn')?.addEventListener('click', () => this._openMusicModal());
+  // Habitat fork: the layout has no header slot for Haven's "music playing" button,
+  // so Listen Together first brings back a player that was minimized.
+  document.getElementById('voice-listen-together-btn')?.addEventListener('click', () => {
+    if (!this._revealMusicPlayer?.()) this._openMusicModal();
+  });
   document.getElementById('screen-share-minimize').addEventListener('click', () => this._hideScreenShare());
   document.getElementById('screen-share-close').addEventListener('click', () => this._closeScreenShare());
   document.getElementById('webcam-collapse-btn').addEventListener('click', () => {

@@ -220,6 +220,11 @@ server's owner; the steps, checks and rollback are in
    During a call the tab icon becomes Grafit's mic-off or voice-off drawing
    while you are muted or deafened (`_applyCallFavicon`); the title stays plain.
    Hiding your own shared screen detaches its preview until you show it again.
+   Listen Together: an emptied room keeps its track and queue for five minutes
+   (`clearMusicWhenEmpty`), so a reload or a short trip to another room brings
+   it back on rejoin. Moving rooms closes the old room's player. Haven's header
+   "music playing" button has no slot in the layout, so the Listen Together
+   button first reveals a minimized player (`_revealMusicPlayer`).
 2. **Call quality.** A call is a mesh: a shared screen and a camera are sent
    once to every other person. `public/js/voice.js` gives up to three viewers
    the full screen share cap and holds the whole share to three caps beyond

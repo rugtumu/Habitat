@@ -1265,6 +1265,17 @@ _initPipDrag(pip, handle) {
     document.querySelector('.voice-controls')?.appendChild(ind);
   },
 
+// Habitat fork: shows a minimized player again. Returns false when nothing is
+// playing or the player is already in view, docked or popped out.
+_revealMusicPlayer() {
+  if (!this._musicActive || this._musicPip) return false;
+  const panel = document.getElementById('music-panel');
+  if (!panel || panel.style.display !== 'none') return false;
+  panel.style.display = 'flex';
+  this._removeMusicIndicator();
+  return true;
+},
+
 _removeMusicIndicator() {
   document.getElementById('music-indicator')?.remove();
 },
