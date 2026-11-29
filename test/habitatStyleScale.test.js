@@ -55,8 +55,13 @@ test('presence size, cutout and centre follow the avatar box across sizes and sh
   for (const [property, v] of [['overflow', 'visible'], ['container-type', 'inline-size'], ['isolation', 'isolate']]) {
     assert.ok(grafitRules.some(r => r.selector === rounded.selector && r.property === property && r.value === v));
   }
-  const corners = grafitRules.find(r => r.property === '--hb-presence-center' && r.value === '100%');
-  for (const shape of ['rounded', 'squircle', 'hex', 'diamond', 'square']) assert.ok(corners.selector.includes('.avatar-' + shape));
+  // Each shape's mark sits where its lower-right edge crosses the diagonal, never in an empty box corner.
+  for (const [shape, centre] of [['square', '100%'], ['rounded', '92%'], ['squircle', '92%'], ['hex', '83.3333%'],
+    ['shield', '79.4%'], ['diamond', '75%']]) {
+    const rule = grafitRules.find(r => r.property === '--hb-presence-center' && r.selector.includes('.avatar-' + shape));
+    assert.equal(rule?.value, centre, shape);
+    assert.ok(rule.selector.includes('[data-habitat-account-portrait]'), shape + ' in the account bar');
+  }
   const cutout = grafitRules.find(r => r.property === '--cutout-radius');
   assert.equal(cutout.value, 'calc(var(--hb-presence-size) / 2 + var(--hb-presence-ring))');
   for (const layer of ['.pfp-border', '.profile-popup-avatar', '.user-item-avatar', '.dm-pip-avatar-face',

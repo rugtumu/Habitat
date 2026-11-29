@@ -781,10 +781,25 @@ html[data-text-size]:not([data-text-size="100"]) :is(.message-content, .thread-m
   overflow: visible;
   --hb-presence-center: 85.3553%;
 }
+/* Every shape puts the mark where its own lower-right edge crosses the
+   diagonal, so it bites into the picture instead of floating in an empty
+   corner of the box: a square at its corner, rounded corners a little in,
+   a diamond on the middle of its edge, hexagon and shield on their slopes. */
 [data-haven-page="app"] :is(.user-avatar-wrapper, .profile-popup-avatar-wrapper, .dm-pip-avatar-wrap,
-    .aml-avatar-wrap, [data-habitat-portrait]):has(> :is(.avatar-rounded, .avatar-square, .avatar-squircle,
-      .avatar-hex, .avatar-hexagon, .avatar-diamond, .avatar-shield)),
-[data-habitat-account-portrait]:has(#user-bar-face:not(.avatar-circle)) { --hb-presence-center: 100%; }
+    .aml-avatar-wrap, [data-habitat-portrait]):has(> .avatar-square),
+[data-habitat-account-portrait]:has(#user-bar-face.avatar-square) { --hb-presence-center: 100%; }
+[data-haven-page="app"] :is(.user-avatar-wrapper, .profile-popup-avatar-wrapper, .dm-pip-avatar-wrap,
+    .aml-avatar-wrap, [data-habitat-portrait]):has(> :is(.avatar-rounded, .avatar-squircle)),
+[data-habitat-account-portrait]:has(#user-bar-face:is(.avatar-rounded, .avatar-squircle)) { --hb-presence-center: 92%; }
+[data-haven-page="app"] :is(.user-avatar-wrapper, .profile-popup-avatar-wrapper, .dm-pip-avatar-wrap,
+    .aml-avatar-wrap, [data-habitat-portrait]):has(> :is(.avatar-hex, .avatar-hexagon)),
+[data-habitat-account-portrait]:has(#user-bar-face:is(.avatar-hex, .avatar-hexagon)) { --hb-presence-center: 83.3333%; }
+[data-haven-page="app"] :is(.user-avatar-wrapper, .profile-popup-avatar-wrapper, .dm-pip-avatar-wrap,
+    .aml-avatar-wrap, [data-habitat-portrait]):has(> .avatar-shield),
+[data-habitat-account-portrait]:has(#user-bar-face.avatar-shield) { --hb-presence-center: 79.4%; }
+[data-haven-page="app"] :is(.user-avatar-wrapper, .profile-popup-avatar-wrapper, .dm-pip-avatar-wrap,
+    .aml-avatar-wrap, [data-habitat-portrait]):has(> .avatar-diamond),
+[data-habitat-account-portrait]:has(#user-bar-face.avatar-diamond) { --hb-presence-center: 75%; }
 [data-haven-page="app"] .dm-pip-avatar-wrap { flex-basis: 1.75rem; }
 
 /* The same transparent hole in the picture and its frame reveals the actual
@@ -1150,6 +1165,12 @@ html[data-text-size]:not([data-text-size="100"]) :is(.message-content, .thread-m
 [data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-actions:has(> #profile-popup-edit-btn) > .profile-dm-btn {
   color: var(--text-primary); background: var(--bg-tertiary);
 }
+/* An icon-only button still holds its hidden label, and the gap beside it
+   pushed the drawn icon half a gap to the left; all three icons share one size. */
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn:not(.profile-dm-btn, #profile-popup-edit-btn) { gap: 0; }
+[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn:not(.profile-dm-btn, #profile-popup-edit-btn) > .haven-glyph {
+  width: 1.25rem; height: 1.25rem;
+}
 [data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn:not(.profile-dm-btn):hover {
   color: var(--text-primary); background: var(--bg-hover);
 }
@@ -1157,7 +1178,7 @@ html[data-text-size]:not([data-text-size="100"]) :is(.message-content, .thread-m
    and More is three dots, not a second settings gear. */
 [data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-action="call"] { font-size: 0; }
 [data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-action="call"]::before {
-  content: ''; width: 1.125rem; height: 1.125rem; background: currentColor;
+  content: ''; width: 1.25rem; height: 1.25rem; background: currentColor;
   mask: var(--hb-icon-call) center / contain no-repeat;
 }
 /* Drawn here rather than through the glyph inside it, so the button is the
@@ -1166,7 +1187,7 @@ html[data-text-size]:not([data-text-size="100"]) :is(.message-content, .thread-m
 [data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-gear-btn { font-size: 0; }
 [data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-gear-btn > .haven-glyph { display: none; }
 [data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-gear-btn::before {
-  content: ''; width: 1.125rem; height: 1.125rem; background: currentColor;
+  content: ''; width: 1.25rem; height: 1.25rem; background: currentColor;
   mask: var(--hb-icon-more) center / contain no-repeat;
 }
 /* In a call: one inset block. The slider takes the row, Mute keeps its word
@@ -1946,6 +1967,44 @@ html:root[data-text-size]:not([data-text-size="100"]) [data-haven-page="app"] :i
 [data-haven-page="app"] :is(.profile-popup:not(.has-profile-theme) .profile-popup-banner,
   #profile-editor-card:not(.has-profile-theme) .edit-profile-banner-preview):not(.has-banner-image) {
   --cover: var(--profile-banner, var(--hb-profile-banner));
+  background-image:
+    repeating-radial-gradient(ellipse at 85% 175%, transparent 0 1.625rem,
+      color-mix(in srgb, var(--text-primary) 20%, transparent) 1.65rem 1.72rem, transparent 1.75rem 2rem),
+    linear-gradient(115deg, color-mix(in srgb, var(--cover) 48%, var(--hb-ink-night)), var(--cover));
+}
+/* A themed card keeps the default card's cover height and face, so only
+   the colours change between the two. The fade and its glass start where
+   the banner ends, through Haven's own variable. */
+[data-haven-page="app"] .profile-popup.has-profile-theme:not(.profile-popup-hover):not(:has(.has-banner-image)) {
+  --profile-banner-height: 6rem;
+}
+[data-haven-page="app"] .profile-popup.has-profile-theme:not(.profile-popup-hover) .profile-popup-avatar-wrapper {
+  --face-size: 5rem;
+  width: var(--face-size);
+  height: var(--face-size);
+  margin-block-start: calc(var(--face-size) / -2);
+}
+[data-haven-page="app"] .profile-popup.has-profile-theme .profile-popup-avatar { width: 100%; height: 100%; }
+/* Habitat's own note field and call button take the card's glass, not a bare default button. */
+[data-haven-page="app"] .profile-popup.has-profile-theme [data-habitat-profile-action="note"] {
+  display: block; width: 100%; padding: .5rem; border: 0; border-radius: var(--radius-sm);
+  background: var(--bg-tertiary); color: var(--text-primary); text-align: start; font: inherit;
+  font-size: var(--hb-text-sm); overflow-wrap: anywhere; white-space: pre-wrap; cursor: pointer;
+}
+[data-haven-page="app"] .profile-popup.has-profile-theme [data-habitat-profile-action="call"] {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0;
+  border: 0; color: var(--text-primary); background: var(--bg-tertiary); font-size: 0;
+}
+[data-haven-page="app"] .profile-popup.has-profile-theme [data-habitat-profile-action="call"]:hover { background: var(--bg-hover); }
+[data-haven-page="app"] .profile-popup.has-profile-theme [data-habitat-profile-action="call"]::before {
+  content: ''; width: 1.25rem; height: 1.25rem; background: currentColor;
+  mask: var(--hb-icon-call) center / contain no-repeat;
+}
+/* A member's own profile theme keeps the same banner drawing, coloured by
+   their banner colour or else the top of their theme, so every card shares one cover. */
+[data-haven-page="app"] :is(.profile-popup.has-profile-theme .profile-popup-banner,
+  #profile-editor-card.has-profile-theme .edit-profile-banner-preview):not(.has-banner-image) {
+  --cover: var(--profile-banner, var(--profile-theme-top, var(--hb-profile-banner)));
   background-image:
     repeating-radial-gradient(ellipse at 85% 175%, transparent 0 1.625rem,
       color-mix(in srgb, var(--text-primary) 20%, transparent) 1.65rem 1.72rem, transparent 1.75rem 2rem),
@@ -4142,9 +4201,15 @@ html[data-haven-theme-api="1"] [data-haven-region="composer"] > textarea:focus-v
 @media (min-width: 901px) {
   [data-haven-region="navigation-sidebar"] { --sidebar-width: 15rem; }
 }
+/* The chevron sits on the server name's line at the foot of the skyline:
+   the button keeps the whole header as its target, and its last row matches
+   the 2.25rem name row above the header's .5rem foot. Centring it on the
+   whole header left it floating over the hills. */
 html[data-habitat-layout] [data-habitat-header] > [data-habitat-menu-button] {
-  align-items: center; padding-block: 0;
+  display: grid; grid-template-rows: 1fr 2.25rem; justify-items: end; align-items: center;
+  padding-block: 0 .5rem;
 }
+html[data-habitat-layout] [data-habitat-header] > [data-habitat-menu-button] > [data-habitat-icon] { grid-row: 2; }
 [data-haven-page="app"] #channels-pane, [data-haven-page="app"] #dm-pane { padding-inline: 0; }
 [data-haven-page="app"] #channel-list { --hb-channel-height: 2rem; }
 [data-haven-page="app"] #channel-list, [data-haven-page="app"] #dm-list, [data-haven-page="app"] #channels-toggle { padding-inline: .5rem; }

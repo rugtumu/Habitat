@@ -150,7 +150,10 @@ test('a member profile theme still paints its own card under Habitat Grafit', ()
   for (const rule of surface) {
     assert.match(rule, /\.profile-popup:not\(\.has-profile-theme\)/, 'the solid surface must stand aside for a profile theme');
   }
-  assert.doesNotMatch(css, /--profile-banner-height/, 'the banner height belongs to the app: a picture banner needs its own');
+  // A themed card without a picture takes the default card's cover height; a picture banner keeps the app's own.
+  for (const rule of css.match(/[^{}]*\{[^}]*--profile-banner-height:[^}]*\}/g) || []) {
+    assert.match(rule, /:not\(:has\(\.has-banner-image\)\)/, 'the banner height belongs to the app when the banner is a picture');
+  }
 });
 
 test('the manager titles and tools that Haven Glyphs used to skip are named for it', () => {
