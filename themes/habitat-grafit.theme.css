@@ -1282,8 +1282,8 @@ html[data-text-size]:not([data-text-size="100"]) :is(.message-content, .thread-m
 #status-picker { padding: .5rem; }
 .user-ctx-submenu[popover], #channel-functions-panel[popover] { min-width: min(12.5rem, calc(100vw - 1rem)); }
 
-/* The check sits opposite the leading action icon. */
-[data-haven-page="app"] :is(#channel-ctx-menu, #dm-ctx-menu, #message-context-menu, #user-context-menu) [aria-checked="true"]:not([data-habitat-quick-emoji])::after {
+/* The check sits opposite the leading action icon. A quick role draws its own box. */
+[data-haven-page="app"] :is(#channel-ctx-menu, #dm-ctx-menu, #message-context-menu, #user-context-menu) [aria-checked="true"]:not([data-habitat-quick-emoji], .habitat-role-option)::after {
   content: "✓"; margin-inline-start: auto;
 }
 
@@ -9459,3 +9459,40 @@ html[data-habitat-layout] [data-haven-region="server-rail"] [data-habitat-server
 /* The pop-out composer's attach, emoji and send drawings share the 20px composer size. */
 [data-haven-page="app"] .dm-pip-input-area :is(.pip-input-emoji-btn, .dm-pip-send) { --hb-button-mark: var(--hb-control-mark); }
 [data-haven-page="app"] .dm-pip-input-area .dm-pip-send > svg { width: var(--hb-control-mark); height: var(--hb-control-mark); }
+
+/* Role colours stay in the list while editable fields share the Settings surfaces. */
+.hb-role-toolbar, .hb-role-member, .hb-role-row, .hb-role-count {
+  display: flex; align-items: center; gap: .5rem;
+}
+.hb-role-toolbar { margin-block: .75rem; flex-wrap: wrap; }
+.hb-role-toolbar > input { min-width: 0; flex: 1 1 9rem; }
+#section-roles #create-role-btn { background: var(--accent); color: var(--accent-text, var(--bg-primary)); }
+.hb-role-row { border-block-end: .0625rem solid var(--border); padding-inline: .5rem; }
+.hb-role-row[data-default="true"] { margin-block: .75rem; background: var(--bg-secondary); border-radius: var(--radius-sm); }
+#roles-list-preview .hb-role-row button {
+  display: flex; flex: 1; align-items: center; gap: .5rem; min-width: 0; min-height: 2.75rem;
+  color: var(--text-primary); text-align: start; font: inherit; border: 0; background: transparent;
+}
+.hb-role-row:hover, .hb-role-row:focus-within { background: var(--bg-hover); }
+.hb-role-row .role-name { overflow-wrap: anywhere; }
+.hb-role-count { margin-inline-start: auto; color: var(--text-secondary); }
+.hb-role-grip { cursor: grab; color: var(--text-muted); }
+#role-modal .role-management-modal { width: min(94vw, 56rem); }
+#role-modal .hb-role-back { align-self: start; }
+#role-modal .hb-role-swatches { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: .25rem; max-width: 24rem; }
+#role-modal [data-swatch] { background: var(--swatch); border: 0; border-radius: var(--radius-sm); min-height: 1.75rem; cursor: pointer; }
+#role-modal [data-swatch][aria-pressed="true"] { outline: .125rem solid var(--text-primary); outline-offset: -.25rem; }
+#role-modal [data-swatch]:focus-visible { outline: .125rem solid var(--accent); outline-offset: .0625rem; }
+#role-modal [data-perm-group] h4 { margin-block: 1rem .5rem; }
+#role-modal #role-perm-clear { color: var(--text-link, var(--accent)); background: transparent; border: 0; text-decoration: underline; }
+.hb-role-member { justify-content: space-between; min-height: 2.75rem; border-bottom: .0625rem solid var(--border); padding: .5rem .5rem; overflow-wrap: anywhere; }
+.hb-role-member small { color: var(--text-secondary); }
+:is(#section-roles, #role-modal) summary { cursor: pointer; padding-block: .75rem; font-weight: 600; }
+#role-modal .hb-role-save { flex-wrap: wrap; padding: .5rem; border-radius: var(--radius-sm); background: var(--bg-secondary); box-shadow: var(--hb-elev-raised); }
+#role-modal .hb-role-save span { margin-inline-end: auto; }
+#role-modal [hidden], #role-modal .role-detail-form .toggle-row[hidden] { display: none; }
+@media (max-width: 48rem) {
+  #role-modal .role-sidebar { display: none; }
+  #role-modal .role-detail { flex: 1; min-height: 0; }
+  #role-modal .role-management-modal { min-height: 0; max-height: 95dvh; }
+}

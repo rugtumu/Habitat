@@ -52,6 +52,8 @@ _showUserContextMenu(e, targetUserId, targetNameOverride) {
   // besides their profile is their own roles. The rest targets other people.
   if (targetUserId === this.user?.id) {
     addDivider();
+    // Habitat fork: roles are ticked here server-wide; the center below stays for the rest.
+    this._addQuickRoleMenu?.(menu, targetUserId, targetName);
     addBtn(`👑 ${t('users.gear_menu.role_management')}`, () => {
       this._hideUserContextMenu();
       this._openRoleAssignCenter(targetUserId);
@@ -172,6 +174,8 @@ _showUserContextMenu(e, targetUserId, targetNameOverride) {
   // ── Section 2: role / channel management ──
   if (canPromote || canBadge) {
     addDivider();
+    // Habitat fork: roles are ticked here server-wide; the center below stays for the rest.
+    if (canPromote) this._addQuickRoleMenu?.(menu, targetUserId, targetName);
     if (canPromote) addBtn(`👑 ${t('users.gear_menu.role_management')}`, () => {
       this._hideUserContextMenu();
       this._openRoleAssignCenter(targetUserId);

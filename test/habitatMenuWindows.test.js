@@ -45,8 +45,8 @@ const windows = [
   ['deleted-users-modal', null, ''],
   ['invite-links-modal', 'invite-create-btn', 'link'],
   ['perm-matrix-overlay', 'perm-save-btn', 'crown plus'],
-  ['role-modal', 'save-role-btn', 'crown plus'],
-  ['role-members-modal', null, 'members'],
+  ['role-modal', 'save-role-btn', 'crown'],
+  ['role-members-modal', 'role-members-add-btn', 'members'],
   ['search-panel', null, 'close chevron-left chevron-right'],
   ['rename-modal', 'save-rename-btn', 'chevron-down members plus'],
   ['banner-crop-modal', 'banner-crop-done', ''],
@@ -118,7 +118,7 @@ test('both icon settings draw exactly once and keep adjacent translated labels a
     ['admin-controls', 'clipboard envelope'], ['members-admin', 'edit broom trash warning box forum tag crown plus minus ban check close'],
     ['sounds', 'voice-low play edit trash'], ['music', 'grip close music'], ['media', 'expand compress close'],
     ['search', 'thread'], ['perm-matrix', 'edit minus'], ['people', 'info thread lock close edit trash'],
-    ['roles', 'bolt members clipboard'], ['utilities', 'close'], ['avatar-editor', 'reply'],
+    ['roles', 'members clipboard'], ['utilities', 'close'], ['avatar-editor', 'reply'],
   ]) {
     const source = moduleText(module);
     for (const mark of required.split(' ')) {
@@ -208,7 +208,7 @@ test('named controls retain the same drawing after changes to the surrounding ma
     'theme-popup': { 'theme-popup-close': 'close', 'theme-publish-mode': 'send' },
     'all-members-modal': { 'aml-view-invite-btn': 'plus', 'aml-view-bans-btn': 'clipboard', 'aml-view-deleted-btn': 'trash', 'aml-bulk-cleanup-btn': 'broom' },
     'perm-matrix-overlay': { 'perm-add-role-btn': 'plus' },
-    'role-modal': { 'create-role-btn': 'plus' },
+    'section-roles': { 'create-role-btn': 'plus' },
     'search-panel': { 'search-page-prev': 'chevron-left', 'search-page-next': 'chevron-right', 'search-panel-close': 'close' },
     'rename-modal': { 'animate-learn-more-arrow': 'chevron-down', 'add-persona-btn': 'plus' },
     'pins-pip-panel': { 'pins-pip-fullscreen': 'expand', 'pins-pip-popin': 'compress', 'pins-pip-close': 'close' },
@@ -261,7 +261,7 @@ test('the Interface and accessibility page offers one collapsed Visual effects r
 
 test('server settings keeps its saved changes action prominent and native sound groups keep localized labels', () => {
   const admin = windowMarkup('admin-mod-panel');
-  assert.doesNotMatch(admin, /class="[^"]*\bbtn-accent\b/);
+  assert.deepEqual([...admin.matchAll(/class="[^"]*\bbtn-accent\b[^"]*" id="([^"]+)"/g)].map(m => m[1]), ['create-role-btn']);
   for (const [, name] of admin.matchAll(/data-habitat-mark="([^"]+)"/g)) drawing(name);
   for (const [key, name] of Object.entries({ whitelist_enabled: 'clipboard', registration_token_required: 'key', captcha_required: 'shield', registration_rate_limit: 'stopwatch', modmode_reset_btn: 'refresh' })) {
     assert.match(admin, new RegExp('data-habitat-mark="' + name + '"[^>]*>[^<]+</span> <span data-i18n="settings.admin.' + key + '"'));

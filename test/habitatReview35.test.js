@@ -92,10 +92,11 @@ test('stock roles read translated only while the server identifies them and they
 
 test('every surface that names a role uses the one display name, and the editable field keeps the real one', () => {
   const roles = read('public/js/modules/app-roles.js');
-  assert.match(roles, /<span>\$\{this\._escapeHtml\(\(this\._roleDisplayName\?\.\(r\) \?\? r\.name\)\)\}\$\{r\.auto_assign/);
+  const manager = read('public/js/modules/app-role-manager.js');
+  assert.match(manager, /class="role-name">\$\{this\._escapeHtml\(this\._roleDisplayName\(role\)\)\}/);
   assert.equal(roles.match(/<span class="role-name">\$\{this\._escapeHtml\(\(this\._roleDisplayName\?\.\(r\) \?\? r\.name\)\)\}<\/span>/g).length, 2);
   assert.match(roles, /role="tablist" aria-label="\$\{this\._escapeHtml\(\(this\._roleDisplayName\?\.\(role\) \?\? role\.name\)\)\}"/);
-  assert.match(roles, /'role-members-modal-title'\)\.textContent = \(this\._roleDisplayName\?\.\(role\) \?\? role\.name\);/);
+  assert.match(manager, /'role-members-modal-title'\)\.textContent = \(this\._roleDisplayName\?\.\(role\) \?\? role\.name\);/);
   assert.match(roles, /id="role-edit-name" value="\$\{this\._escapeHtml\(role\.name\)\}"/);
   assert.equal(roles.match(/this\._rememberRoleCatalog\?\.\(this\._allRoles\);/g).length, 2);
   const messages = read('public/js/modules/app-messages.js');

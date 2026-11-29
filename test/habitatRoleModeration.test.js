@@ -36,12 +36,12 @@ test('switching role sections keeps the draft and keyboard focus, including on r
     return el;
   });
   Object.defineProperty(panel, 'innerHTML', { set(markup) { appendMarkup(document, panel, markup); } });
-  appendMarkup(document, footer, '<button id="save-role-btn">Save</button>');
+  appendMarkup(document, footer, '<div id="role-save-bar"></div><button id="save-role-btn">Save</button>');
   footer.replaceChild = (next, prev) => { prev.remove(); footer.appendChild(next); };
   const app = methods('roles', { document, t: key => key, ALL_PERMS: ['kick_user'], ADMIN_ONLY_PERMS: [], PERM_LABELS: {} });
   Object.assign(app, {
     _allRoles: [{ id: 1, level: 5, name: 'Helpers' }], _selectedRoleId: 1, user: { effectiveLevel: 2 },
-    _escapeHtml: String, _roleGradientFieldsHtml: () => '', _wireRoleGradientFields() {}, _updateRoleLevelPermsVis() {},
+    _escapeHtml: String, _roleGradientFieldsHtml: () => '', _wireRoleGradientFields: () => () => ({}), _rolePermissionGroups: () => [{ key: 'moderate', perms: ['kick_user'] }], _updateRoleLevelPermsVis() {},
     _canControlRolePerm: () => false
   });
   app._renderRoleDetail();
@@ -49,7 +49,14 @@ test('switching role sections keeps the draft and keyboard focus, including on r
   const display = get('role-display-tab');
   const perms = get('role-perms-tab');
   assert.equal(display.getAttribute('aria-selected'), 'true');
+  const bar = get('role-save-bar');
+  assert.equal(bar.hidden, true);
+  get('role-perm-search').value = 'search only';
+  panel.oninput();
+  assert.equal(bar.hidden, true);
   get('role-edit-name').value = 'Unsubmitted';
+  panel.oninput();
+  assert.equal(bar.hidden, false);
   display.dispatch('keydown', { key: 'ArrowRight' });
   assert.equal(document.activeElement, perms);
   assert.equal(get('role-display-pane').hidden, true);
@@ -60,6 +67,10 @@ test('switching role sections keeps the draft and keyboard focus, including on r
   perms.dispatch('keydown', { key: 'Home' });
   assert.equal(document.activeElement, display);
   assert.equal(get('role-edit-name').value, 'Unsubmitted');
+  get('role-edit-name').value = 'Helpers';
+  panel.oninput();
+  assert.equal(bar.hidden, true);
+  assert.equal(panel.querySelectorAll('[data-swatch]').length, 20);
 });
 
 test('every grant has a description in the role editor and member override list in all catalogs', () => {
@@ -159,4 +170,93 @@ test('warning a member waits for explicit confirmation and preserves reason and 
   assert.equal(sent[0][1].reason, 'Repeated personal attacks');
   assert.equal(sent[0][1].severity, 3);
   assert.equal(dialog.isConnected, false);
+});
+
+test('role picker keeps selections across searches and retries only failed server-wide assignments', async () => {
+  const document = makeDocument();
+  const start = html.indexOf('<div class="modal-overlay" id="role-members-modal"');
+  appendMarkup(document, document.body, html.slice(start, html.indexOf('<!-- Assign Role Modal', start)));
+  appendMarkup(document, document.body, '<button id="role-members-add"></button>');
+  const get = id => document.getElementById(id);
+  const sent = [];
+  let refreshed = 0;
+  const app = methods('role-manager', { document, t: key => key, requestAnimationFrame: fn => fn() });
+  Object.assign(app, {
+    _escapeHtml: String, _showToast() {}, _refreshRoleRoster() { refreshed++; },
+    socket: { timeout(ms) {
+      assert.equal(ms, 10000);
+      return { emit(event, payload, cb) {
+        sent.push({ event, ...payload });
+        cb(null, sent.length === 2 ? { error: 'Try again' } : { success: true });
+      } };
+    } },
+    _roleRoster: { users: [
+      { id: 1, displayName: 'Anna', username: 'a', currentRoles: [{ role_id: 4, channel_id: 8 }] },
+      { id: 2, displayName: 'Bella', username: 'b', currentRoles: [] },
+      { id: 3, displayName: 'Chris', username: 'c', currentRoles: [{ role_id: 4, channel_id: null }] }
+    ] }
+  });
+  app._openRoleMembersModal({ id: 4, name: 'Helpers' });
+  const search = get('role-members-search'), list = get('role-members-list'), add = get('role-members-add-btn');
+  assert.equal(document.activeElement, search);
+  assert.equal(add.disabled, true);
+  assert.match(list.innerHTML, /Anna/);
+  assert.doesNotMatch(list.innerHTML, /Chris/);
+  list.onchange({ target: { value: '1', checked: true } });
+  search.value = 'Bella';
+  search.oninput();
+  assert.doesNotMatch(list.innerHTML, /Anna/);
+  list.onchange({ target: { value: '2', checked: true } });
+  await add.onclick();
+  assert.equal(get('role-members-modal').style.display, 'flex');
+  await add.onclick();
+  assert.deepEqual(sent, [1, 2, 2].map(userId => ({ event: 'assign-role', roleId: 4, userId, channelId: null })));
+  assert.equal(document.activeElement, get('role-members-add'));
+  assert.equal(refreshed, 2);
+});
+
+test('list pins the automatic server role below groups and counts only assignments without a channel', () => {
+  const document = makeDocument();
+  appendMarkup(document, document.body, '<input id="role-list-search"><div id="roles-list-preview"></div>');
+  const list = document.getElementById('roles-list-preview');
+  list.contains = () => false;
+  const app = methods('role-manager', { document, t: (key, vars) => vars ? String(vars.count) : key });
+  Object.assign(app, {
+    user: { isAdmin: true }, _renderChannelCreatorRoleSelect() {}, _escapeHtml: String,
+    _roleFill: () => '#ffffff', _roleDisplayName: role => role.name === 'Member' ? 'Üye' : role.name,
+    _allRoles: [{ id: 1, name: 'Member', level: 1, scope: 'server', auto_assign: 1 }, { id: 2, name: 'Group', level: 0 }],
+    _roleRoster: { users: [{ currentRoles: [{ role_id: 1, channel_id: null }, { role_id: 1, channel_id: 8 }] }] }
+  });
+  app._renderRolesPreview();
+  assert.match(list.innerHTML, /Group[\s\S]+data-default="true"[\s\S]+Üye[\s\S]+aria-label="1"/);
+  document.getElementById('role-list-search').value = 'ü';
+  app._renderRolesPreview();
+  assert.doesNotMatch(list.innerHTML, /Group/);
+  assert.match(list.innerHTML, /Üye/);
+});
+
+test('the owner sees members without shared rooms and delegates use only their assignment roster', async () => {
+  const document = makeDocument();
+  appendMarkup(document, document.body, '<div id="role-roster-status"></div>');
+  const events = [];
+  const roster = { roles: [], users: [{ id: 1, displayName: 'Alex', currentRoles: [{ role_id: 3, channel_id: 7 }] }] };
+  const directory = { users: [{ id: 1, displayName: 'Alex', roleIds: [] }, { id: 2, displayName: 'Lee', roleIds: [4] }] };
+  const app = methods('role-manager', { document, HabitatSurface: { line: () => document.createElement('p') } });
+  Object.assign(app, {
+    user: { isAdmin: true }, _rememberRoleCatalog() {}, _renderRolesPreview() {}, _renderHeldMembers() {},
+    socket: { timeout() { return { async emitWithAck(event) {
+      events.push(event);
+      return structuredClone(event === 'get-role-assignment-data' ? roster : directory);
+    } }; } }
+  });
+  await app._refreshRoleRoster();
+  assert.deepEqual(events, ['get-role-assignment-data', 'get-perm-panel']);
+  assert.deepEqual(JSON.parse(JSON.stringify(app._roleRoster.users.map(u => u.currentRoles))), [
+    [{ role_id: 3, channel_id: 7 }], [{ role_id: 4, channel_id: null }]
+  ]);
+  app.user.isAdmin = false;
+  events.length = 0;
+  await app._refreshRoleRoster();
+  assert.deepEqual(events, ['get-role-assignment-data']);
+  assert.equal(app._roleRoster.users.length, 1);
 });

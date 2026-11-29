@@ -12,7 +12,7 @@
   <title>Habitat</title>
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/css/style.css?v=4.29.99">
+  <link rel="stylesheet" href="/css/style.css?v=4.29.101">
   <!-- Habitat fork: avatar decorations and profile effects. -->
   <link rel="stylesheet" href="/css/habitat-cosmetics.css?v=4.29.99">
   <script src="/js/theme-compat.js?v=4.24.18"></script>
@@ -3452,8 +3452,17 @@
         <!-- Role Management (Admin only) -->
         <div class="admin-settings" id="section-roles" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.roles_title">Role Management</span></h5>
-          <small class="settings-hint" data-i18n="settings.admin.roles_hint">Roles decide who can do what. Open Permissions to set what each role can do, or to give someone a role.</small>
-          <div style="margin-top:8px;display:flex;gap:6px">
+          <!-- Habitat fork: keep server-wide roles in Settings and the scope-specific tools under Advanced. -->
+          <p class="settings-hint" id="role-list-intro" data-i18n="habitat.roleManager.intro">Roles control what members can do on this server.</p>
+          <div class="hb-role-toolbar">
+            <input type="search" class="settings-text-input" id="role-list-search" data-i18n-placeholder="habitat.roleManager.search" data-i18n-aria-label="habitat.roleManager.search" placeholder="Search roles" aria-label="Search roles">
+            <button class="btn-sm btn-accent" id="create-role-btn"><span data-habitat-mark="plus" aria-hidden="true">+</span> <span data-i18n="habitat.roleManager.create">Create role</span></button>
+          </div>
+          <div id="roles-list-preview"></div>
+          <div id="role-roster-status"></div>
+          <details><summary data-i18n="habitat.advanced">Advanced</summary>
+          <div class="hb-role-toolbar">
+            <button class="btn-sm" id="role-assignment-center-btn" data-i18n="modals.role_assign_center.title">Role assignment</button>
             <button class="btn-sm" id="open-role-editor-btn"><span data-habitat-mark="gear" aria-hidden="true">⚙️</span> <span data-i18n="settings.admin.manage_roles_btn">Permissions</span></button>
             <button class="btn-sm" id="post-role-menu-btn" data-i18n-title="settings.admin.role_menu.hint" title="Post a message people react to, or click, to give themselves a role"><span data-habitat-mark="members" aria-hidden="true">🎭</span> <span data-i18n="settings.admin.role_menu.post">Post a role menu</span></button>
           </div>
@@ -3484,8 +3493,7 @@
             </label>
             <small class="settings-hint" data-i18n="settings.admin.channel_creator_role_hint">When a non-admin who can create channels makes one, they are given this role inside that channel so they can manage it. Admins are never affected.</small>
           </div>
-          <div id="roles-list-preview" style="margin-top:8px;">
-          </div>
+          </details>
         </div>
 
         <!-- Badges (Admin / manage_badges): profile badges, earned, from roles or given by hand (#5632) -->
@@ -4379,18 +4387,19 @@
   <!-- // Habitat fork: announce the dialog by its visible heading. -->
   <div class="modal-overlay" id="role-modal" role="dialog" aria-modal="true" aria-labelledby="role-management-heading" style="display:none" data-habitat-window>
     <div class="modal modal-wide role-management-modal">
-      <h3 id="role-management-heading"><span data-habitat-mark="crown" aria-hidden="true">👑</span> <span data-i18n="modals.role_management.title">Role Management</span></h3>
+      <button type="button" class="btn-sm hb-role-back" id="close-role-modal-btn" data-i18n="habitat.roleManager.back">← Roles</button>
+      <h3 id="role-management-heading"><span data-habitat-mark="crown" aria-hidden="true">👑</span> <span id="role-editor-title"></span></h3>
       <div class="role-editor-layout">
         <div class="role-sidebar">
           <div id="role-list-sidebar" class="role-list-sidebar"></div>
-          <button class="btn-sm btn-full" id="create-role-btn"><span data-habitat-mark="plus" aria-hidden="true">+</span> <span data-i18n="settings.admin.perm_matrix.add_role">Add role</span></button>
         </div>
         <div class="role-detail" id="role-detail-panel">
           <p class="muted-text" style="padding:20px;text-align:center" data-i18n="modals.role_management.select_to_edit">Select a role to edit</p>
         </div>
       </div>
-      <div class="modal-actions">
-        <button class="btn-sm" id="close-role-modal-btn" data-i18n="modals.common.close">Close</button>
+      <div class="modal-actions hb-role-save" id="role-save-bar" hidden>
+        <span role="status" data-i18n="habitat.roleManager.unsaved">You have unsaved changes</span>
+        <button class="btn-sm" id="role-reset-btn" data-i18n="habitat.settingsReset">Reset</button>
         <button class="btn-sm btn-accent" id="save-role-btn" data-i18n="modals.common.save" style="display:none">Save</button>
       </div>
     </div>
@@ -4405,7 +4414,8 @@
       <input type="text" id="role-members-search" class="settings-text-input" data-i18n-aria-label="modals.role_management.search_members" aria-label="Search members" data-i18n-placeholder="modals.role_management.search_members" placeholder="Search members…" style="margin-bottom:10px;flex-shrink:0">
       <div id="role-members-list" style="overflow-y:auto;flex:1;border:1px solid var(--border);border-radius:6px;min-height:100px"></div>
       <div class="modal-actions" style="margin-top:12px;flex-shrink:0">
-        <button class="btn-sm" id="role-members-close-btn" data-i18n="modals.common.close">Close</button>
+        <button class="btn-sm" id="role-members-close-btn" data-i18n="modals.common.cancel">Cancel</button>
+        <button class="btn-sm btn-accent" id="role-members-add-btn" data-i18n="habitat.roleManager.add">Add members</button>
       </div>
     </div>
   </div>
@@ -5708,7 +5718,7 @@
   <!-- Shared with the server (src/automod.js requires the same file) so both
        sides reach identical verdicts on a link. Must load before app.js. -->
   <script src="/js/automod-rules.js?v=4.29.8"></script>
-  <script type="module" src="/js/app.js?v=4.29.100"></script>
+  <script type="module" src="/js/app.js?v=4.29.101"></script>
   <script src="/js/plugin-loader.js?v=4.29.63"></script>
   <script src="/js/modules/stream-debug.js?v=4.21.0"></script>
   <script src="/js/password-eye.js?v=4.21.0"></script>

@@ -457,6 +457,8 @@ _showSettingsPage(side, id, skip) {
   }));
   s.picker.value = page[0];
   const sections = page[4].filter(sid => this._spAvailable(side, sid));
+  // Habitat fork: fetch assignment counts only on the permitted Roles page.
+  if (sections.includes('section-roles')) this._refreshRoleRoster?.();
   s.intro.replaceChildren();
   // Habitat fork: a delegate with one visible section still needs the admin page title.
   s.intro.hidden = side === 'user' && sections.length < 2;

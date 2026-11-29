@@ -902,7 +902,8 @@ _showProfilePopup(profile) {
         const rIcon = dot + (r.icon ? `<img class="role-icon" src="${this._escapeHtml(r.icon)}" alt="">` : '');
         // Shown only to role managers, dimmed, when the role is off for profiles (#5822).
         const hidden = r.hiddenOnProfile ? ` profile-popup-role-hidden" title="${this._escapeHtml(t('settings.admin.role_form.hidden_on_profile_title'))}` : '';
-        return `<span class="profile-popup-role${hidden}" style="border-color:${this._safeColor(r.color, 'var(--border-light)')}; color:${this._safeColor(r.color, 'var(--text-secondary)')}">${rIcon}${this._roleNameHtml(r, r.name)}</span>`;
+        // Habitat fork: the pill names its role so the quick role tools can find it.
+        return `<span class="profile-popup-role${hidden}" data-role-id="${Number(r.id)}" style="border-color:${this._safeColor(r.color, 'var(--border-light)')}; color:${this._safeColor(r.color, 'var(--text-secondary)')}">${rIcon}${this._roleNameHtml(r, r.name)}</span>`;
       }).join('')
     : '';
 
@@ -1030,6 +1031,9 @@ _showProfilePopup(profile) {
 
   // Close button
   popup.querySelector('.profile-popup-close').addEventListener('click', () => this._closeProfilePopup());
+
+  // Habitat fork: a + after the role pills and an x on each, for role managers.
+  this._habitatProfileRoles?.(popup, profile);
 
   // Badges (#5632): click one to see what it is
   this._bindBadgeRow(popup, profile);
@@ -1468,6 +1472,7 @@ _showVoiceUserMenu(anchorEl, userId, username) {
       ${canWatchStream ? `<button class="voice-user-menu-action" data-action="watch-stream">🖥 ${t('users.voice_menu.watch_stream')}</button>` : ''}
       <button class="voice-user-menu-action" data-action="mute-user">${isMuted ? `🔊 ${t('users.voice_menu.unmute')}` : `🔇 ${t('users.voice_menu.mute')}`}</button>
       <button class="voice-user-menu-action ${isDeafened ? 'active' : ''}" data-action="deafen-user">${isDeafened ? `🔊 ${t('users.voice_menu.undeafen')}` : `🔇 ${t('users.voice_menu.deafen')}`}</button>
+      ${this._quickRolesAllowed?.(userId) ? `<button class="voice-user-menu-action" data-action="roles" aria-haspopup="menu">🛡️ ${t('habitat.quickRoles.menu')}</button>` : ''}
       ${canKick ? `<button class="voice-user-menu-action danger" data-action="voice-kick" title="${t('users.voice_menu.voice_kick_title')}">🚪 ${t('users.voice_menu.voice_kick')}</button>` : ''}
     </div>
     <div class="voice-user-menu-hint">
@@ -1533,6 +1538,10 @@ _showVoiceUserMenu(anchorEl, userId, username) {
             this._showToast(t('users.cannot_hear', { name: this._escapeHtml(username) }), 'info');
           }
         }
+      } else if (btn.dataset.action === 'roles') {
+        // Habitat fork: the participant's roles open in the quick role popover.
+        this._closeVoiceUserMenu();
+        this._openQuickRolePicker(anchorEl, userId, this._getNickname(userId, username));
       } else if (btn.dataset.action === 'voice-kick') {
         // Voice Kick: remove this user from voice (server enforces level check)
         if (this.voice && this.voice.inVoice) {

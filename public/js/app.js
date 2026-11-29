@@ -37,13 +37,15 @@ import BannerEditorMethods from './modules/app-banner-editor.js?v=4.29.77';
 import ProfileThemeMethods from './modules/app-profile-theme.js?v=4.29.71';
 // Habitat fork: avatar decorations and profile effects.
 import HabitatCosmeticMethods from './modules/app-habitat-cosmetics.js?v=4.29.99';
+// Habitat fork: quick server-wide roles from member menus and profile cards.
+import HabitatRoleMethods from './modules/app-habitat-roles.js?v=4.29.101';
 import AppearanceMethods from './modules/app-appearance.js?v=4.29.91';
 import AccessibilityMethods from './modules/app-accessibility.js?v=4.29.93';
 import SoundMethods from './modules/app-sounds.js?v=4.25.23';
 import EmojiStickerMethods from './modules/app-emoji-stickers.js?v=4.29.12';
 import EmojiSearchMethods from './modules/app-emoji-search.js?v=4.29.94';
 import BotMethods from './modules/app-bots.js?v=4.27.52';
-import ContextMethods  from './modules/app-context.js?v=4.29.95';
+import ContextMethods  from './modules/app-context.js?v=4.29.101';
 import ChannelMethods  from './modules/app-channels.js?v=4.29.95';
 import ChannelContextMethods from './modules/app-channel-context.js?v=4.29.69';
 import ChannelTypeMethods from './modules/app-channel-types.js?v=4.27.42';
@@ -57,7 +59,7 @@ import LinkPreviewMethods from './modules/app-link-previews.js?v=4.29.57';
 import MessageToolMethods from './modules/app-message-tools.js?v=4.29.61';
 import MoveToThreadMethods from './modules/app-move-to-thread.js?v=4.29.40';
 import UnthreadMethods from './modules/app-unthread.js?v=4.29.40';
-import UserMethods     from './modules/app-users.js?v=4.29.91';
+import UserMethods     from './modules/app-users.js?v=4.29.101';
 import BirthdayMethods from './modules/app-birthdays.js?v=4.23.11';
 import VoiceMethods    from './modules/app-voice.js?v=4.29.83';
 import ThemePickerMethods from './modules/app-theme-picker.js?v=4.25.30';
@@ -78,7 +80,9 @@ import MembersAdminMethods from './modules/app-members-admin.js?v=4.27.52';
 import AutocompleteMethods from './modules/app-autocomplete.js?v=4.29.13';
 import StatusMethods from './modules/app-status.js?v=4.29.2';
 import DiscordImportMethods from './modules/app-discord-import.js?v=4.27.52';
-import RoleMethods from './modules/app-roles.js?v=4.27.52';
+// Habitat fork: keep Settings role navigation and assignment UI together.
+import RoleManager from './modules/app-role-manager.js';
+import RoleMethods from './modules/app-roles.js?v=4.29.101';
 import RoleAssignMethods from './modules/app-role-assign.js?v=4.26.16';
 import ModerationMethods from './modules/app-moderation.js?v=4.29.70';
 import PlatformMethods from './modules/app-platform.js?v=4.27.49';
@@ -88,9 +92,9 @@ import ForumMethods    from './modules/app-forum.js?v=4.29.94';
 import ForumBlogMethods from './modules/app-forum-blog.js?v=4.26.4';
 import ForumVoteMethods from './modules/app-forum-votes.js?v=4.24.3';
 import ForumPictureVoteMethods from './modules/app-forum-picture-votes.js?v=4.24.3';
-import RoleToolMethods from './modules/app-role-tools.js?v=4.29.20';
+import RoleToolMethods from './modules/app-role-tools.js?v=4.29.101';
 import ChannelAddMemberMethods from './modules/app-channel-add-members.js?v=4.29.66';
-import PermMatrixMethods from './modules/app-perm-matrix.js?v=4.27.51';
+import PermMatrixMethods from './modules/app-perm-matrix.js?v=4.29.101';
 import CallMethods from './modules/app-calls.js?v=4.22.24';
 import ScalingMethods from './modules/app-scaling.js?v=4.14.3';
 import GroupMethods from './modules/app-groups.js?v=4.27.52';
@@ -120,7 +124,7 @@ import BadgeMethods from './modules/app-badges.js?v=4.24.15';
 import SilentMethods from './modules/app-silent.js?v=4.24.32';
 import ReplyPingMethods from './modules/app-reply-ping.js?v=4.29.61';
 import MentionsMethods from './modules/app-mentions.js?v=4.29.11';
-import SettingsPageMethods from './modules/app-settings-pages.js?v=4.29.71';
+import SettingsPageMethods from './modules/app-settings-pages.js?v=4.29.101';
 import EmojiChooseMethods from './modules/app-emoji-choose.js?v=4.29.12';
 import { startGlyphIcons } from './modules/glyph-icons.js?v=4.27.36';
 import { createCallSettings } from './modules/call-settings.js?v=4.29.77';
@@ -644,6 +648,7 @@ Object.assign(HavenApp.prototype,
   BannerEditorMethods,
   ProfileThemeMethods,
   HabitatCosmeticMethods,
+  HabitatRoleMethods,
   AppearanceMethods,
   AccessibilityMethods,
   SoundMethods,
@@ -682,6 +687,7 @@ Object.assign(HavenApp.prototype,
   StatusMethods,
   DiscordImportMethods,
   RoleMethods,
+  RoleManager,
   RoleAssignMethods,
   ModerationMethods,
   PlatformMethods,

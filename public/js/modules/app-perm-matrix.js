@@ -17,6 +17,9 @@ const MEMBER_STARTER = [
 
 export default {
 
+// Habitat fork: use the same permission sections in both editors.
+_rolePermissionGroups() { return PERM_GROUPS; },
+
 _initPermMatrix() {
   this._permPanel = { roles: [], users: [], view: 'roles', userId: null, filter: '' };
   document.getElementById('open-role-editor-btn')?.addEventListener('click', () => this._openPermMatrix());

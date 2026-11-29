@@ -475,7 +475,39 @@
     "avatarDecoration": "Avatar decoration",
     "profileEffect": "Profile effect",
     "cosmeticNone": "None",
-    "themePresets": "Colour presets"
+    "themePresets": "Colour presets",
+    "quickRoles": {
+      "menu": "Roles",
+      "pickerLabel": "Roles for {{name}}",
+      "search": "Search roles",
+      "loading": "Loading roles…",
+      "failed": "Roles couldn’t load.",
+      "retry": "Retry",
+      "empty": "There are no roles you can give.",
+      "noMatch": "No roles match.",
+      "notAllowed": "You can’t change this member’s roles.",
+      "channelScoped": "Assign a channel role…",
+      "add": "Add role",
+      "remove": "Remove {{role}}",
+      "changeFailed": "The role couldn’t be changed."
+    },
+    "roleManager": {
+      "intro": "Roles control what members can do on this server.",
+      "search": "Search roles",
+      "create": "Create role",
+      "back": "← Roles",
+      "members": "Manage members",
+      "add": "Add members",
+      "remove": "Remove {{name}} from role",
+      "perms": "Search permissions",
+      "clear": "Clear permissions",
+      "delete": "Delete role",
+      "unsaved": "You have unsaved changes",
+      "move": "Drag to change role level",
+      "noLevel": "No free level here. Choose a level in Advanced.",
+      "count": "{{count}} visible members",
+      "empty": "No matches"
+    }
   },
   "_meta": {
     "locale": "ko",

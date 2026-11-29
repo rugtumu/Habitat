@@ -25,9 +25,8 @@ _initRoleManagement() {
   this._allRoles = [];
   this._selectedRoleId = null;
 
-  document.getElementById('close-role-modal-btn')?.addEventListener('click', () => {
-    document.getElementById('role-modal').style.display = 'none';
-  });
+  // Habitat fork: Settings owns the role list and its return focus.
+  this._initRoleManager();
   // New roles start from a template (moderator, helper, group...) so the
   // permission set does not have to be ticked box by box every time.
   document.getElementById('create-role-btn')?.addEventListener('click', () => this._openRoleTemplatePicker());
@@ -116,28 +115,11 @@ _loadRoles(cb) {
     this._renderRolesPreview();
     if (document.getElementById('role-modal').style.display !== 'none') {
       this._renderRoleSidebar();
-      this._renderRoleDetail();   // refresh detail panel so checkboxes reflect server state
+      // Habitat fork: a broadcast must not replace fields under an administrator’s hands.
+      if (!this._roleDirty && !this._roleSaving) this._renderRoleDetail();
     }
     if (typeof cb === 'function') cb();
   });
-},
-
-_renderRolesPreview() {
-  const container = document.getElementById('roles-list-preview');
-  if (!container) return;
-  if (this._allRoles.length === 0) {
-    container.innerHTML = `<p class="muted-text">${t('settings.admin.roles_no_custom')}</p>`;
-    return;
-  }
-  container.innerHTML = this._allRoles.map(r =>
-    `<div class="role-preview-item">
-      <span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span>
-      <span>${this._escapeHtml((this._roleDisplayName?.(r) ?? r.name))}${r.auto_assign ? ` <span title="${t('settings.admin.role_form.auto_assign')}" style="font-size:0.625rem;opacity:0.6"><span data-habitat-mark="bolt" aria-hidden="true">⚡</span></span>` : ''}</span>
-      <span class="muted-text" style="font-size:0.6875rem;margin-left:auto">Lv.${r.level}</span>
-    </div>`
-  ).join('');
-  // Keep the "channel creator role" picker in sync with the role list (#5461)
-  this._renderChannelCreatorRoleSelect();
 },
 
 // (#5461) Build the "Channel creator role" dropdown from the current roles and
@@ -174,9 +156,18 @@ _renderChannelCreatorRoleSelect() {
   }
 },
 
-_openRoleModal() {
+_openRoleModal(opener = document.activeElement) {
+  document.getElementById('role-modal')._dialogOpener = opener;
+  this._roleDirty = false;
   document.getElementById('role-modal').style.display = 'flex';
-  this._loadRoles();
+  const show = () => {
+    if (!this._allRoles.some(r => r.id === this._selectedRoleId)) this._selectedRoleId = this._allRoles[0]?.id;
+    this._renderRoleSidebar();
+    this._renderRoleDetail();
+    document.getElementById('close-role-modal-btn').focus();
+  };
+  if (this._allRoles.length) show();
+  else this._loadRoles(show);
 },
 
 // Habitat fork: native buttons keep role selection in reading order when the editor stacks.
@@ -210,7 +201,8 @@ _renderRoleSidebar() {
 
   list.innerHTML = html;
   list.querySelectorAll('.role-sidebar-item').forEach(el => {
-    el.addEventListener('click', () => {
+    el.addEventListener('click', async () => {
+      if (!await this._canLeaveRoleDraft()) return;
       const id = el.dataset.roleId;
       this._selectedRoleId = parseInt(id, 10);
       this._renderRoleSidebar();
@@ -251,13 +243,22 @@ _updateRoleLevelPermsVis(levelInputId, permissionsSectionId, permissionsNoteId) 
 _renderRoleDetail() {
   const panel = document.getElementById('role-detail-panel');
   const role = this._allRoles.find(r => r.id === this._selectedRoleId);
+  this._roleDirty = false;
+  const bar = document.getElementById('role-save-bar');
+  if (bar) bar.hidden = true;
   if (!role) {
+    const heading = document.getElementById('role-editor-title');
+    if (heading) heading.textContent = t('modals.role_management.title');
     panel.innerHTML = `<p class="muted-text" style="padding:20px;text-align:center">${t('settings.admin.roles_select_role')}</p>`;
     const sb = document.getElementById('save-role-btn'); if (sb) sb.style.display = 'none';
     return;
   }
 
-  const allPerms = ALL_PERMS;
+  const heading = document.getElementById('role-editor-title');
+  if (heading) heading.textContent = this._roleDisplayName(role);
+  const groups = this._rolePermissionGroups();
+  const presets = ['#1abc9c', '#2ecc71', '#3498db', '#9b59b6', '#e91e63', '#f1c40f', '#e67e22', '#e74c3c', '#95a5a6', '#607d8b',
+    '#11806a', '#1f8b4c', '#206694', '#71368a', '#ad1457', '#c27c0e', '#a84300', '#992d22', '#546e7a', '#34495e'];
   const permLabels = PERM_LABELS;
   const rolePerms = role.permissions || [];
 
@@ -269,20 +270,34 @@ _renderRoleDetail() {
       <div role="tablist" aria-label="${this._escapeHtml((this._roleDisplayName?.(role) ?? role.name))}">
         <button type="button" role="tab" id="role-display-tab" aria-controls="role-display-pane">${t('habitat.roleDisplay')}</button>
         <button type="button" role="tab" id="role-perms-tab" aria-controls="role-perms-pane">${t('settings.admin.role_form.permissions')}</button>
+        <button type="button" role="tab" id="role-members-btn" aria-controls="role-held-pane">${t('habitat.roleManager.members')}</button>
       </div>
-      <button class="btn-sm" id="role-members-btn" aria-haspopup="dialog"><span data-habitat-mark="members" aria-hidden="true">👥</span> ${t('settings.admin.role_form.members')}</button>
     </div>
     <div class="role-detail-scroll">
     <div class="role-detail-form">
     <div role="tabpanel" id="role-display-pane" aria-labelledby="role-display-tab">
       <label class="select-row"><span>${t('settings.admin.role_form.name')}</span>
-        <input type="text" class="settings-text-input" id="role-edit-name" value="${this._escapeHtml(role.name)}" maxlength="30">
-      </label>
-      <label class="select-row"><span>${t('settings.admin.role_form.level')}</span>
-        <input type="number" class="settings-number-input" id="role-edit-level" value="${role.level}" min="0" max="99">
+        <input type="text" class="settings-text-input" id="role-edit-name" value="${this._escapeHtml(role.name)}" maxlength="30" required>
       </label>
       <label class="select-row"><span>${t('settings.admin.role_form.color')}</span>
         <input type="color" id="role-edit-color" value="${role.color || '#aaaaaa'}" style="width:3rem;min-height:2rem;border:none;cursor:pointer">
+      </label>
+      <div class="hb-role-swatches">${presets.map(color => `<button type="button" data-swatch="${color}" aria-label="${color}" style="--swatch:${color}"></button>`).join('')}</div>
+      <div class="role-style-preview"><span data-habitat-mark="members" aria-hidden="true">👥</span><span class="role-style-preview-name" id="role-edit-style-preview"></span></div>
+      <label class="toggle-row" style="margin-top:.5rem;">
+        <span>${t('settings.admin.role_form.mentionable')}</span>
+        <input type="checkbox" id="role-edit-mentionable" ${role.mentionable === 0 ? '' : 'checked'}>
+      </label>
+      <small class="muted-text">${t('settings.admin.role_form.mentionable_hint')}</small>
+      <!-- Habitat fork: Discord's "display role members separately", stored per role. -->
+      <label class="toggle-row" style="margin-top:.5rem;">
+        <span>${t('settings.admin.role_form.list_separately')}</span>
+        <input type="checkbox" id="role-edit-list-separately" ${role.list_separately === 0 ? '' : 'checked'}>
+      </label>
+      <small class="muted-text">${t('settings.admin.role_form.list_separately_hint')}</small>
+      <details><summary>${t('habitat.advanced')}</summary>
+      <label class="select-row"><span>${t('settings.admin.role_form.level')}</span>
+        <input type="number" class="settings-number-input" id="role-edit-level" value="${role.level}" min="0" max="99">
       </label>
       ${this._roleGradientFieldsHtml('role-edit', role)}
       <label class="toggle-row" style="margin-top:.5rem;">
@@ -291,21 +306,10 @@ _renderRoleDetail() {
       </label>
       <small class="muted-text">${t('settings.admin.role_form.transparent_hint')}</small>
       <label class="toggle-row" style="margin-top:.5rem;">
-        <span>${t('settings.admin.role_form.mentionable')}</span>
-        <input type="checkbox" id="role-edit-mentionable" ${role.mentionable === 0 ? '' : 'checked'}>
-      </label>
-      <small class="muted-text">${t('settings.admin.role_form.mentionable_hint')}</small>
-      <label class="toggle-row" style="margin-top:.5rem;">
         <span>${t('settings.admin.role_form.show_on_profile')}</span>
         <input type="checkbox" id="role-edit-show-on-profile" ${role.show_on_profile === 0 ? '' : 'checked'}>
       </label>
       <small class="muted-text">${t('settings.admin.role_form.show_on_profile_hint')}</small>
-      <!-- Habitat fork: Discord's "display role members separately", stored per role. -->
-      <label class="toggle-row" style="margin-top:.5rem;">
-        <span>${t('settings.admin.role_form.list_separately')}</span>
-        <input type="checkbox" id="role-edit-list-separately" ${role.list_separately === 0 ? '' : 'checked'}>
-      </label>
-      <small class="muted-text">${t('settings.admin.role_form.list_separately_hint')}</small>
       <label class="select-row"><span>${t('settings.admin.role_form.upload_cap')}</span>
         <input type="number" class="settings-number-input" id="role-edit-upload-mb" value="${role.max_upload_mb || ''}" min="1" max="102400" placeholder="${this._escapeHtml(t('settings.admin.role_form.upload_cap_placeholder', { mb: parseInt(this.serverSettings?.max_upload_mb, 10) || 25 }))}">
       </label>
@@ -327,11 +331,16 @@ _renderRoleDetail() {
         <h5 class="settings-section-subtitle" style="margin-top:.75rem;">${t('settings.admin.role_form.channel_access')}</h5>
         <small class="muted-text">${t('settings.admin.role_form.channel_access_hint')}</small>
       </div>
+      <button class="btn-sm" id="duplicate-role-btn"><span data-habitat-mark="clipboard" aria-hidden="true">📋</span> ${t('settings.admin.role_form.duplicate')}</button>
+      </details>
+      <div class="role-detail-actions"><button class="btn-sm danger" id="delete-role-btn">${t('habitat.roleManager.delete')}</button></div>
     </div>
     <div role="tabpanel" id="role-perms-pane" aria-labelledby="role-perms-tab" hidden>
       <p class="perm-admin-note" id="perm-admin-note">${role.level === 0 ? t('settings.admin.role_form.level_0_role_note') : t('settings.admin.role_form.admin_only_note')}</p>
       <div id="role-permissions-list" style="${role.level === 0 ? 'display:none;' : ''}">
-        ${allPerms.map(p => {
+        <div class="hb-role-toolbar"><input type="search" class="settings-text-input" id="role-perm-search" aria-label="${t('habitat.roleManager.perms')}" placeholder="${t('habitat.roleManager.perms')}">
+          <button class="btn-sm" id="role-perm-clear">${t('habitat.roleManager.clear')}</button></div>
+        ${groups.map(group => `<section data-perm-group><h4>${t(`settings.admin.perm_matrix.group_${group.key}`)}</h4>${group.perms.map(p => {
           const locked = !this._canControlRolePerm(p);
           const adminOnly = ADMIN_ONLY_PERMS.includes(p);
           return `
@@ -339,14 +348,16 @@ _renderRoleDetail() {
             <span>${permLabels[p] || p.replace(/_/g, ' ')}<small class="role-perm-hint">${this._escapeHtml(t(`habitat.permissionHints.${p}`))}</small></span>
             <input type="checkbox" class="role-perm-checkbox" data-perm="${p}" ${rolePerms.includes(p) ? 'checked' : ''}${locked ? ' disabled' : ''}>
           </label>`;
-        }).join('')}
+        }).join('')}</section>`).join('')}
+        <p id="role-perm-empty" class="surface-state" role="status" hidden>${t('habitat.roleManager.empty')}</p>
       </div>
     </div>
+    <div role="tabpanel" id="role-held-pane" aria-labelledby="role-members-btn" hidden>
+      <div class="hb-role-toolbar"><input type="search" class="settings-text-input" id="role-held-search" aria-label="${t('modals.role_management.search_members')}" placeholder="${t('modals.role_management.search_members')}">
+      <button class="btn-sm btn-accent" id="role-members-add">${t('habitat.roleManager.add')}</button></div>
+      <div id="role-held-list"></div>
     </div>
     </div>
-    <div class="role-detail-actions">
-      <button class="btn-sm" id="duplicate-role-btn"><span data-habitat-mark="clipboard" aria-hidden="true">📋</span> ${t('settings.admin.role_form.duplicate')}</button>
-      <button class="btn-sm danger" id="delete-role-btn">${t('settings.admin.role_form.delete')}</button>
     </div>
   `;
 
@@ -359,13 +370,14 @@ _renderRoleDetail() {
       tab.tabIndex = selected ? 0 : -1;
       document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
     });
-    this._rolePermissionView = index === 1 ? role.id : null;
+    this._roleTab = { id: role.id, index };
+    if (index === 2) { this._renderHeldMembers(); this._refreshRoleRoster(); }
   };
-  selectTab(this._rolePermissionView === role.id ? 1 : 0);
+  selectTab(this._roleTab?.id === role.id ? this._roleTab.index : 0);
   tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => selectTab(i));
     tab.addEventListener('keydown', e => {
-      const next = { ArrowLeft: 1 - i, ArrowRight: 1 - i, Home: 0, End: 1 }[e.key];
+      const next = { ArrowLeft: (i + 2) % 3, ArrowRight: (i + 1) % 3, Home: 0, End: 2 }[e.key];
       if (next === undefined) return;
       e.preventDefault();
       selectTab(next);
@@ -404,7 +416,9 @@ _renderRoleDetail() {
       const res = await fetch('/api/upload-role-icon', { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token }, body: fd });
       const data = await res.json();
       if (data.error) { this._showToast(data.error, 'error'); return; }
+      if (!iconFileInput.isConnected) return;
       this._pendingRoleIcon = data.path;
+      updateDirty();
       const preview = panel.querySelector('.role-icon-preview');
       if (preview) { preview.outerHTML = `<img class="role-icon-preview" src="${this._escapeHtml(data.path)}" alt="${t('settings.admin.role_form.icon')}">`; }
       this._showToast(t('settings.admin.role_form.icon_uploaded_role'), 'success');
@@ -412,42 +426,89 @@ _renderRoleDetail() {
   });
   document.getElementById('role-icon-remove-btn')?.addEventListener('click', () => {
     this._pendingRoleIcon = null;
+    updateDirty();
     const preview = panel.querySelector('.role-icon-preview');
     if (preview) { preview.outerHTML = `<div class="role-icon-preview" style="display:flex;align-items:center;justify-content:center;font-size:0.6875rem;color:var(--text-muted)">${t('settings.admin.role_form.icon_none')}</div>`; }
     const removeBtn = document.getElementById('role-icon-remove-btn');
     if (removeBtn) removeBtn.remove();
     this._showToast(t('settings.admin.role_form.icon_removed_role'), 'success');
   });
-  // The Save button lives in the modal-actions bar (always visible). Show it
-  // when a role is selected, and wire up the click handler.
+  // The footer stays outside the scrolling form.
   const saveBtn = document.getElementById('save-role-btn');
   saveBtn.style.display = '';
   // Remove old listener by cloning
   const freshSaveBtn = saveBtn.cloneNode(true);
   saveBtn.parentNode.replaceChild(freshSaveBtn, saveBtn);
+  const readDraft = () => ({
+    name: document.getElementById('role-edit-name').value.trim(),
+    level: parseInt(document.getElementById('role-edit-level').value, 10),
+    color: document.getElementById('role-edit-color').value,
+    color2: readRoleLook().color2,
+    shimmer: readRoleLook().shimmer,
+    transparent: document.getElementById('role-edit-transparent').checked,
+    mentionable: document.getElementById('role-edit-mentionable')?.checked !== false,
+    showOnProfile: document.getElementById('role-edit-show-on-profile')?.checked !== false,
+    listSeparately: document.getElementById('role-edit-list-separately')?.checked !== false,
+    icon: this._pendingRoleIcon !== undefined ? this._pendingRoleIcon : role.icon,
+    autoAssign: document.getElementById('role-edit-auto-assign').checked,
+    maxUploadMb: parseInt(document.getElementById('role-edit-upload-mb')?.value, 10) || null,
+    permissions: [...panel.querySelectorAll('.role-perm-checkbox:checked')].map(cb => cb.dataset.perm)
+  });
+  const initial = readDraft();
+  const changed = () => Object.fromEntries(Object.entries(readDraft()).filter(([key, value]) =>
+    JSON.stringify(value) !== JSON.stringify(initial[key])));
+  const color = document.getElementById('role-edit-color');
+  const updateDirty = () => {
+    this._roleDirty = Object.keys(changed()).length > 0;
+    if (bar) bar.hidden = !this._roleDirty;
+    for (const swatch of panel.querySelectorAll('[data-swatch]')) swatch.setAttribute('aria-pressed', String(swatch.dataset.swatch === color.value));
+  };
+  // Habitat fork: filters are independent of the role draft, and saves send only changed fields.
+  panel.oninput = panel.onchange = updateDirty;
+  for (const swatch of panel.querySelectorAll('[data-swatch]')) swatch.onclick = () => {
+    color.value = swatch.dataset.swatch;
+    color.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const filter = document.getElementById('role-perm-search');
+  filter.oninput = () => {
+    const q = filter.value.trim().toLocaleLowerCase();
+    let any = false;
+    for (const section of panel.querySelectorAll('[data-perm-group]')) {
+      const rows = [...section.querySelectorAll('label')];
+      for (const row of rows) row.hidden = !row.textContent.toLocaleLowerCase().includes(q);
+      section.hidden = !rows.some(row => !row.hidden);
+      if (!section.hidden) any = true;
+    }
+    document.getElementById('role-perm-empty').hidden = any;
+  };
+  document.getElementById('role-perm-clear').onclick = () => {
+    for (const cb of panel.querySelectorAll('.role-perm-checkbox:enabled')) cb.checked = false;
+    updateDirty();
+  };
+  const reset = document.getElementById('role-reset-btn');
+  if (reset) reset.onclick = () => {
+    this._renderRoleDetail();
+    panel.querySelector('[aria-selected="true"]')?.focus();
+  };
+  updateDirty();
+  freshSaveBtn.disabled = false;
   freshSaveBtn.addEventListener('click', () => {
-    const perms = [...panel.querySelectorAll('.role-perm-checkbox:checked')].map(cb => cb.dataset.perm);
-    freshSaveBtn.disabled = true;
-    freshSaveBtn.textContent = t('settings.admin.roles_saving');
-
-    this._roleEmit('update-role', {
-      roleId: role.id,
-      name: document.getElementById('role-edit-name').value.trim(),
-      level: parseInt(document.getElementById('role-edit-level').value, 10),
-      color: document.getElementById('role-edit-color').value,
-      color2: readRoleLook().color2,
-      shimmer: readRoleLook().shimmer,
-      transparent: document.getElementById('role-edit-transparent').checked,
-      mentionable: document.getElementById('role-edit-mentionable')?.checked !== false,
-      showOnProfile: document.getElementById('role-edit-show-on-profile')?.checked !== false,
-      listSeparately: document.getElementById('role-edit-list-separately')?.checked !== false,
-      icon: this._pendingRoleIcon !== undefined ? this._pendingRoleIcon : role.icon,
-      autoAssign: document.getElementById('role-edit-auto-assign').checked,
-      // Channel access lives on the channel now, as Required roles (#5649).
-      linkChannelAccess: false,
-      maxUploadMb: parseInt(document.getElementById('role-edit-upload-mb')?.value, 10) || null,
-      permissions: perms
-    }, (res) => {
+    if (!this._roleDirty || this._roleSaving) return;
+    for (const field of panel.querySelectorAll('input[type="number"], #role-edit-name')) {
+      if (!field.checkValidity()) {
+        selectTab(0);
+        const advanced = field.closest('details');
+        if (advanced) advanced.open = true;
+        field.reportValidity();
+        return;
+      }
+    }
+    freshSaveBtn.disabled = this._roleSaving = panel.inert = true;
+    if (reset) reset.disabled = true;
+    this.socket.timeout(10000).emit('update-role', { roleId: role.id, ...changed() }, (err, reply) => {
+      const res = err || !reply ? { error: t('toasts.role_server_no_response') } : reply;
+      this._roleSaving = panel.inert = false;
+      if (reset) reset.disabled = false;
       if (res.error) { this._showToast(res.error, 'error'); freshSaveBtn.disabled = false; freshSaveBtn.textContent = t('settings.admin.roles_save'); return; }
 
       // Reset button BEFORE re-render (re-render clones the button,
@@ -455,6 +516,7 @@ _renderRoleDetail() {
       freshSaveBtn.disabled = false;
       freshSaveBtn.textContent = t('settings.admin.roles_save');
 
+      this._roleDirty = false;
       // Use server-returned roles directly (no re-fetch needed)
       if (res.roles) {
         this._allRoles = res.roles;
@@ -467,13 +529,14 @@ _renderRoleDetail() {
       } else {
         this._loadRoles();
       }
+      panel.querySelector('[aria-selected="true"]')?.focus();
       this._showToast(t('settings.admin.roles_saved'), 'success');
     });
   });
 
   document.getElementById('delete-role-btn').addEventListener('click', async () => {
     const ok = await this._showConfirmModal(
-      t('settings.admin.roles_delete_confirm', { name: role.name }),
+      t('settings.admin.roles_delete_confirm', { name: this._roleDisplayName(role) }),
       '',
       { danger: true }
     );
@@ -481,9 +544,10 @@ _renderRoleDetail() {
     this._roleEmit('delete-role', { roleId: role.id }, (res) => {
       if (res.error) { this._showToast(res.error, 'error'); return; }
       this._showToast(t('settings.admin.roles_deleted'), 'success');
+      this._roleDirty = false;
+      document.getElementById('close-role-modal-btn').click();
       this._selectedRoleId = null;
       this._loadRoles();
-      this._renderRoleDetail();
     });
   });
 
@@ -493,6 +557,7 @@ _renderRoleDetail() {
   // Channel-access linkage and auto-assign are intentionally NOT copied;
   // both are rarely what an admin wants on a freshly cloned role.
   document.getElementById('duplicate-role-btn')?.addEventListener('click', async () => {
+    if (!await this._canLeaveRoleDraft()) return;
     const defaultName = t('settings.admin.roles_copy_name', { name: role.name }).slice(0, 30);
     const newName = await this._showPromptModal(t('settings.admin.roles_duplicate_title'), t('settings.admin.roles_duplicate_prompt'), defaultName);
     if (!newName || !newName.trim()) return;
@@ -511,13 +576,9 @@ _renderRoleDetail() {
     }, (res) => {
       if (res && res.error) { this._showToast(res.error, 'error'); return; }
       this._showToast(t('settings.admin.roles_duplicated_as', { name: trimmed }), 'success');
-      if (res && res.roleId) this._selectedRoleId = res.roleId;
+      if (res && res.roleId) { this._roleDirty = false; this._selectedRoleId = res.roleId; }
       this._loadRoles?.();
     });
-  });
-
-  document.getElementById('role-members-btn')?.addEventListener('click', () => {
-    this._openRoleMembersModal(role);
   });
 
   // Role hierarchy gate: a non-admin may only edit roles strictly below their
@@ -527,7 +588,7 @@ _renderRoleDetail() {
   // being re-shown above. Viewing members stays available (read-only).
   this._applyRoleEditGate(panel, role, {
     actionButtonIds: ['save-role-btn', 'delete-role-btn', 'duplicate-role-btn'],
-    keepEnabledIds: ['role-members-btn', 'role-display-tab', 'role-perms-tab'],
+    keepEnabledIds: ['role-members-btn', 'role-display-tab', 'role-perms-tab', 'role-perm-search', 'role-held-search'],
     formSelector: '.role-detail-form'
   });
 },
@@ -552,10 +613,10 @@ _roleGradientFieldsHtml(prefix, role, compact = false) {
       ${sw(`${prefix}-shimmer`, t('settings.admin.role_form.shimmer'), !!role.color_shimmer)}
     </div>
     <small class="muted-text" style="font-size:0.6875rem;">${t('settings.admin.role_form.gradient_hint')}</small>
-    <div class="role-style-preview">
+    ${prefix === 'role-edit' ? '' : `<div class="role-style-preview">
       <span class="muted-text">${t('settings.admin.role_form.style_preview')}</span>
       <span class="role-style-preview-name" id="${prefix}-style-preview"></span>
-    </div>`;
+    </div>`}`;
 },
 
 // Keeps the end color's visibility and the sample name in step with the
@@ -574,7 +635,9 @@ _wireRoleGradientFields(prefix, colorInputId, nameInputId) {
     const v = read();
     const opts = $(`${prefix}-gradient-opts`);
     if (opts) opts.style.display = $(`${prefix}-gradient`)?.checked ? '' : 'none';
-    const name = ($(nameInputId)?.value || '').trim() || t('settings.admin.role_form.style_preview_name');
+    const name = prefix === 'role-edit'
+      ? this.user?.displayName || this.user?.username || t('settings.admin.role_form.style_preview_name')
+      : ($(nameInputId)?.value || '').trim() || t('settings.admin.role_form.style_preview_name');
     this._applyRoleName($(`${prefix}-style-preview`), { color: v.color, color2: v.color2, color_shimmer: v.shimmer ? 1 : 0 }, name);
   };
   [colorInputId, nameInputId, `${prefix}-gradient`, `${prefix}-color2`, `${prefix}-shimmer`].forEach(id => {
@@ -606,109 +669,6 @@ _applyRoleEditGate(panel, role, { actionButtonIds = [], keepEnabledIds = [], for
     note.textContent = t('settings.admin.role_form.readonly_note', { level: myLevel });
     form.insertBefore(note, form.firstChild);
   }
-},
-
-_openRoleMembersModal(role) {
-  const modal = document.getElementById('role-members-modal');
-  if (!modal) return;
-  document.getElementById('role-members-modal-title').textContent = (this._roleDisplayName?.(role) ?? role.name);
-  document.getElementById('role-members-search').value = '';
-
-  const listEl = document.getElementById('role-members-list');
-  // Habitat fork: only the current member search can replace the list or receive focus.
-  const searchEl = document.getElementById('role-members-search');
-  const freshSearch = searchEl.cloneNode(true);
-  searchEl.parentNode.replaceChild(freshSearch, searchEl);
-
-  modal.style.display = 'flex';
-  modal.style.zIndex = '100004';
-
-  let cachedData = null;
-
-  const renderList = (users, filter) => {
-    const q = (filter || '').toLowerCase();
-    const filtered = users.filter(u =>
-      !q || u.username.toLowerCase().includes(q) ||
-      (u.displayName || '').toLowerCase().includes(q)
-    );
-    if (!filtered.length) {
-      listEl.innerHTML = `<p class="rac-placeholder" style="padding:16px;text-align:center">${t('settings.admin.roles_no_members_found')}</p>`;
-      return;
-    }
-    listEl.innerHTML = filtered.map(u => {
-      // The assignment data lists a held role as role_id, not id, so this
-      // never matched: every row said Assign, the badge never appeared and
-      // there was no Remove to undo it with (#5643).
-      const hasRole = u.currentRoles.some(r => (r.role_id ?? r.id) === role.id && !r.channel_id);
-      const color = this._getUserColor(u.username);
-      const initial = (u.displayName || u.username).charAt(0).toUpperCase();
-      // Habitat fork: every avatar is a circle; the shape saved on the server is ignored.
-      const shapeStyle = '';
-      const avatarHtml = u.avatar
-        ? `<img class="rac-user-avatar" src="${this._escapeHtml(u.avatar)}" alt="${initial}" style="${shapeStyle}">`
-        : `<span class="rac-user-avatar" style="background-color:${color};${shapeStyle}">${initial}</span>`;
-      const badgeHtml = hasRole
-        ? `<span class="role-member-badge" style="background:${this._safeColor(role.color,'#aaa')}22;color:${this._safeColor(role.color,'#aaa')};border:1px solid ${this._safeColor(role.color,'#aaa')}44;border-radius:4px;padding:1px 6px;font-size:0.6875rem;white-space:nowrap">${this._roleNameHtml(role, role.name)}</span>`
-        : '';
-      return `<div class="rac-user-item" style="cursor:default;gap:10px" data-uid="${u.id}">
-        ${avatarHtml}
-        <span title="${this._escapeHtml(this._getNickname(u.id, u.displayName))}" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${this._escapeHtml(this._getNickname(u.id, u.displayName))}</span>
-        ${badgeHtml}
-        <button class="btn-sm${hasRole ? ' danger' : ''} role-member-toggle-btn" data-uid="${u.id}" data-has="${hasRole}" ${!this.user?.isAdmin && role.level >= (this.user?.effectiveLevel || 0) ? 'disabled' : ''} style="flex-shrink:0;min-width:4rem">
-          ${t(hasRole ? 'settings.admin.roles_remove' : 'settings.admin.roles_assign')}
-        </button>
-      </div>`;
-    }).join('');
-
-    listEl.querySelectorAll('.role-member-toggle-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const uid = parseInt(btn.dataset.uid, 10);
-        const has = btn.dataset.has === 'true';
-        btn.disabled = true;
-        const event = has ? 'revoke-role' : 'assign-role';
-        this.socket.emit(event, { userId: uid, roleId: role.id, channelId: null }, (res) => {
-          if (res && res.error) {
-            this._showToast(res.error, 'error');
-            btn.disabled = false;
-            return;
-          }
-          if (freshSearch.isConnected) load();
-        });
-      });
-    });
-  };
-
-  const load = () => {
-    const pending = HabitatSurface.line('modals.common.loading');
-    cachedData = null;
-    listEl.replaceChildren(pending);
-    this.socket.timeout(10000).emit('get-role-assignment-data', {}, (err, res) => {
-      if (pending.parentElement !== listEl || modal.style.display === 'none') return;
-      if (err || !Array.isArray(res?.users)) {
-        listEl.replaceChildren(HabitatSurface.line(res?.error || 'toasts.role_server_no_response', load));
-        return;
-      }
-      cachedData = res;
-      renderList(res.users, freshSearch.value);
-    });
-  };
-  load();
-  requestAnimationFrame(() => { if (freshSearch.isConnected && modal.style.display === 'flex') freshSearch.focus(); });
-  freshSearch.addEventListener('input', (e) => {
-    if (cachedData) renderList(cachedData.users, e.target.value);
-  });
-
-  const closeBtn = document.getElementById('role-members-close-btn');
-  const freshClose = closeBtn.cloneNode(true);
-  closeBtn.parentNode.replaceChild(freshClose, closeBtn);
-  const close = () => {
-    modal.style.display = 'none';
-    modal.removeEventListener('modal-dismiss', close);
-    document.getElementById('role-members-btn')?.focus();
-  };
-  freshClose.addEventListener('click', close);
-  modal.addEventListener('modal-dismiss', close);
-  modal.onclick = (e) => { if (e.target === modal) close(); };
 },
 
 _loadRoleChannelAccess(roleId) {

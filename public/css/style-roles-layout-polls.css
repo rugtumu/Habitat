@@ -1,4 +1,11 @@
 ﻿/* Haven core styles, part 14 of 16: role management, density and zoom, panel layout, burn-after-read, polls and the DM pane. Loaded in order by style.css; the order matters. */
+/* Habitat fork: presets, dirty state and phone navigation also work with a member's own theme. */
+#role-save-bar[hidden], #role-modal .toggle-row[hidden] { display: none; }
+.hb-role-swatches { display: flex; flex-wrap: wrap; gap: .25rem; }
+.hb-role-swatches button { background: var(--swatch); min-width: 1.25rem; min-height: 1.5rem; }
+@media (max-width: 48rem) {
+  #role-modal .role-sidebar { display: none; }
+}
 /* ── Role management modal ───────────────────────────── */
 /* Make the role-modal flex its body so the sidebar/detail panes grow with the
    modal and the Close button pins to the bottom-right at any resize size. */
