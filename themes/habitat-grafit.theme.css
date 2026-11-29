@@ -4658,23 +4658,30 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
 }
 
 /* ── Sound Manager ────────────────────────────────────────────────────
-   The same segmented tabs, fields and cards as the rest of Habitat, in
-   place of folder tabs and tiny centred labels. */
+   A Discord-style window: a plain title, underline tabs, and Habitat's
+   fields and cards in place of folder tabs and tiny centred labels. */
 [data-haven-page="app"] #sound-modal .modal > h3 {
   display: flex; align-items: center; gap: .5rem; margin: 0 0 1rem;
   font: 700 var(--hb-text-lg)/1.35 var(--font-main);
 }
 [data-haven-page="app"] #sound-modal .sound-modal-tabs {
-  display: inline-flex; gap: .125rem; margin: 0 0 1rem; padding: .125rem;
-  border: 0; border-radius: var(--radius); background: var(--bg-tertiary);
+  display: flex; gap: 1.5rem; margin: 0 0 1rem; padding: 0; overflow-x: auto; scrollbar-width: none;
+  border: 0; border-block-end: .0625rem solid var(--border); border-radius: 0; background: none;
 }
 [data-haven-page="app"] #sound-modal .sound-tab {
-  display: inline-flex; align-items: center; gap: .5rem; min-height: 2.25rem; padding: 0 .75rem;
-  border: 0; border-radius: var(--radius-sm); color: var(--text-secondary); background: transparent;
-  font: 600 .875rem/1 var(--font-main); transition: none;
+  position: relative; display: inline-flex; align-items: center; flex: none; min-height: 2.5rem; padding: 0;
+  border: 0; border-radius: 0; color: var(--text-secondary); background: transparent;
+  font: 600 var(--hb-text-md)/1 var(--font-main); white-space: nowrap; transition: none;
 }
-[data-haven-page="app"] #sound-modal .sound-tab:hover { color: var(--text-primary); }
-[data-haven-page="app"] #sound-modal .sound-tab.active { color: var(--text-primary); background: var(--bg-hover); }
+/* The underline sits on the bar's own rule, as in Discord's settings tabs. */
+[data-haven-page="app"] #sound-modal .sound-tab::after {
+  content: ''; position: absolute; inset: auto 0 0; height: .125rem;
+  border-radius: var(--hb-radius-pill); background: transparent;
+}
+[data-haven-page="app"] #sound-modal .sound-tab:hover { color: var(--text-primary); background: transparent; }
+[data-haven-page="app"] #sound-modal .sound-tab.active { color: var(--text-primary); background: transparent; }
+[data-haven-page="app"] #sound-modal .sound-tab.active::after { background: var(--accent); }
+[data-haven-page="app"] #sound-modal .sound-tab:focus-visible { outline: .125rem solid var(--accent); outline-offset: -.125rem; border-radius: var(--radius-sm); }
 [data-haven-page="app"] #sound-modal .sound-tab-content > .settings-hint { color: var(--text-secondary); font-size: .875rem; }
 [data-haven-page="app"] #sound-modal .sound-search-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin: 0 0 .75rem; }
 [data-haven-page="app"] #sound-modal #soundboard-search { min-height: 2.5rem; border-radius: var(--radius); font-size: .875rem; }
@@ -4734,7 +4741,7 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
 }
 [data-haven-page="app"] #sound-modal :is(h3, .sound-modal-tabs, .modal-actions) { flex-shrink: 0; }
-[data-haven-page="app"] #sound-modal .sound-modal-tabs { align-self: flex-start; flex-wrap: wrap; }
+[data-haven-page="app"] #sound-modal .sound-modal-tabs { align-self: stretch; flex-wrap: nowrap; }
 [data-haven-page="app"] #sound-modal .soundboard-grid { max-height: none; }
 [data-haven-page="app"] #sound-modal .sound-assign-list { gap: .5rem; }
 [data-haven-page="app"] #sound-modal .select-row {
@@ -4762,6 +4769,139 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
 @media (max-width: 480px) {
   [data-haven-page="app"] #sound-modal .sound-tab { gap: .25rem; padding-inline: .25rem; }
 }
+
+/* The window keeps only its ×: Escape and the × close it, and the sound
+   lists scroll inside it, so neither a footer Close nor fullscreen is needed. */
+:is(#sound-modal, #sound-edit-modal) .modal-controls > button:has([data-habitat-mark="expand"]) { display: none; }
+[data-haven-page="app"] #sound-modal .sound-tab-hint { margin: 0 0 1rem; color: var(--text-secondary); font-size: var(--hb-text-sm); line-height: 1.5; }
+
+/* Manage: a library list like Discord's server soundboard settings. */
+#sound-modal .sound-manage-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem 1rem; margin-block-end: 1rem; }
+#sound-modal .sound-manage-intro { flex: 1 1 16rem; min-width: 0; }
+#sound-modal .sound-manage-intro .sound-tab-hint { margin: 0; }
+#sound-modal .sound-manage-count { margin: .25rem 0 0; color: var(--text-muted); font-size: var(--hb-text-xs); font-variant-numeric: tabular-nums; }
+#sound-modal .sound-manage-count:empty { display: none; }
+#sound-modal #sound-upload-open-btn { flex: none; min-height: var(--hb-btn-h); padding-inline: 1rem; }
+#sound-modal .sound-section-heading {
+  display: flex; align-items: center; gap: .25rem; margin: 0 0 .25rem; padding-inline: .5rem;
+  color: var(--hb-caps-ink); font: var(--hb-caps-font); text-transform: uppercase; letter-spacing: var(--hb-caps-track);
+}
+#sound-modal .sound-section-count { color: var(--text-muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+#sound-modal :is(.sound-list-group, .sound-event-group) + :is(.sound-list-group, .sound-event-group) { margin-block-start: 1.5rem; }
+#sound-modal .sound-rows { display: grid; gap: .125rem; margin: 0; padding: 0; list-style: none; }
+#sound-modal .sound-list-empty { margin: 0; padding: .75rem .5rem; color: var(--text-muted); font-size: var(--hb-text-sm); text-align: start; }
+[data-haven-page="app"] #sound-modal .sound-row {
+  display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) auto auto auto; align-items: center; gap: .75rem;
+  min-height: 3.25rem; padding: .25rem .5rem; border-radius: var(--radius);
+}
+[data-haven-page="app"] #sound-modal .sound-row:is(:hover, :focus-within) { background: var(--bg-hover); }
+#sound-modal .sound-row-mark {
+  display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%;
+  color: var(--text-secondary); background: var(--bg-tertiary);
+}
+#sound-modal .sound-row-mark > [data-habitat-mark] { width: 1.125rem; height: 1.125rem; }
+#sound-modal .sound-row-text { display: grid; min-width: 0; }
+#sound-modal .sound-row-name {
+  overflow: hidden; color: var(--text-primary); font: 600 var(--hb-text-sm)/1.35 var(--font-main); white-space: nowrap; text-overflow: ellipsis;
+}
+#sound-modal .sound-row-meta { color: var(--text-muted); font-size: var(--hb-text-xs); line-height: 1.4; font-variant-numeric: tabular-nums; }
+#sound-modal .sound-row-meta:empty { display: none; }
+#sound-modal .sound-row.is-hidden :is(.sound-row-mark, .sound-row-name) { opacity: .55; }
+[data-haven-page="app"] #sound-modal .sound-row .btn-xs {
+  --hb-button-mark: var(--hb-control-mark);
+  display: grid; place-items: center; width: 2rem; min-height: 2rem; padding: 0;
+  border: 0; border-radius: var(--radius-sm); color: var(--text-secondary); background: transparent;
+}
+[data-haven-page="app"] #sound-modal .sound-row .btn-xs:is(:hover, :focus-visible) { color: var(--text-primary); background: var(--bg-active); }
+[data-haven-page="app"] #sound-modal .sound-row .sound-more-btn[aria-expanded="true"] { color: var(--text-primary); background: var(--bg-active); }
+#sound-modal .sound-row-switch { display: inline-grid; place-items: center; min-width: 2.5rem; min-height: 2rem; margin: 0; cursor: pointer; }
+/* Show on my soundboard is a switch, like Discord's availability toggle. */
+#sound-modal :is(.sound-shown-switch) {
+  appearance: none; position: relative; flex: none; width: 2.5rem; height: 1.5rem; margin: 0; padding: 0;
+  border: 0; border-radius: var(--hb-radius-pill); background: color-mix(in srgb, var(--text-muted) 75%, var(--bg-primary)); cursor: pointer;
+}
+#sound-modal .sound-shown-switch:checked { background: var(--accent); }
+#sound-modal .sound-shown-switch::after {
+  content: ''; position: absolute; inset: .1875rem auto auto; inset-inline-start: .1875rem;
+  width: 1.125rem; height: 1.125rem; border-radius: 50%; background: var(--hb-on-media);
+}
+#sound-modal .sound-shown-switch:checked::after { inset-inline-start: 1.1875rem; }
+#sound-modal .sound-shown-switch:focus-visible { outline: .125rem solid var(--accent); outline-offset: .125rem; }
+@media (forced-colors: active) {
+  #sound-modal .sound-shown-switch { appearance: auto; }
+  #sound-modal .sound-shown-switch::after { content: none; }
+}
+@media (hover: hover) {
+  /* Preview waits for the pointer, as on Discord, and stays for the keyboard. */
+  #sound-modal .sound-row:not(:hover, :focus-within) .sound-preview-btn { opacity: 0; }
+}
+@media (pointer: coarse) {
+  [data-haven-page="app"] #sound-modal .sound-row .btn-xs { width: 2.75rem; min-height: 2.75rem; }
+  [data-haven-page="app"] #sound-modal .sound-row { gap: .5rem; }
+}
+@media (max-width: 480px) {
+  [data-haven-page="app"] #sound-modal .sound-row { grid-template-columns: 2rem minmax(0, 1fr) auto auto auto; padding-inline: .25rem; }
+  #sound-modal .sound-row-mark { width: 2rem; height: 2rem; }
+  #sound-modal #sound-upload-open-btn { flex: 1 1 100%; }
+}
+
+/* The ⋯ menu shares the popover surface; a touch phone shows it as a sheet. */
+.sound-row-menu {
+  position: fixed; z-index: 100001; display: flex; flex-direction: column; min-width: 10rem; padding: .25rem;
+  border: .0625rem solid var(--hb-popover-edge); border-radius: var(--radius);
+  background: var(--hb-popover-surface); box-shadow: var(--hb-elev-popover);
+  animation: hb-popover var(--hb-fast);
+}
+.sound-row-menu button {
+  display: flex; align-items: center; gap: .5rem; min-height: 2.25rem; padding: 0 .5rem;
+  border: 0; border-radius: var(--radius-sm); color: var(--text-primary); background: none;
+  font: 500 var(--hb-text-sm)/1.3 var(--font-main); text-align: start; cursor: pointer;
+}
+.sound-row-menu button > [data-habitat-mark] { width: 1rem; height: 1rem; color: var(--text-secondary); }
+.sound-row-menu button:is(:hover, :focus-visible) { background: var(--bg-hover); }
+.sound-row-menu .sound-row-menu-danger { color: var(--danger); }
+.sound-row-menu .sound-row-menu-danger > [data-habitat-mark] { color: currentColor; }
+.sound-row-menu .sound-row-menu-danger:is(:hover, :focus-visible) { color: var(--danger-text, var(--hb-on-media)); background: var(--danger); }
+html[data-habitat-layout="compact"] .sound-row-menu[data-habitat-sheet] button { min-height: 3rem; gap: 1rem; padding-inline: .5rem; font-size: var(--hb-text-md); }
+
+/* Event sounds: grouped rows with a one-line description, a compact select and a preview. */
+#sound-modal .sound-event-group .sound-section-heading { padding-inline: 0; }
+[data-haven-page="app"] #sound-modal .sound-event-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(8rem, 12rem) auto; align-items: center; gap: .75rem;
+  padding-block: .75rem; border-block-end: .0625rem solid var(--border);
+}
+#sound-modal .sound-event-group .sound-event-row:last-child { border-block-end: 0; }
+#sound-modal .sound-event-text { display: grid; gap: .125rem; min-width: 0; margin: 0; cursor: default; }
+#sound-modal .sound-event-name { color: var(--text-primary); font: 600 var(--hb-text-sm)/1.35 var(--font-main); }
+#sound-modal .sound-event-desc { color: var(--text-muted); font-size: var(--hb-text-xs); line-height: 1.4; }
+[data-haven-page="app"] #sound-modal .sound-event-row .sound-assign-select { min-height: 2.25rem; font-size: var(--hb-text-sm); }
+[data-haven-page="app"] #sound-modal .sound-event-preview {
+  --hb-button-mark: var(--hb-control-mark);
+  display: grid; place-items: center; width: 2.25rem; min-height: 2.25rem; padding: 0;
+  border: 0; border-radius: var(--radius-sm); color: var(--text-secondary); background: transparent;
+}
+[data-haven-page="app"] #sound-modal .sound-event-preview:is(:hover, :focus-visible):enabled { color: var(--text-primary); background: var(--bg-hover); }
+[data-haven-page="app"] #sound-modal .sound-event-preview:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 480px) {
+  [data-haven-page="app"] #sound-modal .sound-event-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: .5rem; }
+  #sound-modal .sound-event-text { grid-column: 1 / -1; }
+}
+@media (pointer: coarse) {
+  [data-haven-page="app"] #sound-modal .sound-event-preview { width: 2.75rem; min-height: 2.75rem; }
+  [data-haven-page="app"] #sound-modal .sound-event-row .sound-assign-select { min-height: 2.75rem; }
+}
+
+/* Upload and edit share one small dialog. */
+#sound-edit-modal .sound-edit-fields { display: grid; gap: 1rem; }
+#sound-edit-modal .library-field[hidden] { display: none; }
+#sound-edit-modal .library-requirements { margin-block-start: .125rem; font-size: var(--hb-text-xs); }
+#sound-edit-modal .sound-edit-volume > label { font: 600 var(--hb-text-sm)/1.4 var(--font-main); }
+#sound-edit-modal .sound-edit-volume-row { display: flex; align-items: center; gap: .75rem; }
+#sound-edit-modal #sound-volume-input { flex: 1 1 auto; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; accent-color: var(--accent); }
+#sound-edit-modal #sound-volume-output { min-width: 3rem; color: var(--text-secondary); font-size: var(--hb-text-sm); text-align: end; font-variant-numeric: tabular-nums; }
+#sound-edit-modal #sound-name-input[readonly] { color: var(--text-secondary); background: var(--bg-tertiary); }
+#sound-edit-modal .sound-edit-preview { justify-self: start; display: inline-flex; align-items: center; gap: .5rem; min-height: var(--hb-btn-h); padding-inline: 1rem; }
+#sound-edit-modal .sound-edit-preview > [data-habitat-mark] { width: 1rem; height: 1rem; }
 
 /* Library managers keep the upload controls together and align each action with its asset. */
 .library-upload {
@@ -4807,15 +4947,6 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
   color: var(--text-primary); background: var(--bg-hover);
 }
 :is(#custom-emojis-list, #stickers-list, #custom-sounds-list) .custom-sound-item button[class*="-delete-btn"]:is(:hover, :focus-visible) { color: var(--danger); }
-[data-haven-page="app"] #custom-sounds-list .custom-sound-item {
-  grid-template-columns: auto minmax(0, 1fr) minmax(7rem, 10rem) auto auto;
-}
-#custom-sounds-list .sound-preview-btn { grid-column: 1; grid-row: 1; }
-#custom-sounds-list :is(.custom-sound-name, .custom-sound-name-input) { grid-column: 2; grid-row: 1; }
-#custom-sounds-list .sound-volume { grid-column: 3; grid-row: 1; }
-#custom-sounds-list .sound-rename-btn { grid-column: 4; grid-row: 1; }
-#custom-sounds-list .sound-delete-btn { grid-column: 5; grid-row: 1; }
-#custom-sounds-list .field-error { grid-column: 1 / -1; }
 .library-empty::before {
   content: ""; display: block; width: 2rem; height: 2rem; margin: 0 auto .5rem;
   background: var(--text-muted); mask: var(--library-mark) center / contain no-repeat;
@@ -4825,13 +4956,6 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
 #custom-sounds-list { --library-mark: var(--hb-icon-music); }
 @media (max-width: 480px) {
   .library-upload { grid-template-columns: minmax(0, 1fr); padding: .75rem; }
-}
-#custom-sounds-list { container-type: inline-size; }
-@container (max-width: 30rem) {
-  [data-haven-page="app"] #custom-sounds-list .custom-sound-item { grid-template-columns: auto minmax(0, 1fr) auto auto; }
-  #custom-sounds-list .sound-volume { grid-column: 2 / -1; grid-row: 2; }
-  #custom-sounds-list .sound-rename-btn { grid-column: 3; }
-  #custom-sounds-list .sound-delete-btn { grid-column: 4; }
 }
 @media (pointer: coarse) {
   [data-haven-page="app"] :is(#custom-emojis-list, #stickers-list, #custom-sounds-list) .custom-sound-item .btn-xs { min-inline-size: 2.75rem; min-block-size: 2.75rem; }
@@ -4965,6 +5089,10 @@ html[data-habitat-layout] [data-haven-region="voice-controls"] #voice-settings-t
   }
   [data-haven-page="app"] :is(#sound-modal, #music-modal, #music-queue-modal) .modal > .modal-actions {
     padding-block-end: calc(.75rem + env(safe-area-inset-bottom));
+  }
+  /* The Sound Manager is a full-height sheet on phones, like Discord's soundboard settings. */
+  [data-haven-page="app"] #sound-modal.modal-overlay > .modal {
+    height: calc(100dvh - max(.5rem, env(safe-area-inset-top))); max-height: none;
   }
   #music-panel .music-time { min-width: 2rem; }
   #music-panel .music-panel-controls { flex-basis: 100%; }
@@ -8593,8 +8721,7 @@ html[data-habitat-layout] #status-picker .status-text-row[hidden] { display: non
 #border-crop-preview { width: min(14.4rem, 100%); height: auto; aspect-ratio: 1; }
 
 /* Sound rows are library rows: their grid, border and button box are set with the library managers. */
-#sound-modal :is(.sound-modal-tabs, .sound-search-row, .whitelist-add-row) { flex-wrap: wrap; gap: .5rem; }
-#sound-modal .sound-modal-tabs { border-bottom: 0; }
+#sound-modal :is(.sound-search-row, .whitelist-add-row) { flex-wrap: wrap; gap: .5rem; }
 #sound-modal .sound-assign-select { min-width: 0; max-width: 100%; }
 #sound-modal .custom-sound-name-input, #sound-modal .whitelist-add-row > input { min-width: 0; }
 #sound-modal .custom-sound-item .btn-xs { --hb-button-mark: var(--hb-control-mark); }
@@ -9517,3 +9644,90 @@ html[data-habitat-layout] [data-haven-region="server-rail"] [data-habitat-server
   #role-modal .role-detail { flex: 1; min-height: 0; }
   #role-modal .role-management-modal { min-height: 0; max-height: 95dvh; }
 }
+
+/* The same sound library fits the manager and the smaller stage picker. */
+#sound-modal #sound-tab-soundboard.active { display: flex; flex-direction: column; overflow: hidden; }
+#sound-modal #sound-tab-soundboard .sound-search-row { flex-wrap: nowrap; flex: none; margin: 0; }
+#sound-modal #soundboard-search { flex: 1; }
+.sb-options { position: relative; }
+.sb-options summary, .sb-picker-header button {
+  display: grid; place-items: center; width: 2.5rem; height: 2.5rem; list-style: none;
+  border: 0; border-radius: var(--radius); background: transparent; color: var(--text-secondary); cursor: pointer;
+}
+.sb-options summary:hover, .sb-options[open] summary, .sb-picker-header button:hover { background: var(--bg-hover); }
+.sb-options > div {
+  position: absolute; inset-inline-end: 0; top: 100%; width: max-content; z-index: 2;
+  padding: .25rem; background: var(--hb-popover-surface); border: .0625rem solid var(--hb-popover-edge);
+  border-radius: var(--radius); box-shadow: var(--hb-elev-popover);
+}
+#sound-modal #sound-tab-soundboard .sb-options label {
+  display: flex; align-items: center; gap: .5rem; padding: .25rem .5rem;
+  border: 0; border-radius: var(--radius-sm); color: var(--text-primary); background: transparent;
+}
+#sound-modal #sound-tab-soundboard .sb-options label:hover { background: var(--bg-hover); }
+#sound-modal #sound-tab-soundboard .sb-options input { accent-color: var(--accent); }
+#sound-modal #sound-tab-soundboard .sb-panel-volume {
+  flex: none; margin: .5rem 0 0; border: 0; border-top: .0625rem solid var(--border);
+  padding: .5rem 0 0; gap: .75rem;
+}
+:is(#sound-modal #soundboard-grid, #sb-pip-grid, #sb-call-grid) {
+  display: block; min-height: 0; overflow-y: auto; padding: 0; overscroll-behavior: contain;
+}
+.sb-section h4 {
+  display: flex; gap: .5rem; align-items: baseline; margin: .75rem 0 .25rem; color: var(--hb-caps-ink);
+  font: var(--hb-caps-font); text-transform: uppercase; letter-spacing: var(--hb-caps-track);
+}
+.sb-section h4 span { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.sb-pills { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: .25rem; }
+.list-mode .sb-pills { grid-template-columns: minmax(0, 1fr); }
+:is(#sound-modal #soundboard-grid, #sb-call-grid, #sb-pip-grid) .sb-pills .soundboard-btn {
+  display: flex; flex-direction: row; position: relative; align-items: center; gap: 0; height: 2.5rem; min-height: 2.5rem; min-width: 0;
+  overflow: hidden; padding: 0 .25rem; border: .0625rem solid var(--border); border-radius: var(--hb-radius-pill);
+  color: var(--text-primary); background: var(--bg-tertiary); transform: none;
+}
+:is(#sound-modal #soundboard-grid, #sb-call-grid, #sb-pip-grid) .sb-pills .soundboard-btn:hover { background: var(--bg-hover); }
+:is(#sound-modal #soundboard-grid, #sb-call-grid, #sb-pip-grid) .sb-pills .soundboard-btn.sb-playing {
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--accent) 18%, transparent) var(--sb-progress, 0%), transparent 0);
+  border-color: var(--accent);
+}
+:is(#sound-modal #soundboard-grid, #sb-call-grid, #sb-pip-grid) .sb-pills button {
+  border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+:is(#sound-modal #soundboard-grid, #sb-call-grid, #sb-pip-grid) .sb-pills .sb-play {
+  display: flex; flex: 1; align-items: center; gap: .25rem; align-self: stretch; min-width: 0; padding: 0 .25rem;
+}
+.sb-pills .sb-play > :first-child { flex: none; }
+.sb-pills button:focus-visible { outline: .125rem solid var(--accent); outline-offset: -.1875rem; }
+:is(#sound-modal #soundboard-grid, #sb-call-grid, #sb-pip-grid) .sb-pills .sb-name {
+  padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; font: 600 var(--hb-text-sm)/1.3 var(--font-main);
+}
+:is(#sound-modal #soundboard-grid, #sb-call-grid, #sb-pip-grid) .sb-pills :is(.sb-preview, .sb-favorite) {
+  position: relative; flex: none; display: grid; place-items: center; width: 0; min-width: 0; min-height: 0; height: 2.25rem;
+  padding: 0; opacity: 0; color: var(--text-secondary); border-radius: var(--radius-sm);
+}
+:is(#sound-modal #soundboard-grid, #sb-call-grid, #sb-pip-grid) .sb-pills :is(.soundboard-btn:hover, .soundboard-btn:focus-within) :is(.sb-preview, .sb-favorite),
+:is(#sound-modal #soundboard-grid, #sb-call-grid, #sb-pip-grid) .sb-pills .sb-favorite[aria-pressed="true"] { width: 1.5rem; opacity: 1; }
+.sb-pills .sb-play:disabled { opacity: .45; cursor: default; }
+:is(#sound-modal #soundboard-grid, #sb-call-grid, #sb-pip-grid):not(.list-mode) .sb-pills :is(.sb-hide-btn, .sb-hotkey-set, .sb-hotkey-row) { display: none; }
+#sb-sidebar-grid .sb-preview { display: none; }
+#sb-call-picker {
+  position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: min(22rem, 95vw); max-height: min(26rem, 90dvh);
+  padding: .75rem; border: .0625rem solid var(--hb-popover-edge); border-radius: var(--radius);
+  color: var(--text-primary); background: var(--hb-popover-surface); box-shadow: var(--hb-elev-popover);
+}
+#sb-call-picker[open] { display: flex; flex-direction: column; }
+.sb-picker-header { display: flex; align-items: center; justify-content: space-between; }
+.sb-picker-header button { width: 2rem; height: 2rem; }
+#sb-call-search { flex: none; width: 100%; margin-top: .25rem; }
+#sb-call-grid .sb-pills { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 768px) {
+  #sb-call-picker {
+    inset: auto 0 0; width: 100%; max-width: 100%; max-height: min(32rem, 80dvh);
+    padding: .75rem calc(.75rem + env(safe-area-inset-right)) calc(.75rem + env(safe-area-inset-bottom)) calc(.75rem + env(safe-area-inset-left));
+    border-radius: var(--hb-radius-xl) var(--hb-radius-xl) 0 0;
+  }
+  #sb-call-picker::backdrop { background: var(--hb-scrim); }
+}
+#sound-modal #sound-tab-soundboard:has(.sb-options[open]) { min-height: min(12rem, 45dvh); }
+.sb-pills .sb-hotkey-cooldown .sb-play { opacity: .45; }
+:is(#sound-modal #soundboard-grid, #sb-call-grid, #sb-pip-grid) .sb-pills .sb-favorite[aria-pressed="true"] { color: var(--accent); }

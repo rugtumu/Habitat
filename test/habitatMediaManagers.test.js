@@ -136,35 +136,9 @@ test('a missing sound name or oversized sound is reported at its upload field', 
   assert.deepEqual(validation.pop(), [file.id, 'media_runtime.sound.too_large 768 KB']);
 });
 
-test('sound rename keeps a rejected draft editable and Escape restores the name and focus', async () => {
-  const { app, add, globals, validation, document } = manager('sound');
-  const list = add('custom-sounds-list');
-  const row = document.createElement('div');
-  const name = document.createElement('span');
-  name.className = 'custom-sound-name';
-  name.textContent = 'Bell';
-  const rename = document.createElement('button');
-  rename.className = 'sound-rename-btn';
-  rename.dataset.name = 'Bell';
-  rename.closest = () => row;
-  list.append(row);
-  row.append(name, rename);
-  name.replaceWith = el => {
-    row.insertBefore(el, name);
-    row.removeChild(name);
-    el.isConnected = true;
-    el.replaceWith = original => { row.insertBefore(original, el); el.remove(); };
-  };
-  globals.fetch = async () => ({ ok: false, json: async () => ({ error: 'Name already taken' }) });
-  app._escapeHtml = v => v;
-  app._renderSoundList([{ name: 'Bell', url: '/bell' }]);
-  rename.dispatch('click');
-  const input = row.querySelector('input');
-  input.value = 'Door';
-  await input.listeners.blur[0]();
-  assert.deepEqual(validation.pop(), [input.id, 'Name already taken']);
-  assert.equal(input.readOnly, false);
-  input.dispatch('keydown', { key: 'Escape' });
-  assert.equal(row.querySelector('.custom-sound-name'), name);
-  assert.equal(document.activeElement, rename);
+test('sound rename and volume now live in the edit dialog, opened from each row', () => {
+  // test/habitatSoundManager.test.js covers the dialog itself.
+  const source = read('public/js/modules/app-sounds.js');
+  assert.doesNotMatch(source, /sound-rename-btn|custom-sound-name-input/);
+  assert.match(source, /if \(item\.dataset\.act === 'edit'\) this\._openSoundEditor\(sound, btn\)/);
 });

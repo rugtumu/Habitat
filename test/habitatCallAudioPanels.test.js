@@ -13,7 +13,7 @@ function harness(moduleName) {
   const context = {
     document: doc, module: {}, localStorage: new Map(), console,
     t: (key, args) => key === 'habitat.queuePosition' ? `Position ${args.current} of ${args.total}` : args?.name ? key + ' ' + args.name : key,
-    AbortController, setTimeout, clearTimeout,
+    AbortController, setTimeout, clearTimeout, setInterval, clearInterval,
   };
   context.localStorage.setItem = context.localStorage.set;
   context.localStorage.getItem = context.localStorage.get;
@@ -49,18 +49,20 @@ test('favorites precede the saved order, survive search, and have a separate nat
     customSounds: ['C', 'Bee', 'Sea', 'Secret'].map(name => ({ name, url: '/' + name })),
     _soundPrefs: { Sea: { customOrder: 0 }, Secret: { hidden: true } }, _soundHotkeys: {},
     _favoriteSounds: new Set(['Bee']), _favoriteSoundsKey: 'user1', _playingSounds: new Map(),
-    _escapeHtml: s => s, _playSoundFile: url => { app.lastPlayed = url; },
+    _escapeHtml: s => s, _playSoundFile: (...args) => { app.lastPlayed = args; },
   });
-  const names = () => grid.children.map(tile => tile.dataset.name);
+  const names = () => grid.querySelectorAll('.soundboard-btn').map(tile => tile.dataset.name);
   app._renderSoundboard();
   assert.deepEqual(names(), ['Bee', 'Sea', 'C']);
-  const tile = grid.children[1];
-  assert.deepEqual(tile.querySelectorAll('button').map(b => b.className), ['sb-play', 'sb-favorite', 'sb-hide-btn', 'sb-hotkey-set']);
+  const tile = grid.querySelectorAll('.soundboard-btn')[1];
+  assert.deepEqual(tile.querySelectorAll('button').map(b => b.className), ['sb-play', 'sb-favorite', 'sb-preview', 'sb-hide-btn', 'sb-hotkey-set']);
   assert.ok(tile.querySelectorAll('button').every(b => !b.querySelector('button')));
-  assert.equal(tile.querySelector('.sb-play').getAttribute('title'), 'habitat.playSound Sea');
+  assert.equal(tile.querySelector('.sb-play').getAttribute('title'), 'Sea');
   assert.match(tile.querySelector('.sb-play').getAttribute('aria-description'), /soundMove/);
   tile.querySelector('.sb-play').dispatch('click');
-  assert.equal(app.lastPlayed, '/Sea');
+  assert.deepEqual(app.lastPlayed, ['/Sea']);
+  tile.querySelector('.sb-preview').onclick();
+  assert.deepEqual(app.lastPlayed, ['/Sea', true]);
   tile.querySelector('.sb-favorite').onclick();
   assert.deepEqual(names(), ['Sea', 'Bee', 'C']);
   assert.deepEqual(JSON.parse(context.localStorage.get('user1')), ['Bee', 'Sea']);
@@ -76,6 +78,23 @@ test('favorites precede the saved order, survive search, and have a separate nat
   assert.equal(grid.querySelector('[role="status"]').textContent, 'media_runtime.sound.no_matches');
 });
 
+test('the stage search stays independent and counts matches in the three sound groups', () => {
+  const { app, append } = harness('sounds');
+  const modal = append('soundboard-grid');
+  const stage = append('sb-call-grid');
+  append('soundboard-search', 'input').value = 'Door';
+  append('sb-call-search', 'input').value = '';
+  Object.assign(app, { customSounds: ['Bell', 'Door', 'Clap'].map(name => ({ name, url: '/' + name, builtin: name === 'Clap' })),
+    _soundPrefs: {}, _soundHotkeys: {}, _playingSounds: new Map(), _favoriteSounds: new Set(['Bell']),
+    _escapeHtml: s => s, voice: { inVoice: true, currentChannel: 'quiet' }, channels: [{ code: 'quiet', soundboard_enabled: 0 }] });
+  app._renderSoundboard();
+  assert.deepEqual(modal.querySelectorAll('h4').map(el => el.textContent), ['habitat.serverSounds 1']);
+  assert.deepEqual(stage.querySelectorAll('h4').map(el => el.textContent),
+    ['emoji.categories.favorites 1', 'habitat.serverSounds 1', 'modals.sound_manager.group_builtin 1']);
+  assert.ok(stage.querySelector('.sb-play').hasAttribute('disabled'));
+  assert.ok(!stage.querySelector('.sb-preview').hasAttribute('disabled'));
+});
+
 test('Alt and an arrow reorder the focused tile only within its favorites group', async () => {
   const { app, append } = harness('sounds');
   const grid = append('soundboard-grid');
@@ -83,12 +102,12 @@ test('Alt and an arrow reorder the focused tile only within its favorites group'
     _soundPrefs: {}, _soundHotkeys: {}, _playingSounds: new Map(), _favoriteSounds: new Set(['a']),
     _escapeHtml: s => s, _saveUserSoundPrefs: async () => {} });
   app._renderSoundboard();
-  const play = grid.children[1].querySelector('.sb-play');
+  const play = grid.querySelectorAll('.sb-play')[1];
   const move = key => play.listeners.keydown[0]({ key, altKey: true, preventDefault() {} });
   await move('ArrowUp');
   assert.deepEqual(Object.keys(app._soundPrefs), []);
   await move('ArrowDown');
-  assert.deepEqual(grid.children.map(tile => tile.dataset.name), ['a', 'c', 'b']);
+  assert.deepEqual(grid.querySelectorAll('.soundboard-btn').map(tile => tile.dataset.name), ['a', 'c', 'b']);
 });
 
 test('overlapping sound sources clear the playing tile only when the final clip ends', () => {
@@ -182,16 +201,59 @@ test('queue position keys reuse the permission-gated room reorder event', () => 
   assert.equal(body.querySelector('[role="slider"]'), null);
 });
 
-test('both palettes share the tile and sheet geometry at all three review widths', () => {
+test('both palettes share three modal columns at desktop widths and three columns in the stage picker', () => {
   const css = read('themes/habitat-grafit.theme.css');
   assert.match(read('themes/habitat-grafit-light.theme.css'), /@import[^;]+habitat-grafit\.theme\.css/);
-  const grid = css.match(/#sound-modal \.soundboard-grid \{\s*grid-template-columns: repeat\(auto-fill, minmax\(([.\d]+)rem, 1fr\)\); gap: ([.\d]+)rem/);
+  const grid = css.match(/\.sb-pills \{ display: grid; grid-template-columns: repeat\(auto-fill, minmax\(min\(100%, ([.\d]+)rem\), 1fr\)\); gap: ([.\d]+)rem/);
   assert.ok(grid);
-  assert.match(read('public/app.html'), /class="modal modal-flex" style="width:40rem"/);
-  assert.match(css, /@media \(max-width: 768px\) \{\s*\[data-haven-page="app"\] :is\(#sound-modal, #music-modal, #music-queue-modal\) \{ align-items: flex-end/);
-  for (const [width, expected] of [[1440, 3], [800, 3], [375, 2]]) {
+  assert.match(css, /#sb-call-grid \.sb-pills \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(css, /@media \(max-width: 768px\) \{\s*#sb-call-picker \{\s*inset: auto 0 0/);
+  for (const [width, expected] of [[1440, 3], [800, 3], [430, 2], [390, 2], [375, 2]]) {
     const content = Math.min(width, 640) - (width > 768 ? 48 : 32) - 2;
     const gap = Number(grid[2]) * 16;
     assert.equal(Math.floor((content + gap) / (Number(grid[1]) * 16 + gap)), expected);
   }
+});
+
+test('the call picker traverses short rows and returns focus to More on Escape', () => {
+  const { doc, append } = harness('sounds');
+  const button = append('more', 'button');
+  button.isConnected = true;
+  const window = { t: key => key, addEventListener() {}, removeEventListener() {}, app: { _renderSoundboard() {} } };
+  const context = { document: doc, window, module: {}, ResizeObserver: class { observe() {} disconnect() {} },
+    getComputedStyle: () => ({ direction: 'ltr' }) };
+  vm.runInNewContext(read('plugins/HabitatLayout.plugin.js'), context);
+  const layout = new context.module.exports();
+  layout._text = key => key;
+  layout._phone = { matches: true };
+  const create = doc.createElement;
+  doc.createElement = tag => {
+    const el = create(tag);
+    if (tag === 'dialog') {
+      el.showModal = () => { el.open = true; };
+      el.close = () => { el.open = false; el.dispatch('close'); };
+    }
+    return el;
+  };
+  layout._openCallSoundboard(button);
+  const picker = doc.getElementById('sb-call-picker');
+  assert.equal(doc.activeElement, picker);
+  const grid = doc.getElementById('sb-call-grid');
+  const plays = [[0, 0], [50, 0], [0, 60]].map(([left, top]) => {
+    const play = doc.createElement('button');
+    play.getBoundingClientRect = () => ({ left, top });
+    grid.append(play);
+    return play;
+  });
+  grid.querySelectorAll = selector => selector === '.sb-play:enabled' ? plays : [];
+  const key = value => picker.dispatch('keydown', { key: value, target: doc.activeElement });
+  key('ArrowDown');
+  assert.equal(doc.activeElement, plays[0]);
+  key('ArrowRight');
+  assert.equal(doc.activeElement, plays[1]);
+  key('ArrowDown');
+  assert.equal(doc.activeElement, plays[2]);
+  key('Escape');
+  assert.equal(doc.activeElement, button);
+  assert.equal(doc.getElementById('sb-call-picker'), null);
 });

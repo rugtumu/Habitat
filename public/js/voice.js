@@ -2078,7 +2078,7 @@ class VoiceManager {
       // Habitat fork: report the decoded clip's actual lifetime to the soundboard tile.
       bufferSource.onended = () => playing?.(-1);
       bufferSource.start(0);
-      playing?.(1);
+      playing?.(1, audioBuffer.duration);
     }).catch((err) => { failed?.(); console.warn('[Voice] soundboard clip could not be played into voice', err); });
     return true;
   }

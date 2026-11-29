@@ -4537,80 +4537,120 @@
   <div class="modal-overlay" id="sound-modal" style="display:none" data-habitat-window role="dialog" aria-modal="true" aria-labelledby="sound-modal-heading">
     <!-- Habitat fork: short sound lists fit their contents and long tabs scroll inside the resizable dialog. -->
     <div class="modal modal-flex" style="width:40rem">
-      <h3 id="sound-modal-heading" tabindex="-1"><span data-habitat-mark="voice" aria-hidden="true">🔊</span> <span data-i18n="modals.sound_manager.title">Sound Manager</span></h3>
+      <!-- Habitat fork: the soundboard window names itself after its first tab and uses underline tabs; the × and Escape close it. -->
+      <h3 id="sound-modal-heading" tabindex="-1"><span data-habitat-mark="voice" aria-hidden="true">🔊</span> <span data-i18n="modals.sound_manager.soundboard_tab">Soundboard</span></h3>
       <!-- Tabs -->
-      <div class="sound-modal-tabs">
-        <button class="sound-tab active" data-tab="soundboard"><span data-habitat-mark="music" aria-hidden="true">🎵</span> <span data-i18n="modals.sound_manager.soundboard_tab">Soundboard</span></button>
-        <button class="sound-tab" data-tab="assign"><span data-habitat-mark="bell" aria-hidden="true">🔔</span> <span data-i18n="modals.sound_manager.assign_tab">Assign to Events</span></button>
-        <button class="sound-tab sound-tab-admin" data-tab="manage" style="display:none"><span data-habitat-mark="gear" aria-hidden="true">⚙️</span> <span data-i18n="modals.sound_manager.manage_tab">Manage</span></button>
+      <div class="sound-modal-tabs" role="tablist" data-i18n-aria-label="modals.sound_manager.title" aria-label="Sound Manager">
+        <button class="sound-tab active" data-tab="soundboard" id="sound-tab-btn-soundboard" role="tab" aria-selected="true" aria-controls="sound-tab-soundboard" data-i18n="modals.sound_manager.soundboard_tab">Soundboard</button>
+        <button class="sound-tab" data-tab="assign" id="sound-tab-btn-assign" role="tab" aria-selected="false" aria-controls="sound-tab-assign" tabindex="-1" data-i18n="modals.sound_manager.assign_tab">Assign to Events</button>
+        <button class="sound-tab sound-tab-admin" data-tab="manage" id="sound-tab-btn-manage" role="tab" aria-selected="false" aria-controls="sound-tab-manage" tabindex="-1" style="display:none" data-i18n="modals.sound_manager.manage_tab">Manage</button>
       </div>
 
       <!-- TAB: Soundboard (all users) -->
-      <div class="sound-tab-content active" id="sound-tab-soundboard">
-        <small class="settings-hint" style="display:block;margin-bottom:8px" data-i18n="modals.sound_manager.modal_hint">Browse & play custom sounds. Set hotkeys to play them anytime.</small>
+      <div class="sound-tab-content active" id="sound-tab-soundboard" role="tabpanel" aria-labelledby="sound-tab-btn-soundboard">
+        <!-- Habitat fork: secondary options share one disclosure so the search and sounds stay together. -->
         <div class="sound-search-row">
-          <input type="text" id="soundboard-search" data-i18n-aria-label="modals.sound_manager.search_placeholder" data-i18n-placeholder="modals.sound_manager.search_placeholder" placeholder="Search sounds..." class="settings-text-input" style="flex:1">
+          <input type="search" id="soundboard-search" data-i18n-aria-label="modals.sound_manager.search_placeholder" data-i18n-placeholder="modals.sound_manager.search_placeholder" placeholder="Search sounds..." class="settings-text-input">
           <button id="soundboard-popout-btn" class="icon-btn small" data-i18n-title="media_runtime.sound.popout" title="Pop out soundboard" data-i18n-aria-label="media_runtime.sound.popout" aria-label="Pop out soundboard"><span data-habitat-mark="external" aria-hidden="true">⧉</span></button>
-                <div style="display:flex;gap:8px;margin-bottom:8px;font-size:0.75rem">
-                  <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="soundboard-show-hidden" style="cursor:pointer"> <span data-i18n="modals.sound_manager.show_hidden">Show hidden</span></label>
-                  <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="soundboard-list-mode" style="cursor:pointer"> <span data-i18n="modals.sound_manager.list_view">List view</span></label>
-                  <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="soundboard-sidebar-mode" style="cursor:pointer"> <span data-i18n="settings.soundboard_section.sidebar_mode">Sidebar mode</span></label>
-                </div>
+          <details class="sb-options" id="soundboard-options">
+            <summary data-i18n-aria-label="habitat.soundOptions" aria-label="Soundboard options">⋯</summary>
+            <div>
+              <label><input type="checkbox" id="soundboard-show-hidden"> <span data-i18n="modals.sound_manager.show_hidden">Show hidden</span></label>
+              <label><input type="checkbox" id="soundboard-list-mode"> <span data-i18n="modals.sound_manager.list_view">List view</span></label>
+              <label><input type="checkbox" id="soundboard-sidebar-mode"> <span data-i18n="settings.soundboard_section.sidebar_mode">Sidebar mode</span></label>
+            </div>
+          </details>
         </div>
-        <!-- // Habitat fork: the call can adjust its outgoing sound level through the same setting as Sounds. -->
-        <label class="sb-panel-volume"><span data-i18n="settings.sounds_section.master_soundboard">Soundboard volume (what you play)</span>
-          <input id="sb-panel-volume" type="range" min="0" max="100" value="100"><output for="sb-panel-volume">100%</output>
-        </label>
         <div id="soundboard-grid" class="soundboard-grid">
-          <p class="muted-text" data-i18n="modals.sound_manager.no_sounds">No sounds available</p>
+          <p class="surface-state" role="status" data-i18n="modals.sound_manager.no_sounds">No sounds available</p>
         </div>
+        <label class="sb-panel-volume"><span data-habitat-mark="voice" aria-hidden="true">🔊</span>
+          <input id="sb-panel-volume" type="range" min="0" max="100" value="100" data-i18n-aria-label="settings.sounds_section.master_soundboard" aria-label="Soundboard volume"><output for="sb-panel-volume">100%</output>
+        </label>
       </div>
 
       <!-- TAB: Assign to Events (all users) -->
-      <div class="sound-tab-content" id="sound-tab-assign">
-        <small class="settings-hint" style="display:block;margin-bottom:.75rem" data-i18n="modals.sound_manager.assign_hint">Choose which sound plays for each event. Custom sounds uploaded by the admin appear here too.</small>
-        <div class="sound-assign-list">
-          <label class="select-row">
-            <span><span data-habitat-mark="envelope" aria-hidden="true">📨</span> <span data-i18n="modals.sound_manager.new_message">New Message</span></span>
+      <!-- Habitat fork: events are grouped rows with a description, a compact sound choice and a preview. -->
+      <div class="sound-tab-content" id="sound-tab-assign" role="tabpanel" aria-labelledby="sound-tab-btn-assign">
+        <p class="settings-hint sound-tab-hint" data-i18n="modals.sound_manager.assign_hint">Choose which sound plays for each event. Custom sounds uploaded by the admin appear here too.</p>
+        <section class="sound-event-group" aria-labelledby="sound-events-messages">
+          <h4 class="sound-section-heading" id="sound-events-messages" data-i18n="habitat.soundManager.messagesGroup">Messages</h4>
+          <div class="sound-event-row">
+            <label class="sound-event-text" for="assign-msg-sound"><span class="sound-event-name" data-i18n="modals.sound_manager.new_message">New Message</span><span class="sound-event-desc" data-i18n="habitat.soundManager.messageDesc">A new message arrives in a channel or DM.</span></label>
             <select id="assign-msg-sound" class="sound-assign-select"></select>
-          </label>
-          <label class="select-row">
-            <span><span data-habitat-mark="send" aria-hidden="true">📤</span> <span data-i18n="modals.sound_manager.msg_sent">Message Sent</span></span>
+            <button type="button" class="btn-xs sound-event-preview" data-event="message" data-i18n-title="modals.sound_manager.preview_btn" title="Preview" data-i18n-aria-label="modals.sound_manager.preview_btn" aria-label="Preview"><span data-habitat-mark="play" aria-hidden="true">&#x25B6;</span></button>
+          </div>
+          <div class="sound-event-row">
+            <label class="sound-event-text" for="assign-sent-sound"><span class="sound-event-name" data-i18n="modals.sound_manager.msg_sent">Message Sent</span><span class="sound-event-desc" data-i18n="habitat.soundManager.sentDesc">You send a message.</span></label>
             <select id="assign-sent-sound" class="sound-assign-select"></select>
-          </label>
-          <label class="select-row">
-            <span><span data-habitat-mark="megaphone" aria-hidden="true">📢</span> <span data-i18n="modals.sound_manager.mention">@Mention</span></span>
+            <button type="button" class="btn-xs sound-event-preview" data-event="sent" data-i18n-title="modals.sound_manager.preview_btn" title="Preview" data-i18n-aria-label="modals.sound_manager.preview_btn" aria-label="Preview"><span data-habitat-mark="play" aria-hidden="true">&#x25B6;</span></button>
+          </div>
+        </section>
+        <section class="sound-event-group" aria-labelledby="sound-events-mentions">
+          <h4 class="sound-section-heading" id="sound-events-mentions" data-i18n="habitat.soundManager.mentionsGroup">Mentions and replies</h4>
+          <div class="sound-event-row">
+            <label class="sound-event-text" for="assign-mention-sound"><span class="sound-event-name" data-i18n="modals.sound_manager.mention">@Mention</span><span class="sound-event-desc" data-i18n="habitat.soundManager.mentionDesc">Someone mentions you.</span></label>
             <select id="assign-mention-sound" class="sound-assign-select"></select>
-          </label>
-          <label class="select-row">
-            <span><span data-habitat-mark="user" aria-hidden="true">👋</span> <span data-i18n="modals.sound_manager.user_joined">User Joined</span></span>
+            <button type="button" class="btn-xs sound-event-preview" data-event="mention" data-i18n-title="modals.sound_manager.preview_btn" title="Preview" data-i18n-aria-label="modals.sound_manager.preview_btn" aria-label="Preview"><span data-habitat-mark="play" aria-hidden="true">&#x25B6;</span></button>
+          </div>
+          <div class="sound-event-row">
+            <label class="sound-event-text" for="assign-reply-sound"><span class="sound-event-name" data-i18n="settings.sounds_section.replies">Replies</span><span class="sound-event-desc" data-i18n="habitat.soundManager.replyDesc">Someone replies to your message.</span></label>
+            <select id="assign-reply-sound" class="sound-assign-select"></select>
+            <button type="button" class="btn-xs sound-event-preview" data-event="reply" data-i18n-title="modals.sound_manager.preview_btn" title="Preview" data-i18n-aria-label="modals.sound_manager.preview_btn" aria-label="Preview"><span data-habitat-mark="play" aria-hidden="true">&#x25B6;</span></button>
+          </div>
+        </section>
+        <section class="sound-event-group" aria-labelledby="sound-events-members">
+          <h4 class="sound-section-heading" id="sound-events-members" data-i18n="habitat.soundManager.membersGroup">Members</h4>
+          <div class="sound-event-row">
+            <label class="sound-event-text" for="assign-join-sound"><span class="sound-event-name" data-i18n="modals.sound_manager.user_joined">User Joined</span><span class="sound-event-desc" data-i18n="habitat.soundManager.joinDesc">Someone joins the channel you are viewing.</span></label>
             <select id="assign-join-sound" class="sound-assign-select"></select>
-          </label>
-          <label class="select-row">
-            <span><span data-habitat-mark="logout" aria-hidden="true">🚪</span> <span data-i18n="modals.sound_manager.user_left">User Left</span></span>
+            <button type="button" class="btn-xs sound-event-preview" data-event="join" data-i18n-title="modals.sound_manager.preview_btn" title="Preview" data-i18n-aria-label="modals.sound_manager.preview_btn" aria-label="Preview"><span data-habitat-mark="play" aria-hidden="true">&#x25B6;</span></button>
+          </div>
+          <div class="sound-event-row">
+            <label class="sound-event-text" for="assign-leave-sound"><span class="sound-event-name" data-i18n="modals.sound_manager.user_left">User Left</span><span class="sound-event-desc" data-i18n="habitat.soundManager.leaveDesc">Someone leaves the channel you are viewing.</span></label>
             <select id="assign-leave-sound" class="sound-assign-select"></select>
-          </label>
-        </div>
+            <button type="button" class="btn-xs sound-event-preview" data-event="leave" data-i18n-title="modals.sound_manager.preview_btn" title="Preview" data-i18n-aria-label="modals.sound_manager.preview_btn" aria-label="Preview"><span data-habitat-mark="play" aria-hidden="true">&#x25B6;</span></button>
+          </div>
+        </section>
       </div>
 
       <!-- TAB: Manage (admin only) -->
-      <div class="sound-tab-content" id="sound-tab-manage">
-        <!-- // Habitat fork: shared upload fields keep file requirements and validation beside each control. -->
-        <div class="library-upload">
-          <div class="library-field"><label><span data-i18n="habitat.library.name">Name</span><input type="text" id="sound-name-input" data-i18n-placeholder="modals.sound_manager.name_placeholder" placeholder="Sound name..." maxlength="30" class="settings-text-input"></label></div>
-          <div class="library-field"><label><span data-i18n="habitat.library.file">File</span><input type="file" aria-describedby="sound-requirements" id="sound-file-input" accept="audio/mpeg,audio/ogg,audio/wav,audio/webm"></label></div>
-          <p class="library-requirements" id="sound-requirements"><span data-i18n="habitat.library.audio">MP3, Ogg, WAV or WebM.</span> <span id="sound-file-limit"></span></p>
-          <div class="library-upload-actions">
-            <button class="btn-sm btn-accent" id="sound-upload-btn" data-i18n="modals.sound_manager.upload_btn">Upload</button>
+      <!-- Habitat fork: a library list like Discord's server soundboard settings; upload and edit open their own dialog. -->
+      <div class="sound-tab-content" id="sound-tab-manage" role="tabpanel" aria-labelledby="sound-tab-btn-manage">
+        <div class="sound-manage-head">
+          <div class="sound-manage-intro">
+            <p class="settings-hint sound-tab-hint" data-i18n="habitat.soundManager.manageHint">Everyone in a voice room can play these sounds. Hiding one only hides it on your own soundboard.</p>
+            <p class="sound-manage-count" id="sound-manage-count"></p>
           </div>
+          <button type="button" class="btn-sm btn-accent" id="sound-upload-open-btn" aria-haspopup="dialog" data-i18n="habitat.soundManager.upload">Upload a sound</button>
         </div>
-        <div id="custom-sounds-list" style="margin-top:.75rem;">
+        <div id="custom-sounds-list">
           <p class="muted-text" data-i18n="modals.sound_manager.no_custom_sounds">No custom sounds uploaded</p>
         </div>
       </div>
+    </div>
+  </div>
 
+  <!-- Habitat fork: one small dialog uploads a sound or edits its name and volume. -->
+  <div class="modal-overlay" id="sound-edit-modal" style="display:none" data-habitat-window role="dialog" aria-modal="true" aria-labelledby="sound-edit-heading">
+    <div class="modal" style="width:28rem">
+      <h3 id="sound-edit-heading" data-i18n="habitat.soundManager.upload">Upload a sound</h3>
+      <!-- // Habitat fork: shared upload fields keep file requirements and validation beside each control. -->
+      <div class="sound-edit-fields">
+        <div class="library-field" id="sound-file-field"><label><span data-i18n="habitat.library.file">File</span><input type="file" aria-describedby="sound-requirements" id="sound-file-input" accept="audio/mpeg,audio/ogg,audio/wav,audio/webm"></label>
+          <p class="library-requirements" id="sound-requirements"><span data-i18n="habitat.library.audio">MP3, Ogg, WAV or WebM.</span> <span id="sound-file-limit"></span></p>
+        </div>
+        <div class="library-field"><label><span data-i18n="habitat.library.name">Name</span><input type="text" id="sound-name-input" data-i18n-placeholder="modals.sound_manager.name_placeholder" placeholder="Sound name..." maxlength="30" class="settings-text-input" autocomplete="off"></label></div>
+        <div class="library-field sound-edit-volume">
+          <label for="sound-volume-input" data-i18n="habitat.soundManager.volume">Volume</label>
+          <div class="sound-edit-volume-row"><input type="range" id="sound-volume-input" min="0" max="100" step="5" value="100" aria-describedby="sound-volume-hint"><output for="sound-volume-input" id="sound-volume-output">100%</output></div>
+          <p class="library-requirements" id="sound-volume-hint" data-i18n="modals.sound_manager.volume_hint">How loud this sound plays on the soundboard, for everyone in the call.</p>
+        </div>
+        <button type="button" class="btn-sm sound-edit-preview" id="sound-edit-preview-btn"><span data-habitat-mark="play" aria-hidden="true">&#x25B6;</span> <span data-i18n="modals.sound_manager.preview_btn">Preview</span></button>
+      </div>
       <div class="modal-actions">
-        <button class="btn-sm" id="close-sound-modal-btn" data-i18n="modals.common.close">Close</button>
+        <button type="button" class="btn-sm" id="sound-edit-cancel-btn" data-i18n="modals.common.cancel">Cancel</button>
+        <button type="button" class="btn-sm btn-accent" id="sound-upload-btn" data-i18n="modals.sound_manager.upload_btn">Upload</button>
       </div>
     </div>
   </div>

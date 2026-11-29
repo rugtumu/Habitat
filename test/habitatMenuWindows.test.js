@@ -51,7 +51,8 @@ const windows = [
   ['rename-modal', 'save-rename-btn', 'chevron-down members plus'],
   ['banner-crop-modal', 'banner-crop-done', ''],
   ['border-crop-modal', 'border-crop-done-btn', 'expand refresh'],
-  ['sound-modal', 'sound-upload-btn', 'voice music bell gear external envelope send megaphone user logout'],
+  ['sound-modal', 'sound-upload-open-btn', 'voice play'],
+  ['sound-edit-modal', 'sound-upload-btn', 'play'],
   ['music-modal', 'share-music-btn', 'music'],
   ['music-queue-modal', 'shuffle-music-queue-btn', 'clipboard'],
   ['pinned-panel', null, 'expand external close'],
@@ -116,7 +117,7 @@ test('both icon settings draw exactly once and keep adjacent translated labels a
   assert.match(read('themes/habitat-grafit-light.theme.css'), /@import.*habitat-grafit.theme.css/);
   for (const [module, required] of [
     ['admin-controls', 'clipboard envelope'], ['members-admin', 'edit broom trash warning box forum tag crown plus minus ban check close'],
-    ['sounds', 'voice-low play edit trash'], ['music', 'grip close music'], ['media', 'expand compress close'],
+    ['sounds', 'voice play edit trash more'], ['music', 'grip close music'], ['media', 'expand compress close'],
     ['search', 'thread'], ['perm-matrix', 'edit minus'], ['people', 'info thread lock close edit trash'],
     ['roles', 'members clipboard'], ['utilities', 'close'], ['avatar-editor', 'reply'],
   ]) {
@@ -267,10 +268,10 @@ test('server settings keeps its saved changes action prominent and native sound 
     assert.match(admin, new RegExp('data-habitat-mark="' + name + '"[^>]*>[^<]+</span> <span data-i18n="settings.admin.' + key + '"'));
   }
   const assign = moduleText('sounds').split('_renderAssignTab() {')[1].split('const saved')[0];
-  assert.match(assign, /builtinGroup.label = t\('modals.sound_manager.group_builtin'\)/);
-  assert.match(assign, /fbGroup.label = t\('settings.sounds_section.title'\)/);
-  assert.match(assign, /customGroup.label = t\('modals.sound_manager.group_custom'\)/);
-  assert.doesNotMatch(assign, /Group.label = ['`][🔊🎙🎵]/u);
+  assert.match(assign, /group\(sel, t\('modals.sound_manager.group_builtin'\), builtinSounds\)/);
+  assert.match(assign, /group\(sel, t\('settings.sounds_section.title'\), fileBuiltins\)/);
+  assert.match(assign, /group\(sel, t\('modals.sound_manager.group_custom'\), userCustoms\)/);
+  assert.doesNotMatch(assign, /group\(sel, ['`][🔊🎙🎵]/u);
 });
 
 test('the status and role buttons have a zero-specificity reset in core CSS for every theme', () => {

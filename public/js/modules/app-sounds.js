@@ -35,10 +35,7 @@ _setupSoundManagement() {
     openUserBtn.addEventListener('click', e => this._openSoundModal('soundboard', e.currentTarget));
   }
 
-  // Close sound modal
-  document.getElementById('close-sound-modal-btn')?.addEventListener('click', () => {
-    this._closeSurfaceDialog(document.getElementById('sound-modal'));
-  });
+  // Habitat fork: the window's × and Escape close it; the footer Close button is gone.
   document.getElementById('sound-modal')?.addEventListener('click', (e) => {
     if (e.target === e.currentTarget) this._closeSurfaceDialog(e.currentTarget);
   });
@@ -52,23 +49,44 @@ _setupSoundManagement() {
 
   // Habitat fork: the shared sidebar resize handler applies the soundboard width when the drag ends.
 
-  // Tab switching
+  // Habitat fork: the tabs follow the ARIA tab pattern. Arrows, Home and End
+  // move between the visible tabs and only the open tab is in the Tab order.
   document.querySelectorAll('.sound-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.sound-tab').forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('.sound-tab-content').forEach(c => c.classList.remove('active'));
-      tab.classList.add('active');
-      const target = document.getElementById(`sound-tab-${tab.dataset.tab}`);
-      if (target) target.classList.add('active');
+    tab.addEventListener('click', () => this._selectSoundTab(tab.dataset.tab));
+    tab.addEventListener('keydown', (e) => {
+      const tabs = [...tab.parentElement.querySelectorAll('.sound-tab')].filter(b => b.style.display !== 'none');
+      const at = tabs.indexOf(tab);
+      const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      this._selectSoundTab(tabs[(next + tabs.length) % tabs.length].dataset.tab, true);
     });
   });
 
-  // Upload button (admin)
+  // Upload and edit dialog (admin or Manage Soundboard)
+  document.getElementById('sound-upload-open-btn')?.addEventListener('click', e => this._openSoundEditor(null, e.currentTarget));
+  const editModal = document.getElementById('sound-edit-modal');
+  editModal?.addEventListener('modal-dismiss', () => this._stopSoundEditPreview());
+  document.getElementById('sound-edit-cancel-btn')?.addEventListener('click', () => this._closeSurfaceDialog(editModal));
+  document.getElementById('sound-edit-preview-btn')?.addEventListener('click', () => this._previewSoundEdit());
+  const volumeInput = document.getElementById('sound-volume-input');
+  volumeInput?.addEventListener('input', () => this._syncSoundEditVolume());
   const uploadBtn = document.getElementById('sound-upload-btn');
   const fileInput = document.getElementById('sound-file-input');
   const nameInput = document.getElementById('sound-name-input');
+  // Habitat fork: a chosen file names the sound until the member types a name, as on Discord.
+  fileInput?.addEventListener('change', () => {
+    HabitatForm.clear(fileInput);
+    const file = fileInput.files?.[0];
+    if (file && nameInput && !nameInput.value.trim()) nameInput.value = file.name.replace(/\.[^.]+$/, '').slice(0, 30);
+  });
+  nameInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); uploadBtn?.click(); }
+  });
   if (uploadBtn && fileInput) {
     uploadBtn.addEventListener('click', async () => {
+      if (this._soundSaving) return;
+      if (document.getElementById('sound-edit-modal')?.dataset.mode === 'edit') return this._saveSoundEdit();
       // Habitat fork: keep upload errors at the field that needs attention.
       const file = fileInput.files[0];
       const name = nameInput ? nameInput.value.trim() : '';
@@ -81,7 +99,10 @@ _setupSoundManagement() {
       const formData = new FormData();
       formData.append('sound', file);
       formData.append('name', name);
+      const volume = parseInt(document.getElementById('sound-volume-input')?.value ?? '100', 10);
 
+      this._soundSaving = true;
+      uploadBtn.disabled = true;
       try {
         this._showToast(t('media_runtime.sound.uploading'), 'info');
         const res = await fetch('/api/upload-sound', {
@@ -94,17 +115,24 @@ _setupSoundManagement() {
           try { const d = await res.json(); errMsg = d.error || errMsg; } catch { /* no JSON error body: keep the status message */ }
           return HabitatForm.invalid(fileInput, errMsg);
         }
-        this._showToast(t('media_runtime.sound.uploaded', { name }), 'success');
+        const saved = (await res.json().catch(() => ({}))).name || name;
+        // Haven stores the level separately; a new sound plays at full volume until it is set.
+        if (Number.isInteger(volume) && volume !== 100) await this._saveSoundVolume(saved, volume);
+        this._showToast(t('media_runtime.sound.uploaded', { name: saved }), 'success');
         fileInput.value = '';
         nameInput.value = '';
+        const modal = document.getElementById('sound-edit-modal');
+        if (modal?.style.display === 'flex') this._closeSurfaceDialog(modal);
         this._loadCustomSounds();
       } catch {
         this._showToast(t('toasts.upload_failed'), 'error');
+      } finally {
+        this._soundSaving = false;
+        uploadBtn.disabled = false;
       }
     });
   }
 
-  
   // Show/hide hidden sounds toggle
   const showHiddenCheckbox = document.getElementById('soundboard-show-hidden');
   if (showHiddenCheckbox) {
@@ -260,6 +288,19 @@ _setupSoundManagement() {
     level.addEventListener('input', () => { master.value = level.value; master.dispatchEvent(new Event('input')); });
   }
 
+  // Habitat fork: dismiss the options before Escape reaches the sound manager.
+  const options = document.getElementById('soundboard-options');
+  options?.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !options.open) return;
+    event.stopPropagation();
+    event.preventDefault();
+    options.open = false;
+    options.querySelector('summary').focus();
+  });
+  document.addEventListener('pointerdown', event => {
+    if (options?.open && !options.contains(event.target)) options.open = false;
+  });
+
   // Soundboard search
   const searchInput = document.getElementById('soundboard-search');
   if (searchInput) {
@@ -312,6 +353,10 @@ _setupSoundManagement() {
       this._soundCooldowns[hk] = now;
       const s = this.customSounds.find(cs => cs.name === soundName);
       if (s) {
+        // Habitat fork: show the keyboard shortcut's brief cooldown on every copy of its pill.
+        const tiles = [...document.querySelectorAll('.soundboard-btn[data-url]')].filter(tile => tile.dataset.url === s.url);
+        tiles.forEach(tile => tile.classList.add('sb-hotkey-cooldown'));
+        setTimeout(() => tiles.forEach(tile => tile.classList.remove('sb-hotkey-cooldown')), 300);
         e.preventDefault();
         this._playSoundFile(s.url);
       }
@@ -351,19 +396,12 @@ _openSoundModal(tab = 'soundboard', opener) {
     this._toggleSoundboardSidebar();
     return;
   }
-  // Habitat fork: show the current server limit each time the manager opens.
-  const limit = document.getElementById('sound-file-limit');
-  if (limit) limit.textContent = t('habitat.library.limit', { max: parseInt(this.serverSettings?.max_sound_kb) || 1024 });
   // Show admin tab only if user is admin or has manage_soundboard permission
   const adminTab = modal.querySelector('.sound-tab-admin');
-  if (adminTab) adminTab.style.display = (this.user?.is_admin || this._hasPerm('manage_soundboard')) ? '' : 'none';
+  const canManage = !!(this.user?.is_admin || this._hasPerm('manage_soundboard'));
+  if (adminTab) adminTab.style.display = canManage ? '' : 'none';
   // Activate requested tab
-  modal.querySelectorAll('.sound-tab').forEach(t => t.classList.remove('active'));
-  modal.querySelectorAll('.sound-tab-content').forEach(c => c.classList.remove('active'));
-  const tabBtn = modal.querySelector(`.sound-tab[data-tab="${tab}"]`);
-  const tabContent = document.getElementById(`sound-tab-${tab}`);
-  if (tabBtn) tabBtn.classList.add('active');
-  if (tabContent) tabContent.classList.add('active');
+  const tabBtn = this._selectSoundTab(tab === 'manage' && !canManage ? 'soundboard' : tab);
   // Habitat fork: remember the control behind the soundboard through every close path.
   this._openSurfaceDialog(modal, opener);
   // Habitat fork: keep the popout drawing and restore the current volume and search when reopening.
@@ -377,7 +415,227 @@ _openSoundModal(tab = 'soundboard', opener) {
   this._renderAssignTab();
 },
 
+// Habitat fork: one place opens a Sound Manager tab, so the selected state,
+// the Tab order and the visible panel always agree.
+_selectSoundTab(tab, focus = false) {
+  const modal = document.getElementById('sound-modal');
+  if (!modal) return null;
+  const tabs = [...modal.querySelectorAll('.sound-tab')];
+  const target = tabs.find(b => b.dataset.tab === tab) || tabs[0];
+  if (!target) return null;
+  for (const b of tabs) {
+    const on = b === target;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+  }
+  modal.querySelectorAll('.sound-tab-content').forEach(c => c.classList.toggle('active', c.id === `sound-tab-${target.dataset.tab}`));
+  if (target.dataset.tab === 'manage') this._measureSoundDurations();
+  if (focus) target.focus();
+  return target;
+},
+
+// Habitat fork: upload and edit share one small dialog. Editing changes the
+// name and the level everyone hears; Haven keeps a built-in sound's name and
+// has no way to replace a sound's file, so those fields stay out of edit.
+_openSoundEditor(sound, opener) {
+  const modal = document.getElementById('sound-edit-modal');
+  if (!modal) return;
+  const editing = !!sound;
+  this._soundEditTarget = sound || null;
+  modal.dataset.mode = editing ? 'edit' : 'upload';
+  const file = document.getElementById('sound-file-input');
+  const name = document.getElementById('sound-name-input');
+  const volume = document.getElementById('sound-volume-input');
+  document.getElementById('sound-edit-heading').textContent = editing
+    ? t('habitat.soundManager.editTitle', { name: sound.name }) : t('habitat.soundManager.upload');
+  document.getElementById('sound-upload-btn').textContent = t(editing ? 'habitat.soundManager.save' : 'modals.sound_manager.upload_btn');
+  document.getElementById('sound-file-field').hidden = editing;
+  const limit = document.getElementById('sound-file-limit');
+  if (limit) limit.textContent = t('habitat.library.limit', { max: parseInt(this.serverSettings?.max_sound_kb) || 1024 });
+  HabitatForm.clear(file);
+  HabitatForm.clear(name);
+  file.value = '';
+  name.value = editing ? sound.name : '';
+  name.readOnly = editing && !!sound.builtin;
+  name.title = name.readOnly ? t('habitat.soundManager.builtinName') : '';
+  volume.value = Number.isFinite(sound?.volume) ? sound.volume : 100;
+  this._syncSoundEditVolume();
+  this._stopSoundEditPreview();
+  this._openSurfaceDialog(modal, opener);
+  // Habitat fork: the opening keystroke must finish before the field receives input.
+  setTimeout(() => (editing ? (name.readOnly ? volume : name) : file).focus(), 0);
+},
+
+_syncSoundEditVolume() {
+  const input = document.getElementById('sound-volume-input');
+  const out = document.getElementById('sound-volume-output');
+  if (input && out) out.value = out.textContent = `${input.value}%`;
+  if (this._soundEditAudio) this._soundEditAudio.volume = this._soundEditLevel();
+},
+
+// The preview plays here only, at the dialog's level times the member's own
+// soundboard volume, like the sound will in a call.
+_soundEditLevel() {
+  const level = parseInt(document.getElementById('sound-volume-input')?.value ?? '100', 10) / 100;
+  const own = Math.max(0, Math.min(1, this.notifications.volume * this.notifications.volume));
+  return Math.max(0, Math.min(1, own * level * this._soundboardLevel(null)));
+},
+
+_previewSoundEdit() {
+  const file = document.getElementById('sound-file-input');
+  const editing = document.getElementById('sound-edit-modal')?.dataset.mode === 'edit';
+  const picked = file?.files?.[0];
+  if (!editing && !picked) return HabitatForm.invalid(file, t('media_runtime.sound.select_file'));
+  const replay = this._soundEditAudio && !this._soundEditAudio.paused;
+  this._stopSoundEditPreview();
+  if (replay) return;
+  const url = editing ? this._soundEditTarget?.url : URL.createObjectURL(picked);
+  if (!url) return;
+  const audio = this._soundEditAudio = new Audio(url);
+  audio.volume = this._soundEditLevel();
+  audio._blob = editing ? null : url;
+  audio.onended = () => this._stopSoundEditPreview();
+  audio.play().catch(() => { this._stopSoundEditPreview(); this._showToast(t('habitat.soundPlayFailed'), 'error'); });
+},
+
+_stopSoundEditPreview() {
+  const audio = this._soundEditAudio;
+  if (!audio) return;
+  this._soundEditAudio = null;
+  audio.onended = null;
+  audio.pause();
+  if (audio._blob) URL.revokeObjectURL(audio._blob);
+},
+
+async _saveSoundEdit() {
+  const sound = this._soundEditTarget;
+  const modal = document.getElementById('sound-edit-modal');
+  const nameInput = document.getElementById('sound-name-input');
+  const submit = document.getElementById('sound-upload-btn');
+  if (!sound || !nameInput) return;
+  const newName = nameInput.value.trim();
+  if (!newName) return HabitatForm.invalid(nameInput, t('media_runtime.sound.enter_name'));
+  const volume = parseInt(document.getElementById('sound-volume-input')?.value ?? '100', 10);
+  this._soundSaving = true;
+  if (submit) submit.disabled = true;
+  try {
+    let name = sound.name;
+    if (!sound.builtin && newName !== sound.name) {
+      const res = await fetch(`/api/sounds/${encodeURIComponent(sound.name)}`, {
+        method: 'PATCH',
+        headers: { 'Authorization': `Bearer ${this.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newName })
+      });
+      if (!res.ok) {
+        let errMsg = t('media_runtime.sound.rename_failed');
+        try { const d = await res.json(); errMsg = d.error || errMsg; } catch { /* no JSON error body: keep the general message */ }
+        return HabitatForm.invalid(nameInput, errMsg);
+      }
+      // Update hotkey bindings
+      Object.keys(this._soundHotkeys).forEach(k => {
+        if (this._soundHotkeys[k] === sound.name) this._soundHotkeys[k] = newName;
+      });
+      localStorage.setItem('haven_sound_hotkeys', JSON.stringify(this._soundHotkeys));
+      this._showToast(t('media_runtime.sound.renamed', { name: newName }), 'success');
+      name = newName;
+    }
+    const before = Number.isFinite(sound.volume) ? sound.volume : 100;
+    if (Number.isInteger(volume) && volume !== before && !(await this._saveSoundVolume(name, volume))) return;
+    if (modal) this._closeSurfaceDialog(modal);
+    this._loadCustomSounds();
+  } catch {
+    HabitatForm.invalid(nameInput, t('media_runtime.sound.rename_failed'));
+  } finally {
+    this._soundSaving = false;
+    if (submit) submit.disabled = false;
+  }
+},
+
+async _deleteSound(sound, opener) {
+  const name = sound.name;
+  const ok = await this._confirm(t(sound.builtin ? 'habitat.soundManager.deleteBuiltin' : 'habitat.soundManager.deleteConfirm', { name }),
+    { danger: true, title: t('habitat.soundManager.deleteTitle'), confirmLabel: t('modals.sound_manager.delete_btn') });
+  if (!ok) return opener?.isConnected && opener.focus();
+  try {
+    const res = await fetch(`/api/sounds/${encodeURIComponent(name)}`, {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${this.token}` }
+    });
+    if (!res.ok) return this._showToast(t('media_runtime.delete_failed'), 'error');
+    this._showToast(t('media_runtime.sound.deleted', { name }), 'success');
+    // Clean up hotkey
+    Object.keys(this._soundHotkeys).forEach(k => {
+      if (this._soundHotkeys[k] === name) delete this._soundHotkeys[k];
+    });
+    localStorage.setItem('haven_sound_hotkeys', JSON.stringify(this._soundHotkeys));
+    document.getElementById('sound-upload-open-btn')?.focus();
+    this._loadCustomSounds();
+  } catch {
+    this._showToast(t('media_runtime.delete_failed'), 'error');
+  }
+},
+
+// Habitat fork: ⋯ on a sound row. Haven's shared menu keys move through it;
+// Escape, Tab, a click elsewhere or a scroll put it away. On a touch phone the
+// layout shows the same menu as a bottom sheet.
+_openSoundRowMenu(sound, btn) {
+  const reopen = this._soundRowMenu?.btn === btn;
+  this._soundRowMenu?.close();
+  if (reopen) return;
+  const esc = (s) => this._escapeHtml(String(s ?? ''));
+  const menu = document.createElement('div');
+  menu.className = 'sound-row-menu';
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', sound.name);
+  menu.innerHTML = `<button type="button" data-act="edit"><span data-habitat-mark="edit" aria-hidden="true">&#x270F;</span> <span>${esc(t('habitat.soundManager.edit'))}</span></button>
+    <button type="button" class="sound-row-menu-danger" data-act="delete"><span data-habitat-mark="trash" aria-hidden="true">&#x1F5D1;</span> <span>${esc(t('modals.sound_manager.delete_btn'))}</span></button>`;
+  document.body.appendChild(menu);
+  const r = btn.getBoundingClientRect();
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = `${Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8))}px`;
+  const below = r.bottom + 4 + h <= window.innerHeight;
+  menu.dataset.side = below ? 'below' : 'above';
+  menu.style.top = `${below ? r.bottom + 4 : Math.max(8, r.top - 4 - h)}px`;
+  btn.setAttribute('aria-expanded', 'true');
+
+  const outside = (e) => { if (!menu.contains(e.target) && !btn.contains(e.target)) close(); };
+  // On window, in capture: the conversation's own Escape shortcut listens
+  // during document capture and would close the Sound Manager behind the menu.
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); btn.focus(); }
+    else if (e.key === 'Tab') close();
+  };
+  const onScroll = (e) => { if (!menu.contains(e.target)) close(); };
+  const close = () => {
+    menu.remove();
+    btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', outside, true);
+    window.removeEventListener('keydown', onKey, true);
+    document.removeEventListener('scroll', onScroll, true);
+    window.removeEventListener('resize', close);
+    if (this._soundRowMenu?.menu === menu) this._soundRowMenu = null;
+  };
+  this._soundRowMenu = { btn, menu, close };
+  document.addEventListener('pointerdown', outside, true);
+  window.addEventListener('keydown', onKey, true);
+  document.addEventListener('scroll', onScroll, true);
+  window.addEventListener('resize', close);
+  menu.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-act]');
+    if (!item) return;
+    close();
+    btn.focus();
+    if (item.dataset.act === 'edit') this._openSoundEditor(sound, btn);
+    else this._deleteSound(sound, btn);
+  });
+  if (typeof this._focusContextMenu === 'function') this._focusContextMenu(menu, btn);
+  else menu.querySelector('button')?.focus();
+},
+
 _closeSoundboardForVoiceLeave() {
+  // Habitat fork: dismiss the stage picker when its call ends.
+  document.getElementById('sb-call-picker')?.close();
   // Called from _leaveVoice. The soundboard is gated to voice-only use,
   // so when the user leaves voice we close any open soundboard surface:
   // sidebar panel, modal, or popped-out PiP.
@@ -585,7 +843,19 @@ _soundboardLevel(url) {
 
 _playSoundFile(url, localPreview = false) {
   // Habitat fork: actual audio events drive tile feedback, including overlapping plays of one sound.
-  const playing = (delta) => {
+  let progressTimer;
+  const playing = (delta, duration) => {
+    clearInterval(progressTimer);
+    if (delta > 0 && Number.isFinite(duration) && duration > 0) {
+      const start = performance.now();
+      const paint = () => {
+        const percent = Math.min(100, (performance.now() - start) / (duration * 10));
+        for (const tile of document.querySelectorAll('.soundboard-btn.sb-playing')) {
+          if (tile.dataset.url === url) tile.style.setProperty('--sb-progress', percent + '%');
+        }
+      };
+      progressTimer = setInterval(paint, 150);
+    }
     if (!this._playingSounds) return;
     const count = (this._playingSounds.get(url) || 0) + delta;
     if (count > 0) this._playingSounds.set(url, count);
@@ -593,6 +863,7 @@ _playSoundFile(url, localPreview = false) {
     for (const tile of document.querySelectorAll('.soundboard-btn[data-url]')) {
       if (tile.dataset.url !== url) continue;
       tile.classList.toggle('sb-playing', count > 0);
+      if (!count) tile.style?.removeProperty?.('--sb-progress');
       tile.querySelector('.sb-play')?.setAttribute('aria-label', count > 0 ? t('habitat.soundPlaying', { name: tile.dataset.name }) : t('habitat.playSound', { name: tile.dataset.name }));
     }
   };
@@ -617,7 +888,7 @@ _playSoundFile(url, localPreview = false) {
     const audio = new Audio(url);
     audio.volume = vol;
     let started = false;
-    audio.onplaying = () => { if (!started) playing(1); started = true; };
+    audio.onplaying = () => { if (!started) playing(1, audio.duration); started = true; };
     audio.onended = () => { if (started) playing(-1); started = false; };
     audio.onerror = () => { if (started) failed(); audio.onended(); };
     audio.play().catch(failed);
@@ -636,10 +907,12 @@ async _saveSoundVolume(name, volume) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `status ${res.status}`);
+    return true;
   } catch (err) {
     if (sound) sound.volume = before;
     this._showToast(err.message || t('modals.sound_manager.volume_failed'), 'error');
     this._renderSoundList(this.customSounds || []);
+    return false;
   }
 },
 
@@ -670,7 +943,7 @@ async _loadCustomSounds() {
     this._renderSoundList(sounds);
 
     // Render soundboard if modal is visible or PiP is open
-    if (document.getElementById('sound-modal')?.style.display === 'flex' || this._soundboardPip) {
+    if (document.getElementById('sound-modal')?.style.display === 'flex' || this._soundboardPip || document.getElementById('sb-call-grid')) {
       this._renderSoundboard();
       this._renderAssignTab();
     }
@@ -742,7 +1015,7 @@ _bindSoundReorder(grid, rerender) {
   }));
   const clear = () => buttons.forEach(b => b.classList.remove('sb-drop-target'));
   buttons.forEach(btn => btn.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.pointerType === 'touch' || e.target.closest('.sb-hide-btn, .sb-favorite, .sb-hotkey-clear, .sb-hotkey-set')) return;
+    if (e.button !== 0 || e.pointerType === 'touch' || e.target.closest('.sb-preview, .sb-hide-btn, .sb-favorite, .sb-hotkey-clear, .sb-hotkey-set')) return;
     let moved = false;
     let target = null;
     const hit = (ev) => { const b = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.soundboard-btn'); return b && b !== btn && peers(btn, b) ? b : null; };
@@ -772,7 +1045,8 @@ _bindSoundReorder(grid, rerender) {
 
 _updateSoundSelects(sounds) {
   // Update ALL 5 notification selects with custom sounds
-  const selects = ['notif-msg-sound', 'notif-sent-sound', 'notif-mention-sound', 'notif-join-sound', 'notif-leave-sound'];
+  // Habitat fork: Replies offers the uploaded sounds too.
+  const selects = ['notif-msg-sound', 'notif-sent-sound', 'notif-mention-sound', 'notif-reply-sound', 'notif-join-sound', 'notif-leave-sound'];
   selects.forEach(id => {
     const sel = document.getElementById(id);
     if (!sel) return;
@@ -825,10 +1099,14 @@ _updateSoundSelects(sounds) {
   });
 },
 
+// Habitat fork: the Manage tab is a library list like Discord's server
+// soundboard settings. Each row has the sound's length and level, a local
+// preview, the member's own show-on-soundboard switch, and ⋯ for edit and delete.
 _renderSoundList(sounds) {
-  // Habitat fork: keep row marks separate from names, translations and the volume slider.
   const list = document.getElementById('custom-sounds-list');
   if (!list) return;
+  const count = document.getElementById('sound-manage-count');
+  if (count) count.textContent = '';
 
   if (this._showSoundReadStatus(list)) return;
   const builtins = sounds.filter(s => s.builtin);
@@ -838,141 +1116,95 @@ _renderSoundList(sounds) {
     list.innerHTML = `<p class="surface-state library-empty" role="status">${t('modals.sound_manager.no_custom_sounds')}</p>`;
     return;
   }
+  if (count) count.textContent = t('habitat.soundManager.count', { count: sounds.length });
 
-  const builtinHtml = builtins.length === 0 ? '' : `
-    <details class="sound-section">
-      <summary class="sound-section-label">${t('modals.sound_manager.group_builtin')}</summary>
-      ${builtins.map(s => `
-        <div class="custom-sound-item" data-name="${this._escapeHtml(s.name)}">
-          <button class="btn-xs sound-preview-btn" data-url="${this._escapeHtml(s.url)}" title="${t('modals.sound_manager.preview_btn')}" aria-label="${t('modals.sound_manager.preview_btn')} ${this._escapeHtml(s.name)}"><span data-habitat-mark="play" aria-hidden="true">&#x25B6;</span></button>
-          <span class="custom-sound-name" title="${this._escapeHtml(s.name)}">${this._escapeHtml(s.name)}</span>
-          <label class="sound-volume" title="${t('modals.sound_manager.volume_hint')}"><span data-habitat-mark="voice-low" aria-hidden="true">🔉</span><input type="range" class="sound-volume-input" min="0" max="100" step="5" value="${Number.isFinite(s.volume) ? s.volume : 100}" data-name="${this._escapeHtml(s.name)}" aria-label="${t('modals.sound_manager.volume_label', { name: this._escapeHtml(s.name) })}"><output>${Number.isFinite(s.volume) ? s.volume : 100}%</output></label>
-          <button class="btn-xs sound-delete-btn" data-name="${this._escapeHtml(s.name)}" title="${t('modals.sound_manager.delete_btn')}" aria-label="${t('modals.sound_manager.delete_btn')} ${this._escapeHtml(s.name)}"><span data-habitat-mark="trash" aria-hidden="true">&#x1F5D1;</span></button>
-        </div>
-      `).join('')}
-    </details>
-  `;
+  const esc = (s) => this._escapeHtml(String(s ?? ''));
+  const row = (s) => {
+    const hidden = !!this._soundPrefs?.[s.name]?.hidden;
+    return `<li class="sound-row${hidden ? ' is-hidden' : ''}" data-name="${esc(s.name)}" data-url="${esc(s.url)}">
+      <span class="sound-row-mark" aria-hidden="true"><span data-habitat-mark="voice" aria-hidden="true">🔊</span></span>
+      <span class="sound-row-text">
+        <span class="sound-row-name" title="${esc(s.name)}">${esc(s.name)}</span>
+        <span class="sound-row-meta">${esc(this._soundRowMeta(s))}</span>
+      </span>
+      <button type="button" class="btn-xs sound-preview-btn" title="${esc(t('modals.sound_manager.preview_btn'))}" aria-label="${esc(t('modals.sound_manager.preview_btn'))} ${esc(s.name)}"><span data-habitat-mark="play" aria-hidden="true">&#x25B6;</span></button>
+      <label class="sound-row-switch" title="${esc(t('habitat.soundManager.shown'))}"><input type="checkbox" role="switch" class="sound-shown-switch" aria-label="${esc(t('habitat.soundManager.showOnBoard', { name: s.name }))}"${hidden ? '' : ' checked'}></label>
+      <button type="button" class="btn-xs sound-more-btn" aria-haspopup="menu" aria-expanded="false" title="${esc(t('habitat.soundManager.more', { name: s.name }))}" aria-label="${esc(t('habitat.soundManager.more', { name: s.name }))}"><span data-habitat-mark="more" aria-hidden="true">⋯</span></button>
+    </li>`;
+  };
+  const section = (key, label, items, empty) => `
+    <section class="sound-list-group" aria-labelledby="sound-list-${key}">
+      <h4 class="sound-section-heading" id="sound-list-${key}">${esc(label)} <span class="sound-section-count">${items.length}</span></h4>
+      ${items.length ? `<ul class="sound-rows">${items.map(row).join('')}</ul>` : `<p class="surface-state sound-list-empty" role="status">${esc(empty)}</p>`}
+    </section>`;
 
-  const customHtml = custom.length === 0 ? `<p class="surface-state library-empty" role="status">${t('modals.sound_manager.no_custom_sounds')}</p>` : `
-    <details class="sound-section" open>
-      <summary class="sound-section-label">${t('modals.sound_manager.group_custom')}</summary>
-      ${custom.map(s => `
-        <div class="custom-sound-item" data-name="${this._escapeHtml(s.name)}">
-          <button class="btn-xs sound-preview-btn" data-url="${this._escapeHtml(s.url)}" title="${t('modals.sound_manager.preview_btn')}" aria-label="${t('modals.sound_manager.preview_btn')} ${this._escapeHtml(s.name)}"><span data-habitat-mark="play" aria-hidden="true">&#x25B6;</span></button>
-          <span class="custom-sound-name" title="${this._escapeHtml(s.name)}">${this._escapeHtml(s.name)}</span>
-          <label class="sound-volume" title="${t('modals.sound_manager.volume_hint')}"><span data-habitat-mark="voice-low" aria-hidden="true">🔉</span><input type="range" class="sound-volume-input" min="0" max="100" step="5" value="${Number.isFinite(s.volume) ? s.volume : 100}" data-name="${this._escapeHtml(s.name)}" aria-label="${t('modals.sound_manager.volume_label', { name: this._escapeHtml(s.name) })}"><output>${Number.isFinite(s.volume) ? s.volume : 100}%</output></label>
-          <button class="btn-xs sound-rename-btn" data-name="${this._escapeHtml(s.name)}" title="${t('modals.sound_manager.rename_btn')}" aria-label="${t('modals.sound_manager.rename_btn')} ${this._escapeHtml(s.name)}"><span data-habitat-mark="edit" aria-hidden="true">&#x270F;</span></button>
-          <button class="btn-xs sound-delete-btn" data-name="${this._escapeHtml(s.name)}" title="${t('modals.sound_manager.delete_btn')}" aria-label="${t('modals.sound_manager.delete_btn')} ${this._escapeHtml(s.name)}"><span data-habitat-mark="trash" aria-hidden="true">&#x1F5D1;</span></button>
-        </div>
-      `).join('')}
-    </details>
-  `;
-
+  // Habitat fork: keep focus on the same control of the same sound across a redraw.
+  const controls = ['sound-preview-btn', 'sound-shown-switch', 'sound-more-btn'];
+  const focused = document.activeElement && list.contains?.(document.activeElement) ? document.activeElement : null;
+  const focusName = focused?.closest?.('.sound-row')?.dataset.name;
+  const focusClass = controls.find(c => focused?.classList?.contains(c));
   // Custom first, then built-in
-  list.innerHTML = customHtml + builtinHtml;
+  list.innerHTML = section('custom', t('habitat.soundManager.serverGroup'), custom, t('modals.sound_manager.no_custom_sounds')) +
+    (builtins.length ? section('builtin', t('habitat.soundManager.builtinGroup'), builtins, '') : '');
+  if (focusName) {
+    const again = [...list.querySelectorAll('.sound-row')].find(r => r.dataset.name === focusName);
+    ((focusClass && again?.querySelector('.' + focusClass)) || again?.querySelector('button'))?.focus();
+  }
 
-
-  // Preview buttons
+  const soundOf = (el) => sounds.find(s => s.name === el.closest('.sound-row')?.dataset.name);
   list.querySelectorAll('.sound-preview-btn').forEach(btn => {
-    btn.addEventListener('click', () => this._playSoundFile(btn.dataset.url, true));
+    btn.addEventListener('click', () => this._playSoundFile(soundOf(btn).url, true));
   });
-
-  // Each sound's volume (#5804). Saved when the slider is let go; the list
-  // here is updated at once so a preview plays at the new level.
-  list.querySelectorAll('.sound-volume-input').forEach(input => {
-    const out = input.nextElementSibling;
-    input.addEventListener('input', () => { if (out) out.textContent = `${input.value}%`; });
-    input.addEventListener('change', () => this._saveSoundVolume(input.dataset.name, parseInt(input.value, 10)));
-  });
-
-  // Rename buttons
-  list.querySelectorAll('.sound-rename-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const item = btn.closest('.custom-sound-item');
-      const nameSpan = item.querySelector('.custom-sound-name');
-      const oldName = btn.dataset.name;
-      // Habitat fork: keep the rejected name editable and let Escape return to its row.
-      if (!nameSpan) return;
-
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.value = oldName;
-      input.maxLength = 30;
-      input.id = 'sound-rename-' + encodeURIComponent(oldName);
-      input.setAttribute('aria-label', t('modals.sound_manager.rename_btn') + ' ' + oldName);
-      input.className = 'custom-sound-name-input';
-      nameSpan.replaceWith(input);
-      input.focus();
-      input.select();
-
-      const doRename = async () => {
-        if (input.readOnly) return;
-        const newName = input.value.trim();
-        if (!newName || newName === oldName) {
-          HabitatForm.clear(input);
-          input.replaceWith(nameSpan);
-          return;
-        }
-        input.readOnly = true;
-        try {
-          const res = await fetch(`/api/sounds/${encodeURIComponent(oldName)}`, {
-            method: 'PATCH',
-            headers: { 'Authorization': `Bearer ${this.token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ newName })
-          });
-          if (res.ok) {
-            // Update hotkey bindings
-            Object.keys(this._soundHotkeys).forEach(k => {
-              if (this._soundHotkeys[k] === oldName) this._soundHotkeys[k] = newName;
-            });
-            localStorage.setItem('haven_sound_hotkeys', JSON.stringify(this._soundHotkeys));
-            this._showToast(t('media_runtime.sound.renamed', { name: newName }), 'success');
-            this._loadCustomSounds();
-          } else {
-            let errMsg = t('media_runtime.sound.rename_failed');
-            try { const d = await res.json(); errMsg = d.error || errMsg; } catch { /* no JSON error body: keep the status message */ }
-            input.readOnly = false;
-            if (input.isConnected) HabitatForm.invalid(input, errMsg);
-          }
-        } catch {
-          input.readOnly = false;
-          if (input.isConnected) HabitatForm.invalid(input, t('media_runtime.sound.rename_failed'));
-        }
-      };
-
-      input.addEventListener('blur', doRename);
-      input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
-        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); input.value = oldName; input.blur(); btn.focus(); }
-      });
+  list.querySelectorAll('.sound-shown-switch').forEach(input => {
+    input.addEventListener('change', async () => {
+      const name = soundOf(input).name;
+      this._soundPrefs[name] = { ...this._soundPrefs[name], hidden: !input.checked };
+      input.closest('.sound-row').classList.toggle('is-hidden', !input.checked);
+      input.closest('.sound-row').querySelector('.sound-row-meta').textContent = this._soundRowMeta(soundOf(input));
+      await this._saveUserSoundPrefs();
+      this._renderSoundboard();
+      this._renderSoundboardSidebar();
     });
   });
+  list.querySelectorAll('.sound-more-btn').forEach(btn => {
+    btn.addEventListener('click', () => this._openSoundRowMenu(soundOf(btn), btn));
+  });
+  if (list.closest('.sound-tab-content.active') && document.getElementById('sound-modal')?.style.display === 'flex') {
+    this._measureSoundDurations();
+  }
+},
 
-  // Delete buttons
-  list.querySelectorAll('.sound-delete-btn').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const name = btn.dataset.name;
-      try {
-        const res = await fetch(`/api/sounds/${encodeURIComponent(name)}`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${this.token}` }
-        });
-        if (res.ok) {
-          this._showToast(t('media_runtime.sound.deleted', { name }), 'success');
-          // Clean up hotkey
-          Object.keys(this._soundHotkeys).forEach(k => {
-            if (this._soundHotkeys[k] === name) delete this._soundHotkeys[k];
-          });
-          localStorage.setItem('haven_sound_hotkeys', JSON.stringify(this._soundHotkeys));
-          this._loadCustomSounds();
-        } else {
-          this._showToast(t('media_runtime.delete_failed'), 'error');
-        }
-      } catch {
-        this._showToast(t('media_runtime.delete_failed'), 'error');
+_soundRowMeta(s) {
+  const parts = [];
+  const length = this._soundDurations?.get(s.url);
+  if (Number.isFinite(length)) {
+    const secs = Math.max(1, Math.round(length));
+    parts.push(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`);
+  }
+  if (Number.isFinite(s.volume) && s.volume !== 100) parts.push(t('habitat.soundManager.volumeValue', { value: s.volume }));
+  if (this._soundPrefs?.[s.name]?.hidden) parts.push(t('habitat.soundManager.hiddenForYou'));
+  return parts.join(' · ');
+},
+
+// Haven does not store a sound's length, so the Manage tab reads it from each
+// file's metadata once, and only when the tab is shown.
+_measureSoundDurations() {
+  if (typeof Audio !== 'function') return;
+  this._soundDurations ||= new Map();
+  for (const s of this.customSounds || []) {
+    if (this._soundDurations.has(s.url)) continue;
+    this._soundDurations.set(s.url, null);
+    const probe = new Audio();
+    probe.preload = 'metadata';
+    probe.onloadedmetadata = () => {
+      this._soundDurations.set(s.url, probe.duration);
+      for (const row of document.querySelectorAll('#custom-sounds-list .sound-row')) {
+        if (row.dataset.url === s.url) row.querySelector('.sound-row-meta').textContent = this._soundRowMeta(s);
       }
-    });
-  });
+      probe.removeAttribute('src');
+    };
+    probe.src = s.url;
+  }
 },
 
 // ── Soundboard Tab ─────────────────────────────────────
@@ -986,9 +1218,12 @@ _soundTileHtml(s, hotkey) {
   const hideLabel = t(hidden ? 'media_runtime.sound.show' : 'media_runtime.sound.hide');
   // Habitat fork: the tooltip names playback and the shortcut describes reordering.
   const playLabel = this._escapeHtml(t('habitat.playSound', { name: s.name }));
+  const disabled = this.voice?.inVoice && this.channels?.some(ch => ch.code === this.voice.currentChannel && ch.soundboard_enabled === 0);
+  const preview = this._escapeHtml(t('habitat.localSoundPreview', { name: s.name }));
   return `<div class="soundboard-btn${hidden ? ' hidden-sound' : ''}${playing ? ' sb-playing' : ''}" data-name="${name}" data-url="${this._escapeHtml(s.url)}">
-    <button type="button" class="sb-play" aria-label="${playing ? this._escapeHtml(t('habitat.soundPlaying', { name: s.name })) : playLabel}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="${playLabel}" aria-description="${this._escapeHtml(t('habitat.soundMove', { name: s.name }))}"><span data-habitat-mark="play" aria-hidden="true">▷</span><span class="sb-name">${name}</span></button>
+    <button type="button" class="sb-play" aria-label="${playing ? this._escapeHtml(t('habitat.soundPlaying', { name: s.name })) : playLabel}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-tooltip title="${disabled ? t('media.soundboard_disabled') : name}" ${disabled ? 'disabled' : ''} aria-description="${this._escapeHtml(t('habitat.soundMove', { name: s.name }))}">${s.emoji ? `<span aria-hidden="true">${this._escapeHtml(s.emoji)}</span>` : '<span data-habitat-mark="voice" aria-hidden="true">🔊</span>'}<span class="sb-name">${name}</span></button>
     <button type="button" class="sb-favorite" aria-label="${favoriteLabel}" title="${favoriteLabel}" aria-pressed="${this._favoriteSounds.has(s.name)}"><span data-habitat-mark="star" aria-hidden="true">☆</span></button>
+    <button type="button" class="sb-preview" aria-label="${preview}" title="${preview}"><span data-habitat-mark="headphones" aria-hidden="true">♬</span></button>
     <button type="button" class="sb-hide-btn" data-sound="${name}" aria-label="${hideLabel}" title="${hideLabel}">${hideLabel}</button>
     ${this._sbHotkeyControlsHtml(s.name, hotkey)}
   </div>`;
@@ -1001,7 +1236,7 @@ _drawSoundTiles(grid, html, hotkeyMap, redraw) {
   grid.innerHTML = html;
   if (tileName) {
     const tile = [...grid.querySelectorAll('.soundboard-btn')].find(row => row.dataset.name === tileName);
-    (tile?.getElementsByClassName(focused.className)[0] || tile?.querySelector('button') || grid.closest('.sound-tab-content, .sb-pip-body, .sb-sidebar-body')?.querySelector('input'))?.focus();
+    (tile?.getElementsByClassName(focused.className)[0] || tile?.querySelector('button') || grid.closest('.sound-tab-content, .sb-pip-body, .sb-sidebar-body, #sb-call-picker')?.querySelector('input'))?.focus();
   }
   grid.querySelectorAll('.sb-favorite').forEach(button => {
     button.onclick = () => {
@@ -1017,6 +1252,9 @@ _drawSoundTiles(grid, html, hotkeyMap, redraw) {
       this._playSoundFile(btn.parentElement.dataset.url);
     });
   });
+  for (const preview of grid.querySelectorAll('.sb-preview')) {
+    preview.onclick = () => this._playSoundFile(preview.parentElement.dataset.url, true);
+  }
   this._bindSbHotkeyControls(grid, hotkeyMap, redraw);
   this._bindSoundReorder(grid, redraw);
   grid.querySelectorAll('.sb-hide-btn').forEach(el => {
@@ -1046,15 +1284,15 @@ _showSoundReadStatus(panel) {
 },
 
 _renderSoundboard(filter = '') {
-  // Render into both the modal grid and the PiP grid if it's open
-  const grids = [];
-  const modalGrid = document.getElementById('soundboard-grid');
-  if (modalGrid) grids.push(modalGrid);
-  const pipGrid = this._soundboardPip ? document.getElementById('sb-pip-grid') : null;
-  if (pipGrid) grids.push(pipGrid);
-  if (grids.length === 0) return;
+  // Habitat fork: each open surface retains its own search through redraws and library updates.
+  for (const [gridId, searchId] of [['soundboard-grid', 'soundboard-search'], ['sb-pip-grid', 'sb-pip-search'], ['sb-call-grid', 'sb-call-search']]) {
+    const grid = document.getElementById(gridId);
+    if (!grid || this._showSoundReadStatus(grid)) continue;
+    this._renderSoundGroups(grid, document.getElementById(searchId)?.value?.trim() ?? filter);
+  }
+},
 
-  filter ||= document.getElementById(this._soundboardPip ? 'sb-pip-search' : 'soundboard-search')?.value.trim() || '';
+_renderSoundGroups(grid, filter) {
   const favorites = this._favoriteSounds;
   const sounds = this._orderedSounds(this.customSounds || []).filter(s =>
     (!filter || s.name.toLowerCase().includes(filter.toLowerCase())) &&
@@ -1066,29 +1304,29 @@ _renderSoundboard(filter = '') {
   Object.entries(this._soundHotkeys).forEach(([hk, name]) => { hotkeyMap[name] = hk; });
 
   // Habitat fork: preserve Haven's drag order inside each group and keep all tile actions independent.
-  sounds.sort((a, b) => Number(favorites.has(b.name)) - Number(favorites.has(a.name)));
-  const html = sounds.length === 0
-    ? `<p class="surface-state" role="status">${t(filter ? 'media_runtime.sound.no_matches' : 'modals.sound_manager.no_sounds')}</p>`
-    : sounds.map(s => this._soundTileHtml(s, hotkeyMap[s.name])).join('');
-
-  grids.forEach(grid => {
-    if (this._showSoundReadStatus(grid)) return;
-    this._drawSoundTiles(grid, html, hotkeyMap, () => this._renderSoundboard());
-    // Apply list mode class to popup/pip grids
-    if (this._soundboardListMode) grid.classList.add('list-mode');
-    else grid.classList.remove('list-mode');
-  });
+  const groups = [
+    ['emoji.categories.favorites', sounds.filter(s => favorites.has(s.name))],
+    ['habitat.serverSounds', sounds.filter(s => !favorites.has(s.name) && !s.builtin)],
+    ['modals.sound_manager.group_builtin', sounds.filter(s => !favorites.has(s.name) && s.builtin)],
+  ];
+  const html = sounds.length ? groups.filter(([, items]) => items.length).map(([key, items]) =>
+    `<section class="sb-section"><h4>${t(key)} <span>${items.length}</span></h4><div class="sb-pills">${items.map(s => this._soundTileHtml(s, hotkeyMap[s.name])).join('')}</div></section>`
+  ).join('') : `<p class="surface-state" role="status">${t(filter ? 'media_runtime.sound.no_matches' : 'modals.sound_manager.no_sounds')}</p>`;
+  grid.classList.toggle('list-mode', grid.id !== 'sb-call-grid' && !!this._soundboardListMode);
+  this._drawSoundTiles(grid, html, hotkeyMap, () => this._renderSoundboard());
 },
 
 // ── Assign to Events Tab ───────────────────────────────
 
+// Habitat fork: each event row offers Default, None, Haven's tones and the
+// server's sounds in one compact native select, with a preview beside it.
 _renderAssignTab() {
+  const defaults = { message: 'ping', sent: 'swoosh', mention: 'bell', reply: 'chime', join: 'chime', leave: 'drop' };
   const builtinSounds = [
     { value: 'ping', label: 'Ping' }, { value: 'chime', label: 'Chime' },
     { value: 'blip', label: 'Blip' }, { value: 'bell', label: 'Bell' },
     { value: 'drop', label: 'Drop' }, { value: 'alert', label: 'Alert' },
     { value: 'chord', label: 'Chord' }, { value: 'swoosh', label: 'Swoosh' },
-    { value: 'none', label: t('media_runtime.none') },
   ];
   const customs = (this.customSounds || []).map(s => ({
     value: `custom:${s.name}`, label: s.name, url: s.url, builtin: !!s.builtin
@@ -1100,70 +1338,64 @@ _renderAssignTab() {
     { selectId: 'assign-msg-sound', event: 'message', notifSelect: 'notif-msg-sound' },
     { selectId: 'assign-sent-sound', event: 'sent', notifSelect: 'notif-sent-sound' },
     { selectId: 'assign-mention-sound', event: 'mention', notifSelect: 'notif-mention-sound' },
+    { selectId: 'assign-reply-sound', event: 'reply', notifSelect: 'notif-reply-sound' },
     { selectId: 'assign-join-sound', event: 'join', notifSelect: 'notif-join-sound' },
     { selectId: 'assign-leave-sound', event: 'leave', notifSelect: 'notif-leave-sound' },
   ];
 
+  const option = (parent, value, label, url) => {
+    const opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = label;
+    if (url) opt.dataset.url = url;
+    parent.appendChild(opt);
+  };
+  const group = (sel, label, items) => {
+    if (!items.length) return;
+    const el = document.createElement('optgroup');
+    el.label = label;
+    items.forEach(s => option(el, s.value, s.label, s.url));
+    sel.appendChild(el);
+  };
+
   events.forEach(({ selectId, event, notifSelect }) => {
     const sel = document.getElementById(selectId);
     if (!sel) return;
+    const fallback = defaults[event];
+    const fallbackLabel = builtinSounds.find(s => s.value === fallback)?.label || fallback;
 
     // Build options
-    sel.innerHTML = '';
-    const builtinGroup = document.createElement('optgroup');
+    sel.replaceChildren();
+    option(sel, 'default', t('habitat.soundManager.defaultSound', { name: fallbackLabel }));
+    option(sel, 'none', t('media_runtime.none'));
     // Habitat fork: native option groups use localized text because they cannot render an icon span.
-    builtinGroup.label = t('modals.sound_manager.group_builtin');
-    builtinSounds.forEach(s => {
-      const opt = document.createElement('option');
-      opt.value = s.value;
-      opt.textContent = s.label;
-      builtinGroup.appendChild(opt);
-    });
-    sel.appendChild(builtinGroup);
-
-    if (fileBuiltins.length > 0) {
-      const fbGroup = document.createElement('optgroup');
-      fbGroup.label = t('settings.sounds_section.title');
-      fileBuiltins.forEach(s => {
-        const opt = document.createElement('option');
-        opt.value = s.value;
-        opt.textContent = s.label;
-        opt.dataset.url = s.url;
-        fbGroup.appendChild(opt);
-      });
-      sel.appendChild(fbGroup);
-    }
-
-    if (userCustoms.length > 0) {
-      const customGroup = document.createElement('optgroup');
-      customGroup.label = t('modals.sound_manager.group_custom');
-      userCustoms.forEach(s => {
-        const opt = document.createElement('option');
-        opt.value = s.value;
-        opt.textContent = s.label;
-        opt.dataset.url = s.url;
-        customGroup.appendChild(opt);
-      });
-      sel.appendChild(customGroup);
-    }
+    group(sel, t('modals.sound_manager.group_builtin'), builtinSounds);
+    group(sel, t('settings.sounds_section.title'), fileBuiltins);
+    group(sel, t('modals.sound_manager.group_custom'), userCustoms);
 
     // Sync with current notification setting
-    sel.value = this.notifications.sounds[event] || 'none';
-    // Replace the native dropdown with a custom one constrained to the modal,
-    // so long sound lists don't render a native popup that overflows the
-    // Haven window (#5418 follow-up). Idempotent: re-renders sync the label.
-    this._enhanceSelectAsCustom?.(sel);
+    const current = this.notifications.sounds[event] || 'none';
+    sel.value = current === fallback ? 'default' : current;
 
+    const row = sel.closest('.sound-event-row');
+    const preview = row?.querySelector('.sound-event-preview');
     // On change, update the main notification select + play preview
-    sel.addEventListener('change', () => {
-      const val = sel.value;
+    sel.onchange = () => {
+      if (preview) preview.disabled = sel.value === 'none';
+      const val = sel.value === 'default' ? fallback : sel.value;
       this.notifications.setSound(event, val);
       // Sync the main settings select
       const mainSel = document.getElementById(notifSelect);
       if (mainSel) mainSel.value = val;
       // Play preview
       this.notifications.play(event, { preview: true });
-    });
+    };
+    if (preview) {
+      const name = row.querySelector('.sound-event-name')?.textContent || event;
+      preview.setAttribute('aria-label', `${t('modals.sound_manager.preview_btn')}: ${name}`);
+      preview.disabled = sel.value === 'none';
+      preview.onclick = () => this.notifications.play(event, { preview: true });
+    }
   });
 },
 

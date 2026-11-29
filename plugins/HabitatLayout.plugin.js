@@ -1724,6 +1724,8 @@ class HabitatLayout {
     // these surfaces already close through Haven's single Escape handler.
     const notification = document.getElementById('habitat-notification-settings');
     if (notification) return notification;
+    const picker = document.getElementById('sb-call-picker');
+    if (picker?.open) return picker;
     const personal = document.querySelector('dialog[data-habitat-personal][open]');
     if (personal) return personal;
     const modal = document.activeElement?.closest('.modal-overlay');
@@ -3051,7 +3053,8 @@ class HabitatLayout {
     const area = this._region('message-area');
     const composer = this._region('composer');
     const permanent = '.input-actions-box, #composer-overflow, [data-habitat-menu], [data-habitat-channel-menu], #status-picker, #emoji-picker, #gif-picker, #channel-ctx-menu, #dm-ctx-menu, #pinned-panel';
-    const floating = '.channel-ctx-menu, .user-context-menu, .image-context-menu, .voice-user-menu, .profile-popup, .reaction-picker, .reaction-full-picker, .emoji-skin-menu';
+    // The Sound Manager's row menu is a floating action menu too.
+    const floating = '.channel-ctx-menu, .user-context-menu, .image-context-menu, .voice-user-menu, .profile-popup, .reaction-picker, .reaction-full-picker, .emoji-skin-menu, .sound-row-menu';
     const candidates = new Set(document.querySelectorAll(permanent));
     const listeners = [];
     const on = (target, type, fn, options) => {
@@ -3969,6 +3972,71 @@ class HabitatLayout {
     panel.style.top = clamp(above >= gap ? above : anchor.bottom + gap, window.innerHeight - box.height) / rem + 'rem';
   }
 
+  _openCallSoundboard(button) {
+    const app = window.app;
+    const panel = this._make('dialog', { id: 'sb-call-picker', 'aria-label': this._text('soundboard'), tabindex: '-1' }, document.body);
+    const header = this._make('div', { class: 'sb-picker-header' }, panel);
+    this._make('strong', {}, header).textContent = this._text('soundboard');
+    const close = this._make('button', { type: 'button', 'aria-label': window.t('modals.common.close') }, header);
+    this._make('span', { 'data-habitat-mark': 'close', 'aria-hidden': 'true' }, close).textContent = '×';
+    const search = this._make('input', { type: 'search', id: 'sb-call-search', class: 'settings-text-input',
+      placeholder: window.t('modals.sound_manager.search_placeholder'), 'aria-label': window.t('modals.sound_manager.search_placeholder') }, panel);
+    const grid = this._make('div', { id: 'sb-call-grid', class: 'soundboard-grid' }, panel);
+    const fit = () => {
+      if (!this._phone.matches) this._placeCallPopup(panel, button);
+      else { panel.style.left = ''; panel.style.top = ''; }
+    };
+    const observer = new ResizeObserver(fit);
+    const dismiss = () => panel.close();
+    this._dismissCallSoundboard = dismiss;
+    panel.addEventListener('close', () => {
+      observer.disconnect();
+      window.removeEventListener('resize', fit);
+      panel.remove();
+      this._dismissCallSoundboard = null;
+      if (button.isConnected) button.focus({ preventScroll: true });
+    }, { once: true });
+    close.onclick = dismiss;
+    panel.addEventListener('click', event => {
+      const box = panel.getBoundingClientRect();
+      if (event.target === panel && (event.clientX < box.left || event.clientX > box.right ||
+          event.clientY < box.top || event.clientY > box.bottom)) dismiss();
+    });
+    panel.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        dismiss();
+        return;
+      }
+      if (event.altKey || !['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      const plays = [...grid.querySelectorAll('.sb-play:enabled')];
+      const i = plays.indexOf(event.target);
+      if (i < 0 && !(event.key === 'ArrowDown' && (event.target === search || event.target === panel))) return;
+      const rtl = getComputedStyle(grid).direction === 'rtl' ? -1 : 1;
+      let target = plays[i < 0 ? 0 : i + (event.key === 'ArrowLeft' ? -rtl : rtl)];
+      // The last row of a section may be short. Land in the nearest column in the next row.
+      if (i >= 0 && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+        const direction = event.key === 'ArrowUp' ? -1 : 1;
+        const current = plays[i].getBoundingClientRect();
+        const nextRow = plays.map(play => ({ play, rect: play.getBoundingClientRect() }))
+          .filter(({ rect }) => Math.sign(rect.top - current.top) === direction)
+          .sort((a, b) => Math.abs(a.rect.top - current.top) - Math.abs(b.rect.top - current.top) ||
+            Math.abs(a.rect.left - current.left) - Math.abs(b.rect.left - current.left));
+        target = nextRow[0]?.play;
+      }
+      event.preventDefault();
+      target?.focus();
+    });
+    search.oninput = () => app._renderSoundboard();
+    app._renderSoundboard();
+    panel.showModal();
+    (this._phone.matches ? panel : search).focus();
+    fit();
+    observer.observe(panel);
+    window.addEventListener('resize', fit);
+  }
+
   _buildStageMenu(button, stage, spread, showGrid, onPage) {
     const menu = this._newMenu(document.body, 'call');
     menu.setAttribute('role', 'menu');
@@ -4022,7 +4090,11 @@ class HabitatLayout {
       if (this._openConnection) add(this._text('connection'), 'ⓘ', () => onPage(() => this._openConnection(button)));
       const divider = () => this._make('div', { class: 'channel-ctx-sep', role: 'separator' }, menu);
       if (menu.children.length && (document.getElementById('voice-soundboard-btn') || document.getElementById('voice-listen-together-btn'))) divider();
-      forward('voice-soundboard-btn', 'soundboard', '♫', true);
+      const soundboard = document.getElementById('voice-soundboard-btn');
+      if (soundboard && window.app?._renderSoundboard) {
+        add(this._text('soundboard'), '♫', () => this._openCallSoundboard(button),
+          soundboard.disabled || soundboard.getAttribute('aria-disabled') === 'true');
+      } else forward('voice-soundboard-btn', 'soundboard', '♫', true);
       forward('voice-listen-together-btn', 'listenTogether', '♪', true);
       if (stage.hasAttribute('data-habitat-focus')) add(this._text('showGrid'), this._icon(CALL_GRID_PATH), showGrid);
       if (!spread.hidden && spread.getAttribute('aria-pressed') !== 'true') add(this._text('sideBySide'), this._icon(CALL_SPREAD_PATH), () => spread.click());
@@ -6671,6 +6743,7 @@ class HabitatLayout {
   }
 
   _restoreDesktop() {
+    this._dismissCallSoundboard?.();
     this._closePersonalDialog?.();
     this._closeNotifications?.();
     this._closeChannelSettings?.();

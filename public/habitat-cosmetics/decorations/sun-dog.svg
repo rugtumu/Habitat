@@ -1,9 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
-<title>Sun Dog</title><style>.one,.two{transform-box:fill-box;transform-origin:center}.one{animation:first 4.4s ease-in-out infinite}.two{animation:second 2.2s ease-in-out infinite}@keyframes first{50%{transform:translateY(-.7px)}}@keyframes second{24%,78%{opacity:.48;transform:scale(.72)}43%{opacity:1;transform:scale(1.04)}}@media (prefers-reduced-motion:reduce){.one,.two{animation:none}}</style>
+<title>Sun Dog</title><style>.one,.two{animation:glint 3.6s ease-in-out infinite}.two{animation-duration:2.8s}@keyframes glint{50%{opacity:.64}}@media (prefers-reduced-motion:reduce){.one,.two{animation:none}}</style>
 <defs>
   <linearGradient id="enamel" x2=".45" y2="1"><stop stop-color="#fff5bb"/><stop offset=".42" stop-color="#ffb21b"/><stop offset=".83" stop-color="#ffb21b"/><stop offset="1" stop-color="#7a392e"/></linearGradient>
   <filter id="depth" filterUnits="userSpaceOnUse" x="-4" y="-4" width="128" height="128"><feDropShadow dx="0" dy="1.2" stdDeviation="1.05" flood-color="#7a392e" flood-opacity=".58"/></filter>
   <clipPath id="clear"><path clip-rule="evenodd" d="M0 0H120V120H0Z M20 60a40 40 0 1 0 80 0a40 40 0 1 0 -80 0Z "/></clipPath><clipPath id="badge"><path clip-rule="evenodd" d="M0 0H120V120H0Z M92.7 102.7a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z"/></clipPath>
 </defs>
-<g clip-path="url(#badge)"><g clip-path="url(#clear)"><g filter="url(#depth)"><g class="one"><g><ellipse cx="60" cy="11" rx="36" ry="4.5" fill="none" stroke="#7a392e" stroke-width="7"/><ellipse cx="60" cy="11" rx="36" ry="4.5" fill="none" stroke="#ffb21b" stroke-width="5"/><path d="M29 8.8Q40 6 62 6.5" fill="none" stroke="#fff5bb" stroke-width="2.6"/></g></g><g class="two"><g transform="translate(19 16) scale(0.7)"><path d="M0 -10 4 -3 10 0 4 3 0 10 -3 3 -10 0 -3 -3Z" fill="#ff7052"/></g><g transform="translate(104 10) scale(0.4)"><path d="M0 -10 4 -3 10 0 4 3 0 10 -3 3 -10 0 -3 -3Z" fill="#fff5bb"/></g></g></g></g></g>
+<g clip-path="url(#badge)"><g clip-path="url(#clear)"><g filter="url(#depth)">
+<g id="halo"><g transform="translate(0 -0.4) translate(60 0) scale(.84 .56) translate(-60 0)"><g><g><ellipse cx="60" cy="11" rx="36" ry="4.5" fill="none" stroke="#7a392e" stroke-width="7" /><ellipse cx="60" cy="11" rx="36" ry="4.5" fill="none" stroke="#ffb21b" stroke-width="5" /><path d="M29 8.8Q40 6 62 6.5" fill="none" stroke="#fff5bb" stroke-width="2.6" class="one" /></g></g></g></g>
+<g id="left-glint"><g transform="translate(7.271 6.62)"><g class="two"><g transform="translate(19 16) scale(0.7)"><path d="M0 -10 4 -3 10 0 4 3 0 10 -3 3 -10 0 -3 -3Z" fill="#ff7052" /></g></g></g></g>
+<g id="right-glint"><g transform="translate(-12.586 13.255)"><g class="two"><g transform="translate(104 10) scale(0.4)"><path d="M0 -10 4 -3 10 0 4 3 0 10 -3 3 -10 0 -3 -3Z" fill="#fff5bb" /></g></g></g></g>
+</g></g></g>
 </svg>
