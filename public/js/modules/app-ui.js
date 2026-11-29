@@ -487,7 +487,7 @@ _bindAppChrome() {
     for (const menu of document.querySelectorAll('#channel-ctx-menu, #dm-ctx-menu, #message-context-menu, #user-context-menu')) {
       if (menu.getClientRects().length) this._fitCtxMenu(menu, menu._anchorEl?.getBoundingClientRect() || menu.getBoundingClientRect());
     }
-    const card = document.querySelector('.profile-popup:not(.has-profile-theme)');
+    const card = document.getElementById('profile-popup');
     if (card) this._positionProfilePopup(card);
   });
   // Right sidebar collapse toggle (persisted to localStorage)

@@ -873,6 +873,10 @@ class HabitatLayout {
       }
       this._setAttr(panel, 'data-habitat-fixed-members', shape);
     } else panel.setAttribute('data-habitat-fixed-members', shape);
+    if (this._editingMembers) {
+      const closed = shape === 'desktop' && HavenApi.Data.load('HabitatLayout', 'showMembers', '1') === '0';
+      if (closed !== panel.hasAttribute('data-habitat-dock-closed')) this._setAttr(panel, 'data-habitat-dock-closed', closed ? '' : null);
+    }
   }
 
   // A DM may open with only an ID and a name. Replace the picture when its
@@ -1158,7 +1162,9 @@ class HabitatLayout {
     card.replaceChildren();
     app._applyProfileTheme(card, profile.profileTheme);
     const banner = this._make('div', { class: 'profile-popup-banner' }, card);
-    app._paintProfileBanner(banner, app._safeHexColor(profile.bannerColor) || app._getUserColor(profile.username));
+    // Without a banner colour a member's theme tints the cover, as on the card.
+    const themed = card.matches('.has-profile-theme');
+    app._paintProfileBanner(banner, app._safeHexColor(profile.bannerColor) || (themed ? null : app._getUserColor(profile.username)));
     app._setProfileBannerImage(banner, profile.banner, profile.animateProfile);
     const name = profile.displayName || profile.username;
     const face = this._memberFace(profile, name);
@@ -1239,8 +1245,9 @@ class HabitatLayout {
       title.parentNode.insertBefore(heading, title);
       this._move(title, heading);
     }
+    let showMembers = HavenApi.Data.load('HabitatLayout', 'showMembers', '1') !== '0';
     const sidebarOpen = () => this._media.matches
-      ? !sidebar.classList.contains('collapsed')
+      ? (partner() ? !sidebar.classList.contains('collapsed') : showMembers)
       : body.classList.contains('mobile-right-open');
     const app = window.app;
     const roster = this._region('member-list');
@@ -1274,10 +1281,14 @@ class HabitatLayout {
     };
     const originalLabel = sidebar.getAttribute('aria-labelledby');
     this._setAttr(sidebar, 'aria-labelledby', originalLabel);
+    this._setAttr(sidebar, 'data-habitat-dock-closed', null);
     const syncPressed = () => {
       const open = sidebarOpen();
       const showingMembers = open && results?.style.display !== 'flex';
       const person = partner();
+      button.hidden = this._media.matches && !person;
+      if (this._media.matches && !open) sidebar.setAttribute('data-habitat-dock-closed', '');
+      else sidebar.removeAttribute('data-habitat-dock-closed');
       const id = showingMembers && person ? person.id : null;
       // Hiding the profile drops its focus to the page, so note it first for the toggle below.
       const focusedInside = sidebar.contains(document.activeElement);
@@ -1318,6 +1329,20 @@ class HabitatLayout {
         }
       }
     };
+    const settings = document.getElementById('layout-style-subsection');
+    if (settings && this._media.matches) {
+      const label = this._make('label', { class: 'checkbox-row' });
+      settings.appendChild(label);
+      const input = this._make('input', { type: 'checkbox', 'data-habitat-members-setting': '' }, label);
+      input.checked = showMembers;
+      const caption = this._make('span', { 'data-i18n': 'habitat.showMemberList' }, label);
+      caption.textContent = this._text('showMemberList');
+      this._on(input, 'change', () => {
+        showMembers = input.checked;
+        HavenApi.Data.save('HabitatLayout', 'showMembers', showMembers ? '1' : '0');
+        syncPressed();
+      });
+    }
     this._syncDmPanel = syncPressed;
     this._on(document, 'haven:presence-change', () => {
       const face = loaded && panel.querySelector('[data-habitat-face]');
@@ -1350,6 +1375,7 @@ class HabitatLayout {
     if (results) this._drawerObserver.observe(results, { attributes: true, attributeFilter: ['style'] });
     syncPressed();
     this._on(button, 'click', () => {
+      if (button.hidden) return;
       const native = this._media.matches ? toggle : mobile;
       if (results?.style.display !== 'flex') return native.click();
       // Search occupies the members panel and may have temporarily expanded it.
@@ -4803,23 +4829,9 @@ class HabitatLayout {
       }
       this._syncToastClearance?.();
     };
-    const sidebar = document.getElementById('right-sidebar');
-    let restoreMembers = false;
-    // Only the automatic collapse is temporary. The header toggle still saves the member's choice.
-    const nativeToggle = document.getElementById('sidebar-toggle-btn');
-    if (nativeToggle) this._on(nativeToggle, 'click', () => { restoreMembers = false; });
-    const restoreStageMembers = () => {
-      if (restoreMembers) window.app?._applySidebarCollapsed?.(false);
-      restoreMembers = false;
-    };
-    const makeRoomForStage = () => {
+    const closeStageDrawer = () => {
       if (document.getElementById('search-panel')?.style.display === 'flex') return;
-      if (mode === 'desktop' && sidebar && !sidebar.classList.contains('collapsed')) {
-        const moveFocus = sidebar.contains(document.activeElement);
-        window.app?._applySidebarCollapsed?.(true);
-        restoreMembers = sidebar.classList.contains('collapsed');
-        if (restoreMembers && moveFocus) button.focus();
-      } else if (mode === 'compact' && document.getElementById('app-body')?.classList.contains('mobile-right-open')) {
+      if (mode === 'compact' && document.getElementById('app-body')?.classList.contains('mobile-right-open')) {
         window.app?._closeMobilePanels?.();
         // The drawer observer releases the header's inert state after this close.
         queueMicrotask(() => {
@@ -4889,10 +4901,9 @@ class HabitatLayout {
           mirror();
         }
         dockBar(true);
-        if (stage.hasAttribute('data-habitat-voice-room')) makeRoomForStage();
+        if (stage.hasAttribute('data-habitat-voice-room')) closeStageDrawer();
         arrange();
       } else {
-        restoreStageMembers();
         keyboardAction = null;
         restControls();
         stage.removeAttribute('data-habitat-settings-open');
@@ -5057,11 +5068,10 @@ class HabitatLayout {
       if (button.hidden) closedByHand = false;
       const room = !button.hidden && app?._isVoiceOnlyChannel?.(app.currentChannel) ? app.currentChannel : null;
       const dm = !button.hidden && !room && app?.channels?.some(ch => ch.code === app.currentChannel && ch.is_dm) ? app.currentChannel : null;
-      if (!room && stageRoom) restoreStageMembers();
       flag(stage, 'data-habitat-voice-room', !!room);
       flag(stage, 'data-habitat-dm-call', !!dm);
       if (room && room !== stageRoom) {
-        if (roster.hasAttribute('data-habitat-stage')) makeRoomForStage();
+        if (roster.hasAttribute('data-habitat-stage')) closeStageDrawer();
         else setOpen(true);
       } else if (dm && dm !== stageDm && !closedByHand) setOpen(true);
       else if (button.hidden || (!room && stageRoom)) setOpen(false);
@@ -5081,19 +5091,6 @@ class HabitatLayout {
       closedByHand = roster.hasAttribute('data-habitat-stage');
       setOpen(!closedByHand);
     });
-    // Closing search puts back the saved Members state. While the stage's own
-    // collapse is still in effect, keep Members out of the room's way.
-    const searchPanel = document.getElementById('search-panel');
-    if (searchPanel) {
-      let searchShown = searchPanel.style.display === 'flex';
-      this._stageSearchObserver = new MutationObserver(() => {
-        const shown = searchPanel.style.display === 'flex';
-        if (searchShown && !shown && restoreMembers && roster.hasAttribute('data-habitat-stage') &&
-            stage.hasAttribute('data-habitat-voice-room')) makeRoomForStage();
-        searchShown = shown;
-      });
-      this._stageSearchObserver.observe(searchPanel, { attributes: true, attributeFilter: ['style'] });
-    }
     this._indicatorObserver = new MutationObserver(sync);
     this._indicatorObserver.observe(indicator, { attributes: true, attributeFilter: ['style'] });
     const title = document.getElementById('channel-header-name');
@@ -5272,7 +5269,7 @@ class HabitatLayout {
         .some(room => Array.isArray(room) && room.some(person => person.id === userId));
       const body = card.querySelector('.profile-popup-body');
       if (!body || Number.isNaN(userId) || userId === app.user?.id) return;
-      if (!card.matches('.has-profile-theme')) this._profileActions(card, userId);
+      this._profileActions(card, userId);
       // Whether the card was opened from the call is settled once, when it
       // appears: Haven can redraw the row it was opened from.
       if (!card.hasAttribute('data-habitat-voice-card')) {
@@ -6668,8 +6665,6 @@ class HabitatLayout {
     this._addTemplateObserver = this._addPermissionObserver = null;
     this._mode = null;
     this._indicatorObserver?.disconnect();
-    this._stageSearchObserver?.disconnect();
-    this._stageSearchObserver = null;
     this._inviteGate?.disconnect();
     this._inviteGate = null;
     this._directoryObserver?.disconnect();
@@ -7606,6 +7601,9 @@ html[data-habitat-layout] [data-haven-region="context-sidebar"] > [data-haven-re
 html[data-habitat-layout] :is(#sidebar-toggle-btn, #mobile-right-close) { display: none; }
 :where([data-habitat-thread-order]) { display: none; }
 [data-habitat-fixed-members="desktop"] { min-width: 15rem; max-width: 15rem; }
+/* Search shares the dock and can open even when the member list is off. */
+#right-sidebar[data-habitat-dock-closed]:not(:has(> #search-panel[style*="flex"])),
+#right-sidebar[data-habitat-dock-closed] > [data-haven-region="member-list"] { display: none; }
 /* The drawer header supplies its own height below the safe area. */
 html[data-habitat-layout="compact"] [data-habitat-fixed-members] {
   padding-top: var(--safe-top, env(safe-area-inset-top, 0rem));

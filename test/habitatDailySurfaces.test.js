@@ -36,6 +36,7 @@ function page() {
     };
     el.scrollIntoView = options => { el.scrolled = options.block; };
     el.style.setProperty = (key, value) => { el.style[key] = value; };
+    el.style.removeProperty = key => { delete el.style[key]; };
     el.dispatchEvent = ev => el.dispatch(ev.type);
     el.contains = node => node === el || el.children.some(child => child.contains(node));
     return el;
@@ -3093,13 +3094,15 @@ test('the default card draws a round avatar whatever shape was saved and keeps a
     assert.equal(chip.querySelector('.role-icon').getAttribute('src'), role.icon);
     assert.match(chip.querySelector('.profile-role-dot').getAttribute('style'), /linear-gradient\(90deg, #336633, #99cc99\)/);
   }
+  // A themed card has the same ring and role dot; only the stylesheet hides the ring over the fade.
   const custom = open({ profileTheme: { top: '#334422', bottom: '#546633' }, roles: [role] });
-  assert.equal(custom.querySelector('.profile-popup-avatar-ring'), null);
-  assert.equal(custom.querySelector('.profile-role-dot'), null);
+  assert.equal(custom.querySelector('.profile-popup-avatar-ring').className, 'profile-popup-avatar-ring avatar-circle');
+  assert.ok(custom.querySelector('.profile-popup-role').querySelector('.profile-role-dot'));
   assert.match(theme, /\.profile-popup:not\(\.has-profile-theme\) \.profile-popup-avatar-ring \{[^}]*inset: -\.3125rem;[^}]*background: var\(--hb-popover-surface\)/);
+  assert.match(theme, /\.profile-popup\.has-profile-theme \.profile-popup-avatar-ring \{ display: none; \}/);
 });
 
-test('hover profiles omit controls until promoted, and member themes keep their native body', () => {
+test('hover profiles omit controls until promoted, and member themes share the default body', () => {
   const { app, open, sent } = memberCardFixture();
   for (const theme of [null, { top: '#425578', bottom: '#562066' }]) {
     app._isHoverPopup = true;
@@ -3110,9 +3113,11 @@ test('hover profiles omit controls until promoted, and member themes keep their 
       const body = card.querySelector('.profile-popup-body');
       assert.equal(card.style['--profile-theme-top'], theme.top);
       assert.equal(card.style['--profile-theme-bottom'], theme.bottom);
-      assert.equal(card.querySelector('.profile-popup-details'), null);
-      assert.deepEqual(body.children.filter(el => el.matches('.profile-popup-roles, .profile-badges, .profile-popup-join-date'))
-        .map(el => el.className), ['profile-popup-roles', 'profile-badges', 'profile-popup-join-date']);
+      const details = card.querySelector('.profile-popup-details');
+      assert.equal(details.parentElement, body);
+      assert.deepEqual(details.children.filter(el => el.matches('.profile-popup-roles, .profile-popup-join-date'))
+        .map(el => el.className), ['profile-popup-join-date', 'profile-popup-roles']);
+      assert.equal(body.children.filter(el => el.matches('.profile-badges')).length, 1);
     }
     const dm = card.querySelector('.profile-dm-btn');
     app._promoteHoverPopup(card);
@@ -4246,4 +4251,66 @@ test('Escape folds the open Pins views before it closes the panel, which reopens
   views.setAttribute('open', '');
   doc.getElementById('pinned-close').click();
   assert.equal(views.hasAttribute('open'), false);
+});
+
+test('a member profile theme keeps the default card structure and changes only its colours', () => {
+  const theme = read('themes/habitat-grafit.theme.css');
+  const { app, open } = memberCardFixture();
+  // The structure a member sees: every element's tag, classes and Habitat marks, in order, without inline colours.
+  const shape = node => [node.tagName, (node.getAttribute('class') || '').replace(/\s*has-profile-theme/, ''),
+    node.getAttribute('data-habitat-mark') || '', node.getAttribute('data-dm-uid') || '', ...node.children.map(shape)];
+  const themeColours = { top: '#5a47c9', bottom: '#2f5a1e' };
+  for (const userId of [7, 1]) {
+    const plain = open({ id: userId });
+    const plainShape = JSON.stringify(shape(plain));
+    const plainDm = plain.querySelector('.profile-dm-btn').textContent;
+    const themed = open({ id: userId, profileTheme: themeColours });
+    assert.ok(themed.classList.contains('has-profile-theme'));
+    assert.equal(JSON.stringify(shape(themed)), plainShape, 'card ' + userId);
+    // The inner panel holds About, Member since and Roles; Message names its recipient on one full-width button.
+    const details = themed.querySelector('.profile-popup-details');
+    assert.ok(details);
+    for (const part of ['.profile-popup-bio', '.profile-popup-join-date', '.profile-popup-roles']) {
+      assert.ok(details.querySelector(part), part);
+    }
+    assert.equal(themed.querySelector('.profile-popup-divider'), null);
+    assert.equal(themed.querySelector('.profile-dm-btn').textContent, plainDm);
+  }
+  // Someone else's themed card names the recipient instead of Haven's "Send Message".
+  assert.match(open({ profileTheme: themeColours }).querySelector('.profile-dm-btn').textContent, /deniz/);
+  // Without a banner colour the cover takes the theme's top, drawn with the default rings.
+  const banner = open({ profileTheme: themeColours }).querySelector('.profile-popup-banner');
+  assert.equal(banner.style['--profile-banner'], undefined);
+  assert.equal(open({ profileTheme: themeColours, bannerColor: '#aa3366' }).querySelector('.profile-popup-banner').style['--profile-banner'], '#aa3366');
+  assert.match(theme, /--cover: var\(--profile-banner, var\(--profile-theme-top, var\(--hb-profile-banner\)\)\);\s*background-image:\s*repeating-radial-gradient/);
+  // The quiet actions (Call, Video, More) and the note are added to every card.
+  assert.match(read('plugins/HabitatLayout.plugin.js'), /\n {6}this\._profileActions\(card, userId\);/);
+  for (const [, selector, body] of theme.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (/has-profile-theme/.test(selector) && /profile-quick|profile-popup-details|profile-popup-actions|profile-dm-btn/.test(selector)) {
+      assert.doesNotMatch(body, /display: none/, selector);
+    }
+  }
+  // Panels and buttons take the theme's own tint, so each only deepens the glass under the text.
+  assert.match(theme, /\.profile-popup\.has-profile-theme\[data-ink\] \{\s*--bg-active: var\(--bg-tertiary\);\s*--bg-input: var\(--bg-tertiary\);/);
+  assert.match(theme, /\.profile-popup\.has-profile-theme:not\(:has\(#profile-popup-edit-btn\)\) \.profile-dm-btn,[^{]*#profile-popup-edit-btn \{\s*color: var\(--text-primary\); background: var\(--bg-hover\);/);
+  const haven = read('public/css/style-messages.css');
+  const tint = name => Number(haven.match(new RegExp('--' + name + ': rgba\\(var\\(--profile-theme-tint\\), ([.\\d]+)\\)'))[1]);
+  // 4.5:1 for the card's ink over the fade, its glass and the strongest button tint, at every point and for several themes.
+  const lin = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const contrast = (x, y) => (Math.max(lum(x), lum(y)) + 0.05) / (Math.min(lum(x), lum(y)) + 0.05);
+  const over = (c, top, alpha) => c.map((v, k) => v * (1 - alpha) + top[k] * alpha);
+  for (const [top, bottom] of [['#5a47c9', '#2f5a1e'], ['#f4f1a0', '#ffffff'], ['#000000', '#1b1b1b'], ['#7a7a7a', '#808080'], ['#ff2266', '#22ffee']]) {
+    const { ink, alpha } = app._profileThemeGlass(top, bottom, false);
+    const text = ink === 'light' ? [1, 1, 1] : [0, 0, 0];
+    const shade = ink === 'light' ? [0, 0, 0] : [1, 1, 1];
+    for (let i = 0; i <= 32; i++) {
+      for (const colour of app._profileThemeColorsAt(top, bottom, i / 32, false)) {
+        const glass = over(colour, shade, alpha);
+        for (const surface of [0, tint('bg-tertiary'), tint('bg-secondary'), tint('bg-hover')]) {
+          assert.ok(contrast(text, over(glass, shade, surface)) >= 4.5, `${top} ${bottom} ${i} ${surface}`);
+        }
+      }
+    }
+  }
 });

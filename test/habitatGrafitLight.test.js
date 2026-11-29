@@ -289,8 +289,8 @@ test('role and Settings feedback keeps semantic ink across pending and inherited
   pair('text-muted', 'bg-hover', 4.5);
 });
 
-test('the default profile and admin editor keep hidden badges and role names legible', () => {
-  const selector = '.profile-popup:not(.has-profile-theme) :is(.profile-popup-role-hidden, .profile-badge.is-hidden';
+test('the profile card and admin editor keep hidden badges and role names legible', () => {
+  const selector = '.profile-popup :is(.profile-popup-role-hidden, .profile-badge.is-hidden';
   hasLightStyle(selector, 'opacity: 1');
   hasLightStyle(selector, 'dashed var(--text-muted)');
   hasLightStyle('.badge-admin-row.is-off > :is(.badge-icon, .badge-admin-text)', 'opacity: 1');
@@ -741,7 +741,14 @@ test('the DM timer and photo controls use ink for their own backing', () => {
   }
   const close = '.profile-popup:not(.has-profile-theme) .profile-popup-banner.has-banner-image .profile-popup-close';
   hasLightStyle(close, 'background: var(--hb-media-plate)');
-  for (const selector of [close, '.voice-stream-badge[data-habitat-watch-label]']) {
+  // A themed cover is the member's colour, so its Close takes the same plate and ring in both palettes.
+  const themedClose = '.profile-popup.has-profile-theme .profile-popup-banner .profile-popup-close';
+  assert.match(base, new RegExp(themedClose.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{\\s*background: var\\(--hb-media-plate\\); color: var\\(--hb-on-media\\);'));
+  hasLightStyle('.profile-popup:is(.has-profile-theme, :has(> .profile-popup-banner.has-banner-image)) .profile-popup-close:focus-visible',
+    'outline-color: var(--hb-on-media) !important');
+  hasLightStyle('.profile-popup:is(.has-profile-theme, :has(> .profile-popup-banner.has-banner-image)) .profile-popup-close:focus-visible',
+    'outline-offset: -.1875rem !important');
+  for (const selector of ['.voice-stream-badge[data-habitat-watch-label]']) {
     hasLightStyle(selector + ':focus-visible', 'outline-color: var(--hb-on-media) !important');
     hasLightStyle(selector + ':focus-visible', 'outline-offset: -.1875rem !important');
   }

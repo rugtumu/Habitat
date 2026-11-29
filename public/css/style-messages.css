@@ -915,8 +915,8 @@ html[lang="fa"] :is(input:not([type]), input[type="text"], input[type="search"],
   transition: opacity 0.16s ease-out;
 }
 
-/* Habitat fork: the desktop collapse preference must not shrink an open compact drawer. */
-.right-sidebar.collapsed:where(:not([data-habitat-fixed-members="compact"])) {
+/* Habitat fork: Habitat controls its fixed dock and compact drawer independently of the saved Haven collapse state. */
+.right-sidebar.collapsed:where(:not([data-habitat-fixed-members])) {
   width: 0 !important;
   min-width: 0 !important;
   border-left-width: 0;

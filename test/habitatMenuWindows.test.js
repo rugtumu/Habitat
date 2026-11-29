@@ -99,7 +99,7 @@ test('Grafit shares popout sizes and keeps the invite URL and Copy in one field'
   const chrome = css.slice(css.indexOf('/* Popouts, overlays and dialog chrome */'));
   assert.match(chrome, /#quick-switcher-overlay \{ background: var\(--hb-scrim\)/);
   assert.match(chrome, /#pinned-close, #threads-list-modal #threads-list-close \{[^}]*width: 2rem; height: 2rem;/);
-  assert.match(chrome, /\.profile-popup:not\(\.has-profile-theme, \[data-habitat-sheet\]\) \{\s*border-radius: var\(--radius\)/);
+  assert.match(chrome, /\.profile-popup:not\(\[data-habitat-sheet\]\) \{\s*border-radius: var\(--radius\)/);
   assert.match(chrome, /#rename-modal [^{]*data-habitat-mark="expand"[^}]*display: none/);
   assert.match(windowMarkup('rename-modal'), /id="add-persona-btn"><span data-habitat-mark="plus" aria-hidden="true">[^<]*<\/span> <span[^>]*data-habitat-prefix="\+"/);
   assert.match(chrome, /#message-context-menu\):not\(\[data-habitat-sheet\]\),\s*#message-input-area[^}]*var\(--hb-action-menu-width\)/);
@@ -308,7 +308,7 @@ test('Grafit fixes dialog sizes and shares the trailing submenu drawing in both 
 
 test('close buttons share one size, menus fit Turkish rows and phone Settings keeps Back in view', () => {
   assert.match(css, /:root \{ --hb-action-menu-width: 15\.5rem; \}/);
-  assert.match(css, /\.profile-popup:not\(\.has-profile-theme\) \.profile-popup-close \{\s*width: 2rem;\s*height: 2rem;/);
+  assert.match(css, /\.profile-popup \.profile-popup-close \{\s*width: 2rem;\s*height: 2rem;/);
   assert.match(css, /#search-panel #search-panel-close \{ --hb-button-box: 2rem;/);
   const coarse = css.match(/@media \(pointer: coarse\) \{\s*:root \{ --hb-action-menu-width: 17rem; \}([^}]*)\{\s*min-width: 2\.75rem; min-height: 2\.75rem;/);
   assert.ok(coarse, 'the coarse close rule follows the menu width');

@@ -1348,15 +1348,16 @@ html[data-haven-theme-api="1"] [data-habitat-unread] button:focus-visible {
   background: var(--bg-secondary); color: var(--text-primary); outline-offset: -.125rem !important;
 }
 /* ── Profile card ────────────────────────────────
-   A member's own profile theme supplies the card and badge surfaces and
-   chooses the ink that stays readable over the gradient. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) {
+   Every card has the same structure. A member's own profile theme supplies
+   only the colours: the fade under the card and the ink that stays readable
+   over it (see the themed rules after the cover). */
+[data-haven-page="app"] .profile-popup {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border-radius: var(--hb-radius-lg);
 }
 
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-banner:not(.has-banner-image) {
+[data-haven-page="app"] .profile-popup .profile-popup-banner:not(.has-banner-image) {
   background-color: var(--hb-profile-banner);
 }
 
@@ -1408,7 +1409,7 @@ html[data-haven-theme-api="1"] [data-habitat-unread] button:focus-visible {
   display: none;
 }
 
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-badge {
+[data-haven-page="app"] .profile-popup .profile-badge {
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -1425,14 +1426,14 @@ html[data-haven-theme-api="1"] [data-habitat-unread] button:focus-visible {
   outline-offset: .125rem;
 }
 
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-badge-detail {
+[data-haven-page="app"] .profile-popup .profile-badge-detail {
   margin: .25rem 0 .5rem;
   border-color: var(--border);
   border-radius: var(--radius);
   background: var(--bg-secondary);
 }
 
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-role {
+[data-haven-page="app"] .profile-popup .profile-popup-role {
   border-color: var(--border-light);
   border-radius: var(--hb-radius-pill);
   background: var(--bg-active);
@@ -1444,127 +1445,130 @@ html[data-haven-theme-api="1"] [data-habitat-unread] button:focus-visible {
   font-weight: 600;
 }
 
-/* Both kinds of default card share the same content geometry before and after promotion. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-banner { height: 6rem; }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-avatar-wrapper {
+/* Every card, themed or not and with or without a picture, keeps the same
+   geometry before and after promotion. The banner is drawn from Haven's own
+   variable, where a theme's fade and glass also start. */
+[data-haven-page="app"] .profile-popup,
+[data-haven-page="app"] .profile-popup:has(.has-banner-image) { --profile-banner-height: 6rem; }
+[data-haven-page="app"] .profile-popup .profile-popup-avatar-wrapper {
   --face-size: 5rem;
   width: var(--face-size);
   height: var(--face-size);
   margin-block-start: calc(var(--face-size) / -2);
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-avatar { width: 100%; height: 100%; }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-role { min-height: 1.5rem; }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-username {
+[data-haven-page="app"] .profile-popup .profile-popup-avatar { width: 100%; height: 100%; }
+[data-haven-page="app"] .profile-popup .profile-popup-role { min-height: 1.5rem; }
+[data-haven-page="app"] .profile-popup .profile-popup-username {
   color: var(--text-secondary);
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-section-label {
+[data-haven-page="app"] .profile-popup .profile-popup-section-label {
   color: var(--text-secondary);
 }
 /* The action buttons keep their names for tooltips and assistive technology. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme):not(.profile-popup-hover) .profile-popup-actions {
+[data-haven-page="app"] .profile-popup:not(.profile-popup-hover) .profile-popup-actions {
   display: flex;
   gap: .5rem;
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn {
+[data-haven-page="app"] .profile-popup .profile-popup-action-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
   flex: none; width: auto; min-width: 2.5rem; min-height: 2.5rem; margin: 0; padding: 0 .5rem;
   font-size: var(--hb-text-sm); white-space: nowrap;
 }
 /* Only a button that carries a drawn mark gives up its words: with another
    icon style the same button holds text, and hiding that left a blank square. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn:not(.profile-dm-btn):has(> .haven-glyph) {
+[data-haven-page="app"] .profile-popup .profile-popup-action-btn:not(.profile-dm-btn):has(> .haven-glyph) {
   width: 2.5rem; padding: 0; font-size: 0;
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn[hidden] { display: none; }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn:not(.profile-dm-btn) > .haven-glyph,
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-action="call"] {
+[data-haven-page="app"] .profile-popup .profile-popup-action-btn[hidden] { display: none; }
+[data-haven-page="app"] .profile-popup .profile-popup-action-btn:not(.profile-dm-btn) > .haven-glyph,
+[data-haven-page="app"] .profile-popup [data-habitat-profile-action="call"] {
   font-size: var(--hb-text-md);
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-action] {
+[data-haven-page="app"] .profile-popup [data-habitat-profile-action] {
   color: var(--text-secondary);
   background: var(--bg-active);
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-voice-tools] {
+[data-haven-page="app"] .profile-popup [data-habitat-voice-tools] {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-voice-tools] label {
+[data-haven-page="app"] .profile-popup [data-habitat-voice-tools] label {
   grid-template-columns: minmax(0, 1fr) auto;
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-voice-tools] label > span,
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-move-member] { grid-column: 1 / -1; }
+[data-haven-page="app"] .profile-popup [data-habitat-voice-tools] label > span,
+[data-haven-page="app"] .profile-popup [data-habitat-move-member] { grid-column: 1 / -1; }
 
 /* ── Profile card, second pass ───────────────────
    Five buttons shared one row, so "Message" was cut to fit and "Mute" hung
    out of its box at larger text sizes. The card now reads top to bottom the
    way people know it: who, what they are here, then what you can do.
    Message names the recipient on the bottom row. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-divider { display: none; }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-section-label { margin-block: 1rem .25rem; }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-roles { gap: .25rem; }
+[data-haven-page="app"] .profile-popup .profile-popup-divider { display: none; }
+[data-haven-page="app"] .profile-popup .profile-popup-section-label { margin-block: 1rem .25rem; }
+[data-haven-page="app"] .profile-popup .profile-popup-roles { gap: .25rem; }
 /* A role is a neutral chip with its colour in the dot: a role's own colour
    on a tint of itself (green on green) could not be read. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-role {
+[data-haven-page="app"] .profile-popup .profile-popup-role {
   gap: .5rem; padding: .125rem .5rem; border: 0; background: var(--bg-tertiary);
   font-size: var(--hb-text-xs); font-weight: 500; -webkit-text-fill-color: var(--text-primary);
   max-width: 100%;
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme):not(.profile-popup-hover) .profile-popup-actions {
+[data-haven-page="app"] .profile-popup:not(.profile-popup-hover) .profile-popup-actions {
   display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: 1rem;
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn.profile-dm-btn {
+[data-haven-page="app"] .profile-popup .profile-popup-action-btn.profile-dm-btn {
   flex: 1 0 100%; padding: 0 .75rem; white-space: normal; overflow-wrap: anywhere;
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-dm-btn > [data-habitat-mark] {
+[data-haven-page="app"] .profile-popup .profile-dm-btn > [data-habitat-mark] {
   flex: none; width: 1.25rem; height: 1.25rem; background: currentColor;
   mask: var(--hb-mark-image) center / contain no-repeat;
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn:not(.profile-dm-btn),
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn:not(.profile-dm-btn):has(> .haven-glyph) {
+[data-haven-page="app"] .profile-popup .profile-popup-action-btn:not(.profile-dm-btn),
+[data-haven-page="app"] .profile-popup .profile-popup-action-btn:not(.profile-dm-btn):has(> .haven-glyph) {
   flex: none; width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; color: var(--text-secondary); background: var(--bg-active);
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-action="video"] { font-size: 0; }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-action="video"]::before {
+[data-haven-page="app"] .profile-popup [data-habitat-profile-action="video"] { font-size: 0; }
+[data-haven-page="app"] .profile-popup [data-habitat-profile-action="video"]::before {
   content: ''; width: 1.25rem; height: 1.25rem; background: currentColor;
   mask: var(--hb-icon-camera) center / contain no-repeat;
 }
 /* Haven forces this one border with !important, so it takes the same to match its neighbours. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn.profile-gear-btn { border: 0 !important; }
+[data-haven-page="app"] .profile-popup .profile-popup-action-btn.profile-gear-btn { border: 0 !important; }
 /* On your own card the main action is Edit Profile, with its words; Notes
    to self steps back to the quiet style. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) #profile-popup-edit-btn {
+[data-haven-page="app"] .profile-popup #profile-popup-edit-btn {
   flex: 1 0 100%; padding: 0 .75rem; border: 0 !important; color: var(--accent-text); background: var(--accent); font-size: var(--hb-text-sm);
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) #profile-popup-edit-btn:hover { background: var(--accent-hover); }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) #profile-popup-edit-btn > .haven-glyph { font-size: inherit; }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-actions:has(> #profile-popup-edit-btn) > .profile-dm-btn {
+[data-haven-page="app"] .profile-popup #profile-popup-edit-btn:hover { background: var(--accent-hover); }
+[data-haven-page="app"] .profile-popup #profile-popup-edit-btn > .haven-glyph { font-size: inherit; }
+[data-haven-page="app"] .profile-popup .profile-popup-actions:has(> #profile-popup-edit-btn) > .profile-dm-btn {
   color: var(--text-primary); background: var(--bg-tertiary);
 }
 /* An icon-only button still holds its hidden label, and the gap beside it
    pushed the drawn icon half a gap to the left; all three icons share one size. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn:not(.profile-dm-btn, #profile-popup-edit-btn) { gap: 0; }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn:not(.profile-dm-btn, #profile-popup-edit-btn) > .haven-glyph {
+[data-haven-page="app"] .profile-popup .profile-popup-action-btn:not(.profile-dm-btn, #profile-popup-edit-btn) { gap: 0; }
+[data-haven-page="app"] .profile-popup .profile-popup-action-btn:not(.profile-dm-btn, #profile-popup-edit-btn) > .haven-glyph {
   width: 1.25rem; height: 1.25rem;
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-action-btn:not(.profile-dm-btn):hover {
+[data-haven-page="app"] .profile-popup .profile-popup-action-btn:not(.profile-dm-btn):hover {
   color: var(--text-primary); background: var(--bg-hover);
 }
 /* Call is drawn like its neighbours instead of left as a telephone emoji,
    and More is three dots, not a second settings gear. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-action="call"] { font-size: 0; }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-action="call"]::before {
+[data-haven-page="app"] .profile-popup [data-habitat-profile-action="call"] { font-size: 0; }
+[data-haven-page="app"] .profile-popup [data-habitat-profile-action="call"]::before {
   content: ''; width: 1.25rem; height: 1.25rem; background: currentColor;
   mask: var(--hb-icon-call) center / contain no-repeat;
 }
 /* Glyphs now turns the button's telephone emoji into its own drawing too;
    the mask above is the one mark, whichever icon style the member uses. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-action="call"] > .haven-glyph { display: none; }
+[data-haven-page="app"] .profile-popup [data-habitat-profile-action="call"] > .haven-glyph { display: none; }
 /* Drawn here rather than through the glyph inside it, so the button is the
    same three dots whichever icon style the member uses: with another style
    it held the words "More Actions", which no longer fit. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-gear-btn { font-size: 0; }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-gear-btn > .haven-glyph { display: none; }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-gear-btn::before {
+[data-haven-page="app"] .profile-popup .profile-gear-btn { font-size: 0; }
+[data-haven-page="app"] .profile-popup .profile-gear-btn > .haven-glyph { display: none; }
+[data-haven-page="app"] .profile-popup .profile-gear-btn::before {
   content: ''; width: 1.25rem; height: 1.25rem; background: currentColor;
   mask: var(--hb-icon-more) center / contain no-repeat;
 }
@@ -1572,22 +1576,22 @@ html[data-haven-theme-api="1"] [data-habitat-unread] button:focus-visible {
    avatar's line, and Message has the bottom row to itself. The row rises
    into the space beside the avatar by its own height, so a hover preview,
    which hides it, keeps the geometry of the card it becomes. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-quick] {
+[data-haven-page="app"] .profile-popup [data-habitat-profile-quick] {
   --hb-quick-size: 2rem;
   flex-wrap: nowrap; align-items: center; min-height: var(--hb-quick-size);
   margin-block: calc(var(--hb-quick-size) * -1) 0;
   /* Clear of the avatar: its 1rem inset, 5rem face and a .5rem gap. */
   padding: 0 1rem 0 calc(1rem + 5rem + .5rem);
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-quick] > .profile-popup-action-btn:not(.profile-dm-btn) {
+[data-haven-page="app"] .profile-popup [data-habitat-profile-quick] > .profile-popup-action-btn:not(.profile-dm-btn) {
   width: var(--hb-quick-size); height: var(--hb-quick-size); min-width: 0; min-height: 0; border-radius: 50%;
 }
 /* In a call: one inset block. The slider takes the row, Mute keeps its word
    at any text size. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-voice-tools] {
+[data-haven-page="app"] .profile-popup [data-habitat-voice-tools] {
   margin-block: 1rem 0; padding: .75rem; border: 0; border-radius: var(--radius); background: var(--bg-tertiary);
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-voice-tools] button {
+[data-haven-page="app"] .profile-popup [data-habitat-voice-tools] button {
   width: auto; min-width: 0; min-height: 2rem; padding: 0 .75rem; font-size: var(--hb-text-sm); white-space: nowrap;
 }
 
@@ -2001,12 +2005,12 @@ html[data-habitat-layout] [data-haven-region="account"] [data-habitat-tools] { g
 }
 #profile-editor-card .profile-popup-username { color: var(--text-secondary); }
 #profile-editor-card .profile-editor-about { margin-block-start: .5rem; }
-#profile-editor-card:not(.has-profile-theme) .profile-editor-about {
+/* The preview shows the same About panel as the card, themed or not. */
+#profile-editor-card .profile-editor-about {
   padding: .75rem; border: .0625rem solid var(--border); border-radius: var(--hb-radius-lg); background-color: var(--bg-secondary);
 }
 #profile-editor-card .profile-popup-bio { white-space: pre-wrap; margin: 0; }
-#profile-editor-card .profile-editor-about:has(.profile-popup-bio:empty),
-#profile-editor-card.has-profile-theme .profile-editor-about > .profile-popup-section-label { display: none; }
+#profile-editor-card .profile-editor-about:has(.profile-popup-bio:empty) { display: none; }
 #profile-editor-card.has-profile-theme { --pt-top: 6rem; background: var(--profile-theme-fade); }
 
 /* The frame thumbnail shows the source artwork. Only the avatar thumbnail
@@ -2593,90 +2597,82 @@ html.reduce-motion #toast-container .toast { animation: none; }
   #toast-container .toast-dismiss { width: 2.75rem; height: 2.75rem; }
 }
 
-/* The bands follow the actual member colour. Uploaded pictures supply their own cover. */
-[data-haven-page="app"] :is(.profile-popup:not(.has-profile-theme) .profile-popup-banner,
-  #habitat-dm-profile:not(.has-profile-theme) .profile-popup-banner,
-  #profile-editor-card:not(.has-profile-theme) .edit-profile-banner-preview):not(.has-banner-image) {
-  --cover: var(--profile-banner, var(--hb-profile-banner));
-  background-image:
-    repeating-radial-gradient(ellipse at 85% 175%, transparent 0 1.625rem,
-      color-mix(in srgb, var(--text-primary) 20%, transparent) 1.65rem 1.72rem, transparent 1.75rem 2rem),
-    linear-gradient(115deg, color-mix(in srgb, var(--cover) 48%, var(--hb-ink-night)), var(--cover));
-}
-/* A themed card keeps the default card's cover height and face, so only
-   the colours change between the two. The fade and its glass start where
-   the banner ends, through Haven's own variable. */
-[data-haven-page="app"] .profile-popup.has-profile-theme:not(.profile-popup-hover):not(:has(.has-banner-image)) {
-  --profile-banner-height: 6rem;
-}
-[data-haven-page="app"] .profile-popup.has-profile-theme:not(.profile-popup-hover) .profile-popup-avatar-wrapper {
-  --face-size: 5rem;
-  width: var(--face-size);
-  height: var(--face-size);
-  margin-block-start: calc(var(--face-size) / -2);
-}
-[data-haven-page="app"] .profile-popup.has-profile-theme .profile-popup-avatar { width: 100%; height: 100%; }
-/* Habitat's own note field and call button take the card's glass, not a bare default button. */
-[data-haven-page="app"] .profile-popup.has-profile-theme [data-habitat-profile-action="note"] {
-  display: block; width: 100%; padding: .5rem; border: 0; border-radius: var(--radius-sm);
-  background: var(--bg-tertiary); color: var(--text-primary); text-align: start; font: inherit;
-  font-size: var(--hb-text-sm); overflow-wrap: anywhere; white-space: pre-wrap; cursor: pointer;
-}
-[data-haven-page="app"] .profile-popup.has-profile-theme [data-habitat-profile-action="call"] {
-  display: inline-flex; align-items: center; justify-content: center; gap: 0;
-  border: 0; color: var(--text-primary); background: var(--bg-tertiary); font-size: 0;
-}
-[data-haven-page="app"] .profile-popup.has-profile-theme [data-habitat-profile-action="call"]:hover { background: var(--bg-hover); }
-[data-haven-page="app"] .profile-popup.has-profile-theme [data-habitat-profile-action="call"]::before {
-  content: ''; width: 1.25rem; height: 1.25rem; background: currentColor;
-  mask: var(--hb-icon-call) center / contain no-repeat;
-}
-[data-haven-page="app"] .profile-popup.has-profile-theme [data-habitat-profile-action="call"] > .haven-glyph { display: none; }
-/* A member's own profile theme keeps the same banner drawing, coloured by
-   their banner colour or else the top of their theme, so every card shares one cover. */
-[data-haven-page="app"] :is(.profile-popup.has-profile-theme .profile-popup-banner,
-  #habitat-dm-profile.has-profile-theme .profile-popup-banner,
-  #profile-editor-card.has-profile-theme .edit-profile-banner-preview):not(.has-banner-image) {
+/* The bands follow the actual member colour. Uploaded pictures supply their
+   own cover. Without a banner colour a member's profile theme tints the band
+   with the top of its fade, so every card shares one cover. */
+[data-haven-page="app"] :is(.profile-popup .profile-popup-banner, #habitat-dm-profile .profile-popup-banner,
+  #profile-editor-card .edit-profile-banner-preview):not(.has-banner-image) {
   --cover: var(--profile-banner, var(--profile-theme-top, var(--hb-profile-banner)));
   background-image:
     repeating-radial-gradient(ellipse at 85% 175%, transparent 0 1.625rem,
       color-mix(in srgb, var(--text-primary) 20%, transparent) 1.65rem 1.72rem, transparent 1.75rem 2rem),
     linear-gradient(115deg, color-mix(in srgb, var(--cover) 48%, var(--hb-ink-night)), var(--cover));
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-body {
+/* A member's profile theme changes only the colours of the card: the same
+   cover, face, quiet actions, details panel and Message button sit over
+   their fade. Haven's theme sheet turns the text tokens into the card's one
+   ink and lays a glass of the opposite tint under it, strong enough for
+   4.5:1 at every point of the fade. The surfaces the card adds take the same
+   tint, so a panel or button only deepens that glass and its text stays
+   readable over any pair of colours. */
+[data-haven-page="app"] .profile-popup.has-profile-theme[data-ink] {
+  --bg-active: var(--bg-tertiary);
+  --bg-input: var(--bg-tertiary);
+}
+/* The face sits straight on the fade; Haven cuts the status ring out of it. */
+[data-haven-page="app"] .profile-popup.has-profile-theme .profile-popup-avatar-ring { display: none; }
+/* The main action is the strongest glass on the card rather than the
+   viewer's accent, which could clash with the member's colours. */
+[data-haven-page="app"] .profile-popup.has-profile-theme:not(:has(#profile-popup-edit-btn)) .profile-dm-btn,
+[data-haven-page="app"] .profile-popup.has-profile-theme #profile-popup-edit-btn {
+  color: var(--text-primary); background: var(--bg-hover);
+}
+[data-haven-page="app"] .profile-popup.has-profile-theme:not(:has(#profile-popup-edit-btn)) .profile-dm-btn:hover,
+[data-haven-page="app"] .profile-popup.has-profile-theme #profile-popup-edit-btn:hover {
+  background: linear-gradient(var(--bg-tertiary), var(--bg-tertiary)) var(--bg-hover);
+}
+[data-haven-page="app"] .profile-popup .profile-popup-body {
   padding: .75rem 1rem 1rem;
 }
 #habitat-dm-profile .profile-popup-details,
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-details {
+[data-haven-page="app"] .profile-popup .profile-popup-details {
   margin-block-start: .5rem;
   padding: .75rem;
   border: .0625rem solid var(--border);
   border-radius: var(--hb-radius-lg);
   background-color: var(--bg-secondary);
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-details:not(:has(.profile-popup-section-label)),
-[data-haven-page="app"] .profile-popup-hover:not(.has-profile-theme) .profile-popup-details:not(:has(> .profile-popup-section-label, .profile-popup-activity)),
+[data-haven-page="app"] .profile-popup .profile-popup-details:not(:has(.profile-popup-section-label)),
+[data-haven-page="app"] .profile-popup-hover .profile-popup-details:not(:has(> .profile-popup-section-label, .profile-popup-activity)),
 [data-haven-page="app"] .profile-popup-hover .profile-bio-toggle { display: none; }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-details > :first-child,
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-details > #profile-popup-activity-slot:empty:first-child + [data-habitat-profile-note] > .profile-popup-section-label {
+[data-haven-page="app"] .profile-popup .profile-popup-details > :first-child,
+[data-haven-page="app"] .profile-popup .profile-popup-details > #profile-popup-activity-slot:empty:first-child + [data-habitat-profile-note] > .profile-popup-section-label {
   margin-block-start: 0;
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-action="note"] {
+[data-haven-page="app"] .profile-popup [data-habitat-profile-action="note"] {
   display: block; width: 100%; padding: .5rem; border: 0; border-radius: var(--radius-sm);
   background: var(--bg-input); color: var(--text-secondary); text-align: start; font: inherit;
   font-size: var(--hb-text-sm); overflow-wrap: anywhere; white-space: pre-wrap; cursor: pointer;
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-close {
+[data-haven-page="app"] .profile-popup .profile-popup-close {
   width: 2rem;
   height: 2rem;
   border-radius: 50%;
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-banner:not(.has-banner-image) .profile-popup-close {
+[data-haven-page="app"] .profile-popup .profile-popup-banner:not(.has-banner-image) .profile-popup-close {
   background: color-mix(in srgb, var(--hb-rail) 75%, transparent);
   color: var(--text-primary);
 }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) .profile-popup-banner:not(.has-banner-image) {
+[data-haven-page="app"] .profile-popup .profile-popup-banner:not(.has-banner-image) {
   min-height: 5rem;
+}
+/* A themed cover is the member's colour, not the card's ink, so Close takes
+   the plate used over pictures. */
+[data-haven-page="app"] .profile-popup.has-profile-theme .profile-popup-banner .profile-popup-close {
+  background: var(--hb-media-plate); color: var(--hb-on-media);
+}
+[data-haven-page="app"] .profile-popup.has-profile-theme .profile-popup-banner .profile-popup-close:hover {
+  background: var(--hb-media-plate-hover);
 }
 [data-haven-page="app"] .profile-popup-names { gap: .25rem; }
 [data-haven-page="app"] :is(.profile-popup-bio, .profile-popup-action-btn) { font-size: var(--hb-text-sm); }
@@ -2920,12 +2916,12 @@ html[data-habitat-layout] [data-haven-page="app"] [data-habitat-header]:not(:has
     max-height: calc(100dvh - 2rem);
     padding-bottom: env(safe-area-inset-bottom, 0rem);
   }
-  [data-haven-page="app"] .profile-popup:not(.profile-popup-hover, .has-profile-theme) {
+  [data-haven-page="app"] .profile-popup:not(.profile-popup-hover) {
     --hb-arrival: 0 .25rem;
     border-radius: var(--hb-radius-lg); border-end-start-radius: 0; border-end-end-radius: 0;
   }
   [data-haven-page="app"] .profile-popup-action-btn { min-height: 2.75rem; }
-  [data-haven-page="app"] .profile-popup:not(.has-profile-theme) :is(.profile-popup-action-btn, [data-habitat-profile-action="note"]) {
+  [data-haven-page="app"] .profile-popup :is(.profile-popup-action-btn, [data-habitat-profile-action="note"]) {
     min-height: 2.75rem;
   }
   /* The composer is the containing block, including its safe-area padding.
@@ -8640,11 +8636,11 @@ html[data-habitat-layout] #status-picker .status-text-row[hidden] { display: non
 /* One close size for Pins, Threads, the Inbox and the profile card. */
 #search-panel #search-panel-close { --hb-button-box: 2rem; --hb-button-mark: var(--hb-control-mark); }
 
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme, [data-habitat-sheet]) {
+[data-haven-page="app"] .profile-popup:not([data-habitat-sheet]) {
   border-radius: var(--radius);
 }
 @media (max-width: 480px) {
-  [data-haven-page="app"] .profile-popup:not(.has-profile-theme, .profile-popup-hover) {
+  [data-haven-page="app"] .profile-popup:not(.profile-popup-hover) {
     border-end-start-radius: 0; border-end-end-radius: 0;
   }
 }
@@ -9054,9 +9050,9 @@ html[data-habitat-layout] .viewing-dm #dm-private-tag { display: none; }
   #music-queue-modal .music-queue-table th { overflow-wrap: anywhere; }
 }
 @media (pointer: coarse) {
-  [data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-voice-tools] button { min-height: 2.75rem; }
+  [data-haven-page="app"] .profile-popup [data-habitat-voice-tools] button { min-height: 2.75rem; }
   /* A finger needs the larger target; the row starts just below the cover. */
-  [data-haven-page="app"] .profile-popup:not(.has-profile-theme) [data-habitat-profile-quick] {
+  [data-haven-page="app"] .profile-popup [data-habitat-profile-quick] {
     --hb-quick-size: 2.75rem; margin-block-start: calc(var(--hb-quick-size) * -1 + .5rem);
   }
 }
@@ -9359,7 +9355,7 @@ html[data-haven-theme-api] .call-ring-label {
   html[data-habitat-layout="compact"] :is(#emoji-picker, #gif-picker)[data-habitat-sheet] {
     height: var(--hb-picker-height) !important; --picker-cell: 2.75rem;
   }
-  [data-haven-page="app"] .profile-popup[data-habitat-sheet]:not(.has-profile-theme) .profile-dm-btn {
+  [data-haven-page="app"] .profile-popup[data-habitat-sheet] .profile-dm-btn {
     min-height: 2.75rem; height: auto; padding-block: .5rem;
   }
 }

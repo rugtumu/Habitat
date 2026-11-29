@@ -68,7 +68,11 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   `transform`, never longer than 0.25s, nothing looping. Reduced motion is left
   to Haven's own `html.reduce-motion` switch.
 - A member's own profile theme (`.has-profile-theme`) and banner header mode
-  are their choice: surface rules must stand aside for them. On phones the default banner ends at the opaque header.
+  are their choice: surface rules keep their colours, not a different layout.
+  A themed profile card uses the default card's markup and structure. Its
+  gradient is the card's background, panels and buttons use translucent tints
+  with 4.5:1 text, and the banner keeps the ring artwork in the member's colour
+  unless they uploaded a picture. On phones the default banner ends at the opaque header.
 - The layout moves whole `data-haven-region` elements and named controls.
   Messages also moves the DM list heading and the pop-out’s title and avatar.
   Record each original position and restore the page exactly on disengage.
@@ -97,8 +101,8 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   The native shell handles its own Back. A same-URL history entry can survive
   disengagement. Release the handlers, inert state and drag styles on teardown.
 - The Members panel has a fixed position on the right and a fixed width of
-  15rem on desktop. Its header button shows or hides the list. On tablets
-  and phones the same button sits beside the Members title in the open drawer
+  15rem on desktop. Show member list in Settings > Interface & accessibility controls its desktop visibility and defaults on per browser. On tablets
+  and phones the drawer button sits beside the Members title in the open drawer
   and returns to the header on dismissal. Invite people leads the server menu when Haven
   allows it. All members is a server menu row and a small icon button beside the
   Members title; both follow Haven's own button for permission. The voice roster stays on the stage and each room lists its
@@ -113,7 +117,7 @@ badge run `node scripts/habitat-icons.js`; never edit between the
 - In Messages the shared search field reads “Find or start a conversation”. Mentions and replies and Notes to self precede Direct Messages. The heading’s + opens the recipient picker for a DM or a group. Rows keep a 2rem avatar, room for presence, an optional custom status or group count, and a numeric unread badge beside the edge pill. DM rows and headers use Haven’s DM roster and the same status dots and labels as Members. Closing a row hides the conversation and preserves its history.
   Closing the main DM returns to Messages with nothing selected. Each account remembers the latest message ID at close in this browser. Only newer incoming activity in an unmuted DM brings the row back automatically.
 - A DM header identifies the partner or group in both the main pane and pop-out. The partner’s avatar opens their profile. Pins and Search in the pop-out’s More menu open that DM in the main pane. In a one-to-one DM the profile toggle opens the partner’s card in the right dock or compact drawer. Group DMs keep the participant list.
-- Opening a voice room stage collapses Members. The header toggle can reopen the list, and closing the stage restores an automatically collapsed desktop panel. The header’s Members icon reflects the list’s open state.
+- Members stays beside an open voice room stage on desktop when enabled in Settings. The compact drawer button reflects the drawer’s open state.
 - The connected voice bar, header title and voice indicator trigger a check
   of the live call's channel. Joining the displayed voice room hides its
   introduction and gives the open stage the full conversation area. The

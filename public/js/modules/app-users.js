@@ -869,15 +869,15 @@ _showProfilePopup(profile) {
   if (hoverTarget) this._hoverTarget = hoverTarget;
 
   const isSelf = profile.id === this.user.id;
-  // Habitat fork: the theme is applied first so a default card gets Discord's order
-  // while a member's own theme keeps Haven's markup.
+  // Habitat fork: every card is built in Discord's order. A member's own theme
+  // changes only the colours, so its card takes the same markup.
   const popup = document.createElement('div');
   popup.id = 'profile-popup';
   // Habitat fork: the default avatar follows the account across views and renames.
   popup.dataset.habitatAvatarId = profile.id;
   popup.className = 'profile-popup';
   this._applyProfileTheme(popup, profile.profileTheme);
-  const defaultCard = !popup.classList.contains('has-profile-theme');
+  const themed = popup.classList.contains('has-profile-theme');
   const currentNick = !isSelf ? (this._nicknames[profile.id] || '') : '';
   const color = this._getUserColor(profile.username);
   const initial = this._escapeHtml(profile.username.charAt(0).toUpperCase());
@@ -897,8 +897,8 @@ _showProfilePopup(profile) {
     ? profile.roles.map(role => {
         // Habitat fork: profile chips use the same display name as the roster.
         const r = this._memberDisplayRole(role);
-        // Habitat fork: a default card keeps the colour dot beside an uploaded role icon.
-        const dot = defaultCard || !r.icon ? `<span class="profile-role-dot" style="background:${this._roleFill(r, 'var(--text-muted)')}"></span>` : '';
+        // Habitat fork: every card keeps the colour dot beside an uploaded role icon.
+        const dot = `<span class="profile-role-dot" style="background:${this._roleFill(r, 'var(--text-muted)')}"></span>`;
         const rIcon = dot + (r.icon ? `<img class="role-icon" src="${this._escapeHtml(r.icon)}" alt="">` : '');
         // Shown only to role managers, dimmed, when the role is off for profiles (#5822).
         const hidden = r.hiddenOnProfile ? ` profile-popup-role-hidden" title="${this._escapeHtml(t('settings.admin.role_form.hidden_on_profile_title'))}` : '';
@@ -937,10 +937,8 @@ _showProfilePopup(profile) {
     : '';
   const actionsHtml = isSelf
     ? `<button class="profile-popup-action-btn profile-edit-btn" id="profile-popup-edit-btn">✏️ ${t('users.edit_profile')}</button><button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}" title="${t('users.notes_to_self')}">📝 ${t('users.notes_to_self')}</button>`
-    : defaultCard
-      // Habitat fork: Message keeps a single decorative mark and the recipient’s name can wrap below the quiet actions.
-      ? `${gearBtnHtml}<button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}"><span data-habitat-mark="forum" aria-hidden="true"></span>${this._escapeHtml(t('habitat.messageProfile', { name: profile.username }))}</button>`
-      : `<button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}">💬 ${t('users.message_btn')}</button>${gearBtnHtml}`;
+    // Habitat fork: Message keeps a single decorative mark and the recipient’s name can wrap below the quiet actions.
+    : `${gearBtnHtml}<button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}"><span data-habitat-mark="forum" aria-hidden="true"></span>${this._escapeHtml(t('habitat.messageProfile', { name: profile.username }))}</button>`;
 
   // Habitat fork: member cards show account badges and name the close control independently of its drawing.
   popup.innerHTML = `
@@ -948,7 +946,7 @@ _showProfilePopup(profile) {
       <button class="profile-popup-close" aria-label="${t('modals.common.close')}" title="${t('modals.common.close')}"><span data-habitat-mark="close" aria-hidden="true">&times;</span></button>
     </div>
     <div class="profile-popup-avatar-wrapper">
-      ${defaultCard ? `<span class="profile-popup-avatar-ring ${shapeClass}" aria-hidden="true"></span>` : ''}
+      <span class="profile-popup-avatar-ring ${shapeClass}" aria-hidden="true"></span>
       ${avatarHtml}
       ${this._pfpBorderMarker(profile.border, profile.borderTransform, profile.animateProfile)}
       <span class="profile-popup-status-dot ${statusClass}" role="img" aria-label="${statusLabel}" title="${statusLabel}"></span>
@@ -957,25 +955,27 @@ _showProfilePopup(profile) {
       <div class="profile-popup-names">
         ${currentNick ? `<span class="profile-popup-nickname">🏷️ ${this._escapeHtml(currentNick)}</span>` : ''}
         <span class="profile-popup-displayname">${this._birthdayMarkHtml(profile.birthday)}${this._escapeHtml(profile.displayName)}</span>
-        <span class="profile-popup-username">@${this._escapeHtml(profile.username)}${defaultCard && profile.pronouns ? ' · ' + this._escapeHtml(profile.pronouns) : ''}</span>
+        <span class="profile-popup-username">@${this._escapeHtml(profile.username)}${profile.pronouns ? ' · ' + this._escapeHtml(profile.pronouns) : ''}</span>
       </div>
-      ${defaultCard ? badges : ''}
+      ${badges}
       <div id="profile-popup-status-slot">${statusTextHtml}</div>
-      ${defaultCard ? '<div class="profile-popup-details">' : ''}
-      ${defaultCard && bioHtml ? `<div class="profile-popup-section-label">${t('habitat.aboutMe')}</div>` : ''}
+      <div class="profile-popup-details">
+      ${bioHtml ? `<div class="profile-popup-section-label">${t('habitat.aboutMe')}</div>` : ''}
       ${bioHtml}
-      ${defaultCard ? since : '<div class="profile-popup-divider"></div>'}
+      ${since}
       <div id="profile-popup-activity-slot">${this._profileActivityHtml(profile.activity)}</div>
       ${rolesHtml ? `<div class="profile-popup-section-label">${t('users.profile_roles_label')}</div><div class="profile-popup-roles">${rolesHtml}</div>` : ''}
-      ${defaultCard ? '</div>' : badges + since}
+      </div>
       <div class="profile-popup-actions">${actionsHtml}</div>
     </div>
   `;
 
   // Banner: the color they picked or their avatar's, else their name color.
   // Set through the CSSOM, never pasted into markup, and only as #rrggbb.
+  // Habitat fork: without a banner color a themed card's cover takes the top
+  // of the member's theme (in the stylesheet), not their name color.
   const bannerEl = popup.querySelector('.profile-popup-banner');
-  this._paintProfileBanner(bannerEl, this._safeHexColor(profile.bannerColor) || color);
+  this._paintProfileBanner(bannerEl, this._safeHexColor(profile.bannerColor) || (themed ? null : color));
   this._setProfileBannerImage(bannerEl, profile.banner, profile.animateProfile);
 
   // Hover mode: translucent, non-interactive preview (pointer-events:none via CSS)
@@ -984,7 +984,7 @@ _showProfilePopup(profile) {
   document.body.appendChild(popup);
 
   // Habitat fork: expanding a bio or badge can outgrow the original position.
-  if (!popup.classList.contains('has-profile-theme') && typeof ResizeObserver === 'function') {
+  if (typeof ResizeObserver === 'function') {
     this._profileSizeObserver = new ResizeObserver(() => this._positionProfilePopup(popup));
     this._profileSizeObserver.observe(popup);
   }
@@ -1139,7 +1139,7 @@ _promoteHoverPopup(popup) {
   popup.offsetHeight; // force reflow
   popup.style.animation = '';
   // Habitat fork: the action row can make a promoted preview taller.
-  if (!popup.classList.contains('has-profile-theme')) this._positionProfilePopup(popup);
+  this._positionProfilePopup(popup);
   this._bindProfilePopupOutsideClose(popup);
   if (popup.dataset.birthday) this._rainBirthdayConfetti(popup);
 },
@@ -1183,10 +1183,8 @@ _positionProfilePopup(popup) {
   // so it stays fully on-screen in short viewports.
   let top = Math.max(margin, Math.min(rect.top, window.innerHeight - ph - margin));
 
-  // Habitat fork: the default card enters from the edge nearest its opener.
-  if (!popup.classList.contains('has-profile-theme')) {
-    popup.dataset.side = left >= rect.right ? 'right' : 'left';
-  }
+  // Habitat fork: the card enters from the edge nearest its opener.
+  popup.dataset.side = left >= rect.right ? 'right' : 'left';
   popup.style.left = left + 'px';
   popup.style.top = top + 'px';
 },

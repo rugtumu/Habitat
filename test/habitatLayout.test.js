@@ -1398,7 +1398,7 @@ test('Members ignores the native saved width, floating size and move handles unt
   assert.equal(fixed(), 'compact');
   assert.equal(context.style.width, '');
   const collapsed = fs.readFileSync(path.join(ROOT, 'public/css/style-messages.css'), 'utf8');
-  assert.match(collapsed, /\.right-sidebar\.collapsed:where\(:not\(\[data-habitat-fixed-members="compact"\]\)\) \{\s*width: 0 !important/);
+  assert.match(collapsed, /\.right-sidebar\.collapsed:where\(:not\(\[data-habitat-fixed-members\]\)\) \{\s*width: 0 !important/);
 
   doc.documentElement.setAttribute('data-haven-layout-editing', '1');
   doc.fire('haven:layout-editing', { detail: { active: true, owner: 'HabitatLayout' } });
@@ -3617,11 +3617,12 @@ test('a click on someone under a voice room opens their profile, and only a card
     if (id === 1) assert.equal(plain.querySelector('[data-habitat-profile-action="note"]'), null);
     plain.remove();
   }
+  // A member's own theme keeps the same quiet actions and note.
   const custom = card(5);
   custom.setAttribute('class', 'profile-popup has-profile-theme');
   doc.body.appendChild(custom);
   FakeMutationObserver.notify(doc.body);
-  assert.equal(custom.querySelector('[data-habitat-profile-action]'), null);
+  assert.ok(custom.querySelector('[data-habitat-profile-action="note"]'));
   custom.remove();
   doc.body.appendChild(theirs);
   layout.stop();
@@ -4273,7 +4274,8 @@ test('the header keeps native controls in tab order across desktop, tablet and p
     const dmActions = head.querySelectorAll('[data-habitat-dm-action]');
     assert.deepEqual(dmActions.map(node => node.dataset.habitatDmAction).sort(), ['call', 'plus']);
     assert.ok(dmActions.every(node => node.hidden), 'DM actions stay out of a channel’s tab order');
-    assertOrder(voices.children.filter(node => !node.hidden), [reading, members, mobile, call]);
+    assert.equal(members.hidden, desktop);
+    assertOrder(voices.children.filter(node => !node.hidden), desktop ? [reading, mobile, call] : [reading, members, mobile, call]);
     assertOrder(box.children, [slot, menu.parentNode]);
     assert.deepEqual(slot.children.map(node => node.id), phone ? ['search-container'] : ['search-container', 'search-toggle-btn']);
     assert.equal(sort.parentNode, results, 'the original sort controls sit above the results');
@@ -4352,34 +4354,28 @@ test('the header keeps native controls in tab order across desktop, tablet and p
     assert.equal(members.title, members.getAttribute('aria-label'));
     assert.equal(members.getAttribute('aria-label').startsWith('Hide'), members.getAttribute('aria-pressed') === 'true');
     assert.equal(members.getAttribute('aria-pressed'), String(desktop));
-    members.focus();
-    members.click();
-    assert.ok(members.parentNode === (desktop ? voices : memberTitle.parentNode));
-    if (phone) {
-      assert.equal(members.previousElementSibling, memberTitle);
-      phoneMedia.set(false);
-      assert.equal(members.previousElementSibling, memberTitle, 'rotating to tablet keeps the toggle beside Members');
-      phoneMedia.set(true);
-      results.style.display = 'flex';
-      FakeMutationObserver.notify(results);
-      assert.equal(members.parentNode, context, 'results keep their toggle outside the hidden member list');
-      results.style.display = 'none';
-      FakeMutationObserver.notify(results);
-      assert.equal(members.previousElementSibling, memberTitle);
-    }
-    assert.equal(doc.activeElement, members);
-    assert.equal(members.getAttribute('aria-pressed'), String(!desktop));
-    members.click();
-    assert.equal(members.parentNode, voices, 'closing returns the same focused toggle to the header');
-    assert.equal(doc.activeElement, members);
-    assert.equal(members.getAttribute('aria-pressed'), String(desktop));
-    if (desktop) {
-      results.style.display = 'flex';
-      FakeMutationObserver.notify(results);
-      assert.equal(members.getAttribute('aria-pressed'), 'false', 'search results cover the members');
+    if (!desktop) {
+      members.focus();
       members.click();
-      assert.equal(results.style.display, 'none');
+      assert.ok(members.parentNode === memberTitle.parentNode);
+      if (phone) {
+        assert.equal(members.previousElementSibling, memberTitle);
+        phoneMedia.set(false);
+        assert.equal(members.previousElementSibling, memberTitle, 'rotating to tablet keeps the toggle beside Members');
+        phoneMedia.set(true);
+        results.style.display = 'flex';
+        FakeMutationObserver.notify(results);
+        assert.equal(members.parentNode, context, 'results keep their toggle outside the hidden member list');
+        results.style.display = 'none';
+        FakeMutationObserver.notify(results);
+        assert.equal(members.previousElementSibling, memberTitle);
+      }
+      assert.equal(doc.activeElement, members);
       assert.equal(members.getAttribute('aria-pressed'), 'true');
+      members.click();
+      assert.equal(members.parentNode, voices, 'closing returns the same focused toggle to the header');
+      assert.equal(doc.activeElement, members);
+      assert.equal(members.getAttribute('aria-pressed'), 'false');
     }
     assert.equal(call.title, 'Join Voice');
     if (!desktop) {
@@ -4417,6 +4413,45 @@ test('the header keeps native controls in tab order across desktop, tablet and p
   layout.stop();
 });
 
+test('the desktop Members switch ignores the old collapse and persists across layout changes', () => {
+  const { doc, context, media, data } = buildApp();
+  const workspace = doc.getElementById('app');
+  workspace.setAttribute('id', 'app-body');
+  workspace.classList = { contains: value => workspace.matches('.' + value) };
+  context.setAttribute('id', 'right-sidebar');
+  context.setAttribute('class', 'right-sidebar collapsed');
+  const settings = el(doc, 'div', { id: 'layout-style-subsection' });
+  doc.body.appendChild(settings);
+  for (const id of ['mobile-users-btn', 'sidebar-toggle-btn']) doc.body.appendChild(el(doc, 'button', { id }));
+  const layout = new HabitatLayout();
+  layout.start();
+  const setting = () => settings.querySelector('[data-habitat-members-setting]');
+  const closed = () => context.hasAttribute('data-habitat-dock-closed');
+  assert.equal(setting().checked, true);
+  assert.equal(settings.querySelector('[data-i18n="habitat.showMemberList"]').textContent, 'Show member list');
+  assert.equal(closed(), false);
+  setting().checked = false;
+  setting().fire('change');
+  assert.equal(closed(), true);
+  assert.equal(data.get('HabitatLayout/showMembers'), '0');
+  media.set(false);
+  assert.equal(closed(), false);
+  media.set(true);
+  assert.equal(setting().checked, false);
+  assert.equal(closed(), true);
+  doc.documentElement.setAttribute('data-haven-layout-editing', '1');
+  doc.fire('haven:layout-editing', { detail: { active: true, owner: 'HabitatLayout' } });
+  assert.equal(closed(), true);
+  doc.documentElement.removeAttribute('data-haven-layout-editing');
+  doc.fire('haven:layout-editing', { detail: { active: false, owner: 'HabitatLayout' } });
+  setting().checked = true;
+  setting().fire('change');
+  assert.equal(closed(), false);
+  assert.equal(data.get('HabitatLayout/showMembers'), '1');
+  layout.stop();
+  assert.equal(settings.children.length, 0);
+});
+
 test('DM headers keep their own actions while the main dock follows the partner or group', async t => {
   const { doc, media, phoneMedia, context } = buildApp();
   const title = el(doc, 'h3', { id: 'channel-header-name' });
@@ -4433,7 +4468,13 @@ test('DM headers keep their own actions while the main dock follows the partner 
   workspace.classList = { contains: value => workspace.matches('.' + value) };
   context.setAttribute('id', 'right-sidebar');
   context.classList = { contains: value => context.matches('.' + value) };
-  context.appendChild(buttons('sidebar-toggle-btn')[0]);
+  const nativeToggle = buttons('sidebar-toggle-btn')[0];
+  context.appendChild(nativeToggle);
+  nativeToggle.addEventListener('click', () => {
+    if (context.matches('.collapsed')) context.removeAttribute('class');
+    else context.setAttribute('class', 'collapsed');
+    FakeMutationObserver.notify(context);
+  });
   const roster = doc.querySelector('[data-haven-region="member-list"]');
   const participant = el(doc, 'div', { 'data-user-id': '2' });
   roster.appendChild(participant);
@@ -4513,6 +4554,7 @@ test('DM headers keep their own actions while the main dock follows the partner 
   const panel = doc.getElementById('habitat-dm-profile');
   const toggle = head.querySelector('[data-habitat-room-members]');
   assert.deepEqual(visits.splice(0), [['get-user-profile', { userId: 2, habitatDock: true }]]);
+  assert.equal(toggle.hidden, false);
   assert.equal(toggle.title, 'Hide user profile');
   assert.equal(panel.hidden, false);
   assert.equal(panel.nextElementSibling, roster);
@@ -4605,12 +4647,17 @@ test('DM headers keep their own actions while the main dock follows the partner 
   doc.fire('haven:presence-change', { detail: { channelCode: direct.code } });
   assert.equal(status(info), 'app.profile.offline', 'an empty DM roster supersedes other channels');
   assert.equal(mainDot().getAttribute('aria-label'), status(info));
+  toggle.click();
+  assert.equal(panel.hidden, true);
+  assert.equal(toggle.title, 'Show user profile');
+  toggle.click();
+  assert.equal(panel.hidden, false);
   app._activeDMPip = 'pair';
   app.currentChannel = 'group';
   group.group_pending = Array(48).fill({});
   FakeMutationObserver.notify(pipName);
   assert.equal(panel.hidden, true);
-  assert.equal(toggle.title, 'Hide member list');
+  assert.equal(toggle.hidden, true);
   listeners.emit('user-profile', profile);
   assert.equal(panel.children.length, 0, 'a late partner profile cannot replace a group roster');
   assert.equal(status(pip), 'app.profile.offline');
@@ -6761,75 +6808,22 @@ test('phone surfaces track the keyboard and release viewport listeners and prope
   assert.equal(style.getPropertyValue('--hb-phone-covered-bottom'), '');
 });
 
-test('a room stage borrows the Members space until closed and respects the header toggle', () => {
-  let collapsed = false;
-  const { doc, layout } = buildCall({ open: false, prepare({ doc, context }) {
+test('opening and closing a desktop voice room stage leaves Members in place', () => {
+  const changes = [];
+  const { doc, layout } = buildCall({ open: false, prepare({ context }) {
     context.setAttribute('id', 'right-sidebar');
-    context.classList = { contains: name => name === 'collapsed' && collapsed };
-    const native = el(doc, 'button', { id: 'sidebar-toggle-btn' });
-    native.addEventListener('click', () => { collapsed = !collapsed; });
-    context.appendChild(native);
     Object.assign(window.app, {
       currentChannel: 'room', voice: { inVoice: true, currentChannel: 'room' },
-      _isVoiceOnlyChannel: () => true, _applySidebarCollapsed(value) { collapsed = value; }
+      _isVoiceOnlyChannel: () => true, _applySidebarCollapsed(value) { changes.push(value); }
     });
   } });
   const stage = doc.querySelector('[data-habitat-call-view]');
-  assert.equal(collapsed, true);
+  assert.equal(stage.getAttribute('aria-pressed'), 'true');
   stage.click();
-  assert.equal(collapsed, false);
+  assert.equal(stage.getAttribute('aria-pressed'), 'false');
   stage.click();
-  window.app.channels = [{ code: 'dm', is_dm: true }];
-  window.app.currentChannel = window.app.voice.currentChannel = 'dm';
-  window.app._isVoiceOnlyChannel = code => code === 'room';
-  layout._syncStage();
-  assert.equal(collapsed, false, 'the DM can keep its stage without borrowing the Members space');
-  window.app.currentChannel = window.app.voice.currentChannel = 'room';
-  layout._syncStage();
-  assert.equal(collapsed, true);
-  doc.getElementById('sidebar-toggle-btn').click();
-  layout._syncStage();
-  assert.equal(collapsed, false);
-  doc.getElementById('sidebar-toggle-btn').click();
   layout.stop();
-  assert.equal(collapsed, true, 'the final manual choice survives teardown');
-});
-
-test('closing search keeps Members collapsed beside an open voice room stage unless the member reopened it', () => {
-  let collapsed = false;
-  let search;
-  const { doc, layout } = buildCall({ open: false, prepare({ doc, context }) {
-    context.setAttribute('id', 'right-sidebar');
-    context.classList = { contains: name => name === 'collapsed' && collapsed };
-    const native = el(doc, 'button', { id: 'sidebar-toggle-btn' });
-    native.addEventListener('click', () => { collapsed = !collapsed; });
-    context.appendChild(native);
-    search = el(doc, 'div', { id: 'search-panel' });
-    search.style.display = 'none';
-    doc.body.appendChild(search);
-    Object.assign(window.app, {
-      currentChannel: 'room', voice: { inVoice: true, currentChannel: 'room' },
-      _isVoiceOnlyChannel: () => true, _applySidebarCollapsed(value) { collapsed = value; }
-    });
-  } });
-  assert.equal(collapsed, true, 'the room stage borrows the Members space');
-  // Search un-collapses the panel it overlays, then restores the saved (expanded) choice on close.
-  search.style.display = 'flex';
-  collapsed = false;
-  FakeMutationObserver.notify(search);
-  assert.equal(collapsed, false, 'search keeps its panel while open');
-  search.style.display = 'none';
-  FakeMutationObserver.notify(search);
-  assert.equal(collapsed, true, 'Members does not reappear beside the stage');
-  // The header toggle is the member's own choice and survives a search.
-  doc.getElementById('sidebar-toggle-btn').click();
-  assert.equal(collapsed, false);
-  search.style.display = 'flex';
-  FakeMutationObserver.notify(search);
-  search.style.display = 'none';
-  FakeMutationObserver.notify(search);
-  assert.equal(collapsed, false);
-  layout.stop();
+  assert.deepEqual(changes, []);
 });
 
 test('a room stage that closes the Members drawer focuses the call button once the header is usable', async () => {

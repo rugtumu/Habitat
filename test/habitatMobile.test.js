@@ -514,7 +514,7 @@ test('the phone dialog grid, sheet controls and jump reserve fit the phone layou
   assert.match(block, /\[data-voice-only\]\) > #typing-indicator \{ display: none/);
   assert.match(block, /#message-area \{ --hb-jump-height: 2\.75rem/);
   assert.match(block, /height: var\(--hb-picker-height\) !important; --picker-cell: 2\.75rem/);
-  assert.match(block, /\.profile-popup\[data-habitat-sheet\]:not\(\.has-profile-theme\) \.profile-dm-btn[^}]*min-height: 2\.75rem/);
+  assert.match(block, /\.profile-popup\[data-habitat-sheet\] \.profile-dm-btn[^}]*min-height: 2\.75rem/);
 });
 
 test('touch phone search fits its header between cutouts and wraps both parts of a suggestion', () => {

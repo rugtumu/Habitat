@@ -149,10 +149,11 @@ test('a member profile theme still paints its own card under Habitat Grafit', ()
   for (const rule of surface) {
     assert.match(rule, /\.profile-popup:not\(\.has-profile-theme\)/, 'the solid surface must stand aside for a profile theme');
   }
-  // A themed card without a picture takes the default card's cover height; a picture banner keeps the app's own.
-  for (const rule of css.match(/[^{}]*\{[^}]*--profile-banner-height:[^}]*\}/g) || []) {
-    assert.match(rule, /:not\(:has\(\.has-banner-image\)\)/, 'the banner height belongs to the app when the banner is a picture');
-  }
+  // Every card has one cover height, with or without a picture, so a theme's fade and glass start where it ends.
+  const heights = css.match(/[^{}]*\{[^}]*--profile-banner-height:[^}]*\}/g) || [];
+  assert.equal(heights.length, 1);
+  assert.match(heights[0], /\.profile-popup,\s*\[data-haven-page="app"\] \.profile-popup:has\(\.has-banner-image\) \{ --profile-banner-height: 6rem; \}/);
+  assert.doesNotMatch(heights[0], /has-profile-theme|profile-popup-hover/);
 });
 
 test('the manager titles and tools that Haven Glyphs used to skip are named for it', () => {
@@ -216,15 +217,18 @@ test('Grafit Light only dims the default banner picture', () => {
   assert.ok(alpha > 0 && alpha <= .14);
 });
 
-test('the default profile geometry and action row leave member themes and hover previews alone', () => {
+test('the profile geometry and action row are shared by themed cards and leave hover previews alone', () => {
   const theme = themeSource('habitat-grafit.theme.css');
-  const section = theme.slice(theme.indexOf('/* Both kinds of default card'), theme.indexOf('/* ── Voice'));
+  const section = theme.slice(theme.indexOf('/* Every card, themed or not'), theme.indexOf('/* ── Voice'));
   const rules = [...section.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
   assert.ok(rules.length >= 9);
-  for (const [, selector] of rules) assert.match(selector, /\.profile-popup:not\(\.has-profile-theme/);
-  assert.match(section, /\.profile-popup-banner \{ height: 6rem/);
+  for (const [, selector] of rules) {
+    assert.match(selector, /\.profile-popup/);
+    assert.doesNotMatch(selector, /has-profile-theme/, 'a member theme changes colours, not the layout');
+  }
+  assert.match(section, /--profile-banner-height: 6rem/);
   assert.match(section, /--face-size: 5rem[\s\S]*?margin-block-start: calc\(var\(--face-size\) \/ -2\)/);
-  assert.match(section, /:not\(\.has-profile-theme\):not\(\.profile-popup-hover\) \.profile-popup-actions/);
+  assert.match(section, /\.profile-popup:not\(\.profile-popup-hover\) \.profile-popup-actions/);
   // A translated action can wrap with its recipient at larger text sizes.
   assert.match(section, /\.profile-popup-action-btn\.profile-dm-btn \{\s*flex: 1 0 100%;[^}]*white-space: normal;/);
   assert.match(section, /\.profile-popup-action-btn\[hidden\] \{ display: none; \}/);

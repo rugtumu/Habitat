@@ -282,8 +282,8 @@ html[data-haven-theme-api] #toast-container button:focus-visible {
 .rac-perm-item:not(.checked, :has(:checked), .disabled):hover { background: var(--bg-hover); }
 
 /* A dashed edge identifies hidden items without fading the name or artwork. */
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) :is(.profile-popup-role-hidden, .profile-badge.is-hidden) { opacity: 1; }
-[data-haven-page="app"] .profile-popup:not(.has-profile-theme) :is(.profile-popup-role-hidden, .profile-badge.is-hidden:not(.is-open)) {
+[data-haven-page="app"] .profile-popup :is(.profile-popup-role-hidden, .profile-badge.is-hidden) { opacity: 1; }
+[data-haven-page="app"] .profile-popup :is(.profile-popup-role-hidden, .profile-badge.is-hidden:not(.is-open)) {
   outline: .0625rem dashed var(--text-muted); outline-offset: -.0625rem;
 }
 .badge-admin-row.is-off { border-style: dashed; }
@@ -499,11 +499,12 @@ input[type="range"]:not(:where(.stream-audio-controls *, .fullscreen-stream-cell
   --hb-elev-popover: 0 .5rem 1.5rem var(--hb-shadow-ink);
 }
 
-/* Give Close its own backing and focus ring over uploaded profile art. */
+/* Give Close its own backing and focus ring over uploaded profile art and
+   over a member's themed cover. */
 .profile-popup:not(.has-profile-theme) .profile-popup-banner.has-banner-image .profile-popup-close {
   background: var(--hb-media-plate); color: var(--hb-on-media);
 }
-html[data-haven-theme-api] .profile-popup:not(.has-profile-theme) .profile-popup-banner.has-banner-image .profile-popup-close:focus-visible {
+html[data-haven-theme-api] .profile-popup:is(.has-profile-theme, :has(> .profile-popup-banner.has-banner-image)) .profile-popup-close:focus-visible {
   outline-color: var(--hb-on-media) !important; outline-offset: -.1875rem !important;
 }
 

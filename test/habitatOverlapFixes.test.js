@@ -33,8 +33,10 @@ test('the jump bar is a slim tab on the composer and the history ends above it',
   assert.match(theme, /#jump-to-bottom\[data-habitat-present\]::after \{ content: attr\(data-habitat-present\)/);
 });
 
-test('the profile Call button keeps one telephone, the mask, in both card styles', () => {
-  for (const card of [':not(.has-profile-theme)', '.has-profile-theme']) {
+test('the profile Call button keeps one telephone, the mask, on every card', () => {
+  // A member's own theme uses the same rules; only its colours differ.
+  assert.doesNotMatch(theme, /\.has-profile-theme[^{]*\[data-habitat-profile-action="call"\]/);
+  for (const card of ['']) {
     const mark = body(theme, `[data-haven-page="app"] .profile-popup${card} [data-habitat-profile-action="call"]::before`);
     assert.match(mark, /width: 1\.25rem; height: 1\.25rem;/);
     assert.match(mark, /mask: var\(--hb-icon-call\)/);
