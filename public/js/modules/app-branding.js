@@ -106,10 +106,32 @@ _applyFaviconBranding(iconUrl) {
     if (!this._defaultFaviconType) this._defaultFaviconType = link.getAttribute('type') || '';
     link.removeAttribute('type');
     link.href = iconUrl;
+    // Habitat fork: a square server icon reads as a hard tile in the tab strip, so the tab gets a rounded copy.
+    this._roundFavicon(link, iconUrl);
   } else if (this._defaultFaviconHref) {
     if (this._defaultFaviconType) link.type = this._defaultFaviconType;
     link.href = this._defaultFaviconHref;
   }
+},
+
+// Habitat fork: draws the icon into a rounded square and keeps the plain URL
+// if the picture cannot be read (another origin without CORS, or a failed load).
+_roundFavicon(link, iconUrl) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    if (link.href !== new URL(iconUrl, location.href).href) return; // A newer icon already replaced it.
+    const size = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.beginPath();
+    ctx.roundRect(0, 0, size, size, size * 0.22);
+    ctx.clip();
+    ctx.drawImage(img, 0, 0, size, size);
+    try { link.href = canvas.toDataURL('image/png'); } catch { /* tainted canvas: keep the square icon */ }
+  };
+  img.src = iconUrl;
 },
 
 // Banner height and offset: the member's own choice on this device if they

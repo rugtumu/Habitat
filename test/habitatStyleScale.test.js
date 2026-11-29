@@ -368,3 +368,17 @@ test('room rows and the account bar show the same drawn mute and deafen marks', 
   assert.equal(line?.value, 'none', 'the overlaid line goes only where the drawn icon replaces it');
   assert.ok(line.selector.includes('#voice-mute-btn, #voice-deafen-btn).muted:has(> .haven-glyph)::after'));
 });
+
+test('a category heading is as tall at rest as when its row actions appear on hover', () => {
+  // The actions enter the flow on hover; a shorter heading grew by 8px and shifted every channel below it.
+  const action = grafitRules.find(r => r.selector === '[data-habitat-row-action]' && r.property === 'height')?.value;
+  const heading = grafitRules.find(r => r.selector === '[data-haven-page="app"] #channel-list > .category-label' && r.property === 'min-height')?.value;
+  assert.equal(heading, action);
+});
+
+test('the default tab icon carries transparency for its rounded corners, and server icons are rounded too', () => {
+  // A square tile looked harsh in the tab strip. An RGB file cannot have see-through corners.
+  const png = fs.readFileSync(path.join(__dirname, '../public/favicon.png'));
+  assert.equal(png[25], 6, 'colour type is RGBA');
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/js/modules/app-branding.js'), 'utf8'), /this\._roundFavicon\(link, iconUrl\)/);
+});

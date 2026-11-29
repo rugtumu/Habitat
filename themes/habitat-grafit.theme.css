@@ -3615,6 +3615,9 @@ html[data-habitat-layout] [data-habitat-header] > [data-habitat-menu-button] {
 [data-haven-page="app"] #channel-list [data-habitat-hash] {
   font-size: 0; background: currentColor; mask: var(--hb-icon-hash) center / contain no-repeat;
 }
+/* A hovered category shows its 1.5rem row actions; the heading keeps that
+   height at rest so the channels below do not jump. */
+[data-haven-page="app"] #channel-list > .category-label { min-height: 1.5rem; }
 [data-haven-page="app"] #channel-list > .category-label, [data-haven-page="app"] #channels-toggle {
   margin-block: 1rem .25rem; border: 0; color: var(--text-muted);
   text-transform: uppercase !important; letter-spacing: .02em !important;
