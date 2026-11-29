@@ -150,7 +150,9 @@ test('Profile & account opens with the member card, which leads to Edit profile'
   assert.equal(body.children[1], side.card, 'after the page title');
   assert.equal(side.card.hidden, false);
   const names = side.card.querySelector('.sp-account-names');
-  assert.deepEqual(names.children.map(n => n.textContent), ['Erdem', 'erdem']);
+  assert.equal(names.firstElementChild.textContent, 'Erdem');
+  assert.equal(side.card.querySelector('.sp-account-display').textContent, 'Erdem');
+  assert.equal(side.card.querySelector('.sp-account-handle').textContent, 'erdem');
   assert.equal(side.card.querySelector('.sp-account-face').dataset.habitatAvatarId, '7');
   side.card.querySelector('.sp-account-edit').click();
   assert.equal(root.style.display, 'none');
@@ -165,7 +167,7 @@ test('the unsaved bar labels ship in every catalog, with Turkish wording', () =>
     assert.ok(habitat.settingsUnsaved && habitat.settingsReset, file);
   }
   const { habitat } = JSON.parse(read('public/locales/tr.json'));
-  assert.equal(habitat.settingsUnsaved, 'Dikkat, kaydetmediğin değişiklikler var!');
+  assert.equal(habitat.settingsUnsaved, 'Kaydetmediğin değişiklikler var.');
   assert.equal(habitat.settingsReset, 'Sıfırla');
 });
 

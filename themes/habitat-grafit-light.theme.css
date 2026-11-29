@@ -231,7 +231,7 @@
 }
 /* The gradient is already clipped to the letters. Multiply its stops by
    the lightest allowed ink, preserving the role's shimmer and colour emoji. */
-:is(.message-author, .reply-author, .thread-msg-author, [data-haven-region="member-list"] .user-item-name,
+:is(.message-author, .reply-author, .thread-msg-author, .search-result-author, [data-haven-region="member-list"] .user-item-name,
     .user-role-badge, .role-member-badge, .aml-role-badge, .role-style-preview-name, .profile-popup:not(.has-profile-theme) .profile-popup-role, .mention-role, .msg-highlight-badge) > .role-gradient {
   background-color: color-mix(in srgb, var(--bg-primary) var(--hb-name-weight), var(--text-primary));
   background-blend-mode: multiply;
@@ -400,7 +400,7 @@ input[type="range"]:not(:where(.stream-audio-controls *, .fullscreen-stream-cell
 /* The shared focus rule forces both outline properties. An inset ring stays
    on the control's own backing even over a white frame. */
 html[data-haven-theme-api] :is([data-habitat-stage-controls] > button, [data-habitat-stage-fullscreen],
-    [data-habitat-stage-spread], [data-habitat-strip-toggle], [data-habitat-on-camera] .voice-user-menu-btn,
+    [data-habitat-stage-invite], [data-habitat-stage-grid], [data-habitat-stage-spread], [data-habitat-strip-toggle], [data-habitat-on-camera] .voice-user-menu-btn,
     [data-habitat-call-stage] :is(.stream-close-btn, .stream-popout-btn, .stream-fullscreen-btn, .stream-minimize-btn),
     .stream-audio-controls .stream-mute-btn, .fullscreen-call-control:not(.fullscreen-call-streams), .fullscreen-stream-cell-remove,
     .image-lightbox :is(.lightbox-bar button, .lightbox-zoom button, .lightbox-nav),
@@ -411,6 +411,17 @@ html[data-haven-theme-api] :is([data-habitat-stage-controls] > button, [data-hab
 html[data-haven-theme-api] .fullscreen-stream-cell-focus:focus-visible {
   border: .125rem solid var(--hb-media-surface);
   outline-color: var(--hb-on-media) !important; outline-offset: -.25rem !important;
+}
+/* These controls sit on paper until the stage enters fullscreen. */
+[data-habitat-call-stage]:not(:fullscreen, :-webkit-full-screen) .voice-panel-header button:is([data-habitat-stage-invite], [data-habitat-stage-grid], [data-habitat-stage-spread], [data-habitat-stage-fullscreen]) {
+  background: var(--hb-raise); color: var(--text-secondary); box-shadow: var(--hb-ring-hairline);
+}
+[data-habitat-call-stage]:not(:fullscreen, :-webkit-full-screen) .voice-panel-header button:hover { background: var(--bg-hover); }
+[data-habitat-call-stage]:not(:fullscreen, :-webkit-full-screen) .voice-panel-header button[data-habitat-stage-spread][aria-pressed="true"] {
+  color: var(--accent-text); background: var(--accent);
+}
+html[data-haven-theme-api] [data-habitat-call-stage]:not(:fullscreen, :-webkit-full-screen) .voice-panel-header button:focus-visible {
+  outline-color: var(--accent) !important;
 }
 /* Grafit's pale panel-button fill outranks the dock plate on More, the one
    dock button that is a .voice-panel-btn. It joins its dark round siblings. */

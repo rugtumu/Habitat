@@ -345,7 +345,8 @@ _renderThreadList(filter = '') {
   }
 
   if (!rows.length) {
-    const key = !all.length ? 'thread_list.empty' : (unreadOnly && !needle ? 'thread_list.no_unread' : 'thread_list.no_matches');
+    // Habitat fork: the list includes threads the member has never replied to.
+    const key = !all.length ? 'habitat.emptyThreads' : (unreadOnly && !needle ? 'thread_list.no_unread' : 'thread_list.no_matches');
     body.innerHTML = `<div class="surface-state media-gallery-empty muted-text" role="status">${t(key)}</div>`;
     return;
   }
@@ -683,7 +684,7 @@ _renderMediaGalleryTab(tab) {
     body.querySelectorAll('[data-action="lightbox"]').forEach(el => {
       el.addEventListener('click', () => {
         const url = el.dataset.url;
-        if (url && this._openLightbox) this._openLightbox(url, null, el.getAttribute('aria-label'), el);
+        if (url && this._openLightbox) this._openLightbox(url, el.querySelector('img'), el.getAttribute('aria-label'), el);
       });
     });
     body.querySelectorAll('[data-action="video-lightbox"]').forEach(el => {
@@ -1082,7 +1083,7 @@ _openVideoLightbox(src, filename, opener = document.activeElement) {
     overlay.remove();
     this._focusSurfaceOpener?.(opener);
   };
-  const url = new URL(src, document.baseURI);
+  let url = new URL(src, document.baseURI);
   if (!['http:', 'https:'].includes(url.protocol)) return;
   const bar = this._lightboxBar(overlay, () => window.open(url.href, '_blank', 'noopener,noreferrer'), () => {
     const link = document.createElement('a');
@@ -1094,6 +1095,63 @@ _openVideoLightbox(src, filename, opener = document.activeElement) {
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-labelledby', 'video-lightbox-name');
   bar.firstElementChild.textContent = filename || url.pathname.split('/').pop();
+  // Habitat fork: step through the displayed videos while keeping the player and download target together.
+  const caption = tile => tile?.querySelector('.media-grid-date')?.textContent;
+  this._lightboxCaption(bar.firstElementChild, caption(opener));
+  const tiles = Array.from(opener?.closest?.('.media-gallery-grid')?.querySelectorAll('[data-action="video-lightbox"]') || []);
+  let index = tiles.indexOf(opener);
+  if (index >= 0 && tiles.length > 1) {
+    const buttons = [];
+    const step = dir => {
+      const tile = tiles[index + dir];
+      if (!tile) return;
+      const next = new URL(tile.dataset.url, document.baseURI);
+      if (!['https:', 'http:'].includes(next.protocol)) return;
+      index += dir;
+      url = next;
+      filename = tile.getAttribute('aria-label');
+      overlay.querySelector('video').src = url.href;
+      bar.firstElementChild.textContent = filename;
+      this._lightboxCaption(bar.firstElementChild, caption(tile));
+      update();
+    };
+    const update = () => {
+      const focused = document.activeElement;
+      for (const [button, dir] of buttons) button.disabled = !tiles[index + dir];
+      if (buttons.some(([button]) => button === focused && button.disabled)) {
+        buttons.find(([button]) => !button.disabled)[0].focus();
+      }
+    };
+    for (const [id, dir] of [['prev', -1], ['next', 1]]) {
+      const button = document.getElementById('lightbox-' + id).cloneNode(true);
+      button.removeAttribute('id');
+      button.removeAttribute('style');
+      button.removeAttribute('data-i18n-aria-label');
+      button.setAttribute('aria-label', t(dir < 0 ? 'habitat.uploads.prev' : 'habitat.uploads.next'));
+      button.addEventListener('click', () => step(dir));
+      overlay.appendChild(button);
+      buttons.push([button, dir]);
+    }
+    update();
+    overlay.addEventListener('keydown', e => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || e.target.tagName === 'VIDEO') return;
+      e.preventDefault();
+      step(e.key === 'ArrowLeft' ? -1 : 1);
+    });
+    let start;
+    overlay.addEventListener('touchstart', e => {
+      start = e.touches.length === 1 && !e.target.closest('button, .lightbox-bar') ? e.touches[0] : null;
+      if (e.target.tagName === 'VIDEO' && start?.clientY > e.target.getBoundingClientRect().bottom - 48) start = null;
+    }, { passive: true });
+    overlay.addEventListener('touchcancel', () => { start = null; });
+    overlay.addEventListener('touchend', e => {
+      if (!start) return;
+      const end = e.changedTouches[0];
+      const dir = this._izSwipeDir(end.clientX - start.clientX, end.clientY - start.clientY);
+      start = null;
+      if (dir) { e.preventDefault(); e.stopPropagation(); step(dir); }
+    }, { passive: false });
+  }
   overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
   overlay.addEventListener('close', close);
   document.body.appendChild(overlay);

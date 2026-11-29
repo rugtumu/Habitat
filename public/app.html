@@ -25,19 +25,21 @@
       <!-- ─── Server Bar (far left, like Discord) ─────── -->
       <nav class="server-bar" id="server-bar" data-haven-region="server-rail">
         <!-- Habitat fork: name the home button from the live server brand, even while its tooltip is open. -->
-        <button type="button" class="server-icon home active" id="home-server" aria-labelledby="sidebar-brand-name" data-i18n-title="app.sidebar.this_server" title="This Server">
-          <span class="server-icon-text">⬡</span>
-          <span class="server-status-dot online"></span>
+        <button type="button" class="server-icon home active" id="home-server" aria-labelledby="sidebar-brand-name" title="Habitat">
+          <!-- // Habitat fork: show the default initial until server branding supplies the name. -->
+          <span class="server-icon-text">H</span>
+          <!-- // Habitat fork: server health belongs in Manage Servers. -->
         </button>
         <div class="server-separator"></div>
         <div id="server-list" data-haven-region="server-list"></div>
-        <button class="server-icon add-server" id="add-server-btn" data-i18n-title="app.sidebar.add_server" title="Add Server">
+        <!-- // Habitat fork: menu rows keep their translated names while a tooltip owns the title. -->
+        <button class="server-icon add-server" id="add-server-btn" data-i18n-aria-label="app.sidebar.add_server" aria-label="Add Server" data-i18n-title="app.sidebar.add_server" title="Add Server">
           <span class="server-icon-text">+</span>
         </button>
-        <button class="server-icon manage-servers" id="manage-servers-btn" data-i18n-title="app.sidebar.manage_servers" title="Manage Servers">
+        <button class="server-icon manage-servers" id="manage-servers-btn" data-i18n-aria-label="app.sidebar.manage_servers" aria-label="Manage Servers" data-i18n-title="app.sidebar.manage_servers" title="Manage Servers">
           <span class="server-icon-text">⚙</span>
         </button>
-        <button class="server-icon sync-servers" id="sync-servers-btn" data-i18n-title="app.sidebar.sync_servers" title="Sync Server List">
+        <button class="server-icon sync-servers" id="sync-servers-btn" data-i18n-aria-label="app.sidebar.sync_servers" aria-label="Sync Server List" data-i18n-title="app.sidebar.sync_servers" title="Sync Server List">
           <span class="server-icon-text">⟳</span>
         </button>
       </nav>
@@ -400,15 +402,15 @@
         <!-- Welcome Screen -->
         <div id="no-channel-msg" class="welcome-screen" data-haven-region="welcome">
           <div class="welcome-content">
-            <div class="welcome-icon">⬡</div>
+            <!-- // Habitat fork: the welcome mark decorates the heading. -->
+            <div class="welcome-icon" aria-hidden="true">⬡</div>
             <h2 data-i18n="welcome.title">Welcome to Habitat</h2>
             <!-- Habitat fork: wait for the member's channel list before offering a way into a conversation. -->
             <div id="welcome-conversations" hidden>
               <p data-i18n="welcome.pick_conversation">Choose a conversation to open.</p>
               <button id="welcome-find" type="button" class="btn-sm btn-accent" data-i18n="welcome.find_conversation">Find a conversation</button>
             </div>
-            <p id="welcome-new-member" hidden data-i18n="welcome.subtitle">Join a channel with a code from your friends,<br>
-               or create one if you're the admin.</p>
+            <p id="welcome-new-member" hidden data-i18n="habitat.welcomeNoChannels">Join a channel to start your first conversation.</p>
           </div>
         </div>
 
@@ -468,7 +470,9 @@
           <div id="music-panel" class="music-panel" data-haven-region="music-player" style="display:none">
             <div class="music-panel-header">
               <div class="music-panel-header-left">
-                <button id="music-popout-btn" class="icon-btn small" data-i18n-title="media.music_popout" title="Pop out player">⧉</button>
+                <button id="music-popout-btn" data-i18n-aria-label="media.music_popout" class="icon-btn small" data-i18n-title="media.music_popout" title="Pop out player">⧉</button>
+                <!-- // Habitat fork: artwork and track metadata share one identity block across player widths. -->
+                <span class="music-cover" aria-hidden="true"><span data-habitat-mark="music" aria-hidden="true">♫</span></span>
                 <div class="music-panel-copy">
                   <span id="music-panel-label">🎶 <span data-i18n="media.listening_together">Listening Together</span></span>
                   <span id="music-up-next" class="music-up-next" data-i18n="media.music_up_next_empty">Up next: Nothing queued</span>
@@ -476,17 +480,17 @@
               </div>
               <span id="music-activity-hint" class="music-activity-hint"></span>
               <div class="music-panel-controls">
-                <button id="music-queue-btn" class="icon-btn small" data-i18n-title="media.music_queue" title="Queue">☰</button>
-                <button id="music-play-pause-btn" class="icon-btn small" data-i18n-title="media.music_play_pause" title="Play/Pause">⏸</button>
-                <button id="music-next-btn" class="icon-btn small" data-i18n-title="media.music_next" title="Next track" style="display:none">⏭</button>
+                <button id="music-queue-btn" data-i18n-aria-label="media.music_queue" class="icon-btn small" data-i18n-title="media.music_queue" title="Queue">☰</button>
+                <button id="music-play-pause-btn" data-i18n-aria-label="media.music_play_pause" class="icon-btn small" data-i18n-title="media.music_play_pause" title="Play/Pause">⏸</button>
+                <button id="music-next-btn" data-i18n-aria-label="media.music_next" class="icon-btn small" data-i18n-title="media.music_next" title="Next track" style="display:none">⏭</button>
                 <span id="music-time-current" class="music-time">0:00</span>
-                <input type="range" id="music-seek-slider" class="music-seek-slider" min="0" max="100" value="0" step="0.1" data-i18n-title="media.music_seek" title="Seek">
+                <input type="range" id="music-seek-slider" data-i18n-aria-label="media.music_seek" class="music-seek-slider" min="0" max="100" value="0" step="0.1" data-i18n-title="media.music_seek" title="Seek">
                 <span id="music-time-duration" class="music-time">0:00</span>
-                <button id="music-mute-btn" class="icon-btn small" data-i18n-title="media.music_mute" title="Mute music">🔊</button>
-                <input type="range" id="music-volume-slider" class="stream-vol-slider" min="0" max="100" value="80" data-i18n-title="media.music_volume" title="Music volume">
+                <button id="music-mute-btn" data-i18n-aria-label="media.music_mute" class="icon-btn small" data-i18n-title="media.music_mute" title="Mute music">🔊</button>
+                <input type="range" id="music-volume-slider" data-i18n-aria-label="media.music_volume" class="stream-vol-slider" min="0" max="100" value="80" data-i18n-title="media.music_volume" title="Music volume">
                 <!-- // Habitat fork: this pair uses the same centred marks in each media panel. -->
                 <button id="music-close-btn" class="icon-btn small" data-i18n-title="media.minimize" title="Minimize" data-i18n-aria-label="media.minimize" aria-label="Minimize"><span data-habitat-mark="minus" aria-hidden="true">─</span></button>
-                <button id="music-stop-btn" class="icon-btn small" data-i18n-title="media.music_stop" title="Close / stop music" data-i18n-aria-label="media.music_stop" aria-label="Close / stop music"><span data-habitat-mark="close" aria-hidden="true">✕</span></button>
+                <button id="music-stop-btn" class="icon-btn small" data-i18n-title="habitat.stopListeningRoom" title="Stop for everyone" data-i18n-aria-label="habitat.stopListeningRoom" aria-label="Stop for everyone"><span data-habitat-mark="close" aria-hidden="true">✕</span></button>
               </div>
             </div>
             <div id="music-embed-container" class="music-embed-container"></div>
@@ -685,7 +689,7 @@
       <!-- Habitat fork: distinguish the soundboard and member sidebars in landmark navigation. -->
       <aside id="sb-sidebar-panel" class="sb-sidebar-panel sb-hidden" data-i18n-aria-label="voice.panel.soundboard" aria-label="Soundboard" data-haven-region="soundboard">
         <div id="sb-sidebar-resize-handle" class="sb-sidebar-resize-handle"></div>
-        <div class="sb-sidebar-header">&#x1F3B5; <span data-i18n="voice.panel.soundboard">Soundboard</span></div>
+        <div class="sb-sidebar-header"><span data-habitat-mark="music" aria-hidden="true">♫</span> <span data-i18n="voice.panel.soundboard">Soundboard</span></div>
         <div class="sb-sidebar-body">
           <input type="text" id="sb-sidebar-search" data-i18n-placeholder="modals.sound_manager.search_placeholder" placeholder="Search sounds..." class="settings-text-input" style="width:100%;box-sizing:border-box;font-size:0.75rem">
           <div id="sb-sidebar-grid" class="soundboard-grid sidebar-mode"></div>
@@ -1070,7 +1074,8 @@
             </ol>
           </div>
           <div class="wizard-info-box">
-            <span class="wizard-hint">💡 <span data-i18n-html="modals.wizard.tip"><strong>Tip:</strong> You can always access settings with the ⚙️ gear icon in the sidebar. This wizard won't show again.</span></span>
+            <!-- // Habitat fork: name Settings directly across navigation layouts and languages. -->
+            <span class="wizard-hint"><span data-i18n-html="modals.wizard.tip"><strong>Tip:</strong> You can open Settings at any time. This wizard won't show again.</span></span>
           </div>
         </div>
       </div>
@@ -1123,28 +1128,34 @@
     </div>
   </div>
 
-  <!-- Add Server Modal -->
+  <!-- // Habitat fork: associate server fields and validation with the named dialog. -->
   <div class="modal-overlay" id="add-server-modal" style="display:none">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="add-server-modal-title">
       <h3 id="add-server-modal-title" data-i18n="modals.add_server.title">Add a Server</h3>
       <p class="modal-desc" data-i18n="modals.add_server.desc_signin">Enter the address of another Haven server. You sign in there, or make an account, the first time you open it.</p>
       <div class="form-group">
-        <label data-i18n="modals.add_server.address_label">Server Address</label>
-        <input type="text" id="server-url-input" data-i18n-placeholder="modals.add_server.address_placeholder" placeholder="e.g. https://192.168.1.5:3000" list="known-servers-datalist">
+        <label for="server-url-input" data-i18n="modals.add_server.address_label">Server Address</label>
+        <input type="text" id="server-url-input" aria-describedby="server-field-error" data-i18n-placeholder="modals.add_server.address_placeholder" placeholder="e.g. https://192.168.1.5:3000" list="known-servers-datalist">
         <datalist id="known-servers-datalist"></datalist>
       </div>
-      <div class="form-group">
-        <label data-i18n="modals.add_server.name_label">Server Name</label> <span class="muted-text" data-i18n="modals.add_server.icon_optional">(optional)</span>
-        <input type="text" id="add-server-name-input" data-i18n-placeholder="modals.add_server.name_placeholder" placeholder="Leave blank to use the server's own name" maxlength="30">
+      <div class="form-group" id="server-invite-group">
+        <label for="server-invite-input" data-i18n="habitat.serverInviteLabel">Invite code (optional)</label>
+        <input id="server-invite-input" type="text" autocapitalize="none" spellcheck="false" aria-describedby="server-invite-hint">
+        <small id="server-invite-hint" class="muted-text" data-i18n="habitat.serverInviteHint">Enter the destination server’s address above to open its invite in a new tab.</small>
       </div>
       <div class="form-group">
-        <label data-i18n="modals.add_server.icon_label">Icon URL</label> <span class="muted-text" data-i18n="modals.add_server.icon_optional">(optional)</span>
+        <label for="add-server-name-input" data-i18n="modals.add_server.name_label">Server Name</label> <span class="muted-text" data-i18n="modals.add_server.icon_optional">(optional)</span>
+        <input type="text" id="add-server-name-input" aria-describedby="server-field-error" data-i18n-placeholder="modals.add_server.name_placeholder" placeholder="Leave blank to use the server's own name" maxlength="30">
+      </div>
+      <div class="form-group">
+        <label for="add-server-icon-input" data-i18n="modals.add_server.icon_label">Icon URL</label> <span class="muted-text" data-i18n="modals.add_server.icon_optional">(optional)</span>
         <input type="text" id="add-server-icon-input" data-i18n-placeholder="modals.add_server.icon_placeholder" placeholder="https://... or leave blank">
       </div>
       <label class="eula-check-row" style="margin-bottom:12px;gap:8px">
         <input type="checkbox" id="server-auto-icon" checked>
         <span data-i18n="modals.add_server.auto_icon">Auto-pull icon from server</span>
       </label>
+      <p id="server-field-error" role="alert"></p>
       <div class="modal-actions">
         <button class="btn-sm" id="cancel-server-btn" data-i18n="modals.common.cancel">Cancel</button>
         <button class="btn-sm btn-accent" id="save-server-btn" data-i18n="modals.add_server.add_btn">Add Server</button>
@@ -1506,6 +1517,8 @@
                past it, which is how Activity ended up effectively hidden. -->
           <div class="settings-nav-user">
           <div class="settings-nav-group-label" data-i18n="settings.nav.group_appearance">Appearance</div>
+          <!-- // Habitat fork: Appearance shares the gallery used by the server menu. -->
+          <div class="settings-nav-item" data-target="section-appearance"><span data-i18n="settings.nav.group_appearance">Appearance</span></div>
           <div class="settings-nav-item active" data-target="section-language">🗣️ <span data-i18n="settings.nav.localization">Localization</span></div>
           <div class="settings-nav-item" data-target="section-layout">📐 <span data-i18n="settings.nav.layout">Layout &amp; Density</span></div>
           <div class="settings-nav-item" data-target="section-zoom">♿ <span data-i18n="settings.nav.accessibility">Accessibility</span></div>
@@ -1586,17 +1599,22 @@
           <div class="settings-nav-item settings-nav-admin" data-target="section-backup" style="display:none">💾 <span data-i18n="settings.nav.backup">Backup</span></div>
           <div class="settings-nav-item settings-nav-admin" data-target="section-template" style="display:none">🧩 <span data-i18n="settings.nav.template">Server Template</span></div>
           <div class="settings-nav-item settings-nav-admin" data-target="section-cleanup" style="display:none">🗑️ <span data-i18n="settings.nav.cleanup">Cleanup</span></div>
+          <div class="settings-nav-item settings-nav-admin" data-target="section-operations-danger" style="display:none"><span data-i18n="habitat.adminDanger">Danger zone</span></div>
           <div class="settings-nav-item settings-nav-admin" data-target="section-modmode" style="display:none">🔧 <span data-i18n="settings.nav.mod_mode">Mod Mode</span></div>
           <div class="settings-nav-item settings-nav-admin" data-target="section-audit-log" style="display:none">📜 <span data-i18n="settings.nav.audit_log">Audit Log</span></div>
+          <div class="settings-nav-item settings-nav-admin" data-target="section-people-danger" style="display:none"><span data-i18n="habitat.adminDanger">Danger zone</span></div>
           </div>
         </nav>
         <div class="settings-body" id="settings-body-user">
 
       <!-- Habitat fork: sections appear in reading order within each settings page. -->
+      <div class="settings-section" id="section-appearance">
+        <h5 class="settings-section-title"><span data-i18n="settings.nav.group_appearance">Appearance</span></h5>
+      </div>
       <div class="settings-section" id="section-layout">
         <h5 class="settings-section-title"><span data-i18n="settings.layout.title">Layout</span></h5>
         <div class="settings-subsection" id="layout-density-subsection">
-          <small class="settings-group-label"><span data-i18n="settings.layout.density.title">Layout Density</span></small>
+          <small class="settings-group-label"><span data-i18n="settings.layout.density.title">Layout density</span></small>
           <figure class="density-sample">
             <figcaption data-i18n="settings.layout.density.preview">Chat preview</figcaption>
             <div class="density-sample-row">
@@ -1645,7 +1663,7 @@
           <small class="settings-hint" data-i18n="settings.layout.categories.hint">Show category headers as a list or as a grid of tabs. Server default follows the admin's choice. Saved per browser.</small>
         </div>
         <div class="settings-subsection" id="channel-scrolling-subsection">
-          <small class="settings-group-label"><span data-i18n="settings.layout.channel_scrolling.title">Channel Scrolling</span></small>
+          <small class="settings-group-label"><span data-i18n="settings.layout.channel_scrolling.title">Channel scrolling</span></small>
           <div class="channel-scroll-picker" id="channel-scroll-picker">
             <button type="button" class="density-btn active" data-channel-scroll="separate" data-i18n-title="settings.layout.channel_scrolling.separate_hint" title="Separate: separate scrollbars for channels and DMs">
               <span class="density-icon">📜📜</span>
@@ -2921,10 +2939,6 @@
             <button class="btn-sm" id="update-run-btn" disabled data-i18n="settings.admin.update_run_btn">Update Now</button>
           </div>
           <div id="update-status" style="margin-top:10px;padding:8px;border:1px solid var(--border);border-radius:4px;display:none"></div>
-          <div style="margin-top:10px">
-            <button class="btn-sm danger" id="server-shutdown-btn" data-i18n="settings.admin.shutdown_btn">Shut Down Server</button>
-          </div>
-          <small class="settings-hint" data-i18n="settings.admin.shutdown_hint">Stops Haven cleanly, the same as Ctrl+C. Start it again the way you usually do. If Docker or a service manager restarts Haven on its own, this restarts it instead.</small>
         </div>
 
         <!-- Habitat fork: delegates can select early releases. The header notice is always admin-only. -->
@@ -2957,6 +2971,8 @@
             <input type="text" id="server-name-input" maxlength="32" class="settings-text-input" style="max-width:160px" placeholder="HAVEN">
           </label>
 
+          <!-- // Habitat fork: identify the login fields separately from the server name. -->
+          <h6 class="settings-group-label" data-i18n="habitat.adminLogin">Sign-in page</h6>
           <label class="select-row">
             <span data-i18n="settings.admin.login_title">Login Title</span>
             <input type="text" id="server-title-input" maxlength="40" class="settings-text-input" style="max-width:200px" data-i18n-placeholder="settings.admin.login_title_placeholder" placeholder="(shown on login page)">
@@ -2988,7 +3004,8 @@
             <small class="settings-group-label" data-i18n="settings.admin.server_icon_hint">Server icon (square, max 2 MB)</small>
             <div class="server-icon-upload-area">
               <div class="server-icon-preview" id="server-icon-preview">
-                <span class="server-icon-text">⬡</span>
+                <!-- // Habitat fork: the preview starts with the same initial as the home bubble. -->
+                <span class="server-icon-text">H</span>
               </div>
               <div class="server-icon-upload-controls">
                 <input type="file" id="server-icon-file" accept="image/*" style="font-size:0.6875rem;max-width:160px">
@@ -3256,7 +3273,7 @@
           <small class="settings-hint" data-i18n="settings.admin.large_server.hint">What a big community needs, in one place. A server for friends and family can skip this page.</small>
 
           <div class="large-server-card">
-            <div class="large-server-card-title">🔊 <span data-i18n="settings.admin.large_server.relay_title">Voice relay</span></div>
+            <div class="large-server-card-title"><span data-habitat-mark="signal" aria-hidden="true">🔊</span> <span data-i18n="settings.admin.large_server.relay_title">Voice relay</span></div>
             <small class="settings-hint" data-i18n="settings.admin.large_server.relay_hint">Normally everyone in a call sends their voice and video straight to everyone else. That works for a handful of people, but past about ten each person's upload runs out. With a relay, each person sends once, to this server, and the server passes it on, so calls can hold many more people. It uses this server's internet connection instead of theirs. One thing changes: direct calls go person to person, but relayed calls pass through this server, so whoever runs it could in principle listen in, as with any voice server.</small>
 
             <div class="large-server-choices" role="radiogroup">
@@ -3314,7 +3331,7 @@
           </div>
 
           <div class="large-server-card">
-            <div class="large-server-card-title">✅ <span data-i18n="settings.admin.large_server.more_title">Also worth setting for a big server</span></div>
+            <div class="large-server-card-title"><span data-habitat-mark="check" aria-hidden="true">✅</span> <span data-i18n="settings.admin.large_server.more_title">Also worth setting for a big server</span></div>
             <div class="large-server-checklist">
               <div class="large-server-item">
                 <div><strong data-i18n="settings.admin.large_server.item_members">Member list</strong>
@@ -3397,16 +3414,7 @@
             <span data-i18n="settings.admin.admin_pw_reset_label">Allow admin password reset</span>
             <input type="checkbox" id="admin-password-reset-enabled">
           </label>
-          <small class="settings-hint" data-i18n="settings.admin.admin_pw_reset_hint">⚠️ When enabled, admins can reset any user's password to a one-time temp value. The user must change it on next login. Resetting a password also wipes that user's E2E DM history (their wrap key derives from the password). The fact that this is enabled is exposed via /api/public-config so users can see whether admins on this server have this power.</small>
-          <div id="transfer-admin-row" style="display:none;margin-top:14px;padding-top:10px;border-top:1px dashed var(--border)">
-            <span style="font-weight:600">🔑 <span data-i18n="settings.admin.transfer_title">Hand the server to someone else</span></span>
-            <small class="settings-hint" style="display:block;margin:4px 0 6px" data-i18n="settings.admin.transfer_hint">Makes another member the admin, and you stop being one. You'll confirm with your password.</small>
-            <div style="display:flex;gap:8px;align-items:center">
-              <input type="text" id="transfer-admin-member" class="settings-text-input" list="transfer-admin-members" autocomplete="off" data-i18n-placeholder="settings.admin.transfer_placeholder" placeholder="Member's name…" style="flex:1">
-              <datalist id="transfer-admin-members"></datalist>
-              <button type="button" class="btn-sm btn-danger" id="transfer-admin-btn" data-i18n="settings.admin.transfer_btn">Transfer admin…</button>
-            </div>
-          </div>
+          <small class="settings-hint" data-i18n="settings.admin.admin_pw_reset_hint">When enabled, admins can reset any user's password to a one-time temp value. The user must change it on next login. Resetting a password also wipes that user's E2E DM history (their wrap key derives from the password). The fact that this is enabled is exposed via /api/public-config so users can see whether admins on this server have this power.</small>
         </div>
 
         <!-- Role Management (Admin only) -->
@@ -3415,8 +3423,7 @@
           <small class="settings-hint" data-i18n="settings.admin.roles_hint">Roles decide who can do what. Open Permissions to set what each role can do, or to give someone a role.</small>
           <div style="margin-top:8px;display:flex;gap:6px">
             <button class="btn-sm" id="open-role-editor-btn"><span data-habitat-mark="gear" aria-hidden="true">⚙️</span> <span data-i18n="settings.admin.manage_roles_btn">Permissions</span></button>
-            <button class="btn-sm" id="post-role-menu-btn" data-i18n-title="settings.admin.role_menu.hint" title="Post a message people react to, or click, to give themselves a role">🎭 <span data-i18n="settings.admin.role_menu.post">Post a role menu</span></button>
-            <button class="btn-sm" id="reset-roles-btn" data-i18n-title="settings.admin.reset_roles_title" title="Reset all roles to deployment defaults"><span data-habitat-mark="refresh" aria-hidden="true">🔄</span> <span data-i18n="settings.admin.reset_roles_btn">Reset to Default</span></button>
+            <button class="btn-sm" id="post-role-menu-btn" data-i18n-title="settings.admin.role_menu.hint" title="Post a message people react to, or click, to give themselves a role"><span data-habitat-mark="members" aria-hidden="true">🎭</span> <span data-i18n="settings.admin.role_menu.post">Post a role menu</span></button>
           </div>
           <div class="settings-group" style="margin-top:12px">
             <small class="settings-group-label" data-i18n="settings.admin.role_icon_visibility">Role Icon Visibility</small>
@@ -3604,7 +3611,7 @@
             <label class="select-row"><span data-i18n="settings.admin.automod_mute_mins">Mute length (minutes)</span><input type="number" class="settings-number-input" id="automod-mute-minutes" min="1" max="43200" step="1"></label>
             <label class="select-row"><span data-i18n="settings.admin.automod_ban_at">Ban after</span><input type="number" class="settings-number-input" id="automod-ban-at" min="0" max="1000" step="1"></label>
             <label class="toggle-row" style="margin-top:6px"><span data-i18n="settings.admin.automod_ban_ip">Auto-bans also ban the IP</span><input type="checkbox" id="automod-ban-ip"></label>
-            <small class="settings-hint" data-i18n="settings.admin.automod_ban_ip_hint">⚠️ Leave off unless you understand the risk. Shared and mobile-carrier addresses mean an IP ban can catch people who did nothing.</small>
+            <small class="settings-hint" data-i18n="settings.admin.automod_ban_ip_hint">Leave off unless you understand the risk. Shared and mobile-carrier addresses mean an IP ban can catch people who did nothing.</small>
             <label class="select-row" style="margin-top:8px"><span data-i18n="settings.admin.automod_log_channel">Log to channel</span><input type="text" class="settings-text-input" id="automod-log-channel" data-i18n-placeholder="settings.admin.automod_log_channel_placeholder" placeholder="channel code (optional)" maxlength="8" style="max-width:9rem"></label>
 
             <small class="settings-group-label" style="margin-top:14px;display:block"><span data-i18n="settings.admin.automod_activity_group">Recent activity</span></small>
@@ -3834,6 +3841,8 @@
         <!-- Uploads and limits -->
         <div class="admin-settings" id="section-uploads" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.uploads_title">Uploads &amp; Limits</span></h5>
+          <!-- // Habitat fork: group limits by what they apply to so the form can be scanned. -->
+          <h6 class="settings-group-label" data-i18n="habitat.adminMessages">Messages and attachments</h6>
           <label class="select-row">
             <span data-i18n="settings.admin.max_upload">Max Upload Size (MB)</span>
             <input type="number" id="max-upload-mb" min="1" max="102400" value="25" class="settings-number-input">
@@ -3868,6 +3877,17 @@
           </label>
           <small class="settings-hint" data-i18n="settings.admin.max_message_chars_hint">Maximum characters per message, post, or DM (200-100000, default 2000)</small>
           <label class="select-row" style="margin-top:8px">
+            <span data-i18n="settings.admin.max_poll_options">Max Poll Options</span>
+            <input type="number" id="max-poll-options" min="2" max="25" value="10" class="settings-number-input">
+          </label>
+          <small class="settings-hint" data-i18n="settings.admin.max_poll_hint">Maximum answer choices per poll (2-25, default 10)</small>
+          <label class="select-row" style="margin-top:8px">
+            <span data-i18n="settings.admin.blocked_upload_types">Blocked file types</span>
+            <input type="text" id="blocked-upload-types" class="settings-text-input" placeholder="exe, bat, dll" data-i18n-placeholder="settings.admin.blocked_upload_types_placeholder" spellcheck="false" autocomplete="off" maxlength="1000">
+          </label>
+          <small class="settings-hint" data-i18n="settings.admin.blocked_upload_types_hint">Files of these types can't be uploaded, by anyone. Separate them with commas. Common risky ones: exe, msi, bat, cmd, com, scr, ps1, vbs, dll, jar. Leave empty to allow every type.</small>
+          <h6 class="settings-group-label" data-i18n="habitat.adminMedia">Media file sizes</h6>
+          <label class="select-row" style="margin-top:8px">
             <span data-i18n="settings.admin.max_sound">Max Sound File Size (KB)</span>
             <input type="number" id="max-sound-kb" min="256" max="10240" value="1024" class="settings-number-input">
           </label>
@@ -3892,16 +3912,6 @@
             <input type="number" id="max-sticker-kb" min="256" max="10240" value="1024" class="settings-number-input">
           </label>
           <small class="settings-hint" data-i18n="settings.admin.max_sticker_hint">Max sticker upload size (256-10240 KB, default 1024 / 1 MB). Bump this up to allow larger GIF-style stickers.</small>
-          <label class="select-row" style="margin-top:8px">
-            <span data-i18n="settings.admin.max_poll_options">Max Poll Options</span>
-            <input type="number" id="max-poll-options" min="2" max="25" value="10" class="settings-number-input">
-          </label>
-          <small class="settings-hint" data-i18n="settings.admin.max_poll_hint">Maximum answer choices per poll (2-25, default 10)</small>
-          <label class="select-row" style="margin-top:8px">
-            <span data-i18n="settings.admin.blocked_upload_types">Blocked file types</span>
-            <input type="text" id="blocked-upload-types" class="settings-text-input" placeholder="exe, bat, dll" data-i18n-placeholder="settings.admin.blocked_upload_types_placeholder" spellcheck="false" autocomplete="off" maxlength="1000">
-          </label>
-          <small class="settings-hint" data-i18n="settings.admin.blocked_upload_types_hint">Files of these types can't be uploaded, by anyone. Separate them with commas. Common risky ones: exe, msi, bat, cmd, com, scr, ps1, vbs, dll, jar. Leave empty to allow every type.</small>
         </div>
 
         <!-- Tags (Admin / manage_tags): manage the upload-tag vocabulary -->
@@ -3970,19 +3980,6 @@
             <small class="settings-hint" style="margin-top:6px;display:block" data-i18n="settings.admin.backup_modes_hint">Pick what to include. Messages and uploaded files can make the backup very large; channels, users and settings alone are usually small. To restore or move a server, tick Messages: that carries the whole database, so everyone keeps their account and password. It also means the file holds everyone's login details (passwords stored scrambled, never readable), 2FA secrets and emails, so keep it somewhere safe.</small>
           </div>
           <div class="settings-group" style="margin-top:14px">
-            <small class="settings-group-label" data-i18n="settings.admin.backup_restore_label">Restore From Backup</small>
-            <div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap">
-              <input type="file" id="backup-restore-file" accept=".zip" style="flex:1 1 200px;min-width:0;max-width:100%">
-              <button class="btn-sm btn-danger" id="backup-restore-btn"><span data-habitat-mark="arrow-up" aria-hidden="true">⬆️</span> <span data-i18n="settings.admin.backup_restore_btn">Restore</span></button>
-            </div>
-            <div id="restore-progress" class="restore-progress" style="display:none">
-              <div class="restore-progress-track"><div class="restore-progress-fill" id="restore-progress-fill"></div></div>
-              <small class="settings-hint restore-progress-label" id="restore-progress-label" data-i18n="header.uploading">Uploading…</small>
-            </div>
-            <small class="settings-hint" style="margin-top:6px;display:block" data-i18n="settings.admin.backup_restore_full_note">A backup can be restored here when it was made with Messages ticked: that is the whole database. Uploaded files is optional; when the backup has none, the uploads folder is left as it is. A channels/users/settings-only backup has no database to restore from.</small>
-            <small class="settings-hint" style="margin-top:6px;display:block;color:var(--danger,#e84a4a)" data-i18n-html="settings.admin.backup_restore_warning"><strong>Warning:</strong> Restoring overwrites the current server data. The server will restart automatically, so your hosting setup must support auto-restart (Docker, systemd, the Haven installer service, etc.). The previous database is preserved as <code>haven.db.pre-restore</code> for one cycle.</small>
-          </div>
-          <div class="settings-group" style="margin-top:14px">
             <small class="settings-group-label" data-i18n="settings.admin.auto_backup_label">Automatic Backups</small>
             <label class="toggle-row" style="margin-top:4px">
               <span data-i18n="settings.admin.auto_backup_enable">Enable scheduled backups</span>
@@ -4016,7 +4013,7 @@
               <button class="btn-sm" id="auto-backup-run-now-btn" data-i18n="settings.admin.auto_backup_run_now">Run Now</button>
               <button class="btn-sm" id="auto-backup-refresh-btn" data-i18n="settings.admin.auto_backup_refresh">Refresh List</button>
             </div>
-            <small class="settings-hint" style="margin-top:6px;display:block" data-i18n="settings.admin.auto_backup_hint">Auto-backups are saved to the server's data directory and pruned to your retention count. They use the same format as manual downloads, so you can restore any of them above.</small>
+            <small class="settings-hint" style="margin-top:6px;display:block" data-i18n="habitat.adminBackupHint">Auto-backups are saved to the server's data directory and pruned to your retention count. They use the same format as manual downloads, so you can restore them in the danger zone.</small>
             <div id="auto-backup-list" style="margin-top:10px;display:flex;flex-direction:column;gap:4px"></div>
           </div>
         </div>
@@ -4083,9 +4080,35 @@
             <input type="checkbox" id="keep-self-destructed" checked>
           </label>
           <small class="settings-hint" data-i18n="settings.admin.keep_self_destructed_hint">On: when a self-destructing message expires, its files are held as long as other deleted files (set above), so a moderator can still recover something abusive. Off: they are deleted for good. Keep it on for community servers; small servers where everyone trusts each other may prefer off.</small>
-          <button class="btn-sm btn-full btn-danger" id="run-cleanup-now-btn" style="margin-top:4px;"><span data-habitat-mark="broom" aria-hidden="true">🧹</span> <span data-i18n="settings.admin.cleanup_run_btn">Run Cleanup Now</span></button>
         </div>
 
+        <!-- // Habitat fork: separate destructive commands from routine settings in reading and keyboard order. -->
+        <div class="admin-settings" id="section-operations-danger">
+          <h5 class="settings-section-subtitle"><span data-i18n="habitat.adminDanger">Danger zone</span></h5>
+          <div class="admin-danger-card">
+            <div class="settings-group" data-admin-only hidden>
+              <small class="settings-group-label" data-i18n="settings.admin.backup_restore_label">Restore From Backup</small>
+              <div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap">
+                <input type="file" id="backup-restore-file" accept=".zip" style="flex:1 1 200px;min-width:0;max-width:100%">
+                <button class="btn-sm btn-danger" id="backup-restore-btn"><span data-habitat-mark="arrow-up" aria-hidden="true">⬆️</span> <span data-i18n="settings.admin.backup_restore_btn">Restore</span></button>
+              </div>
+              <div id="restore-progress" class="restore-progress" style="display:none">
+                <div class="restore-progress-track"><div class="restore-progress-fill" id="restore-progress-fill"></div></div>
+                <small class="settings-hint restore-progress-label" id="restore-progress-label" data-i18n="header.uploading">Uploading…</small>
+              </div>
+              <small class="settings-hint" style="margin-top:6px;display:block" data-i18n="settings.admin.backup_restore_full_note">A backup can be restored here when it was made with Messages ticked: that is the whole database. Uploaded files is optional; when the backup has none, the uploads folder is left as it is. A channels/users/settings-only backup has no database to restore from.</small>
+              <small class="settings-hint" style="margin-top:6px;display:block;color:var(--danger,#e84a4a)" data-i18n-html="settings.admin.backup_restore_warning"><strong>Warning:</strong> Restoring overwrites the current server data. The server will restart automatically, so your hosting setup must support auto-restart (Docker, systemd, the Haven installer service, etc.). The previous database is preserved as <code>haven.db.pre-restore</code> for one cycle.</small>
+            </div>
+            <div>
+              <button class="btn-sm btn-danger" id="run-cleanup-now-btn"><span data-habitat-mark="broom" aria-hidden="true">🧹</span> <span data-i18n="settings.admin.cleanup_run_btn">Run Cleanup Now</span></button>
+              <small class="settings-hint" data-i18n="habitat.adminCleanupHint">Run cleanup immediately using the saved server limits.</small>
+            </div>
+            <div data-admin-only hidden>
+              <button class="btn-sm btn-danger" id="server-shutdown-btn" data-i18n="settings.admin.shutdown_btn">Shut Down Server</button>
+              <small class="settings-hint" data-i18n="settings.admin.shutdown_hint">Stops Haven cleanly, the same as Ctrl+C. Start it again the way you usually do. If Docker or a service manager restarts Haven on its own, this restarts it instead.</small>
+            </div>
+          </div>
+        </div>
         <!-- Mod Mode (Admin only) -->
         <div class="admin-settings" id="section-modmode" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.modmode_title">Mod Mode</span></h5>
@@ -4099,6 +4122,22 @@
           <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.audit_log_title">Audit Log</span></h5>
           <small class="settings-hint" data-i18n="settings.admin.audit_log_hint">Track admin and moderator actions: channel changes, role updates, bans, kicks, server settings, and more.</small>
           <button class="btn-sm btn-full" id="open-audit-log-btn" style="margin-top:6px;"><span data-habitat-mark="clipboard" aria-hidden="true">📜</span> <span data-i18n="settings.admin.audit_log_btn">View Audit Log</span></button>
+        </div>
+        <!-- // Habitat fork: separate destructive commands from routine settings in reading and keyboard order. -->
+        <div class="admin-settings" id="section-people-danger">
+          <h5 class="settings-section-subtitle"><span data-i18n="habitat.adminDanger">Danger zone</span></h5>
+          <div class="admin-danger-card">
+            <button class="btn-sm btn-danger" id="reset-roles-btn" data-i18n-title="settings.admin.reset_roles_title" title="Reset all roles to deployment defaults"><span data-habitat-mark="refresh" aria-hidden="true">🔄</span> <span data-i18n="settings.admin.reset_roles_title">Reset all roles to deployment defaults</span></button>
+            <div id="transfer-admin-row" style="display:none">
+              <span style="font-weight:600"><span data-habitat-mark="key" aria-hidden="true">🔑</span> <span data-i18n="settings.admin.transfer_title">Hand the server to someone else</span></span>
+              <small class="settings-hint" style="display:block;margin:4px 0 6px" data-i18n="settings.admin.transfer_hint">Makes another member the admin, and you stop being one. You'll confirm with your password.</small>
+              <div style="display:flex;gap:8px;align-items:center">
+                <input type="text" id="transfer-admin-member" class="settings-text-input" list="transfer-admin-members" autocomplete="off" data-i18n-placeholder="settings.admin.transfer_placeholder" placeholder="Member's name…" style="flex:1">
+                <datalist id="transfer-admin-members"></datalist>
+                <button type="button" class="btn-sm btn-danger" id="transfer-admin-btn" data-i18n="settings.admin.transfer_btn">Transfer admin…</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
         </div><!-- /settings-body-admin -->
@@ -4411,7 +4450,7 @@
   <!-- Bot Management Modal -->
   <div class="modal-overlay" id="bot-modal" style="display:none">
     <div class="modal modal-wide">
-      <h3>🤖 <span data-i18n="modals.bot_mgmt.title">Bot Management</span></h3>
+      <h3><span data-habitat-mark="bot" aria-hidden="true">🤖</span> <span data-i18n="modals.bot_mgmt.title">Bot Management</span></h3>
       <div class="role-editor-layout">
         <div class="role-sidebar">
           <div id="bot-list-sidebar" class="role-list-sidebar"></div>
@@ -4429,10 +4468,10 @@
 
   <!-- Sound Management Modal (Full Popout) -->
   <!-- Habitat fork: Sound controls and moderation rows keep their reading order. -->
-  <div class="modal-overlay" id="sound-modal" style="display:none" data-habitat-window>
+  <div class="modal-overlay" id="sound-modal" style="display:none" data-habitat-window role="dialog" aria-modal="true" aria-labelledby="sound-modal-heading">
     <!-- Habitat fork: short sound lists fit their contents and long tabs scroll inside the resizable dialog. -->
     <div class="modal modal-flex" style="width:40rem">
-      <h3><span data-habitat-mark="voice" aria-hidden="true">🔊</span> <span data-i18n="modals.sound_manager.title">Sound Manager</span></h3>
+      <h3 id="sound-modal-heading" tabindex="-1"><span data-habitat-mark="voice" aria-hidden="true">🔊</span> <span data-i18n="modals.sound_manager.title">Sound Manager</span></h3>
       <!-- Tabs -->
       <div class="sound-modal-tabs">
         <button class="sound-tab active" data-tab="soundboard"><span data-habitat-mark="music" aria-hidden="true">🎵</span> <span data-i18n="modals.sound_manager.soundboard_tab">Soundboard</span></button>
@@ -4444,7 +4483,7 @@
       <div class="sound-tab-content active" id="sound-tab-soundboard">
         <small class="settings-hint" style="display:block;margin-bottom:8px" data-i18n="modals.sound_manager.modal_hint">Browse & play custom sounds. Set hotkeys to play them anytime.</small>
         <div class="sound-search-row">
-          <input type="text" id="soundboard-search" data-i18n-placeholder="modals.sound_manager.search_placeholder" placeholder="Search sounds..." class="settings-text-input" style="flex:1">
+          <input type="text" id="soundboard-search" data-i18n-aria-label="modals.sound_manager.search_placeholder" data-i18n-placeholder="modals.sound_manager.search_placeholder" placeholder="Search sounds..." class="settings-text-input" style="flex:1">
           <button id="soundboard-popout-btn" class="icon-btn small" data-i18n-title="media_runtime.sound.popout" title="Pop out soundboard" data-i18n-aria-label="media_runtime.sound.popout" aria-label="Pop out soundboard"><span data-habitat-mark="external" aria-hidden="true">⧉</span></button>
                 <div style="display:flex;gap:8px;margin-bottom:8px;font-size:0.75rem">
                   <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="soundboard-show-hidden" style="cursor:pointer"> <span data-i18n="modals.sound_manager.show_hidden">Show hidden</span></label>
@@ -4452,6 +4491,10 @@
                   <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="soundboard-sidebar-mode" style="cursor:pointer"> <span data-i18n="settings.soundboard_section.sidebar_mode">Sidebar mode</span></label>
                 </div>
         </div>
+        <!-- // Habitat fork: the call can adjust its outgoing sound level through the same setting as Sounds. -->
+        <label class="sb-panel-volume"><span data-i18n="settings.sounds_section.master_soundboard">Soundboard volume (what you play)</span>
+          <input id="sb-panel-volume" type="range" min="0" max="100" value="100"><output for="sb-panel-volume">100%</output>
+        </label>
         <div id="soundboard-grid" class="soundboard-grid">
           <p class="muted-text" data-i18n="modals.sound_manager.no_sounds">No sounds available</p>
         </div>
@@ -4636,7 +4679,7 @@
 
   <div class="modal-overlay" id="ip-bans-modal" style="display:none">
     <div class="modal modal-wide">
-      <h3>🚫 <span data-i18n="modals.ip_bans.title">Banned IPs</span></h3>
+      <h3><span data-habitat-mark="shield" aria-hidden="true">🚫</span> <span data-i18n="modals.ip_bans.title">Banned IPs</span></h3>
       <div class="modal-flex-body">
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
           <input type="text" id="ip-ban-input" data-i18n-placeholder="modals.ip_bans.ip_placeholder" placeholder="IP address (e.g. 203.0.113.42)" class="settings-text-input" style="flex:1;min-width:160px" maxlength="64">
@@ -4701,7 +4744,7 @@
   </div>
 
   <!-- Invite Links Modal -->
-  <!-- Habitat fork: The native disclosure opens a form with one primary action. -->
+  <!-- // Habitat fork: Invite opens on a link, with the full manager available from its footer. -->
   <div class="modal-overlay" id="invite-links-modal" style="display:none" data-habitat-window>
     <div class="modal modal-wide" style="max-width:40rem;max-height:85vh;display:flex;flex-direction:column">
       <h3><span data-habitat-mark="link" aria-hidden="true">🔗</span> <span data-i18n="settings.admin.invite_links_title" data-habitat-prefix="🔗">Invite Links</span></h3>
@@ -4751,6 +4794,7 @@
         </div>
       </details>
       <div class="modal-actions" style="justify-content:flex-end">
+        <button class="btn-sm" id="invite-manage-links" hidden data-habitat-prefix="🔗" data-i18n="settings.admin.invite_links_title">Invite Links</button>
         <button class="btn-sm" id="close-invite-links-btn" data-i18n="modals.common.close">Close</button>
       </div>
     </div>
@@ -4758,15 +4802,17 @@
 
   <!-- Music Share Modal -->
   <!-- Habitat fork: Queue and share actions keep one primary beside quiet alternatives. -->
-  <div class="modal-overlay" id="music-modal" style="display:none" data-habitat-window>
+  <div class="modal-overlay" id="music-modal" style="display:none" data-habitat-window role="dialog" aria-modal="true" aria-labelledby="music-modal-heading">
     <div class="modal">
-      <h3><span data-habitat-mark="music" aria-hidden="true">🎶</span> <span data-i18n="modals.listen_together.title">Listen Together</span></h3>
+      <h3 id="music-modal-heading" tabindex="-1"><span data-habitat-mark="music" aria-hidden="true">🎶</span> <span data-i18n="modals.listen_together.title">Listen Together</span></h3>
       <p class="modal-desc" data-i18n="modals.listen_together.desc">Paste a link from Spotify, YouTube, or SoundCloud to share with everyone in voice</p>
       <div class="form-group">
-        <label data-i18n="modals.listen_together.link_label">Music Link</label>
+        <label for="music-link-input" data-i18n="modals.listen_together.link_label">Music Link</label>
         <input type="text" id="music-link-input" data-i18n-placeholder="modals.listen_together.link_placeholder" placeholder="https://open.spotify.com/track/..." maxlength="500">
       </div>
       <div class="music-link-preview" id="music-link-preview"></div>
+      <!-- // Habitat fork: each listener can leave and rejoin active playback from the call menu. -->
+      <button type="button" id="music-membership" class="btn-sm" hidden></button>
       <div class="music-platforms-hint">
         <span class="platform-badge spotify">Spotify</span>
         <span class="platform-badge youtube">YouTube</span>
@@ -4782,9 +4828,9 @@
     </div>
   </div>
 
-  <div class="modal-overlay" id="music-queue-modal" style="display:none" data-habitat-window>
+  <div class="modal-overlay" id="music-queue-modal" style="display:none" data-habitat-window role="dialog" aria-modal="true" aria-labelledby="music-queue-modal-heading">
     <div class="modal modal-wide music-queue-modal">
-      <h3><span data-habitat-mark="clipboard" aria-hidden="true">📋</span> <span data-i18n="media.music_queue_title">Playback Queue</span></h3>
+      <h3 id="music-queue-modal-heading" tabindex="-1"><span data-habitat-mark="clipboard" aria-hidden="true">📋</span> <span data-i18n="media.music_queue_title">Playback Queue</span></h3>
       <p class="modal-desc" id="music-queue-summary" data-i18n="media.music_queue_empty_summary">No queued tracks</p>
       <div class="music-queue-table-wrap">
         <table class="music-queue-table">
@@ -4809,10 +4855,22 @@
     </div>
   </div>
 
-  <!-- Manage Servers Modal -->
+  <!-- // Habitat fork: announce sync results in a dismissible dialog with a retry on failure. -->
+  <div class="modal-overlay" id="server-sync-modal" style="display:none">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="server-sync-title">
+      <h3 id="server-sync-title" data-i18n="app.sidebar.sync_servers">Sync Server List</h3>
+      <p class="modal-desc" id="server-sync-result" role="status"></p>
+      <div class="modal-actions">
+        <button class="btn-sm" id="server-sync-close" data-i18n="modals.common.close">Close</button>
+        <button class="btn-sm btn-accent" id="server-sync-retry" hidden data-i18n="habitat.retrySync">Retry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- // Habitat fork: name the server list dialog without a decorative heading glyph. -->
   <div class="modal-overlay" id="manage-servers-modal" style="display:none">
-    <div class="modal modal-flex manage-servers-modal-inner">
-      <h3>⚙ <span data-i18n="modals.manage_servers.title">Manage Servers</span></h3>
+    <div class="modal modal-flex manage-servers-modal-inner" role="dialog" aria-modal="true" aria-labelledby="manage-servers-title">
+      <h3 id="manage-servers-title" data-i18n="modals.manage_servers.title">Manage Servers</h3>
       <p class="modal-desc" data-i18n="modals.manage_servers.desc">Edit or remove your linked servers</p>
       <div id="manage-servers-list" class="manage-servers-list"></div>
       <!-- Habitat fork: put the primary action at the end of the footer. -->
@@ -5359,7 +5417,7 @@
 
   <div class="modal-overlay" id="webhook-modal" style="display:none">
     <div class="modal" style="width:520px">
-      <h3>🤖 <span data-i18n="modals.webhook.title">Webhooks</span></h3>
+      <h3><span data-habitat-mark="bot" aria-hidden="true">🤖</span> <span data-i18n="modals.webhook.title">Webhooks</span></h3>
       <p class="modal-desc" id="webhook-modal-channel-name"></p>
 
       <!-- Create new webhook -->
@@ -5376,10 +5434,10 @@
 
       <!-- Token reveal (shown once after creation) -->
       <div id="webhook-token-reveal" style="display:none;margin-top:14px;padding:12px;border-radius:8px;background:rgba(0,0,0,0.25);border:1px solid var(--accent-color, #00e5ff)">
-        <p style="font-size:0.85rem;margin:0 0 8px;opacity:0.7">⚠️ <span data-i18n="modals.webhook.token_warning">Copy this URL now. You won't see the full token again!</span></p>
+        <p style="font-size:0.85rem;margin:0 0 8px;opacity:0.7"><span data-habitat-mark="warning" aria-hidden="true">⚠️</span> <span data-i18n="modals.webhook.token_warning">Copy this URL now. You won't see the full token again!</span></p>
         <div style="display:flex;gap:6px">
           <input type="text" id="webhook-url-display" class="input" readonly style="flex:1;font-size:0.8rem;font-family:monospace">
-          <button class="btn-sm" id="webhook-copy-url-btn">📋 <span data-i18n="modals.webhook.copy_btn">Copy</span></button>
+          <button class="btn-sm" id="webhook-copy-url-btn"><span data-habitat-mark="clipboard" aria-hidden="true">📋</span> <span data-i18n="modals.webhook.copy_btn">Copy</span></button>
         </div>
       </div>
 

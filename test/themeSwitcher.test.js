@@ -125,6 +125,20 @@ function loadThemePage(stored = {}, { computedColor = '' } = {}) {
   return page;
 }
 
+test('auth restores either Grafit file without a picker and drops a missing file', () => {
+  for (const file of ['habitat-grafit.theme.css', 'habitat-grafit-light.theme.css']) {
+    const page = loadThemePage({ haven_theme: 'file:' + file });
+    const links = [];
+    page.context.document.head.appendChild = link => links.push(link);
+    page.context.restorePublishedTheme([{ file, compatible: true }]);
+    assert.equal(links.length, 1);
+    assert.equal(links[0].href.split('?')[0], '/themes/' + file);
+    assert.equal(page.localStorage.getItem('haven_theme'), 'file:' + file);
+    page.context.restorePublishedTheme([]);
+    assert.equal(page.localStorage.getItem('haven_theme'), 'haven');
+  }
+});
+
 test('a fresh account keeps Haven colors instead of the Custom palette', () => {
   const page = loadThemePage();
   page.context.initThemeSwitcher('theme-selector');

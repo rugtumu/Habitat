@@ -120,8 +120,7 @@ const APP_REGIONS = [
 const AUTH_REGIONS = [
   'auth-shell',
   'auth-card',
-  'auth-header',
-  'theme-picker'
+  'auth-header'
 ];
 
 const PUBLIC_TOKENS = [

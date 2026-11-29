@@ -727,12 +727,13 @@ _renderWebhooksList(webhooks) {
   }
   // Simple preview list for server settings; full management is in the bot modal
   container.innerHTML = webhooks.map(wh => {
-    const statusDot = `<span class="webhook-status-icon" aria-hidden="true">${wh.is_active ? '🟢' : '🔴'}</span>`;
+    // Habitat fork: keep the channel and readable status beside the bot identity in both palettes.
+    const status = t(wh.is_active ? 'channels.webhook_active' : 'channels.webhook_disabled');
     const avatarSrc = this._botAvatarSrcAttr(wh.avatar_url);
     const avatarHtml = avatarSrc
-      ? `<img ${avatarSrc} style="width:20px;height:20px;border-radius:50%;object-fit:cover">`
-      : '<span class="webhook-avatar-icon" aria-hidden="true">🤖</span>';
-    return `<div class="role-preview-item">${avatarHtml} <span style="font-weight:600">${this._escapeHtml(wh.name)}</span> <span style="opacity:0.5;font-size:0.6875rem">#${this._escapeHtml(wh.channel_name)}</span> ${statusDot}</div>`;
+      ? `<img ${avatarSrc} alt="" width="20" height="20">`
+      : '<span data-habitat-mark="bot" aria-hidden="true">🤖</span>';
+    return `<div class="role-preview-item">${avatarHtml}<span><strong>${this._escapeHtml(wh.name)}</strong> <small>#${this._escapeHtml(wh.channel_name)}</small></span><span class="admin-bot-status">${status}</span></div>`;
   }).join('');
 },
 
@@ -765,6 +766,9 @@ _syncSettingsNav() {
     'section-whitelist':    ['manage_server'],
     'section-invite':       {'manage_server': '*', 'invite_users': ['invite-links-block']}, // invite_users only have access to the id="invite-links-block" section within id="section-invite"
     'section-guests':       [],
+    // Habitat fork: reset and transfer are admin-only. Delegated server managers may run cleanup.
+    'section-people-danger': [],
+    'section-operations-danger': ['manage_server'],
     'section-cleanup':      ['manage_server'],
     'section-backup':       ['manage_server'],
     'section-template':     [],
@@ -825,6 +829,11 @@ _syncSettingsNav() {
 
   // Determine whether the user has access to any admin settings.
   const hasAnyAdminAccess = isAdmin || Object.keys(settingsSectionsAccess).some(target => canAccessSection(target));
+
+  // Habitat fork: restore and shutdown share a card with delegated cleanup.
+  for (const action of document.querySelectorAll('#section-operations-danger [data-admin-only]')) {
+    action.hidden = !isAdmin;
+  }
 
   // Admin settings navigation.
   // Unknown nav targets are hidden for non-admins.

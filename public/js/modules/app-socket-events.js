@@ -267,11 +267,12 @@ _listenFeatureEvents() {
     if (habitat && incoming) return;
     // Habitat fork: only a fresh Call press on this person's open card may ring the DM.
     const card = document.getElementById('profile-popup');
-    const requested = card?.querySelector('[data-habitat-profile-action="call"]')?.dataset.callSocket;
-    if (!incoming && requested && requested === this.socket.id &&
+    // Habitat fork: the confirmed profile action selects voice or video for this connection.
+    const requested = card?.querySelector('[data-call-socket]');
+    if (!incoming && requested && requested.dataset.callSocket === this.socket.id &&
         Number(card.dataset.habitatAvatarId) === data.dm_target?.id) {
       this._closeProfilePopup();
-      this._acceptCall(data.code);
+      this._acceptCall(data.code, requested.dataset.habitatProfileAction === 'video');
       return;
     }
     // Auto-expand DM section when a DM opens
@@ -411,7 +412,22 @@ _listenMessageChanges() {
   this._hoverFadeTimeout = null;
   this._hoverTarget = null;
 
+  // Habitat fork: the DM dock reads the same untagged reply as an explicit profile popup.
+  // The server sends nothing when it finds no profile, so a request stops
+  // waiting after a while; otherwise a later dock read would open a popup.
+  let popupUserId, popupConnection, popupDeadline;
+  const stopWaiting = () => { clearTimeout(popupDeadline); popupUserId = popupDeadline = null; };
+  this.socket.onAnyOutgoing?.((event, request) => {
+    if (event === 'get-user-profile' && !request.habitatDock) {
+      stopWaiting();
+      popupUserId = request.userId;
+      popupConnection = this.socket.id;
+      popupDeadline = setTimeout(stopWaiting, 10000);
+    }
+  });
   this.socket.on('user-profile', (profile) => {
+    if (profile.id !== popupUserId || this.socket.id !== popupConnection) return;
+    stopWaiting();
     this._showProfilePopup(profile);
   });
 

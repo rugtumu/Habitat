@@ -108,8 +108,8 @@ test('both icon settings draw exactly once and keep adjacent translated labels a
       drawing(mark);
     }
   }
-  assert.match(css, /#theme-popup \.tp-card \.tp-check \{ display: none/);
-  assert.match(css, /#theme-popup \.tp-card\.tp-on \.tp-check \{ display: block/);
+  assert.match(css, /#theme-selector \.tp-card \.tp-check \{ display: none/);
+  assert.match(css, /#theme-selector \.tp-card\.tp-on \.tp-check \{ display: block/);
   assert.match(css, /#invite-code-create\[open\][^}]+rotate: 90deg/);
   assert.match(css, /#sound-modal details\[open\][^}]+rotate: 90deg/);
   assert.match(css, /#pinned-count::before[^}]+--hb-icon-pin/);
@@ -154,7 +154,7 @@ test('large type can reflow the reviewed rows without a fixed-width text column'
   assert.match(css, /#sound-modal \.custom-sound-item \{\s*display: flex; flex-wrap: wrap/);
   assert.match(css, /#role-modal \.role-sidebar-item\.active,[^{]+\{\s*background: var\(--bg-active\)/);
   assert.match(css, /#perm-matrix-overlay \.perm-matrix-table th \{ white-space: normal/);
-  assert.match(css, /#theme-popup \.tp-card.theme-btn \{ height: auto/);
+  assert.match(css, /#theme-selector \.tp-card.theme-btn \{ height: auto/);
   assert.match(css, /#rename-modal :is\(\.avatar-upload-row[^}]+flex-wrap: wrap/);
   assert.match(css, /#search-panel :is\(\.search-panel-header[^}]+flex-wrap: wrap/);
   assert.match(css, /#dm-pip-title, #pins-pip-title \{[^}]*text-overflow: ellipsis/);
@@ -164,7 +164,7 @@ test('large type can reflow the reviewed rows without a fixed-width text column'
 test('Grafit shows the theme name on the card and the server invite in jade at rest', () => {
   const picker = moduleText('theme-picker');
   assert.match(picker, /label\.append\(el\('span', 'tp-name', name\)\)/);
-  assert.match(css, /#theme-popup \.tp-name \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
+  assert.match(css, /#theme-selector \.tp-name \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
   assert.match(css, /#habitat-menu-server #right-btn-invite-popout:not\(:hover, :focus-visible\) \{ color: var\(--accent\);/);
   assert.match(css, /#habitat-menu-server \{[^}]*--hb-server-icon-size: 1\.125rem; --hb-server-row-gap: \.5rem;/);
   assert.match(css, /#habitat-menu-server\[data-habitat-sheet\] \{[^}]*--hb-server-icon-size: 1\.25rem; --hb-server-row-gap: 1rem;/);
@@ -273,4 +273,10 @@ test('a hint stays by the pointer on a wide row, and other themes give the membe
 test('logging out removes the account private notes and last conversation from the browser', () => {
   const ui = read('public/js/modules/app-ui.js');
   assert.match(ui, /key\.startsWith\(`habitat_profile_note_\$\{me\}_`\) \|\| key === `habitat_last_conversation_\$\{me\}`/);
+});
+
+test('Grafit fixes dialog sizes and shares the trailing submenu drawing in both palettes', () => {
+  assert.match(css, /\.modal-overlay > \.modal \{ resize: none; \}/);
+  assert.match(css, /#channel-ctx-menu \.cfn-arrow, \.user-context-menu \.user-ctx-arrow \{[^}]*mask: var\(--hb-icon-chevron-right-sm\)/);
+  assert.match(css, /#invite-links-modal \.invite-ready \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto/);
 });

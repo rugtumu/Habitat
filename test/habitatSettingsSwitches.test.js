@@ -28,6 +28,12 @@ test('both Grafit palettes paint a 40 × 24 native switch for static and generat
 
 test('plugin inputs show one track and switches keep keyboard and forced-colour focus', () => {
   assert.match(declarations('#settings-modal .plugin-toggle'), /width: auto; height: auto/);
+  const loader = read('public/js/plugin-loader.js');
+  for (const record of ['p', 'themeRecord']) assert.ok(loader.includes('namedSwitch(card, file, ' + record + '.meta.name)'));
+  assert.match(loader, /toggle\.id = 'extension-switch-' \+ file/);
+  assert.match(loader, /toggle\.setAttribute\('role', 'switch'\)/);
+  assert.match(loader, /toggle\.setAttribute\('aria-label', name \|\| file\)/);
+  assert.match(loader, /if \(focused\) document\.getElementById\(focused\)\?\.focus/);
   assert.match(declarations('#settings-modal .plugin-toggle input'), /opacity: 1/);
   assert.match(declarations('#settings-modal .plugin-toggle-slider'), /display: none/);
   assert.match(declarations(':root ' + switchSelector + ':focus-visible'), /outline-offset: \.125rem !important/);

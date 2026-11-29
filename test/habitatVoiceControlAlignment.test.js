@@ -28,10 +28,10 @@ test('the connected bar spaces the speaker and title without allocating space to
   const speaker = '.voice-bar-channel[data-habitat-room-link="voice"]::before';
   square(speaker, 'var(--hb-control-mark-sm)');
   assert.match(declarations(speaker), /margin-inline-end: \.25rem;/);
-  assert.match(declarations('.voice-bar-status'), /grid-template-columns: var\(--hb-control-mark-sm\) minmax\(0, 1fr\);\s*gap: \.125rem \.5rem;/);
+  assert.match(declarations('.voice-bar-status'), /grid-template-columns: var\(--hb-control-mark-sm\) minmax\(0, 1fr\);\s*gap: \.125rem \.25rem;/);
   assert.match(declarations('.voice-bar-status-copy'), /display: contents;/);
   assert.match(declarations('.voice-bar-channel'), /grid-column: 2;/);
-  assert.match(declarations('.voice-bar-badges'), /padding-inline-start: calc\(var\(--hb-control-mark-sm\) \+ \.5rem\);/);
+  assert.match(declarations('.voice-bar-badges'), /padding-inline-start: calc\(var\(--hb-control-mark-sm\) \+ \.25rem\);/);
   square('.voice-bar-leave::before', 'var(--hb-control-mark)');
   assert.match(declarations('.voice-bar-leave'), /gap: 0;/);
 });

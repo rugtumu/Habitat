@@ -685,6 +685,15 @@ window.HavenPluginLoader = (function () {
     const container = document.getElementById('plugin-list');
     const themeContainer = document.getElementById('theme-list');
     if (!container || !themeContainer) return;
+    // Habitat fork: the settings switches need the adjacent card name and a stable focus target through redraws.
+    const focused = document.activeElement?.closest?.('#plugin-list input, #theme-list input')?.id;
+    const namedSwitch = (card, file, name) => {
+      const toggle = card.querySelector('input[type="checkbox"]');
+      toggle.id = 'extension-switch-' + file;
+      toggle.setAttribute('role', 'switch');
+      toggle.setAttribute('aria-label', name || file);
+      return toggle;
+    };
 
     // Plugins
     if (loadedPlugins.size === 0) {
@@ -709,7 +718,7 @@ window.HavenPluginLoader = (function () {
             <span class="plugin-toggle-slider"></span>
           </label>
         `;
-        const toggle = card.querySelector('input[type="checkbox"]');
+        const toggle = namedSwitch(card, file, p.meta.name);
         toggle.addEventListener('change', () => {
           if (toggle.checked) enablePlugin(file); else disablePlugin(file);
         });
@@ -751,13 +760,14 @@ window.HavenPluginLoader = (function () {
             <span class="plugin-toggle-slider"></span>
           </label>
         `;
-        const toggle = card.querySelector('input[type="checkbox"]');
+        const toggle = namedSwitch(card, file, themeRecord.meta.name);
         toggle.addEventListener('change', () => {
           if (toggle.checked) enableTheme(file); else disableTheme(file);
         });
         themeContainer.appendChild(card);
       }
     }
+    if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
   }
 
   function escHtml(str) {

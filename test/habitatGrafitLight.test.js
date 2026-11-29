@@ -126,6 +126,19 @@ test('toasts keep centred 16px marks, readable status colours and room for a wra
   }
 });
 
+test('gallery labels, sheet tools, unread counts and refusal notices keep readable ink in both palettes', () => {
+  assert.match(base, /#theme-selector \.tp-count \{ opacity: 1; \}/);
+  const refusalTint = fraction(base, /\.habitat-send-refused:not\(\[hidden\]\) \{([^}]+)/);
+  for (const p of palettes) {
+    check(p['--text-muted'], p['--bg-tertiary'], 4.5, 'gallery section count');
+    check(mix(p['--text-primary'], .75, p['--bg-card']), p['--bg-card'], 4.5, 'gallery author');
+    check(p['--text-primary'], p['--bg-active'], 4.5, 'sheet tools and choices');
+    check(p['--text-secondary'], p['--hb-settings-page'], 4.5, 'admin description');
+    check(p['--accent-text'], p['--accent'], 4.5, 'unread banner');
+    check(p['--text-primary'], mix(p['--danger'], refusalTint, p['--bg-primary']), 4.5, 'send refusal');
+  }
+});
+
 test('the one-pixel field and composer focus line clears 3:1 in both palettes', () => {
   assert.match(base, /#message-input-area \{ background: var\(--bg-input\); \}/);
   for (const palette of palettes) {
@@ -494,7 +507,7 @@ test('mentions, reactions, hover, selection and search hits keep their contrast 
   const selection = fraction(base, /::selection\s*\{([^}]+)/);
   for (const bg of surfaces.slice(0, 4)) check(color('text-primary'), mix(accent, selection, color(bg)), 4.5, 'selection on ' + bg);
   assert.match(base, /#channel-list \.channel-voice-user\.talking\s*\{[^}]*background: transparent/);
-  assert.match(base, /\.channel-voice-user\.talking \[data-habitat-face\]::before \{\s*box-shadow: 0 0 0 \.125rem var\(--led-on\)/);
+  assert.match(base, /\.channel-voice-user\.talking \[data-habitat-face\]::before \{\s*box-shadow: 0 0 0 \.125rem var\(--success\)/);
   pair('led-on', 'bg-secondary', 3);
   const [r, g, b, alpha] = color('accent-glow').match(/^rgba\((\d+), (\d+), (\d+), ([.\d]+)\)$/).slice(1).map(Number);
   for (const bg of ['bg-primary', 'bg-secondary']) {

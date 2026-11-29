@@ -193,6 +193,17 @@ _lightboxBar(overlay, open, save, close) {
   return bar;
 },
 
+// Habitat fork: keep the optional caption with the filename in both media toolbars.
+_lightboxCaption(name, text) {
+  name.title = name.textContent;
+  if (!text) return;
+  const caption = document.createElement('small');
+  caption.className = 'lightbox-caption';
+  caption.textContent = text;
+  caption.title = text;
+  name.appendChild(caption);
+},
+
 _setupLightbox() {
   const lb = document.getElementById('image-lightbox');
   if (!lb) return;
@@ -243,6 +254,9 @@ _setupLightbox() {
 },
 
 _getLightboxImages() {
+  // Habitat fork: the gallery's visible sort and filter own its navigation order.
+  const gallery = this._lightboxOpener?.closest?.('.media-gallery-grid');
+  if (gallery) return Array.from(gallery.querySelectorAll('[data-action="lightbox"] img'));
   // A picture from a grid steps through that message's pictures only (#5799),
   // the ones behind its "+N" too.
   if (this._lightboxScope && this._lightboxScope.isConnected) return Array.from(this._lightboxScope.querySelectorAll('.chat-image'));
@@ -265,7 +279,15 @@ _lightboxShow(imgEl, fallbackSrc = '', filename = '') {
   viewer?.removeAttribute('data-failed');
   const name = document.getElementById('image-lightbox-name');
   const address = imgEl?.dataset?.e2eSrc || imgEl?.dataset?.mpOrigin || this._lazyRealSrc(imgEl) || imgEl?.src || fallbackSrc;
-  if (name) name.textContent = filename || this._suggestedImageFilename(address);
+  const tile = imgEl?.closest?.('[data-action="lightbox"]');
+  if (name) {
+    name.textContent = filename || tile?.getAttribute('aria-label') || this._suggestedImageFilename(address);
+    // Habitat fork: the viewer repeats visible context without exposing concealed message text.
+    const part = imgEl?.closest?.('.message-content, .thread-msg-content')?.querySelector('.content-text-part');
+    const alt = imgEl?.alt;
+    const caption = tile?.querySelector('.media-grid-date')?.textContent || (part && !part.querySelector('.spoiler') && part.innerText) || (alt && alt !== 'image' && alt !== name.textContent && alt);
+    this._lightboxCaption(name, caption);
+  }
   const seq = (this._lightboxSeq = (this._lightboxSeq || 0) + 1);
   this._imageZoomReset?.();
   // A picture of a blog post shows its likes and dislikes (#5784).
@@ -308,12 +330,16 @@ _updateLightboxNav() {
   const nextBtn = document.getElementById('lightbox-next');
   if (!prevBtn || !nextBtn) return;
   const curIdx = this._lightboxIndex >= 0 ? this._lightboxIndex : -1;
+  // Habitat fork: reaching an end must not leave keyboard focus behind the viewer.
+  const focused = document.activeElement;
   prevBtn.disabled = curIdx <= 0;
   nextBtn.disabled = curIdx < 0 || curIdx >= imgs.length - 1;
   // Hide nav when there is nothing to step through
   const showNav = imgs.length > 1 && curIdx >= 0;
   prevBtn.style.display = showNav ? '' : 'none';
   nextBtn.style.display = showNav ? '' : 'none';
+  if (showNav && focused === prevBtn && prevBtn.disabled) nextBtn.focus();
+  if (showNav && focused === nextBtn && nextBtn.disabled) prevBtn.focus();
 },
 
 _openLightbox(src, imgEl = null, filename = '', opener = document.activeElement) {

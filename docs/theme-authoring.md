@@ -273,9 +273,8 @@ Select major areas through `data-haven-region`:
 | `auth-shell` | Authentication page layout |
 | `auth-card` | Login and registration card |
 | `auth-header` | Authentication branding header |
-| `theme-picker` | Authentication theme selector |
 
-`theme-picker` exists on both pages, but only one page is loaded in a document.
+Members choose themes in the app. Authentication uses the saved choice or server default.
 
 ## Public layout state
 

@@ -12,9 +12,10 @@ const theme = read('themes/habitat-grafit.theme.css');
 
 function setup(coarse = false) {
   const document = makeDocument();
+  document.documentElement = document.createElement('html');
   const context = vm.createContext({
     document, Event, t: key => key,
-    window: { innerWidth: coarse ? 375 : 1440, matchMedia: () => ({ matches: coarse }) },
+    window: { innerHeight: 900, innerWidth: coarse ? 375 : 1440, matchMedia: () => ({ matches: coarse }) },
     getComputedStyle: () => ({ getPropertyValue: () => coarse ? '1' : '' }),
   });
   const app = {};
@@ -154,10 +155,85 @@ test('an empty Favorites section explains the long press on touch and the mouse 
 });
 
 test('the floating desktop emoji picker takes Discord\'s size and nine emoji per row, leaving the touch sheet alone', () => {
-  const block = theme.match(/@media \(min-width: 901px\) and \(pointer: fine\) \{\n  #emoji-picker:not\(\[data-habitat-sheet\]\) \{[\s\S]*?\n\}/)?.[0];
+  const block = theme.match(/@media \(min-width: 901px\) and \(pointer: fine\) \{\n  :is\(#emoji-picker, #gif-picker, \.reaction-full-picker:not\(\.quick-emoji-editor\)\):not\(\[data-habitat-sheet\]\) \{[\s\S]*?\n\}/)?.[0];
   assert.ok(block);
-  assert.match(block, /#emoji-picker:not\(\[data-habitat-sheet\]\) \{[^}]*width: 31.125rem; height: 27.75rem/);
+  assert.match(block, /:not\(\[data-habitat-sheet\]\) \{[^}]*width: 31.125rem; height: 27.75rem/);
   assert.match(block, /\.emoji-cat-grid \{ grid-template-columns: repeat\(9, minmax\(0, 1fr\)\); \}/);
   assert.match(block, /\.emoji-item \{[^}]*aspect-ratio: 1; font-size: var\(--hb-text-2xl\)/);
   assert.match(block, /:is\(\.emoji-grid, \.sticker-grid\) \{ max-height: none; \}/);
+});
+
+test('the three expression sections preserve the sending context and opener in every composer', () => {
+  for (const target of ['main', 'thread', 'dmpip']) {
+    const { app, picker, add, document } = setup();
+    const home = add('composer');
+    home.appendChild(picker);
+    const gif = add('gif-picker');
+    home.appendChild(gif);
+    add('gif-search-input', 'input');
+    const opener = add('opener', 'button');
+    opener.getBoundingClientRect = () => ({ left: 1200, top: 700, bottom: 736 });
+    picker.offsetWidth = gif.offsetWidth = 498;
+    picker.offsetHeight = gif.offsetHeight = 444;
+    picker.style.removeProperty = key => delete picker.style[key];
+    const field = target === 'main' ? document.getElementById('message-input')
+      : add(target === 'thread' ? 'thread-input' : 'dm-pip-input', 'textarea');
+    app._emojiPickerContext = target;
+    app._toggleEmojiPicker(target === 'main' ? null : opener, opener);
+    const choose = (panel, active, next) => {
+      const buttons = panel.querySelectorAll('.emoji-section-tab');
+      assert.deepEqual(buttons.map(b => b.dataset.expression), ['gif', 'sticker', 'emoji']);
+      assert.deepEqual(buttons.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.expression), [active]);
+      buttons.find(b => b.dataset.expression === next).dispatch('click');
+    };
+    choose(picker, 'emoji', 'gif');
+    assert.equal(picker.style.display, 'none');
+    assert.equal(app._gifTarget, target);
+    assert.equal(gif._opener, opener);
+    choose(gif, 'gif', 'sticker');
+    assert.equal(gif.style.display, 'none');
+    assert.ok(picker.querySelector('.sticker-grid'));
+    assert.equal(picker._opener, opener);
+    assert.equal(app._emojiPickerContext, target);
+    if (target !== 'main') {
+      assert.equal(app._activeEditTextarea, field);
+      assert.equal(picker.style.left, '934px');
+    }
+  }
+});
+
+test('a member without a GIF provider sees only Stickers and Emoji in the composer', () => {
+  const { app, picker, add, document } = setup();
+  add('gif-picker');
+  document.documentElement.setAttribute('data-no-gif', '');
+  app._toggleEmojiPicker();
+  assert.deepEqual(picker.querySelectorAll('.emoji-section-tab').map(b => b.dataset.expression), ['sticker', 'emoji']);
+});
+
+test('a channel that hides the GIF button is not offered GIFs, while a DM pop-out keeps them', () => {
+  for (const [context, expected] of [['main', ['sticker', 'emoji']], ['thread', ['sticker', 'emoji']], ['dmpip', ['gif', 'sticker', 'emoji']]]) {
+    const { app, picker, add } = setup();
+    add('gif-picker');
+    // Haven hides the main GIF button where the channel's text is off.
+    add('gif-btn', 'button').style.display = 'none';
+    app._emojiPickerContext = context;
+    app._toggleEmojiPicker();
+    assert.deepEqual(picker.querySelectorAll('.emoji-section-tab').map(b => b.dataset.expression), expected, context);
+  }
+});
+
+test('full reactions share shortcode previews, category marks and the saved skin tone', () => {
+  const { app } = setup();
+  app._findNamedEmoji = () => null;
+  const sent = [];
+  const { searchRow, browser, preview } = app._reactionBrowser(true, (emoji, value) => sent.push(value));
+  assert.ok(searchRow.querySelector('.emoji-skin-btn'));
+  assert.equal(browser.querySelector('.emoji-tab').firstChild.getAttribute('data-habitat-mark'), 'user');
+  assert.equal(preview.textContent, '👋🏽:wave:');
+  const grin = browser.querySelectorAll('.reaction-full-btn')[1];
+  assert.equal(grin.title, ':grinning:');
+  browser.querySelector('.reaction-full-grid').dispatch('focusin', { target: { closest: () => grin } });
+  assert.equal(preview.textContent, '😀:grinning:');
+  browser.querySelector('.reaction-full-btn').dispatch('click');
+  assert.deepEqual(sent, ['👋🏽']);
 });

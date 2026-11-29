@@ -30,7 +30,7 @@ function readCollapsed() {
     const value = JSON.parse(localStorage.getItem(COLLAPSED_KEY) || '[]');
     return new Set(Array.isArray(value) ? value : []);
   } catch {
-    return new Set(); // storage blocked or unreadable: every section starts open
+    return new Set();
   }
 }
 
@@ -122,13 +122,23 @@ _setupThemePicker() {
   };
   document.addEventListener('haven:themes-changed', schedule);
 
-  document.getElementById('theme-popup-toggle')?.addEventListener('click', () => {
-    const popup = document.getElementById('theme-popup');
-    if (!popup || popup.style.display === 'none') return;
+  // Habitat fork: every close path updates the same disclosure state, including phone Back.
+  const opener = document.getElementById('theme-popup-toggle');
+  const gallery = document.getElementById('theme-popup');
+  if (opener && gallery) {
+    opener.setAttribute('aria-controls', gallery.id);
+    const expanded = () => opener.setAttribute('aria-expanded', String(gallery.style.display !== 'none'));
+    expanded();
+    new MutationObserver(expanded).observe(gallery, { attributes: true, attributeFilter: ['style'] });
+  }
+  opener?.addEventListener('click', () => {
+    if (!gallery || gallery.style.display === 'none') return;
     this._renderThemePicker();
     // A phone would open its keyboard, so only a mouse and keyboard user
     // lands in the search box.
     if (window.matchMedia?.('(pointer: fine)').matches) search?.focus({ preventScroll: true });
+    // Habitat fork: a touch keyboard user enters the gallery without raising the software keyboard.
+    else document.getElementById('theme-popup-close')?.focus({ preventScroll: true });
   });
 
   this.socket?.on('server-setting-changed', (data) => {
@@ -268,13 +278,30 @@ _renderThemePicker() {
   if (publishMode) publishMode.hidden = !this._canPublishThemes();
 
   const focused = container.contains(document.activeElement) ? document.activeElement : null;
+  // Habitat fork: redraws replace section buttons and can disable the focused publish switch.
+  const sectionKey = focused?.closest('.tp-section')?.dataset.section;
   const fragment = document.createDocumentFragment();
   // Habitat fork: preserve the original category toggles and publishing hint inside Other themes.
   const others = el('section', 'tp-other');
-  const otherTitle = el('h5', 'tp-other-title', t('habitat.otherThemes'));
+  // Habitat fork: searches reveal matching presets while the unfiltered gallery opens with Grafit.
+  const otherTitle = el('button', 'tp-other-title', t('habitat.otherThemes'));
+  otherTitle.type = 'button';
+  const otherGroups = el('div', 'tp-other-groups');
+  otherGroups.id = 'tp-other-groups';
+  otherTitle.setAttribute('aria-controls', otherGroups.id);
+  const showOthers = open => {
+    otherGroups.hidden = !open;
+    otherTitle.setAttribute('aria-expanded', String(open));
+  };
+  showOthers(searching || !!this._themeOthersOpen);
+  otherTitle.addEventListener('click', () => {
+    this._themeOthersOpen = otherGroups.hidden;
+    showOthers(this._themeOthersOpen);
+    this._updateThemeTabStops();
+  });
   otherTitle.id = 'tp-other-title';
   others.setAttribute('aria-labelledby', otherTitle.id);
-  others.append(otherTitle);
+  others.append(otherTitle, otherGroups);
   sections.forEach((section, index) => {
     const block = el('section', 'tp-section');
     block.dataset.section = section.key;
@@ -321,15 +348,21 @@ _renderThemePicker() {
     }
     block.append(grid);
     if (section.key === 'grafit') fragment.append(block);
-    else others.append(block);
+    else otherGroups.append(block);
   });
-  if (others.children.length > 1) fragment.append(others);
+  if (otherGroups.children.length) fragment.append(others);
   container.replaceChildren(fragment);
 
   const empty = document.getElementById('theme-gallery-empty');
   if (empty) empty.hidden = sections.length > 0;
   this._syncThemePressed();
-  if (focused?.isConnected) focused.focus({ preventScroll: true });
+  if (focused) {
+    const section = [...container.querySelectorAll('.tp-section')].find(node => node.dataset.section === sectionKey);
+    let target = focused.id === otherTitle.id ? otherTitle : focused;
+    if (!target.isConnected || target.disabled) target = focused.closest('.tp-card-wrap')?.querySelector('.tp-card');
+    if (!target?.isConnected || target.disabled) target = section?.querySelector('.tp-section-toggle') || document.getElementById('theme-search');
+    target?.focus({ preventScroll: true });
+  }
 },
 
 // aria-pressed follows the selected theme. Theme files that only add CSS
@@ -349,12 +382,12 @@ _syncThemePressed() {
 
 _visibleThemeCards() {
   const container = document.getElementById('theme-gallery-sections');
-  return container ? [...container.querySelectorAll('.tp-grid:not([hidden]) .tp-card')] : [];
+  return container ? [...container.querySelectorAll('.tp-grid:not([hidden]) .tp-card')].filter(card => !card.closest('.tp-other-groups')?.hidden) : [];
 },
 
 // The card Tab lands on: the one last focused, else the chosen theme, else the first.
 _themeFocusTarget() {
-  const cards = this._visibleThemeCards();
+  const cards = this._visibleThemeCards().filter(card => !card.disabled);
   return cards.find(card => card.dataset.theme === this._themeFocusId)
     || cards.find(card => card.getAttribute('aria-pressed') === 'true')
     || cards[0] || null;
@@ -368,8 +401,10 @@ _updateThemeTabStops() {
   const target = this._themeFocusTarget();
   container.querySelectorAll('.tp-card-wrap').forEach(wrap => {
     const current = !!target && wrap.contains(target);
-    wrap.querySelector('.tp-card')?.setAttribute('tabindex', current ? '0' : '-1');
-    wrap.querySelector('.tp-publish input')?.setAttribute('tabindex', current ? '0' : '-1');
+    const card = wrap.querySelector('.tp-card');
+    card?.setAttribute('tabindex', current ? '0' : '-1');
+    // Habitat fork: safe mode disables previewing a card but its publish switch can still be available.
+    wrap.querySelector('.tp-publish input')?.setAttribute('tabindex', current || card?.disabled ? '0' : '-1');
   });
 },
 
@@ -390,7 +425,7 @@ _onThemeGalleryKey(e) {
   const card = e.target.closest?.('.tp-card');
   if (!card || e.altKey || e.ctrlKey || e.metaKey) return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
-    const cards = this._visibleThemeCards();
+    const cards = this._visibleThemeCards().filter(card => !card.disabled);
     const boxes = cards.map(c => c.getBoundingClientRect());
     const rtl = getComputedStyle(card).direction === 'rtl';
     const key = rtl && e.key === 'ArrowLeft' ? 'ArrowRight' : rtl && e.key === 'ArrowRight' ? 'ArrowLeft' : e.key;

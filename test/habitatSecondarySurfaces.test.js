@@ -26,6 +26,16 @@ test('thread groups and composer share a face column and density-dependent spaci
   hasRule('#threads-list-body .thread-list-row', ['padding: .75rem', 'border-radius: var(--radius)']);
 });
 
+test('wide thread panels share a reading measure and forum list cards keep a static unread mark', () => {
+  hasRule('#thread-panel', ['--thread-reading-inset: max(var(--thread-inset), calc((100% - 44rem) / 2))']);
+  hasRule('#thread-panel #thread-messages', ['padding-inline: var(--thread-reading-inset)']);
+  hasRule('#thread-panel .thread-input-area', ['margin-inline: var(--thread-reading-inset)']);
+  hasRule('#messages.forum-view .forum-unread-dot', ['animation: none', 'box-shadow: none']);
+  hasRule('#messages.forum-view:not(.forum-feed, .forum-gallery) .forum-topic-thumb-empty', ['display: none']);
+  hasRule('#messages.forum-view:not(.forum-feed, .forum-gallery) .forum-topic-meta', ['flex-wrap: wrap']);
+  hasRule('#thread-forum-bar .thread-forum-text', ['overflow-wrap: anywhere']);
+});
+
 test('search and both pin lists share keyboard rows, with separate permission-gated unpin actions', () => {
   const search = read('public/js/modules/app-search.js');
   const pins = read('public/js/modules/app-message-tools.js');
@@ -51,6 +61,11 @@ test('pins and threads use bounded header popouts in both Grafit palettes', () =
   hasRule('#threads-list-modal > .media-gallery-modal', ['width: min(26rem, calc(100% - 1rem))',
     'position-anchor: --hb-threads', 'max-height: calc(100dvh', 'env(safe-area-inset-bottom']);
   hasRule('#threads-list-body .thread-list-name::before', ['mask: var(--hb-icon-thread)']);
+  hasRule('#threads-list-modal.modal-overlay', ['background: transparent']);
+  hasRule('#threads-list-modal > .media-gallery-modal', ['resize: none']);
+  hasRule('#threads-list-modal #threads-list-sort', ['appearance: none']);
+  hasRule('#threads-list-unread-only:checked::before', ['mask: var(--hb-icon-check)']);
+  hasRule('#pinned-count[data-count="0"]::after', ['display: none']);
   hasRule('#threads-list-modal #threads-list-search', ['flex-basis: 100%']);
 });
 
@@ -137,26 +152,16 @@ test('Link Server and admin recovery remain operable inside the login disclosure
   assert.equal(details.children[0].tag, 'summary');
   assert.equal(details.children[0].children[0].text, 'Other ways to sign in');
   const actions = details.children.slice(1);
-  assert.deepEqual(actions.map(node => node.attrs['data-tab'] || node.attrs.id), ['sso', 'admin-recover-show']);
+  assert.deepEqual(actions.map(node => node.attrs['data-tab'] || node.attrs.id), ['sso', 'admin-recover-show', 'oidc-login-section', 'guest-login-section']);
   assert.equal(actions[0].attrs.type, 'button');
   assert.ok(actions[0].attrs.class.split(' ').includes('auth-tab'));
   assert.equal(actions[1].attrs.href, '#');
   const tabBar = source.match(/<div class="auth-tabs">[\s\S]*?<\/div>/)[0];
   assert.deepEqual([...tabBar.matchAll(/data-tab="(.*?)"/g)].map(m => m[1]), ['login', 'register']);
-  const appearance = parseHtml(source.match(/<details class="auth-appearance"[^>]*>[\s\S]*?<\/details>/)[0])[0];
-  assert.equal(appearance.attrs.open, undefined);
-  assert.equal(appearance.children[0].tag, 'summary');
-  assert.equal(appearance.children[0].attrs['data-i18n'], 'settings.nav.group_appearance');
-  assert.equal(appearance.children[1].attrs.id, 'auth-theme-bar');
-  assert.equal(appearance.children[1].attrs['data-haven-region'], 'theme-picker');
-  const choices = appearance.children[1].children.filter(node => node.tag === 'button');
-  assert.ok(choices.length > 0 && choices.every(node => node.attrs.title?.trim()));
-  hasRule('.auth-appearance:not([open]) [data-haven-region="theme-picker"]', ['display: none']);
-  hasRule('[data-haven-page="auth"] .auth-appearance [data-haven-region="theme-picker"]',
-    ['grid-template-columns: repeat(2, minmax(0, 1fr))', 'max-height: min(18rem, 40dvh)', 'overflow-y: auto']);
-  hasRule('#auth-theme-bar .theme-icon', ['display: none']);
-  hasRule('#auth-theme-bar .theme-btn::after', ['content: attr(title)']);
-  hasRule('#auth-theme-bar .theme-btn', ['min-height: 2.75rem', 'animation: none']);
+  assert.doesNotMatch(source, /auth-theme-bar|auth-appearance|class="theme-btn/);
+  hasRule('[data-haven-page="auth"] .auth-container', ['max-width: 30rem', 'min-width: 0']);
+  hasRule('[data-haven-page="auth"] .auth-header:has(.auth-server-logo:not([hidden])) .logo', ['display: none']);
+  hasRule('[data-haven-page="auth"] .haven-pw-eye', ['top: 0', 'bottom: 0', 'width: 2rem']);
   hasRule('[data-haven-page="auth"] .auth-form .btn-primary', ['width: 100%']);
   hasRule('[data-haven-page="auth"] .auth-error', ['color: var(--danger)']);
 });
@@ -272,7 +277,7 @@ test('side panel labels, menu actions and switcher hints match both layout fallb
   const { TEXT } = require('../plugins/HabitatLayout.plugin.js');
   const directory = path.join(__dirname, '../public/locales');
   const keys = ['panelJump', 'searchPlaceholder', 'clearSearch', 'searchResultOne', 'searchResultMany', 'inboxTitle',
-    'activeThreads', 'otherThreads', 'switcherPrompt', 'switcherTip', 'addReaction', 'createThread', 'editChannel'];
+    'noChannelThreads', 'activeThreads', 'otherThreads', 'switcherPrompt', 'switcherTip', 'addReaction', 'createThread', 'editChannel'];
   for (const file of fs.readdirSync(directory).filter(name => name.endsWith('.json'))) {
     const labels = JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8')).habitat;
     const fallback = file === 'tr.json' ? TEXT.tr : TEXT.en;

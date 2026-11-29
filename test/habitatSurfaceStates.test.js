@@ -185,6 +185,27 @@ for (const catalog of ['StandardEmojis', 'CustomEmojis', 'Stickers']) {
   });
 }
 
+test('a full reaction picker retries its catalog in place and keeps bundled reactions available', async () => {
+  const { app, document, context, expire, requests } = surface('emoji-picker emoji-stickers', 'unused');
+  context.requestAnimationFrame = () => {};
+  context.window = {};
+  Object.assign(app, { emojiCategories: { Smileys: ['😀'] }, emojiNames: { '😀': 'grinning happy' },
+    _skinTone: 'default', _findNamedEmoji: () => null, _getEmojiFavorites: () => [] });
+  app._showFullReactionPicker(null, 42, null);
+  const panel = document.getElementById('full-reaction-picker');
+  const load = app._loadCustomEmojis();
+  assert.equal(panel.querySelector('[role="status"]').textContent, 'thread_list.loading');
+  expire();
+  await load;
+  const retry = expectFailure(panel, 'catalog_failed');
+  assert.equal(panel.querySelector('.reaction-full-btn').title, ':grinning:');
+  retry.dispatch('click');
+  assert.deepEqual(requests, ['/api/emojis', '/api/emojis']);
+  assert.equal(panel.querySelector('[role="status"]').textContent, 'thread_list.loading');
+  expire();
+  await tick();
+});
+
 function preview() {
   const fixture = surface('link-previews', 'messages');
   const { app, document, context } = fixture;
@@ -340,6 +361,10 @@ test('history failures and completed empty lists use one decorative mark with a 
   assert.match(theme, /#history-retry \{[^}]*min-height: 2.75rem/);
   for (const [selector, icon] of [
     ['.pinned-list', 'pin'], ['.sfp-empty', 'search'], ['.thread-empty', 'thread'], ['#media-gallery-body', 'image'],
+    ['#online-users', 'members'], ['[data-habitat-no-channels]', 'hash'],
+    ['[data-search-view="mentions"] #search-panel-list', 'at'], ['#media-gallery-body[data-tab="files"]', 'file'],
+    ['#media-gallery-body[data-tab="audios"]', 'headphones'], ['#media-gallery-body[data-tab="videos"]', 'play'],
+    ['#media-gallery-body[data-tab="links"]', 'link'],
     ['.gif-results-empty', 'play'], ['.emoji-empty', 'emoji'], ['[data-habitat-dm-empty]', 'envelope'], ['.history-failed', 'warning'],
   ]) {
     assert.ok(theme.includes(selector + ' { --hb-empty-mark: var(--hb-icon-' + icon + ')'));
@@ -577,8 +602,16 @@ test('a populated DM snapshot retires the hidden empty pane deadline even after 
   app._renderChannels = () => {};
   app._removeChannelLocally('dm');
   expire();
-  assert.equal(pane.firstChild.textContent, 'surface.dm_empty');
-  assert.equal(pane.querySelector('button'), null);
+  assert.equal(pane.firstChild.textContent, 'habitat.noDM');
+  const start = pane.querySelector('button');
+  assert.equal(start.parentElement, pane);
+  app._openGroupPicker = ({ opener, directLabel }) => {
+    assert.equal(opener, start);
+    assert.equal(directLabel, 'habitat.newConversation');
+    app.pickerOpened = true;
+  };
+  start.dispatch('click');
+  assert.equal(app.pickerOpened, true);
 });
 
 test('preview and forum thumbnails hide quietly while playable and posted media route to Retry', () => {

@@ -28,10 +28,12 @@ test('one markup helper serves the chip with a clear control and the set link', 
 test('the grid, the pop-out and the sidebar all go through the shared helpers', () => {
   const sidebar = src.slice(src.indexOf("_renderSoundboardSidebar(filter = '') {"), src.indexOf('_popOutSoundboard() {'));
   const grid = src.slice(src.indexOf("_renderSoundboard(filter = '') {"));
-  assert.match(sidebar, /_sbHotkeyControlsHtml\(s\.name, hk\)/);
-  assert.match(sidebar, /_bindSbHotkeyControls\(grid, hotkeyMap/);
-  assert.match(grid, /_sbHotkeyControlsHtml\(s\.name, hotkeyMap\[s\.name\]\)/);
-  assert.match(grid, /_bindSbHotkeyControls\(grid, hotkeyMap/);
+  for (const view of [sidebar, grid]) {
+    assert.match(view, /this\._soundTileHtml\(s, hotkeyMap\[s\.name\]\)/);
+    assert.match(view, /this\._drawSoundTiles\(grid, html, hotkeyMap/);
+  }
+  assert.match(src, /this\._sbHotkeyControlsHtml\(s\.name, hotkey\)/);
+  assert.match(src, /this\._bindSbHotkeyControls\(grid, hotkeyMap, redraw\)/);
   assert.doesNotMatch(src.slice(src.indexOf("_renderSoundboard(filter = '') {")), /querySelectorAll\('\.sb-hotkey-clear'\)/, 'no second copy of the clear handler');
   assert.match(src, /id="sb-pip-grid" class="soundboard-grid sb-pip-grid"/, 'pop-out grid gets the list-mode styles');
 });

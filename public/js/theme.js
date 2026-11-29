@@ -2168,6 +2168,11 @@ function injectPublishedThemeBar(container, themes, onPick) {
     }
   }
 
+  restorePublishedTheme(themes, el);
+}
+
+// Habitat fork: verify and restore a saved file theme even on pages without picker buttons.
+function restorePublishedTheme(themes, el) {
   const saved = (() => { try { return localStorage.getItem('haven_theme') || ''; } catch { return ''; } })();
   if (saved.startsWith('file:')) {
     const file = saved.slice(5);
@@ -2181,7 +2186,7 @@ function injectPublishedThemeBar(container, themes, onPick) {
       document.documentElement.setAttribute('data-theme', 'haven');
       document.querySelectorAll('link[id^="haven-theme-"]').forEach(link => link.remove());
     }
-    el.querySelectorAll('.theme-btn').forEach(b => {
+    el?.querySelectorAll('.theme-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.theme === (applied ? saved : 'haven'));
     });
   }

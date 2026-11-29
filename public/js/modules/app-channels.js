@@ -647,9 +647,20 @@ _renderChannels() {
   // we're actively viewing (so a freshly-hidden current channel doesn't vanish
   // out from under us until we navigate away). Hiding a parent hides its
   // sub-channels too, since they're orphaned once the parent isn't rendered.
-  const regularChannels = listedChannels(this);
+  // Habitat fork: text, voice and DM rows read the same mute preference on each redraw.
+  const mutedChannels = new Set(JSON.parse(localStorage.getItem('haven_muted_channels') || '[]'));
+  let regularChannels = listedChannels(this);
+  // Habitat fork: filter before building keyboard rows and rosters. Keep the parent of a visible child,
+  // and keep the open channel so muting it does not take its active row away.
+  if (list.hasAttribute('data-habitat-hide-muted')) {
+    const shown = ch => !mutedChannels.has(ch.code) || ch.code === this.currentChannel;
+    const parents = new Set(regularChannels.filter(shown).map(ch => ch.parent_channel_id));
+    regularChannels = regularChannels.filter(ch => shown(ch) || parents.has(ch.id));
+  }
   // Habitat fork: filter locally closed DMs without removing their history or membership.
   const hiddenCodes = new Set(this._getHiddenChannels());
+  // Habitat fork: only a confirmed channel list can introduce an empty server.
+  voiceSection?.showEmptyServer?.(this._channelsListGotResponse && !regularChannels.length);
   const dmChannels = this.channels.filter(c => c.is_dm && !hiddenCodes.has(c.code));
 
   // Build parent → sub-channel tree
@@ -788,8 +799,6 @@ _renderChannels() {
   const _personal = this._applyPersonalChannelOrder(parentChannels);
   parentChannels.splice(0, parentChannels.length, ..._personal);
 
-  // Habitat fork: text, voice and DM rows read the same mute preference on each redraw.
-  const mutedChannels = new Set(JSON.parse(localStorage.getItem('haven_muted_channels') || '[]'));
   const renderChannelItem = (ch, isSub) => {
     const el = document.createElement('div');
     el.className = 'channel-item' + (isSub ? ' sub-channel-item' : '') + (ch.is_private ? ' private-channel' : '') + (ch.code === this.currentChannel ? ' active' : '');
@@ -1237,13 +1246,23 @@ _renderChannels() {
   const _hiddenExisting = Array.from(hiddenCodes)
     .filter(code => this.channels.some(c => c.code === code && !c.is_dm && code !== this.currentChannel));
   if (_hiddenExisting.length) {
-    const hiddenBar = document.createElement('div');
+    // Habitat fork: keep restore in list navigation and expose its native dialog button.
+    const restoreRow = document.createElement('div');
+    restoreRow.id = 'hidden-channels-row';
+    restoreRow.setAttribute('role', 'listitem');
+    restoreRow.tabIndex = -1;
+    const hiddenBar = document.createElement('button');
+    hiddenBar.type = 'button';
+    hiddenBar.tabIndex = -1;
+    hiddenBar.setAttribute('aria-haspopup', 'dialog');
+    hiddenBar.setAttribute('aria-controls', 'hidden-channels-modal');
     hiddenBar.className = 'channel-item hidden-channels-bar';
     hiddenBar.style.cssText = 'opacity:0.5;cursor:pointer;padding:4px 12px;font-size:0.8rem;display:flex;align-items:center;gap:6px';
-    hiddenBar.innerHTML = `<span style="font-size:0.9rem">🙈</span><span>${t('channels.hidden_channels_count', { count: _hiddenExisting.length })}</span>`;
+    hiddenBar.innerHTML = `<span data-habitat-mark="eye-off" aria-hidden="true">🙈</span><span>${t('channels.hidden_channels_count', { count: _hiddenExisting.length })}</span>`;
     hiddenBar.title = t('channels.hidden_channels_restore_title');
-    hiddenBar.addEventListener('click', () => this._openHiddenChannelsModal());
-    list.appendChild(hiddenBar);
+    restoreRow.addEventListener('click', () => this._openHiddenChannelsModal());
+    restoreRow.appendChild(hiddenBar);
+    list.appendChild(restoreRow);
   }
 
   // ── DM section (separate pane) ──
@@ -1549,7 +1568,19 @@ _navigateUnreadChannel(direction) {
 _dmSnapshotState(pane = document.querySelector('[data-habitat-dm-empty]')) {
   // Habitat fork: replace the pending line even while conversations hide the pane.
   if (this._channelsListGotResponse || this.channels?.some(channel => channel.is_dm)) {
-    if (pane) pane.replaceChildren(HabitatSurface.line('surface.dm_empty'));
+    if (pane) {
+      // Habitat fork: the empty inbox opens the same recipient picker as the heading.
+      if (pane.querySelector('[data-i18n="habitat.newConversation"]')) return;
+      const start = document.createElement('button');
+      start.type = 'button';
+      start.className = 'btn-sm';
+      start.setAttribute('data-i18n', 'habitat.newConversation');
+      start.textContent = t('habitat.newConversation');
+      start.addEventListener('click', () => this._openGroupPicker({ directLabel: start.textContent, opener: start }));
+      const status = HabitatSurface.line('habitat.noDM');
+      status.setAttribute('data-i18n', 'habitat.noDM');
+      pane.replaceChildren(status, start);
+    }
     return;
   }
   const retry = () => {
@@ -1568,11 +1599,13 @@ _revealHiddenDm(code) {
   }
 },
 
-_openQuickSwitcher() {
+_openQuickSwitcher(opener) {
   // Habitat fork: reopening with Ctrl+K keeps the original focus destination.
   const previous = document.getElementById('quick-switcher-overlay');
   const overlay = document.createElement('div');
-  overlay._opener = previous?._opener || document.activeElement;
+  overlay._opener = opener || previous?._opener || document.activeElement;
+  // Habitat fork: a sidebar invocation can sit under Find, while Ctrl+K opens centrally.
+  if (opener?.hasAttribute('data-habitat-jump')) overlay.dataset.fromSidebar = 'true';
   previous?.remove();
   overlay.id = 'quick-switcher-overlay';
   const prompt = this._escapeHtml(t('habitat.switcherPrompt'));
@@ -1602,7 +1635,11 @@ _openQuickSwitcher() {
       name: !ch.is_dm ? ch.name : ch.is_group ? this._groupName(ch) : ch.dm_target
         ? this._getNickname(ch.dm_target.id, ch.dm_target.username) : t('channels.unknown_user'),
       username: ch.is_dm && !ch.is_group ? ch.dm_target?.username?.toLowerCase() : '',
-      context: ch.category || server,
+      // Habitat fork: direct conversations use their own portrait without a server breadcrumb.
+      context: ch.is_dm ? '' : ch.category || server,
+      group: ch.is_group,
+      partner: ch.is_dm && !ch.is_group ? (this._dmPartnerPresence?.(ch) || ch.dm_target) : null,
+      savedPhoto: ch.dm_target?.avatar,
       unread: this.unreadCounts[ch.code] ?? ch.unreadCount ?? 0,
       mentions: !ch.is_dm && this._mentionCountFor?.(ch.code),
     }));
@@ -1642,16 +1679,25 @@ _openQuickSwitcher() {
         const mark = count > 0 ? `<span class="qs-badge">${capped ? '99+' : count}</span>`
           : c.unread > 0 ? '<span class="qs-unread">•</span>' : '';
         return `<div class="quick-switcher-item" role="option" aria-selected="false" id="qs-${kind}-${i}" data-kind="${kind}" data-code="${this._escapeHtml(c.code)}">
-          <span class="qs-icon" data-habitat-mark="${icon}" aria-hidden="true">${prefix}</span>
+          ${kind === 'dm' && !c.group ? `<span class="qs-face" data-habitat-avatar-id="${this._escapeHtml(String(c.partner?.id ?? ''))}" aria-hidden="true">${(c.partner?.avatar || c.savedPhoto) ? `<img src="${this._escapeHtml(c.partner?.avatar || c.savedPhoto)}" width="32" height="32" alt="">` : ''}</span>`
+            : `<span class="qs-icon" data-habitat-mark="${c.group ? 'members' : icon}" aria-hidden="true">${c.group ? '' : prefix}</span>`}
           <span class="qs-name">${this._escapeHtml(c.name)}</span>${mark}
-          <small class="qs-context">${this._escapeHtml(c.context)}</small>
+          ${c.context ? `<small class="qs-context">${this._escapeHtml(c.context)}</small>` : ''}
         </div>`;
       }).join('') + '</div>';
     }).join('') || `<div class="surface-state qs-empty" role="status">${this._escapeHtml(t(q ? 'channels.quick_switcher_empty' : 'surface.switch_empty'))}</div>`;
     results.scrollTop = 0;
     input.removeAttribute('aria-activedescendant');
     select(results.querySelector('.quick-switcher-item'), true);
-    results.querySelectorAll('.quick-switcher-item').forEach(el => {
+    // Habitat fork: pointer and keyboard share the option that Enter will open.
+    const items = results.querySelectorAll('.quick-switcher-item');
+    items.forEach((el, index) => {
+      el.addEventListener('pointermove', event => {
+        if (event.pointerType === 'touch' || index === selectedIdx) return;
+        select(items[selectedIdx], false);
+        selectedIdx = index;
+        select(el, true);
+      });
       el.addEventListener('click', () => { this.switchChannel(el.dataset.code); overlay.remove(); });
     });
   };

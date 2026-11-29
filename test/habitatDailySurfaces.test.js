@@ -179,7 +179,7 @@ test('a tap in the phone drawer selects and joins a voice room in either sidebar
     + '<button id="mobile-menu-btn"></button><button id="mobile-users-btn"></button><div id="mobile-overlay"></div>'
     + '<div id="messages"></div><input id="message-input">';
   const app = load(doc, ['channels', 'channel-personal-order', 'mobile'], {
-    localStorage: { getItem: () => null }, window: { matchMedia: () => ({ matches: true, addEventListener() {} }) },
+    localStorage: { getItem: key => key === 'haven_muted_channels' ? '["filed"]' : null }, window: { matchMedia: () => ({ matches: true, addEventListener() {} }) },
   });
   const joined = [];
   const room = { voice_enabled: 1, text_enabled: 0, media_enabled: 0 };
@@ -211,6 +211,10 @@ test('a tap in the phone drawer selects and joins a voice room in either sidebar
     assert.equal(doc.getElementById('mobile-overlay').classList.contains('active'), false);
   }
   assert.deepEqual(joined, ['filed', 'loose']);
+  list.setAttribute('data-habitat-hide-muted', '');
+  app._renderChannels();
+  assert.deepEqual(list.querySelectorAll('.channel-item').map(row => row.dataset.code), ['loose']);
+  list.removeAttribute('data-habitat-hide-muted');
   // Disengaging removes the directory before Haven redraws the native channel list.
   list.querySelector('[data-habitat-voice-section]').remove();
   app._renderChannels();
@@ -220,6 +224,29 @@ test('a tap in the phone drawer selects and joins a voice room in either sidebar
     assert.ok(row.querySelector('span.channel-name'));
   }
   assert.equal(list.querySelectorAll('.channel-item').length, 2);
+});
+
+test('Hide muted keeps the open muted channel in the sidebar so it stays selected', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="channel-list" data-habitat-hide-muted></div>';
+  const app = load(doc, ['channels', 'channel-personal-order'], {
+    localStorage: { getItem: key => key === 'haven_muted_channels' ? '["open","quiet","child"]' : null },
+  });
+  Object.assign(app, {
+    user: { id: 1 }, channels: [
+      { id: 1, code: 'open', name: 'Open' }, { id: 2, code: 'quiet', name: 'Quiet' },
+      { id: 3, code: 'loud', name: 'Loud' }, { id: 4, code: 'child', name: 'Child', parent_channel_id: 2 },
+    ], unreadCounts: {}, currentChannel: 'open', _getHiddenChannels: () => [], _hasPerm: () => false,
+    _applyPersonalChannelOrder: items => items, _applyPersonalCategoryOrder: items => items,
+    _updateChannelVoiceIndicators() {}, _setupChannelDragDrop() {}, _setupDmDragDrop() {},
+    _setupPersonalChannelOrder() {}, _decorateArrangeMode() {}, _updateNestedIndicators() {},
+  });
+  const codes = () => doc.getElementById('channel-list').querySelectorAll('.channel-item').map(row => row.dataset.code).sort();
+  app._renderChannels();
+  assert.deepEqual(codes(), ['loud', 'open']);
+  app.currentChannel = 'child';
+  app._renderChannels();
+  assert.deepEqual(codes(), ['child', 'loud', 'quiet'], 'the open sub-channel keeps its parent');
 });
 
 function categorySidebar() {
@@ -233,6 +260,19 @@ function categorySidebar() {
   });
   return { doc, app, list: doc.getElementById('channel-list') };
 }
+
+test('the empty channel list waits for the handshake and counts server rooms independently of DMs', () => {
+  const { app, list } = categorySidebar();
+  const states = [];
+  list.querySelector('[data-habitat-voice-section]').showEmptyServer = value => states.push(!!value);
+  app._renderChannels();
+  app._channelsListGotResponse = true;
+  app.channels = [{ id: 1, code: 'dm', is_dm: 1 }];
+  app._renderChannels();
+  app.channels.push({ id: 2, code: 'room', name: 'Room', voice_enabled: 1, text_enabled: 0, media_enabled: 0 });
+  app._renderChannels();
+  assert.deepEqual(states, [false, true, false]);
+});
 
 test('category rows put text before voice in stable server order and preserve the personal arrangement', () => {
   const { app, list } = categorySidebar();
@@ -373,6 +413,58 @@ test('an existing forum renders its topics and a member can open one and submit 
   assert.equal(post.content, 'Try this.');
 });
 
+test('forum cards show last activity, excerpt and status without opening the thread', () => {
+  const doc = page();
+  const app = load(doc, ['forum'], { t: (key, vars) => t(key).replace('{{count}}', vars?.count) });
+  const last = '2026-01-04T12:00:00.000Z';
+  Object.assign(app, { _forumPrefs: () => ({ sort: 'created' }), _forumThumbOf: () => null, _forumAvatarHtml: () => '',
+    _isImageUrl: () => false, _maskSpoilers: value => value, _fmtDateTime: date => date.toISOString(), _forumAgo: () => '2h' });
+  const card = app._createForumTopicEl({ id: 8, user_id: 2, username: 'Ada', title: 'Trail notes', content: 'Meet at dawn.',
+    pinned: true, is_archived: true, closed: true, tags: ['Trail'], created_at: '2026-01-01', thread: { lastReplyAt: last, count: 3, unread: true } });
+  assert.ok(card.querySelector('button.forum-topic-title'));
+  assert.ok(card.querySelector('.forum-unread-dot'));
+  assert.equal(card.querySelector('.forum-topic-author').textContent, 'Ada');
+  assert.equal(card.querySelector('.forum-topic-when').getAttribute('title'), last);
+  assert.equal(card.querySelector('.forum-topic-replies').textContent, '3 replies');
+  assert.deepEqual(card.querySelectorAll('.forum-tag').map(el => el.textContent),
+    [t('app.messages.protected'), t('forum.closed'), t('forum.pinned'), 'Trail']);
+});
+
+test('closing a forum post focuses its replacement title after the unread card redraws', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="forum-topics"><div class="forum-topic" data-msg-id="8"><button class="forum-topic-title"></button></div></div>';
+  const first = doc.querySelector('.forum-topic-title');
+  const app = load(doc, ['threads']);
+  app._threadOpener = first;
+  doc.getElementById('forum-topics').innerHTML = '<div class="forum-topic" data-msg-id="8"><button class="forum-topic-title"></button></div>';
+  app._focusSurfaceOpener = node => node.focus();
+  app._closeThread();
+  assert.equal(doc.activeElement, doc.querySelector('.forum-topic-title'));
+});
+
+test('thread reply actions follow channel defaults, author permissions and personal slot order', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="thread-messages"></div>';
+  const saved = new Map();
+  const app = load(doc, ['threads', 'appearance'], { localStorage: { getItem: key => saved.get(key) ?? null } });
+  Object.assign(app, { user: { id: 1 }, _getUserColor: () => 'jade', _chatNameRole: () => null,
+    _renderReactions: () => '', _canModerate: () => false, _stampGroupSource() {}, _fetchLinkPreviews() {},
+    _roleNameHtml: (_, name) => name, _timeAttr: () => '', _formatTime: () => '', _formatContent: value => value,
+    _isDmContainer: () => false });
+  const feed = doc.getElementById('thread-messages');
+  function actions(userId) {
+    feed.replaceChildren();
+    app._appendThreadMessage({ id: 4, user_id: userId, username: 'Ada', content: 'Hello' });
+    const keys = selector => feed.querySelector(selector)?.querySelectorAll('button').map(b => b.getAttribute('data-thread-action')) || [];
+    return [keys('.msg-toolbar-group'), keys('.thread-msg-overflow')];
+  }
+  assert.deepEqual(actions(2), [['react', 'reply'], ['quote']]);
+  assert.deepEqual(actions(1), [['react', 'reply', 'edit'], ['quote', 'nsfw', 'delete']]);
+  saved.set('haven-toolbar-order', JSON.stringify(['edit', 'quote', 'reply', 'react']));
+  saved.set('haven-toolbar-visible-slots', '2');
+  assert.deepEqual(actions(2), [['quote', 'reply'], ['react']]);
+});
+
 test('the Messages picker starts one direct conversation, invites a group, and keeps the original group-only flow', async () => {
   const doc = page();
   const HabitatSurface = vm.runInNewContext(read('public/js/surface-state.js') + '\nHabitatSurface', { document: doc, t });
@@ -468,6 +560,37 @@ test('the Messages picker starts one direct conversation, invites a group, and k
   assert.equal(doc.getElementById('group-picker-modal'), null);
 });
 
+test('restoring hidden channels keeps keyboard focus in the dialog and returns to the rebuilt sidebar', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="channel-list"><button class="hidden-channels-bar"></button></div>' +
+    '<div id="hidden-channels-modal"><h3><span data-i18n="modals.hidden_channels.title"></span></h3>' +
+    '<button id="hidden-channels-close-btn"></button><div id="hidden-channels-content"></div></div>';
+  const modal = doc.getElementById('hidden-channels-modal'), close = doc.getElementById('hidden-channels-close-btn');
+  const heading = modal.querySelector('h3').firstChild;
+  const query = modal.querySelector.bind(modal);
+  modal.querySelector = selector => selector === 'h3 [data-i18n]' ? heading : query(selector);
+  const app = load(doc, ['channel-context']);
+  app.channels = [{ code: 'one', name: 'First' }, { code: 'two', name: 'Second' }];
+  app._getHiddenChannels = () => app.channels.map(ch => ch.code);
+  app._unhideChannel = code => { app.channels = app.channels.filter(ch => ch.code !== code); };
+  app._openHiddenChannelsModal();
+  assert.equal(doc.activeElement, close);
+  assert.equal(modal.getAttribute('aria-labelledby'), heading.id);
+  const last = modal.querySelectorAll('button').at(-1);
+  assert.match(last.getAttribute('aria-label'), /Second/);
+  assert.ok(modal.dispatch('keydown', { key: 'Tab', target: close, shiftKey: true }).defaultPrevented);
+  assert.equal(doc.activeElement, last);
+  last.click();
+  assert.match(doc.activeElement.getAttribute('aria-label'), /First/);
+  modal.dispatch('modal-dismiss');
+  assert.equal(doc.activeElement, doc.querySelector('.hidden-channels-bar'));
+  assert.equal(modal.listeners.keydown.length, 0);
+  app._openHiddenChannelsModal();
+  doc.querySelector('.hidden-channels-bar').remove();
+  close.click();
+  assert.equal(doc.activeElement, doc.getElementById('channel-list'));
+});
+
 test('a locally closed DM survives list redraws and reopens from search, a pop-out or new activity', async () => {
   const doc = page();
   doc.body.innerHTML = '<div id="channel-list"></div><div id="dm-pane"><div id="dm-list"></div></div><span id="dm-unread-badge"></span>';
@@ -529,15 +652,16 @@ test('a locally closed DM survives list redraws and reopens from search, a pop-o
 test('the attachment preview names the queued picture and keeps spoiler and removal on the original file', () => {
   const doc = page();
   doc.body.innerHTML = '<div id="image-queue-bar"></div>';
-  const app = load(doc, ['attachments'], { URL: { createObjectURL: () => 'blob:picture' } });
+  const app = load(doc, ['attachments', 'ui'], { URL: { createObjectURL: () => 'blob:picture' } });
   app._eyeIcon = () => '';
-  const file = { name: 'drawing <final>.png', type: 'image/png', _tags: ['art'] };
+  const file = { name: 'drawing <final>.png', type: 'image/png', size: 2048, _tags: ['art'] };
   app._imageQueue = [file];
   app._activeAttachment = file;
   app._renderImageQueue();
   const bar = doc.getElementById('image-queue-bar');
   const card = bar.children[0];
   assert.equal(card.title, file.name);
+  assert.equal(card.querySelector('.file-queue-chip-size').textContent, '2.0 KB');
   assert.equal(card.querySelector('img').alt, file.name);
   assert.ok(card.classList.contains('is-active') && card.classList.contains('has-tags'));
   const spoiler = card.querySelector('.image-queue-spoiler');
@@ -547,6 +671,142 @@ test('the attachment preview names the queued picture and keeps spoiler and remo
   card.querySelector('.image-queue-remove').click();
   assert.equal(app._imageQueue.length, 0);
   assert.equal(bar.style.display, 'none');
+});
+
+test('a failed transfer keeps its original bytes and destination until Retry or Remove', async () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="upload-progress-bar"><div><i id="upload-progress-fill"></i></div></div>';
+  const bar = doc.getElementById('upload-progress-bar');
+  bar.before = row => doc.body.insertBefore(row, bar);
+  const requests = [];
+  class Request extends EventTarget {
+    upload = new EventTarget();
+    open(method, url) { this.url = url; }
+    setRequestHeader() {}
+    send(body) { this.body = body; requests.push(this); }
+  }
+  const app = load(doc, ['ui'], { XMLHttpRequest: Request, Blob });
+  app.channels = [{ code: 'first', name: 'tasarım' }];
+  const file = { name: 'draft <1>.png' };
+  const bytes = new FormData();
+  bytes.append('file', new Blob(['ciphertext']), 'e2e-image.enc');
+  const transfer = () => app._uploadWithProgress('/api/upload-file', bytes, file, 'first');
+  const fail = async req => {
+    req.dispatchEvent(new Event('error'));
+    await new Promise(resolve => setImmediate(resolve));
+    return doc.querySelector('.habitat-upload-error');
+  };
+  const original = transfer();
+  app.currentChannel = 'other';
+  const failed = await fail(requests[0]);
+  assert.ok(failed.textContent.includes('#tasarım · draft <1>.png'));
+  assert.equal(app._activeUploads.size, 0);
+  failed.querySelector('button').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].body, bytes);
+  assert.equal(requests[1].url, requests[0].url);
+  const progress = Object.assign(new Event('progress'), { lengthComputable: true, loaded: 3, total: 4 });
+  requests[1].upload.dispatchEvent(progress);
+  const meter = doc.getElementById('upload-progress-fill').parentElement;
+  assert.equal(meter.getAttribute('aria-valuenow'), '75');
+  assert.equal(meter.getAttribute('aria-label'), file.name);
+  assert.equal(bar.dataset.filename, file.name);
+  Object.assign(requests[1], { status: 200, responseText: '{"url":"/uploads/ok"}' });
+  requests[1].dispatchEvent(new Event('load'));
+  assert.equal((await original).url, '/uploads/ok');
+  const removed = transfer();
+  (await fail(requests[2])).querySelectorAll('button')[1].click();
+  await assert.rejects(removed, err => err.aborted);
+  assert.equal(requests.length, 3);
+  assert.equal(doc.querySelector('.habitat-upload-error'), null);
+  assert.equal(app._uploadRetryDismissals.size, 0);
+});
+
+test('only a file drag over an eligible channel displays its destination and queues on drop', () => {
+  const doc = page();
+  doc.body.innerHTML = '<button id="upload-btn"></button><input id="file-input"><textarea id="message-input"></textarea><div id="message-area"><i></i></div>';
+  const area = doc.getElementById('message-area');
+  const app = load(doc, ['ui']);
+  app.channels = [{ code: 'a', name: 'tasarım' }];
+  app.currentChannel = 'a';
+  const queued = [];
+  app._queueComposerFiles = files => queued.push(files);
+  app._setupImageUpload();
+  const drag = types => area.dispatch('dragover', { dataTransfer: { types } });
+  drag(['text/plain']);
+  assert.equal(area.classList.contains('drag-over'), false);
+  drag(['Files']);
+  assert.equal(area.dataset.dropLabel, 'Upload files');
+  assert.equal(area.dataset.dropTarget, '#tasarım');
+  area.dispatch('dragleave', { relatedTarget: area.firstChild });
+  assert.equal(area.classList.contains('drag-over'), true);
+  area.dispatch('drop', { dataTransfer: { files: ['sample.png'] } });
+  assert.equal(area.classList.contains('drag-over'), false);
+  assert.deepEqual(queued, [['sample.png']]);
+  app.channels[0].media_enabled = 0;
+  drag(['Files']);
+  assert.equal(area.classList.contains('drag-over'), false);
+});
+
+test('photo navigation follows gallery order and captions follow the displayed item', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="image-lightbox"><img id="lightbox-img"><span id="image-lightbox-name"></span></div>' +
+    '<button id="lightbox-prev"></button><button id="lightbox-next"></button>';
+  const app = load(doc, ['media']);
+  const items = ['z', 'a'].map(name => {
+    const tile = doc.createElement('div');
+    tile.dataset.action = 'lightbox';
+    tile.setAttribute('aria-label', name + '.png');
+    tile.innerHTML = '<img><span class="media-grid-date">2026 · 2 MB</span>';
+    const img = tile.querySelector('img');
+    img.src = '/uploads/' + name;
+    img.closest = selector => selector === '[data-action="lightbox"]' ? tile : null;
+    return img;
+  });
+  app._lightboxOpener = { closest: () => ({ querySelectorAll: () => items }) };
+  app._lightboxIndex = 0;
+  app._lightboxNavigate(1);
+  const label = doc.getElementById('image-lightbox-name');
+  assert.equal(label.title, 'a.png');
+  assert.equal(label.querySelector('small').textContent, '2026 · 2 MB');
+  assert.equal(doc.getElementById('lightbox-img').src, '/uploads/a');
+  assert.ok(doc.getElementById('lightbox-next').disabled);
+  app._lightboxNavigate(-1);
+  assert.equal(label.title, 'z.png');
+  assert.ok(doc.getElementById('lightbox-prev').disabled);
+});
+
+test('video gallery keys and swipes update the original link, filename and end stops', () => {
+  const doc = page();
+  doc.baseURI = 'https://habitat.test/';
+  doc.body.innerHTML = '<button id="lightbox-prev"></button><button id="lightbox-next"></button>' +
+    '<div class="media-gallery-grid"><div data-action="video-lightbox" data-url="/one" aria-label="One"></div>' +
+    '<div data-action="video-lightbox" data-url="/two" aria-label="Two"></div></div>';
+  const opened = [];
+  const app = load(doc, ['media', 'media-gallery', 'image-zoom'], { URL, window: { open: url => opened.push(url) } });
+  const create = doc.createElement;
+  doc.createElement = tag => {
+    const el = create(tag);
+    Object.defineProperties(el, {
+      firstElementChild: { get: () => el.children[0] },
+      lastElementChild: { get: () => el.children.at(-1) },
+    });
+    return el;
+  };
+  const opener = doc.querySelector('[data-action="video-lightbox"]');
+  app._openVideoLightbox('/one', 'One', opener);
+  const viewer = doc.getElementById('video-lightbox');
+  viewer.dispatch('keydown', { key: 'ArrowRight' });
+  assert.equal(viewer.querySelector('video').src, 'https://habitat.test/two');
+  assert.equal(viewer.querySelector('.lightbox-name').textContent, 'Two');
+  assert.ok(viewer.lastElementChild.disabled);
+  viewer.querySelector('.lightbox-bar').querySelector('button').click();
+  assert.deepEqual(opened, ['https://habitat.test/two']);
+  viewer.dispatch('touchstart', { touches: [{ clientX: 90, clientY: 180 }] });
+  viewer.dispatch('touchend', { changedTouches: [{ clientX: 200, clientY: 190 }] });
+  assert.equal(viewer.querySelector('.lightbox-name').textContent, 'One');
+  assert.equal(viewer.lastElementChild.disabled, false);
 });
 
 test('a remote server keeps a named Visit or Remove button focused across a health refresh', () => {
@@ -568,6 +828,109 @@ test('a remote server keeps a named Visit or Remove button focused across a heal
     assert.equal(doc.activeElement, doc.querySelector(selector));
     assert.notEqual(doc.activeElement, before);
   }
+});
+
+test('server swatches and initials survive list reorder, rename and a failed picture', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="server-list"></div>';
+  const servers = [{ name: 'North Studio', url: 'https://north.test' }, { name: '𐐀lpha', url: 'https://a.test' }];
+  const app = load(doc, ['server-bar'], { window: { location: { origin: 'https://home.test' } } });
+  Object.assign(app, {
+    serverManager: { railServers: () => servers, iconFor: () => '/picture.png' },
+    _setupServerBarDrag() {}, _renderMobileSidebarServers() {},
+  });
+  app._renderServerBar();
+  const north = doc.querySelector('.remote');
+  assert.equal(north.title, 'North Studio');
+  assert.equal(north.querySelector('.server-icon-text').textContent, 'NS');
+  assert.equal(north.querySelector('.server-status-dot'), null);
+  const picture = north.querySelector('img');
+  picture.nextElementSibling = north.querySelector('.server-icon-text');
+  picture.dispatch('error');
+  assert.equal(north.querySelector('.server-icon-text').style.display, '');
+  servers[0].name = 'New Name';
+  servers.reverse();
+  app._renderServerBar();
+  const [other, renamed] = doc.querySelectorAll('.remote');
+  assert.equal(other.querySelector('.server-icon-text').textContent, '𐐀');
+  assert.equal(renamed.dataset.serverTone, north.dataset.serverTone);
+  assert.equal(renamed.querySelector('.server-icon-text').textContent, 'NN');
+});
+
+test('an invite keeps its destination and code, and an invalid address stays in the form', async () => {
+  const doc = page();
+  doc.body.innerHTML = read('public/app.html').split('id="add-server-modal"')[1].split('<!-- Timezone')[0];
+  doc.body.setAttribute('id', 'add-server-modal');
+  doc.getElementById = id => id === 'add-server-modal' ? doc.body : doc.body.querySelector('#' + id);
+  const opened = [];
+  const app = load(doc, ['server-bar'], { URL, window: { open: (...args) => opened.push(args) } });
+  const address = doc.getElementById('server-url-input');
+  const code = doc.getElementById('server-invite-input');
+  for (const invalid of ['', 'ftp://example.test', 'https://a b', 'https://user:pass@example.test']) {
+    address.value = invalid;
+    await app._addServer();
+    assert.equal(doc.activeElement, address);
+    assert.equal(address.getAttribute('aria-invalid'), 'true');
+    assert.ok(doc.getElementById('server-field-error').textContent);
+    assert.equal(opened.length, 0);
+  }
+  app._serverFieldError();
+  assert.equal(address.getAttribute('aria-invalid'), null);
+  for (const [input, invite, expected] of [
+    ['localhost:3100/community/', 'hello world', 'https://localhost:3100/community/?invite=hello+world'],
+    ['https://hub.test/?invite=staff', '', 'https://hub.test/?invite=staff'],
+    ['http://hub.test/invite/staff', '', 'http://hub.test/invite/staff'],
+  ]) {
+    address.value = input;
+    code.value = invite;
+    await app._addServer();
+    assert.deepEqual(opened.pop(), [expected, '_blank', 'noopener']);
+  }
+  address.value = 'hub.test';
+  assert.equal(app._serverDestination().invite, false);
+});
+
+test('sync opens once while pending and offers an in-dialog retry after failure', async () => {
+  const doc = page();
+  const html = read('public/app.html');
+  const rail = html.match(/<nav class="server-bar"[\s\S]*?<\/nav>/)[0];
+  const add = html.match(/<div class="modal-overlay" id="add-server-modal"[\s\S]*?<!-- Timezone/)[0];
+  const sync = html.match(/<div class="modal-overlay" id="server-sync-modal"[\s\S]*?<!-- Channel context menu/)[0];
+  doc.body.innerHTML = rail + add.split('<!-- Timezone')[0] + sync.split('<!-- Channel context')[0];
+  const app = load(doc, ['server-bar'], {
+    window: { addEventListener() {} }, sessionStorage: { getItem() { return null; } }, setInterval() {},
+  });
+  let attempts = 0;
+  let complete;
+  Object.assign(app, {
+    serverManager: {
+      startPolling() {}, servers: [], reconcileWithDesktop() {},
+      checkAll() { attempts++; return new Promise((resolve, reject) => { complete = { resolve, reject }; }); },
+    },
+    _renderServerBar() {}, _pushServerListToServer() {},
+  });
+  app._setupServerBar();
+  const run = doc.getElementById('sync-servers-btn');
+  const retry = doc.getElementById('server-sync-retry');
+  const result = doc.getElementById('server-sync-result');
+  run.click();
+  run.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(attempts, 1);
+  assert.equal(result.textContent, t('habitat.syncingServers'));
+  complete.reject(new Error('offline'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(result.textContent, t('servers.sync_failed'));
+  assert.equal(retry.hidden, false);
+  retry.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(attempts, 2);
+  complete.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(result.textContent, t('servers.sync_up_to_date'));
+  assert.ok(retry.hidden);
+  doc.getElementById('server-sync-close').click();
+  assert.equal(doc.activeElement, run);
 });
 
 test('switcher groups searchable plain names, skips hidden rows and moves selection past headings', () => {
@@ -599,7 +962,7 @@ test('switcher groups searchable plain names, skips hidden rows and moves select
   assert.ok(byCode('active') && byCode('sub'));
   assert.equal(byCode('dm').querySelector('.qs-badge').textContent, '99+');
   assert.equal(byCode('dm').querySelector('.qs-name').textContent, 'Kimi');
-  assert.equal(byCode('group').querySelector('.qs-icon').textContent, '@');
+  assert.equal(byCode('group').querySelector('.qs-icon').dataset.habitatMark, 'members');
   assert.equal(byCode('voice').querySelector('.qs-badge').textContent, '2');
   assert.equal(byCode('temp').querySelector('.qs-icon').dataset.habitatMark, 'voice');
   assert.ok(byCode('text').querySelector('.qs-unread'));
@@ -661,11 +1024,15 @@ test('switcher searches by kind or unread state, preserves literal names and lab
     assert.equal(input.getAttribute('aria-activedescendant'), rows[0].id);
     assert.equal(rows[0].getAttribute('aria-selected'), 'true');
   }
-  assert.equal(matches('@')[0].querySelector('.qs-context').textContent, 'Studio');
+  assert.equal(matches('@')[0].querySelector('.qs-context'), null);
+  assert.equal(matches('@')[0].querySelector('.qs-face').dataset.habitatAvatarId, '2');
   const choices = matches('#');
   input.dispatch('keydown', { key: 'ArrowDown' });
   assert.equal(input.getAttribute('aria-activedescendant'), choices[1].id);
   assert.deepEqual(choices.map(row => row.getAttribute('aria-selected')), ['false', 'true', 'false']);
+  choices[2].dispatch('pointermove', { pointerType: 'mouse' });
+  assert.equal(input.getAttribute('aria-activedescendant'), choices[2].id);
+  assert.deepEqual(choices.map(row => row.getAttribute('aria-selected')), ['false', 'false', 'true']);
   assert.deepEqual(matches('@Nobody'), []);
   assert.equal(input.hasAttribute('aria-activedescendant'), false);
 });
@@ -778,6 +1145,31 @@ test('one Escape dismisses one surface in order and settles just the selected di
   assert.doesNotThrow(() => escape());
 });
 
+test('Escape in an open Settings select closes only its picker', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="settings-modal" class="modal-overlay"><select id="category-layout-select"></select></div>';
+  const app = load(doc, ['ui', 'utilities', 'media']);
+  const settings = doc.getElementById('settings-modal');
+  const select = doc.getElementById('category-layout-select');
+  let open = true;
+  // A customizable select matches :open while its picker shows. The browser closes the picker itself.
+  const matches = select.matches;
+  select.matches = selector => selector === ':open' ? open : matches(selector);
+  app._bindEscapeShortcuts();
+  const escape = () => {
+    const e = { key: 'Escape', target: select, preventDefault() { this.prevented = true; },
+      stopImmediatePropagation() { this.stopped = true; } };
+    for (const fn of doc.listeners.keydown) { fn(e); if (e.stopped) break; }
+    return e;
+  };
+  const first = escape();
+  assert.equal(first.prevented, undefined, 'the picker keeps its own Escape');
+  assert.notEqual(settings.style.display, 'none');
+  open = false;
+  escape();
+  assert.equal(settings.style.display, 'none', 'the next Escape closes Settings');
+});
+
 test('Escape steps through context, reaction, theme, search and thread before jumping', () => {
   const doc = page();
   doc.body.innerHTML = '<div id="message-area"></div><div id="thread-panel"></div><div id="search-container"></div>' +
@@ -878,7 +1270,7 @@ test('Settings Escape returns to the account gear or the server menu that forwar
 
 test('Escape on a member profile restores the row and leaves a draft focused for a hover preview', () => {
   const doc = page();
-  doc.body.innerHTML = '<button class="user-item" data-user-id="7">Deniz</button><textarea></textarea>';
+  doc.body.innerHTML = '<div class="user-item" data-user-id="7" role="listitem" tabindex="0"><button class="user-item-name" tabindex="-1">Deniz</button></div><textarea></textarea>';
   const app = load(doc, ['ui', 'users'], { clearInterval });
   app._bindEscapeShortcuts();
   const row = doc.querySelector('.user-item'), draft = doc.querySelector('textarea');
@@ -891,7 +1283,7 @@ test('Escape on a member profile restores the row and leaves a draft focused for
     card.className = 'profile-popup';
     card.innerHTML = '<button class="profile-popup-close">Close</button>';
     doc.body.appendChild(card);
-    (hover ? draft : card.querySelector('button')).focus();
+    (hover ? draft : row.querySelector('.user-item-name')).focus();
     pressKey(doc, 'Escape');
     assert.equal(doc.getElementById('profile-popup'), null);
     assert.equal(doc.activeElement, hover ? draft : row);
@@ -1214,19 +1606,56 @@ test('Haven includes layout-provided message reactions in the same focus and key
   doc.body.innerHTML = '<button id="opener"></button><div id="message-context-menu"><button>Reply</button></div>';
   const menu = doc.getElementById('message-context-menu'), opener = doc.getElementById('opener');
   const reply = menu.querySelector('button');
+  const strip = doc.createElement('div'), more = doc.createElement('button');
+  strip.setAttribute('data-habitat-quick-react', '');
   const quick = doc.createElement('button');
+  strip.append(quick, more);
   quick.setAttribute('aria-checked', 'false');
   menu.addEventListener('habitat:context-menu', () => {
     assert.equal(menu._anchorEl, opener);
-    menu.replaceChildren(quick, reply);
+    menu.replaceChildren(strip, reply);
   });
-  const app = load(doc, ['channel-context']);
+  const app = load(doc, ['channel-context'], { getComputedStyle: () => ({ direction: 'ltr' }) });
   app._focusContextMenu(menu, opener);
   assert.equal(quick.getAttribute('role'), 'menuitemcheckbox');
   assert.equal(quick.tabIndex, -1);
   assert.equal(doc.activeElement, quick);
-  menu.onkeydown({ key: 'ArrowDown', target: quick, preventDefault() {}, stopPropagation() {} });
+  for (const [key, target] of [['ArrowLeft', more], ['ArrowRight', quick], ['ArrowRight', more]]) {
+    menu.onkeydown({ key, target: doc.activeElement, preventDefault() {}, stopPropagation() {} });
+    assert.equal(doc.activeElement, target);
+  }
+  menu.onkeydown({ key: 'ArrowDown', target: more, preventDefault() {}, stopPropagation() {} });
   assert.equal(doc.activeElement, reply);
+});
+
+test('the reaction strip reads its direction from the computed style, not :dir()', () => {
+  const doc = page();
+  doc.documentElement.setAttribute('data-habitat-layout', 'desktop');
+  doc.body.innerHTML = '<button id="opener"></button><div id="message-context-menu"><button>Reply</button></div>';
+  const menu = doc.getElementById('message-context-menu'), opener = doc.getElementById('opener');
+  const reply = menu.querySelector('button');
+  const strip = doc.createElement('div'), first = doc.createElement('button'), second = doc.createElement('button');
+  strip.setAttribute('data-habitat-quick-react', '');
+  strip.append(first, second);
+  // Engines without :dir() throw on it.
+  const matches = strip.matches.bind(strip);
+  strip.matches = selector => {
+    if (selector.includes(':dir(')) throw new SyntaxError('unsupported selector');
+    return matches(selector);
+  };
+  menu.addEventListener('habitat:context-menu', () => menu.replaceChildren(strip, reply));
+  let direction = 'rtl';
+  const app = load(doc, ['channel-context'], { getComputedStyle: node => ({ direction: node === strip ? direction : 'ltr' }) });
+  app._focusContextMenu(menu, opener);
+  assert.equal(doc.activeElement, first);
+  const press = key => menu.onkeydown({ key, target: doc.activeElement, preventDefault() {}, stopPropagation() {} });
+  press('ArrowLeft');
+  assert.equal(doc.activeElement, second, 'Left moves forward in a right-to-left strip');
+  press('ArrowRight');
+  assert.equal(doc.activeElement, first);
+  direction = 'ltr';
+  press('ArrowRight');
+  assert.equal(doc.activeElement, second);
 });
 
 test('a category opens its existing short-name action with menu keys and returns Escape to the category', () => {
@@ -1458,6 +1887,57 @@ test('skin-tone keys move through the horizontal menu, and Escape preserves the 
   assert.equal(picker.style.display, 'flex');
 });
 
+test('background DM profile replies only open a popup for an explicit request on this connection', () => {
+  const app = load(page(), ['socket-events']);
+  const events = new Map(), opened = [];
+  let outgoing;
+  app.socket = { id: 'first', on: (key, fn) => events.set(key, fn), onAnyOutgoing: fn => { outgoing = fn; } };
+  app._showProfilePopup = profile => opened.push(profile.id);
+  app._listenMessageChanges();
+  const reply = id => events.get('user-profile')({ id });
+  outgoing('get-user-profile', { userId: 7, habitatDock: true });
+  reply(7);
+  outgoing('get-user-profile', { userId: 7 });
+  outgoing('get-user-profile', { userId: 7, habitatDock: true });
+  reply(8);
+  reply(7);
+  reply(7);
+  outgoing('get-user-profile', { userId: 9 });
+  app.socket.id = 'second';
+  reply(9);
+  assert.deepEqual(opened, [7]);
+});
+
+test('a profile request that gets no reply stops waiting, so a later DM panel read opens nothing', () => {
+  const timers = [];
+  const app = load(page(), ['socket-events'], {
+    setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; },
+    clearTimeout: id => { if (timers[id - 1]) timers[id - 1].live = false; },
+  });
+  const events = new Map(), opened = [];
+  let outgoing;
+  app.socket = { id: 'first', on: (key, fn) => events.set(key, fn), onAnyOutgoing: fn => { outgoing = fn; } };
+  app._showProfilePopup = profile => opened.push(profile.id);
+  app._listenMessageChanges();
+  const reply = id => events.get('user-profile')({ id });
+  const expire = () => { for (const timer of timers.splice(0)) if (timer.live) timer.fn(); };
+  // The server sends nothing when it finds no profile row.
+  outgoing('get-user-profile', { userId: 7 });
+  assert.equal(timers.length, 1);
+  assert.ok(timers[0].ms > 0);
+  expire();
+  outgoing('get-user-profile', { userId: 7, habitatDock: true });
+  reply(7);
+  assert.deepEqual(opened, []);
+  // A reply in time still opens it, and a newer request replaces the older deadline.
+  outgoing('get-user-profile', { userId: 5 });
+  outgoing('get-user-profile', { userId: 7 });
+  assert.equal(timers.filter(timer => timer.live).length, 1);
+  reply(7);
+  assert.deepEqual(opened, [7]);
+  assert.equal(timers.filter(timer => timer.live).length, 0, 'the deadline is cancelled by the reply');
+});
+
 test('only the open profile and requesting connection can turn a DM reply into a call', async () => {
   const doc = page();
   doc.documentElement = { hasAttribute: () => true };
@@ -1485,6 +1965,30 @@ test('only the open profile and requesting connection can turn a DM reply into a
   assert.deepEqual(calls, ['dm-9']);
 });
 
+test('a confirmed video call starts the camera only in its own joined DM with streaming enabled', async () => {
+  const doc = page();
+  doc.body.innerHTML = '<button id="voice-cam-btn"></button>';
+  const camera = doc.getElementById('voice-cam-btn');
+  const app = load(doc, ['calls']);
+  let starts = 0;
+  Object.assign(app, { switchChannel(code) { this.currentChannel = code; }, _joinVoice() {},
+    voice: { inVoice: true, currentChannel: 'dm' }, _toggleWebcam() { starts++; } });
+  camera.disabled = false;
+  await app._acceptCall('dm');
+  app.voice.currentChannel = 'other';
+  await app._acceptCall('dm', true);
+  app.voice.currentChannel = 'dm';
+  camera.disabled = true;
+  await app._acceptCall('dm', true);
+  camera.disabled = false;
+  app.voice.isWebcamActive = true;
+  await app._acceptCall('dm', true);
+  assert.equal(starts, 0);
+  app.voice.isWebcamActive = false;
+  await app._acceptCall('dm', true);
+  assert.equal(starts, 1);
+});
+
 test('a timeout does not block direct messages and an early unmute lifts the block', () => {
   const channels = read('public/js/modules/app-channels.js');
   assert.match(channels, /const timedOut = timeout\?\.style\.display === 'flex' && !channel\?\.is_dm;/);
@@ -1503,7 +2007,7 @@ test('a link preview is not sized from the lazy loader\'s blank image', () => {
 
 test('calling from a profile card asks first and does not stay armed', () => {
   const plugin = read('plugins/HabitatLayout.plugin.js');
-  const call = plugin.slice(plugin.indexOf("add('call'"), plugin.indexOf("const noteLabel"));
+  const call = plugin.slice(plugin.indexOf("const requestCall ="), plugin.indexOf("const noteLabel"));
   assert.ok(call.indexOf('_showConfirmModal') > 0 && call.indexOf('_showConfirmModal') < call.indexOf("emit('start-dm'"));
   assert.match(call, /removeAttribute\('data-call-socket'\)/);
 });
@@ -1978,7 +2482,8 @@ test('the two composer shortcuts switch sections in place and preserve the opene
   assert.equal(picker._opener, sticker);
   for (const listener of doc.listeners.click) listener({ target: sticker });
   assert.equal(picker.style.display, 'flex', 'the opening click also reaches the document');
-  picker.querySelector('.emoji-section-tab').click();
+  picker.querySelectorAll('.emoji-section-tab').find(tab => tab.dataset.expression === 'emoji').click();
+  assert.ok(picker.querySelector('.emoji-grid'));
   assert.equal(picker._opener, sticker, 'a section tab preserves the actual opener');
   app._toggleComposerSection('sticker', sticker);
   emoji.click();
@@ -2059,13 +2564,19 @@ test('quick-edit and full reaction searches keep their categories and select the
 test('the alternate sign-in controls still open the linked-server form and admin recovery', () => {
   const doc = page();
   const html = read('public/index.html');
-  doc.body.innerHTML = html.slice(html.indexOf('<div class="auth-tabs">'), html.indexOf('<details class="auth-appearance">'));
+  doc.body.innerHTML = html.slice(html.indexOf('<div class="auth-tabs">'), html.indexOf('<div class="auth-lang-bar">'));
   const auth = read('public/js/auth.js');
   // Exercise the real local UI bindings without starting a login request or identity-provider handoff.
   const start = auth.indexOf("  const tabs = document.querySelectorAll('.auth-tab')");
   const end = auth.indexOf("  document.addEventListener('click', async (e) => {", auth.indexOf('// ── Admin Recovery', start));
   assert.ok(start >= 0 && end > start);
   vm.runInNewContext(auth.slice(start, end), { document: doc, _pendingInvite: '', eulaNotice: doc.getElementById('eula-notice') });
+  for (const [target, field] of [['register', 'reg-username'], ['login', 'login-username']]) {
+    doc.querySelector('[data-auth-switch="' + target + '"]').dispatch('click');
+    assert.equal(doc.activeElement.id, field);
+    assert.equal(doc.getElementById(target + '-form').style.display, 'flex');
+    assert.equal(doc.querySelector('[data-tab="' + target + '"]').getAttribute('aria-pressed'), 'true');
+  }
   const details = doc.querySelector('.auth-other');
   details.open = true;
   details.querySelector('[data-tab="sso"]').dispatch('click');
@@ -2153,7 +2664,7 @@ test('the channel menu distinguishes invite and removal rights, including inheri
 
 test('Channel Functions opens beside its row, stays inside the viewport and reopens collapsed', () => {
   const doc = page();
-  doc.body.innerHTML = '<button id="copy-code-btn"></button><div id="channel-ctx-menu">' +
+  doc.body.innerHTML = '<button id="copy-code-btn"></button><div id="channel-ctx-menu" class="channel-ctx-menu">' +
     '<button data-action="channel-functions"><span class="cfn-arrow"></span></button><div id="channel-functions-panel"></div></div>';
   const app = load(doc, ['channel-context', 'channel-menu'], { window: { innerHeight: 900, innerWidth: 800 },
     requestAnimationFrame: fn => fn(), localStorage: { getItem: () => null } });
@@ -2179,6 +2690,12 @@ test('Channel Functions opens beside its row, stays inside the viewport and reop
   assert.equal(arrow.textContent, '▶');
   assert.equal(menu.style.top, '560px');
   assert.deepEqual([panel.dataset.side, panel.style.left, panel.style.top], ['right', '262px', '492px']);
+  // The flyout meets the menu's outer edge, not the row inside its padding, so it never covers the parent.
+  trigger.dispatch('click');
+  menu.getBoundingClientRect = () => ({ left: 19, right: 271, top: 560 });
+  trigger.dispatch('click');
+  assert.deepEqual([panel.dataset.side, panel.style.left, panel.style.top], ['right', '271px', '492px']);
+  delete menu.getBoundingClientRect;
   app._closeChannelCtxMenu();
   closedHeight = 420;
   app._openChannelCtxMenu('a', anchor);
@@ -2209,10 +2726,15 @@ test('a profile keeps its coordinates after presence replaces its anchor', () =>
     getBoundingClientRect: () => ({ left: 620, right: 710, top: 240, bottom: 268 }) };
   app._positionProfilePopup(card);
   assert.deepEqual([card.style.left, card.style.top], ['718px', '240px']);
+  const sidebar = { getBoundingClientRect: () => ({ left: 860, right: 1100 }) };
+  app._profilePopupAnchor = { isConnected: true, closest: selector => selector === '[data-habitat-fixed-members]' && sidebar,
+    getBoundingClientRect: () => ({ left: 884, right: 1068, top: 240 }) };
+  app._positionProfilePopup(card);
+  assert.equal(860 - parseFloat(card.style.left) - card.offsetWidth, 8);
   app._profilePopupAnchor = { isConnected: false, getBoundingClientRect: () => assert.fail('detached row measured') };
   card.offsetHeight = 380;
   app._positionProfilePopup(card);
-  assert.deepEqual([card.style.left, card.style.top], ['718px', '240px']);
+  assert.deepEqual([card.style.left, card.style.top], ['572px', '240px']);
   card.offsetHeight = 560;
   card.offsetWidth = 680;
   app._positionProfilePopup(card);
@@ -2298,6 +2820,22 @@ test('a default profile puts identity and badges before its details, with the me
   assert.equal(empty.querySelector('.profile-popup-username').textContent, '@deniz');
 });
 
+test('only the identified, unrenamed Admin role gets a translated name in the roster and chips', () => {
+  const catalog = JSON.parse(read('public/locales/tr.json'));
+  const { app, doc, open } = memberCardFixture(catalog);
+  app.serverSettings = { admin_role_id: '12' };
+  const roles = [{ id: 12, name: 'Admin' }, { id: 18, name: 'Admin' }, { id: 3, name: 'Member' }];
+  const chips = open({ roles }).querySelectorAll('.profile-popup-role');
+  assert.deepEqual(chips.map(chip => chip.textContent), ['Yönetici', 'Admin', 'Member']);
+  assert.equal(app._memberDisplayRole({ id: 12, name: 'Steward' }).name, 'Steward');
+  assert.equal(roles[0].name, 'Admin');
+  doc.body.innerHTML = '<div id="online-users"></div>';
+  app._renderUserItem = () => '';
+  app._renderOnlineUsers(roles.map((role, id) => ({ id, role, username: 'member' + id })));
+  assert.deepEqual(doc.querySelectorAll('.user-group-label').map(el => el.textContent).sort(),
+    ['Admin — 1', 'Member — 1', 'Yönetici — 1']);
+});
+
 test('a profile names its DM recipient in the chosen language and keeps moderation and self actions', () => {
   const turkish = JSON.parse(read('public/locales/tr.json'));
   for (const [catalog, expected] of [[english, 'Message @Deniz <em>&</em>'], [turkish, '@Deniz <em>&</em> ile mesajlaş']]) {
@@ -2307,7 +2845,8 @@ test('a profile names its DM recipient in the chosen language and keeps moderati
     const dm = card.querySelector('.profile-dm-btn');
     assert.equal(card.querySelector('em'), null);
     assert.equal(card.querySelector('.profile-popup-username').textContent, '@Deniz <em>&</em> · <em>they</em>');
-    assert.ok(dm.textContent.endsWith(expected));
+    assert.equal(dm.textContent, expected);
+    assert.equal(dm.querySelector('[data-habitat-mark="forum"]').getAttribute('aria-hidden'), 'true');
     assert.equal(card.querySelector('.profile-popup-actions').children.at(-1), dm);
     const gear = card.querySelector('.profile-gear-btn');
     let moderated;
@@ -2917,6 +3456,135 @@ test('a disconnected rename clears its marker and a missing group acknowledgemen
   assert.deepEqual(notices, [[t('toasts.role_server_no_response'), 'error']]);
 });
 
+test('Invite prepares one bounded link, reconciles retries and keeps the manager read-only on open', async () => {
+  const doc = page(), fields = new Map(), saved = new Map(), requests = [];
+  doc.getElementById = id => {
+    if (!fields.has(id)) fields.set(id, Object.assign(doc.createElement('div'), { id }));
+    return fields.get(id);
+  };
+  let finish;
+  const HabitatForm = { socketRequest(socket, event, payload, receipt, options) {
+    assert.equal(event, 'create-invite-code');
+    requests.push(payload);
+    assert.ok(options.accept({ type: 'success', message: 'Invite link created: ' + payload.code }));
+    return new Promise(resolve => { finish = resolve; });
+  } };
+  const globals = { HabitatForm, crypto: require('node:crypto').webcrypto,
+    localStorage: { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) },
+    HabitatSurface: { wait() {}, line: () => doc.createElement('button') } };
+  const app = load(doc, ['admin-controls'], globals);
+  Object.assign(app, { user: { id: 7, isAdmin: true }, socket: new EventEmitter(), _setupTransferAdminRow() {},
+    channels: [{ id: 1 }, { id: 2, is_private: true }, { id: 3, is_dm: true }, { id: 4, parent_channel_id: 1 }],
+    _shareOrigin: () => 'https://chat.example', _shareOriginAt: 1, _escapeHtml: String,
+    _fmtDateTime: (value, opts) => { expiryFormats.push(opts); return String(value); } });
+  const expiryFormats = [];
+  app._bindAdminControls();
+  app._openInviteLinksModal();
+  app.socket.emit('invite-codes-list', []);
+  assert.equal(requests.length, 0);
+  app._openInviteLinksModal(true);
+  app.socket.emit('invite-codes-list', []);
+  app.socket.emit('invite-codes-list', []);
+  assert.equal(requests.length, 1);
+  const { code, channels, maxUses, expiresInHours } = requests[0];
+  assert.deepEqual([...channels], [1]);
+  assert.equal(maxUses, 1);
+  assert.equal(expiresInHours, 720);
+  finish({ status: 'unconfirmed' });
+  await Promise.resolve();
+  app._openInviteLinksModal(true);
+  const row = { code, created_by: 7, id: 10, enabled: true, expires_at: 'December 20', max_uses: 1, channels: [1] };
+  app.socket.emit('invite-codes-list', [row]);
+  const host = doc.getElementById('invite-codes-list');
+  assert.equal(host.querySelector('input').getAttribute('value'), 'https://chat.example/?invite=' + code);
+  assert.ok(host.querySelector('[data-act="copy"]'));
+  assert.ok(host.querySelector('[data-act="edit"]'));
+  // Copy link is the primary action and takes focus once. The expiry reads to the minute.
+  assert.equal(doc.activeElement, host.querySelector('[data-act="copy"]'));
+  assert.equal(JSON.stringify(expiryFormats.at(-1)), JSON.stringify({ year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }));
+  const edit = host.querySelector('[data-act="edit"]');
+  edit.focus();
+  app.socket.emit('invite-codes-list', [row]);
+  assert.notEqual(doc.activeElement, host.querySelector('[data-act="copy"]'), 'a refresh leaves focus alone');
+  assert.equal(requests.length, 1);
+  app._openInviteLinksModal(true);
+  app.socket.emit('invite-codes-list', [{ ...row, use_count: 1 }]);
+  assert.equal(requests.length, 2);
+  assert.notEqual(requests[1].code, code);
+  doc.getElementById('invite-links-modal').style.display = 'none';
+  finish({ status: 'received' });
+  await Promise.resolve();
+  app.socket.emit('invite-codes-list', []);
+  assert.equal(requests.length, 2);
+});
+
+test('Invite replaces its own spent link, recovers a lost receipt in one Retry and explains the link cap', async () => {
+  const doc = page(), fields = new Map(), saved = new Map(), log = [];
+  doc.getElementById = id => {
+    if (!fields.has(id)) fields.set(id, Object.assign(doc.createElement('div'), { id }));
+    return fields.get(id);
+  };
+  let finish;
+  const HabitatForm = { socketRequest(socket, event, payload) {
+    log.push([event, payload.code]);
+    return new Promise(resolve => { finish = resolve; });
+  } };
+  const HabitatSurface = { wait() {}, line(key, retry) {
+    const node = doc.createElement('div');
+    node.setAttribute('data-key', key);
+    node.textContent = t(key);
+    if (retry) node.appendChild(Object.assign(doc.createElement('button'), { textContent: 'Retry' }));
+    return node;
+  } };
+  const app = load(doc, ['admin-controls'], { HabitatForm, HabitatSurface, crypto: require('node:crypto').webcrypto,
+    localStorage: { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) } });
+  const socket = new EventEmitter();
+  const emit = socket.emit.bind(socket);
+  socket.emit = (event, data) => { if (event !== 'invite-codes-list') log.push([event, data?.id]); return emit(event, data); };
+  Object.assign(app, { user: { id: 7 }, socket, _setupTransferAdminRow() {}, _hasGlobalPerm: perm => perm === 'invite_users',
+    _hasPerm: () => false, channels: [{ id: 1 }], _shareOrigin: () => 'https://chat.example', _shareOriginAt: 1,
+    _escapeHtml: String, _fmtDateTime: String });
+  app._bindAdminControls();
+  const host = doc.getElementById('invite-codes-list');
+  const modal = doc.getElementById('invite-links-modal');
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+
+  app._openInviteLinksModal(true);
+  socket.emit('invite-codes-list', []);
+  const code = log.find(([event]) => event === 'create-invite-code')[1];
+  // The first receipt was lost and Retry's resend is refused because the server already stored it.
+  log.length = 0;
+  finish({ status: 'refused', message: 'That code is already in use. Pick another.' });
+  await settle();
+  assert.deepEqual(log, [['get-invite-codes', undefined]], 'the refusal reads the list again');
+  const row = { id: 10, code, created_by: 7, enabled: true, expires_at: 'December 20', max_uses: 1, channels: [1] };
+  socket.emit('invite-codes-list', [row]);
+  assert.equal(host.querySelector('input').getAttribute('value'), 'https://chat.example/?invite=' + code);
+
+  // A spent quick link is removed before its replacement, so it never counts toward the cap.
+  app._openInviteLinksModal(true);
+  log.length = 0;
+  socket.emit('invite-codes-list', [{ ...row, use_count: 1 }, { ...row, id: 11, code: 'team', label: 'Team', use_count: 1 }]);
+  assert.deepEqual(log.slice(0, 2).map(([event, id]) => event === 'delete-invite-code' ? [event, id] : event),
+    [['delete-invite-code', 10], 'create-invite-code']);
+  assert.equal(log.filter(([event]) => event === 'delete-invite-code').length, 1, 'a labelled link is the member’s own');
+  assert.notEqual(log[1][1], code);
+
+  // The server's cap is explained with a way to clear old links, not a Retry that cannot succeed.
+  finish({ status: 'refused', message: 'You already have 25 invite links. Delete one before making another.' });
+  await settle();
+  const line = host.firstChild;
+  assert.equal(line.getAttribute('data-key'), 'surface.invite_limit');
+  assert.ok(!line.querySelectorAll('button').some(button => button.textContent === 'Retry'));
+  const manage = line.querySelector('button');
+  assert.equal(manage.textContent, t('settings.admin.invite_links_manage'));
+  let opened = 0;
+  doc.getElementById('invite-manage-links').click = () => opened++;
+  manage.click();
+  assert.equal(opened, 1);
+  assert.equal(modal.dataset.quickInvite, 'true');
+});
+
 test('invite creation stays busy across unrelated errors and releases on timeout, refusal, receipt or disconnect', async () => {
   const doc = page(), fields = new Map();
   doc.getElementById = id => {
@@ -2995,6 +3663,27 @@ test('replacing the server mute menu repeatedly leaves one outside-click listene
   assert.equal(doc.listeners.click.length, 0);
 });
 
+test('opening and typing into search keeps results hidden until submission', () => {
+  const doc = page();
+  doc.body.innerHTML = '<div id="search-container"><input id="search-input"></div>' +
+    '<div id="search-panel"><div id="search-panel-list"></div><div id="search-panel-count"></div></div>' +
+    ['search-toggle-btn', 'search-close-btn', 'pinned-toggle-btn', 'pinned-close'].map(id => '<button id="' + id + '"></button>').join('');
+  const scheduled = [], requests = [];
+  const app = load(doc, ['search', 'ui'], { setTimeout: fn => scheduled.push(fn) });
+  Object.assign(app, { currentChannel: 'a', _searchSaveRecent() {}, socket: { emit: (...args) => requests.push(args) } });
+  app._bindSearchAndPins();
+  doc.getElementById('search-toggle-btn').click();
+  const panel = doc.getElementById('search-panel'), input = doc.getElementById('search-input');
+  input.value = 'lounge';
+  input.dispatch('input');
+  input.dispatch('keydown', { key: 'Enter', isComposing: true });
+  assert.equal(panel.style.display, 'none');
+  assert.deepEqual(scheduled, []);
+  input.dispatch('keydown', { key: 'Enter' });
+  assert.equal(panel.style.display, 'flex');
+  assert.equal(requests[0][1].query, 'lounge');
+});
+
 test('clearing an open search invalidates its request and one header click closes the input', () => {
   const doc = page();
   doc.body.innerHTML = '<div id="search-container"><input id="search-input"></div><div id="search-panel"></div>' +
@@ -3047,24 +3736,31 @@ test('pagination and throttling leave the same result and its controls above the
 test('search groups a page by channel code and leaves DM matches local; the Inbox keeps mention order and its server name', () => {
   const doc = page();
   doc.body.innerHTML = '<div id="search-panel"><div id="search-panel-count"></div><div id="search-panel-list"></div></div>';
-  const app = load(doc, ['search'], { t: (key, params) => t(key).replace('{{n}}', params?.n) });
+  const app = load(doc, ['search'], { localStorage: { getItem: () => null }, t: (key, params) => t(key).replace('{{n}}', params?.n) });
   const ids = id => doc.getElementById(id);
   const panel = ids('search-panel'), list = ids('search-panel-list');
   const results = [[12, 'A'], [15, 'B'], [11, 'A']].map(([id, channel_code]) => ({
-    id, channel_code, channel_name: 'lounge', username: 'Ada', content: 'hi'
+    id, user_id: 9, channel_code, channel_name: 'lounge', username: 'Ada', content: 'hi'
   }));
   const jumps = [];
   Object.assign(app, { currentChannel: 'A', channels: [{ code: 'dm', is_dm: true }], serverSettings: { server_name_effective: 'Home' },
     _searchState: {}, _getNickname: (_, name) => name, _getUserColor: () => '', _timeAttr: () => '', _formatTime: () => '',
     _formatContent: s => s, _searchHighlightTextNodes() {}, _searchDeferEmbeds() {}, _setupVideos() {},
     _jumpToMessage: id => jumps.push(id), socket: { emit() {} } });
+  app._memberById = () => ({ avatar: '/ada.png', role: { color: '#ad314a' } });
+  app._safeColor = color => color;
+  app._roleNameHtml = (_, name) => name;
   const rowIds = () => list.querySelectorAll('.search-result-item').map(row => row.dataset.msgId);
   app._searchReceiveResults('__public__', { total: 3, query: 'hi', results });
   assert.equal(panel.dataset.searchView, 'public');
   assert.equal(ids('search-panel-count').textContent, '3 Results');
-  assert.deepEqual(list.querySelectorAll('h3').map(h => h.title), ['#A', '#B']);
+  // Two channels share a name: grouping follows the code, while each heading's tooltip names the channel.
+  assert.deepEqual(list.querySelectorAll('h3').map(h => h.title), ['#lounge', '#lounge']);
   assert.deepEqual(rowIds(), ['12', '11', '15']);
   const row = list.querySelector('.search-result-item');
+  assert.equal(row.querySelector('.search-result-face').querySelector('img').getAttribute('src'), '/ada.png');
+  assert.match(row.querySelector('.search-result-author').getAttribute('style'), /#ad314a/);
+  assert.ok(row.querySelector('.search-result-byline').querySelector('.search-result-time'));
   const jump = row.querySelector('button');
   assert.equal(jump.textContent, t('habitat.panelJump'));
   row.listeners.click[0]({ target: jump });

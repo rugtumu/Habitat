@@ -710,6 +710,8 @@ class ServerManager {
     try {
       // 1. Fetch the encrypted blob from the server
       const res = await fetch('/api/auth/user-servers', {
+        // Habitat fork: a stalled encrypted-list read must release the Sync dialog for Retry.
+        signal: AbortSignal.timeout(10000),
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (!res.ok) return { ok: false, added: 0 };
@@ -763,7 +765,8 @@ class ServerManager {
 
       // 6. Push updated encrypted blob back if our list is longer
       if (changed || !blob) {
-        await this._pushToServer(token, wrappingHex);
+        // Habitat fork: the dialog offers Retry if the merged list could not be saved.
+        return { ok: await this._pushToServer(token, wrappingHex), added };
       }
       return { ok: true, added };
     } catch (err) {
@@ -782,7 +785,9 @@ class ServerManager {
         return out;
       }));
       const blob = await this._encryptBlob(payload, wrappingHex);
-      await fetch('/api/auth/user-servers', {
+      const response = await fetch('/api/auth/user-servers', {
+        // Habitat fork: bound the backup write that a server-list sync waits for.
+        signal: AbortSignal.timeout(10000),
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -790,8 +795,10 @@ class ServerManager {
         },
         body: JSON.stringify({ blob })
       });
+      return response.ok;
     } catch (err) {
       console.warn('[ServerSync] Push failed:', err.message);
+      return false;
     }
   }
 

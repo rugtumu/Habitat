@@ -174,7 +174,7 @@ const shadows = new Set(['none', 'var(--hb-elev-raised)', 'var(--hb-elev-popover
 // These outlines identify the member speaking.
 const rings = new Map([
   ['[data-haven-page="app"] .channel-voice-user.talking::before', '0 0 0 .1875rem color-mix(in srgb, var(--success) 28%, transparent)'],
-  ['html[data-habitat-layout] #channel-list .channel-voice-user.talking [data-habitat-face]::before', '0 0 0 .125rem var(--led-on)'],
+  ['html[data-habitat-layout] #channel-list .channel-voice-user.talking [data-habitat-face]::before', '0 0 0 .125rem var(--success)'],
 ]);
 
 for (const [name, rules] of sources) {
@@ -247,9 +247,7 @@ const spacingExceptions = [
   [habitat + '#channel-list :is(.cvu-live[data-habitat-live], [data-habitat-self-live])', 'padding', '0 .375rem'],
   ['#border-crop-modal .border-crop-stage', 'padding', '2.5rem'],
   // Text clears adjacent icons, the drawer close button and the sound visibility control.
-  ['#settings-modal .settings-search', 'padding-inline', '2.125rem .5rem'],
   ['[data-habitat-entry] > span + input[type="text"]', 'padding-inline-start', '2.5rem'],
-  [habitat + '[data-habitat-header] > .brand', 'padding-inline-end', '4.75rem'],
   [app + '#sound-modal .soundboard-btn .sb-name', 'padding-inline-end', '1.25rem'],
   // The settings reading column and window controls share responsive insets.
   ['#settings-modal .settings-header', 'padding', '2.5rem 1rem .75rem var(--nav-inset)'],
@@ -277,11 +275,11 @@ test('room participants align with channels and DM rows have room for a face and
   assert.equal(value(app + '#dm-list .channel-name[data-habitat-dm-subtitle]::after', 'font'), '400 .75rem/1rem var(--font-main)');
   assert.equal(value('[data-habitat-dm-close]', 'display'), 'none');
   assert.equal(value('.dm-item:is(:hover, :focus-within) > [data-habitat-dm-close]', 'display'), 'inline-grid');
-  const heading = app + '[data-habitat-dm-home] #dm-toggle-header';
+  const heading = app + ':is(#channels-toggle, #dm-toggle-header, #channel-list > .category-label, .dm-category-header)';
   assert.equal(value(heading, 'font'), 'var(--hb-caps-font)');
-  assert.equal(value(heading, 'text-transform'), 'uppercase');
+  assert.equal(value(heading, 'text-transform'), 'uppercase !important');
   assert.equal(value(heading, 'color'), 'var(--hb-caps-ink)');
-  assert.equal(value(heading, 'flex-wrap'), 'wrap');
+  assert.equal(value(app + '[data-habitat-dm-home] #dm-toggle-header', 'flex-wrap'), 'wrap');
   assert.equal(value('[data-habitat-dm-title]', 'display'), 'flex');
   assert.equal(value('[data-habitat-dm-title] > .section-label-text', 'white-space'), 'nowrap');
   const tools = '[data-habitat-dm-home] :is(#dm-sort-btn, #organize-dms-btn)';
@@ -290,7 +288,7 @@ test('room participants align with channels and DM rows have room for a face and
     assert.equal(value(tools + '::before', property), '1rem');
     assert.equal(value('[data-habitat-dm-home] [data-habitat-new-dm] > span[data-habitat-mark]', property), '1rem');
   }
-  assert.ok(theme.indexOf(heading + ' {') > theme.indexOf(':is(#channels-toggle, #dm-toggle-header, #channel-list > .category-label'));
+  assert.equal(value(heading, 'margin-block'), '1rem .25rem');
   assert.match(theme, /@media \(min-width: 769px\) and \(hover: hover\) and \(pointer: fine\)\s*\{\s*\[data-haven-page="app"\] :is\(#channels-toggle, #dm-toggle-header,[^{]*:not\(:hover, :focus-within\) button:not\(\[aria-controls\], \[data-habitat-new-dm\]\) \{\s*opacity: 0 !important;/);
   const roster = habitat + '#channel-list .channel-voice-users';
   assert.equal(value(roster, 'margin'), '0 0 .125rem calc(.5rem + var(--hb-channel-mark) + .5rem)');
@@ -479,7 +477,7 @@ test('room rows and the account bar show the same drawn mute and deafen marks', 
 test('a category heading is as tall at rest as when its row actions appear on hover', () => {
   // The actions enter the flow on hover; a shorter heading grew by 8px and shifted every channel below it.
   const action = grafitRules.find(r => r.selector === '[data-habitat-row-action]' && r.property === 'height')?.value;
-  const heading = grafitRules.find(r => r.selector === '[data-haven-page="app"] #channel-list > .category-label' && r.property === 'min-height')?.value;
+  const heading = grafitRules.find(r => r.selector === app + '#channel-list > .category-label, ' + app + '#dm-list .dm-category-header' && r.property === 'min-height')?.value;
   assert.equal(heading, action);
 });
 
@@ -498,7 +496,7 @@ test('every uppercase label in Grafit uses the one small-caps style', () => {
   assert.equal(root('--hb-caps-ink'), 'var(--text-muted)');
   const plain = value => value.replace(/\s*!important$/, '');
   const caps = [...new Set(grafitRules.filter(r => r.property === 'text-transform' && plain(r.value) === 'uppercase').map(r => r.selector))];
-  assert.ok(caps.length >= 14, 'the category, member, settings, switcher, picker and room headings: ' + caps.length);
+  assert.ok(caps.length >= 13, 'the category, member, settings, switcher, picker and room headings: ' + caps.length);
   // The unread divider's label sits on its red badge and keeps the badge ink.
   const badge = '#messages .new-messages-divider span';
   for (const selector of caps) {
@@ -530,7 +528,7 @@ test('off-scale sizes are gone and the display face starts at the xl step', () =
       assert.notEqual(property, '--hb-phone-title-size', name + ' ' + selector);
     }
   }
-  const phone = grafitRules.find(r => r.selector === 'html[data-habitat-layout="compact"] .channel-info:has([data-habitat-channel-title]) h3' && r.property === 'font-size');
+  const phone = grafitRules.find(r => r.selector === 'html[data-habitat-layout="compact"] .channel-info:has([data-habitat-channel-title]) h3, html[data-habitat-layout="compact"] #channel-header-name[data-habitat-voice-title]::after' && r.property === 'font-size');
   assert.equal(phone?.value, 'var(--hb-text-lg)');
   const face = layoutRules.filter(r => r.selector === '[data-habitat-face]');
   assert.ok(face.some(r => r.property === 'container-type' && r.value === 'inline-size'));
@@ -557,6 +555,6 @@ test('weights follow their roles in the quick switcher, account bar and header t
   // The switcher field shouted louder than the page title at 600 24px.
   assert.equal(value('[data-haven-page="app"] #quick-switcher-input', 'font'), '500 var(--hb-text-lg)/1.25 var(--font-main)');
   assert.equal(value('html[data-habitat-layout] #current-user', 'font-weight'), '500');
-  assert.equal(value('[data-haven-page="app"] .channel-info h3', 'font'), '600 var(--hb-text-lg)/1.25 var(--font-main)');
+  assert.equal(value('[data-haven-page="app"] .channel-info h3', 'font'), '600 var(--hb-text-md)/1.25 var(--font-main)');
   assert.match(theme, /Weight roles\. 400: body[^*]*500: rows,[^*]*600: emphasis[^*]*700: dialog/);
 });

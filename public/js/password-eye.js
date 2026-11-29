@@ -17,7 +17,8 @@
          where the input was collapsing to its intrinsic ~173px and the
          eye floated several px to the right of it. Padding bumped from
          36 → 30 to bring the eye visually closer to the field too. */
-      .haven-pw-wrap input { padding-right: 30px !important; width: 100% !important; box-sizing: border-box !important; }
+      /* // Habitat fork: the login field reserves its full reveal target while typing. */
+      .haven-pw-wrap input { padding-right: var(--haven-pw-space, 30px) !important; width: 100% !important; box-sizing: border-box !important; }
       .haven-pw-eye {
         position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
         background: transparent; border: none; cursor: pointer;
@@ -53,7 +54,8 @@
     btn.className = 'haven-pw-eye';
     btn.dataset.i18nAriaLabel = 'auth.aria.show_password';
     btn.setAttribute('aria-label', t('auth.aria.show_password'));
-    btn.setAttribute('tabindex', '-1');
+    // Habitat fork: the sign-in form exposes password visibility to keyboard users.
+    if (!input.closest('[data-haven-page="auth"]')) btn.setAttribute('tabindex', '-1');
     btn.innerHTML = SVG_EYE;
     btn.addEventListener('click', () => {
       const showing = input.type === 'text';

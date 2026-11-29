@@ -67,12 +67,16 @@ _endIncomingCall(code, reason, callerName) {
   this._showToast(t('calls.missed', { name }), 'info', { label: t('calls.call_back'), onClick: () => this._acceptCall(code) }, 8000);
   this._callNotify(t('calls.missed_title'), t('calls.missed', { name }), code);
 },
-async _acceptCall(code) {
+async _acceptCall(code, video = false) {
   this._endIncomingCall(code, 'answered');
   this._closeDMPiP?.();
   await this.switchChannel(code);
   // Habitat fork: key lookup may finish after the caller has navigated to another room.
-  if (this.currentChannel === code) await this._joinVoice(code);
+  if (this.currentChannel !== code) return;
+  await this._joinVoice(code);
+  // Habitat fork: open the camera only for an explicit video call that joined its intended room.
+  if (video && this.currentChannel === code && this.voice?.inVoice && this.voice.currentChannel === code &&
+      !this.voice.isWebcamActive && document.getElementById('voice-cam-btn')?.disabled === false) await this._toggleWebcam();
 },
 _declineCall(code) {
   this.socket.emit('dm-call-decline', { code });

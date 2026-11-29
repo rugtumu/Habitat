@@ -132,14 +132,15 @@ function fakeFetch(origin, health) {
 }
 
 /** Open a server page: servers.js in its own context with its own storage. */
-function openPage(origin, { storage = createStorage(), desktop = null, health = {} } = {}) {
+function openPage(origin, { storage = createStorage(), desktop = null, health = {}, request = fakeFetch(origin, health) } = {}) {
   const warnings = [];
   const window = desktop ? { havenDesktop: desktop } : {};
   const context = vm.createContext({
     window,
     localStorage: storage,
     location: { origin },
-    fetch: fakeFetch(origin, health),
+    fetch: request,
+    AbortSignal,
     console: { warn: (...a) => warnings.push(a.join(' ')), log() {}, info() {}, error: (...a) => warnings.push(a.join(' ')) },
     AbortController,
     setTimeout,
@@ -570,4 +571,17 @@ test('a server icon loads only from that server, or from where the user chose', 
   assert.equal(page.manager.iconFor(byUrl.get(Y)), 'https://y.example.com/uploads/icon.png');
   assert.equal(page.manager.iconFor({ url: Z, icon: 'https://cdn.example.org/z.png', status: {} }), null);
   assert.equal(page.manager.iconFor({ url: Z, icon: 'https://cdn.example.org/z.png', customIcon: true, status: {} }), 'https://cdn.example.org/z.png');
+});
+
+test('sync bounds both backup requests and reports a failed write to the dialog', async () => {
+  const calls = [];
+  const { manager } = openPage(A, { request: async (url, options) => {
+    if (url !== '/api/auth/user-servers') return fakeFetch(A, {})(url, options);
+    calls.push(options);
+    return options.method === 'PUT' ? { ok: false } : { ok: true, json: async () => ({ blob: null }) };
+  } });
+  manager._encryptBlob = async () => 'encrypted';
+  assert.equal((await manager.syncWithServer('token', 'key')).ok, false);
+  assert.deepEqual(calls.map(call => call.method || 'GET'), ['GET', 'PUT']);
+  assert.ok(calls.every(call => call.signal instanceof AbortSignal));
 });

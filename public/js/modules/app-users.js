@@ -16,6 +16,14 @@ _waitForRoster(voice, code) {
 
 // ── Users ─────────────────────────────────────────────
 
+// Habitat fork: only the stock Admin role has a server-supplied identity and a translatable original name.
+_memberDisplayRole(role) {
+  if (role?.name === 'Admin' && role.id > 0 && String(role.id) === this.serverSettings?.admin_role_id) {
+    return { ...role, name: t('settings.tab.admin') };
+  }
+  return role;
+},
+
 _renderOnlineUsers(users) {
   this._lastOnlineUsers = users;
   try { this._restyleMessageAuthors?.(); this._syncBirthdayMarks?.(); } catch { /* cosmetic */ }
@@ -46,9 +54,12 @@ _renderOnlineUsers(users) {
   const online = { name: t('app.profile.online'), members: [] };
   const offline = { name: t('app.profile.offline'), members: [] };
   for (const member of users) {
-    const user = member.role?.transparent ? { ...member, role: null } : member;
+    const role = member.role?.transparent ? null : this._memberDisplayRole(member.role);
+    const user = role === member.role ? member : { ...member, role };
     // Habitat fork: group under the highest role shown separately; an older server sends no listRole.
-    const groupRole = 'listRole' in user ? user.listRole : user.role;
+    const groupRole = 'listRole' in member
+      ? (member.listRole && !member.listRole.transparent ? this._memberDisplayRole(member.listRole) : null)
+      : role;
     // Habitat fork: Invisible belongs in Offline while its own dot keeps the member's chosen label.
     const state = this._statusDotClass(user);
     let group = state === 'offline' || state === 'invisible' ? offline : online;
@@ -221,12 +232,16 @@ _renderUserItem(u) {
 
 // ── Rich presence: Settings → Connections ─────────────
 
-/**
- * Render the linked-account rows. Providers the server has no credentials for
- * are shown greyed out with the reason, rather than hidden; otherwise a user
- * whose admin hasn't set up Spotify just sees an unexplained gap and files a
- * bug about the missing button.
- */
+// Habitat fork: the reply can be lost while the socket reconnects at load, which left
+// "Loading…" in place for good. Until a list arrives the wait has a deadline and Retry.
+_requestConnections() {
+  if (!this._connections && typeof HabitatSurface !== 'undefined') {
+    HabitatSurface.wait(document.getElementById('connections-list'), 'surface.connections_failed',
+      () => this._requestConnections(), this.socket);
+  }
+  this.socket?.emit('get-connections');
+},
+
 _renderConnections() {
   const host = document.getElementById('connections-list');
   if (!host) return;
@@ -325,6 +340,7 @@ _renderConnections() {
       // .env lives, and telling them to "edit .env and restart" is a dead end.
       // Everyone else just learns the provider is off.
       sub = isAdmin ? t('users.connections.not_setup') : t('users.connections.not_enabled');
+      if (conn) btn += `<button class="btn-sm connection-unlink" data-provider="${p.id}">${t('users.connections.unlink')}</button>`;
       if (isAdmin) {
         btn += `<button class="btn-sm connection-setup" data-provider="${p.id}">${t('users.connections.setup')}</button>`;
       }
@@ -402,7 +418,7 @@ _renderConnections() {
     return `
       <div class="connection-block">
         <div class="connection-row${configured ? '' : ' is-unavailable'}">
-          <span class="connection-icon">${p.icon}</span>
+          <span class="connection-icon" data-provider="${p.id}" aria-hidden="true">${p.icon}</span>
           <span class="connection-info">
             <span class="connection-name">${p.name}</span>
             <span class="connection-sub">${sub}</span>
@@ -414,8 +430,10 @@ _renderConnections() {
       </div>`;
   };
 
-  const primary  = PROVIDERS.filter(p => !isAdvancedHidden(p));
-  const advanced = PROVIDERS.filter(p => isAdvancedHidden(p));
+  // Habitat fork: members see connections they can use. Admins retain the setup forms.
+  const visible = PROVIDERS.filter(p => isAdmin || available[p.id] || linked.has(p.id));
+  const primary  = visible.filter(p => !isAdvancedHidden(p));
+  const advanced = visible.filter(p => isAdvancedHidden(p));
 
   host.innerHTML = primary.map(renderProvider).join('')
     + (advanced.length ? `
@@ -850,7 +868,9 @@ _showProfilePopup(profile) {
 
   // Roles
   const rolesHtml = (profile.roles && profile.roles.length > 0)
-    ? profile.roles.map(r => {
+    ? profile.roles.map(role => {
+        // Habitat fork: profile chips use the same display name as the roster.
+        const r = this._memberDisplayRole(role);
         // Habitat fork: a default card keeps the colour dot beside an uploaded role icon.
         const dot = defaultCard || !r.icon ? `<span class="profile-role-dot" style="background:${this._roleFill(r, 'var(--text-muted)')}"></span>` : '';
         const rIcon = dot + (r.icon ? `<img class="role-icon" src="${this._escapeHtml(r.icon)}" alt="">` : '');
@@ -892,8 +912,8 @@ _showProfilePopup(profile) {
   const actionsHtml = isSelf
     ? `<button class="profile-popup-action-btn profile-edit-btn" id="profile-popup-edit-btn">✏️ ${t('users.edit_profile')}</button><button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}" title="${t('users.notes_to_self')}">📝 ${t('users.notes_to_self')}</button>`
     : defaultCard
-      // Habitat fork: Message names the recipient and comes last, after the quiet actions.
-      ? `${gearBtnHtml}<button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}">💬 ${this._escapeHtml(t('habitat.messageProfile', { name: profile.username }))}</button>`
+      // Habitat fork: Message keeps a single decorative mark and the recipient’s name can wrap below the quiet actions.
+      ? `${gearBtnHtml}<button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}"><span data-habitat-mark="forum" aria-hidden="true"></span>${this._escapeHtml(t('habitat.messageProfile', { name: profile.username }))}</button>`
       : `<button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}">💬 ${t('users.message_btn')}</button>${gearBtnHtml}`;
 
   // Habitat fork: member cards show account badges and omit game scores.
@@ -1125,9 +1145,11 @@ _positionProfilePopup(popup) {
 
   // Place the card to the right of the clicked element (the icon or the name).
   // Flip to the left side only if it would overflow the right viewport edge.
-  let left = rect.right + margin;
+  // Habitat fork: keep a member card outside the whole panel while its row still sets the vertical position.
+  const sides = anchor.closest?.('[data-habitat-fixed-members]')?.getBoundingClientRect() ?? rect;
+  let left = sides.right + margin;
   if (left + pw > window.innerWidth - margin) {
-    const leftSide = rect.left - pw - margin;
+    const leftSide = sides.left - pw - margin;
     left = leftSide >= margin ? leftSide : Math.max(margin, window.innerWidth - pw - margin);
   }
 

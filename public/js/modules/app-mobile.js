@@ -125,15 +125,8 @@ _setupMobile() {
     mobileServerMenu.addEventListener('click', (e) => e.stopPropagation());
     document.getElementById('mobile-server-add-btn')?.addEventListener('click', () => {
       close();
-      this._editingServerUrl = null;
-      document.getElementById('add-server-modal-title').textContent = t('modals.add_server.title');
-      document.getElementById('add-server-modal').style.display = 'flex';
-      document.getElementById('add-server-name-input').value = '';
-      document.getElementById('server-url-input').value = '';
-      document.getElementById('server-url-input').disabled = false;
-      document.getElementById('add-server-icon-input').value = '';
-      document.getElementById('save-server-btn').textContent = t('modals.add_server.add_btn');
-      document.getElementById('add-server-name-input').focus();
+      // Habitat fork: all server entry points reset the same address and invite fields.
+      document.getElementById('add-server-btn').click();
     });
   }
 
@@ -343,15 +336,8 @@ _setupMobileSidebarServers() {
   }
   // Add-server button
   document.getElementById('mobile-srv-add-btn')?.addEventListener('click', () => {
-    this._editingServerUrl = null;
-    document.getElementById('add-server-modal-title').textContent = t('modals.add_server.title');
-    document.getElementById('add-server-modal').style.display = 'flex';
-    document.getElementById('add-server-name-input').value = '';
-    document.getElementById('server-url-input').value = '';
-    document.getElementById('server-url-input').disabled = false;
-    document.getElementById('add-server-icon-input').value = '';
-    document.getElementById('save-server-btn').textContent = t('modals.add_server.add_btn');
-    document.getElementById('add-server-name-input').focus();
+    // Habitat fork: all server entry points reset the same address and invite fields.
+    document.getElementById('add-server-btn').click();
   });
   // Initial render
   this._renderMobileSidebarServers();

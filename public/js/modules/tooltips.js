@@ -104,7 +104,9 @@ export function startTooltips(doc = document) {
 
   const show = () => {
     timer = 0;
-    if (!anchor || !anchor.isConnected || !text.trim()) return;
+    // Habitat fork: a dismissed menu stays connected but its anchor has no layout box.
+    if (!anchor || !anchor.isConnected || !anchor.getClientRects().length) return release();
+    if (!text.trim()) return;
     const el = box();
     el.textContent = text;
     const ids = new Set((anchor.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
@@ -156,7 +158,7 @@ export function startTooltips(doc = document) {
     });
     watch.observe(el, { attributes: true, attributeFilter: ['title'] });
     // An element taken off the page sends no pointer events on its way out.
-    poll = setInterval(() => { if (anchor && !anchor.isConnected) release(); }, 300);
+    poll = setInterval(() => { if (anchor && (!anchor.isConnected || !anchor.getClientRects().length)) release(); }, 300);
     if (immediate) show();
     else timer = setTimeout(show, Date.now() - hiddenAt < WARM_FOR ? WARM_DELAY : SHOW_DELAY);
   };
@@ -204,6 +206,8 @@ export function startTooltips(doc = document) {
   };
   // Habitat fork: keyboard navigation shares the mouse portal and restores the original title on blur.
   doc.addEventListener('pointerdown', () => { keyboard = false; dismiss(); }, true);
+  // Habitat fork: keyboard and synthetic menu activation can close the anchor without a pointer event.
+  doc.addEventListener('click', dismiss, true);
   doc.addEventListener('keydown', () => { keyboard = true; dismiss(); }, true);
   doc.addEventListener('focusin', e => {
     if (!keyboard || !(e.target instanceof win.Element)) return;

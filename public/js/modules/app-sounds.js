@@ -14,6 +14,11 @@ _setupSoundManagement() {
   this._soundCooldowns = {};       // hotkey
 
   this._soundPrefs = {}; // { soundName: { hidden, customOrder } }
+  // Habitat fork: favorites are private to this account on this browser, alongside the saved grid order.
+  this._favoriteSounds = new Set();
+  this._favoriteSoundsKey = 'habitat_sound_favorites_' + this.user?.id;
+  try { this._favoriteSounds = new Set(JSON.parse(localStorage.getItem(this._favoriteSoundsKey) || '[]')); } catch {}
+  this._playingSounds = new Map();
   this._showHiddenSounds = false;
   this._soundboardSidebarMode = localStorage.getItem('haven_soundboard_sidebar_mode') === 'true';
   this._soundboardListMode = localStorage.getItem('haven_soundboard_list_mode') === 'true';
@@ -244,6 +249,15 @@ _setupSoundManagement() {
   }
 
 
+  // Habitat fork: send panel adjustments through the original master slider and its persistence handler.
+  const level = document.getElementById('sb-panel-volume');
+  const master = document.getElementById('soundboard-master-volume');
+  if (level && master) {
+    const sync = () => { level.value = master.value; level.nextElementSibling.value = master.value + '%'; };
+    master.addEventListener('input', sync);
+    level.addEventListener('input', () => { master.value = level.value; master.dispatchEvent(new Event('input')); });
+  }
+
   // Soundboard search
   const searchInput = document.getElementById('soundboard-search');
   if (searchInput) {
@@ -256,7 +270,7 @@ _setupSoundManagement() {
   // Global hotkey listener
   document.addEventListener('keydown', (e) => {
     // Ignore key-repeat events (holding a key down)
-    if (e.repeat) return;
+    if (e.repeat || e.defaultPrevented) return;
 
     // If recording a hotkey for a sound, wait for a non-modifier key
     if (this._recordingHotkeyFor) {
@@ -266,6 +280,7 @@ _setupSoundManagement() {
       const hk = this._buildHotkeyString(e);
       if (hk === 'Escape') {
         this._recordingHotkeyFor = null;
+        this._renderSoundboardSidebar();
         this._renderSoundboard();
         return;
       }
@@ -277,9 +292,12 @@ _setupSoundManagement() {
       localStorage.setItem('haven_sound_hotkeys', JSON.stringify(this._soundHotkeys));
       this._showToast(t('media_runtime.sound.hotkey_set', { hotkey: hk, name: this._recordingHotkeyFor }), 'success');
       this._recordingHotkeyFor = null;
+      this._renderSoundboardSidebar();
       this._renderSoundboard();
       return;
     }
+    // Habitat fork: a focused tile action keeps its native Enter and Space activation.
+    if (['Enter', ' '].includes(e.key) && e.target.closest?.('.soundboard-btn button')) return;
     // Check if a bound hotkey was pressed (only when not typing in inputs)
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -342,9 +360,13 @@ _openSoundModal(tab = 'soundboard') {
   if (tabBtn) tabBtn.classList.add('active');
   if (tabContent) tabContent.classList.add('active');
   modal.style.display = 'flex';
-  // Sync popout button state
-  const popoutBtn = document.getElementById('soundboard-popout-btn');
-  if (popoutBtn) { popoutBtn.textContent = '\u29c9'; popoutBtn.title = t('media_runtime.sound.popout'); }
+  // Habitat fork: keep the popout drawing and restore the current volume and search when reopening.
+  const level = document.getElementById('sb-panel-volume');
+  level.value = document.getElementById('soundboard-master-volume').value;
+  level.nextElementSibling.value = level.value + '%';
+  const focus = tab === 'soundboard' && !matchMedia('(pointer: coarse)').matches
+    ? document.getElementById('soundboard-search') : tabBtn;
+  requestAnimationFrame(() => { if (modal.style.display === 'flex') focus?.focus(); });
   this._renderSoundboard();
   this._renderAssignTab();
 },
@@ -403,9 +425,9 @@ _sbHotkeyControlsHtml(name, hk) {
   return hk
     ? `<span class="sb-hotkey-row">
          <span class="sb-hotkey">${this._escapeHtml(hk)}</span>
-         <span class="sb-hotkey-clear" data-sound="${n}" title="${t('media_runtime.sound.remove_hotkey')}">&times;</span>
+         <button type="button" class="sb-hotkey-clear" data-sound="${n}" aria-label="${t('media_runtime.sound.remove_hotkey')}" title="${t('media_runtime.sound.remove_hotkey')}">&times;</button>
        </span>`
-    : `<span class="sb-hotkey-set" data-sound="${n}">${t('media_runtime.sound.set_hotkey')}</span>`;
+    : `<button type="button" class="sb-hotkey-set" data-sound="${n}">${t('media_runtime.sound.set_hotkey')}</button>`;
 },
 
 // Set / clear / right-click-to-record on every .soundboard-btn inside grid.
@@ -448,6 +470,8 @@ _bindSbHotkeyControls(grid, hotkeyMap, rerender) {
 _renderSoundboardSidebar(filter = '') {
   const grid = document.getElementById('sb-sidebar-grid');
   if (!grid) return;
+  if (this._showSoundReadStatus(grid)) return;
+  filter ||= document.getElementById('sb-sidebar-search')?.value.trim() || '';
   const all = this._orderedSounds(this.customSounds || []).filter(s =>
     (!filter || s.name.toLowerCase().includes(filter.toLowerCase())) &&
     (!this._soundPrefs[s.name]?.hidden || this._showHiddenSounds)
@@ -456,19 +480,15 @@ _renderSoundboardSidebar(filter = '') {
   Object.entries(this._soundHotkeys).forEach(([hk, name]) => { hotkeyMap[name] = hk; });
 
   if (all.length === 0) {
-    grid.innerHTML = `<p class="muted-text">${t(filter ? 'media_runtime.sound.no_matches' : 'modals.sound_manager.no_sounds')}</p>`;
+    grid.innerHTML = `<p class="surface-state" role="status">${t(filter ? 'media_runtime.sound.no_matches' : 'modals.sound_manager.no_sounds')}</p>`;
     return;
   }
 
-  // Split into custom (user-uploaded) and built-in groups. Custom always shows first.
-  const customSounds  = all.filter(s => !s.builtin);
-  const builtinSounds = all.filter(s =>  s.builtin);
-
-  const renderBtn = (s) => {
-    const hk = hotkeyMap[s.name];
-    const hotkeyHtml = this._sbHotkeyControlsHtml(s.name, hk);
-    return `<button class="soundboard-btn${this._soundPrefs[s.name]?.hidden ? ' hidden-sound' : ''}" data-name="${this._escapeHtml(s.name)}" data-url="${this._escapeHtml(s.url)}"><span class="sb-name">${this._escapeHtml(s.name)}</span>${hotkeyHtml}</button>`;
-  };
+  const favorites = all.filter(s => this._favoriteSounds.has(s.name));
+  const others = all.filter(s => !this._favoriteSounds.has(s.name));
+  const customSounds = others.filter(s => !s.builtin);
+  const builtinSounds = others.filter(s => s.builtin);
+  const renderBtn = s => this._soundTileHtml(s, hotkeyMap[s.name]);
 
   // Persisted open/closed state for each group (default: both open).
   const customOpen  = localStorage.getItem('haven_sb_sidebar_custom_open')  !== '0';
@@ -484,18 +504,10 @@ _renderSoundboardSidebar(filter = '') {
     `;
   };
 
-  grid.innerHTML =
-    renderGroup('Custom',  customSounds,  'haven_sb_sidebar_custom_open',  customOpen) +
-    renderGroup('Built-in', builtinSounds, 'haven_sb_sidebar_builtin_open', builtinOpen);
-
-  grid.querySelectorAll('.soundboard-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      if (e.target.closest('.sb-hotkey-clear') || e.target.closest('.sb-hotkey-set')) return;
-      this._playSoundFile(btn.dataset.url);
-    });
-  });
-  this._bindSbHotkeyControls(grid, hotkeyMap, () => this._renderSoundboardSidebar(filter));
-  this._bindSoundReorder(grid, () => this._renderSoundboardSidebar(filter));
+  const html = renderGroup(t('emoji.categories.favorites'), favorites, 'habitat_sb_favorites_open', localStorage.getItem('habitat_sb_favorites_open') !== '0') +
+    renderGroup(t('modals.sound_manager.group_custom'), customSounds, 'haven_sb_sidebar_custom_open', customOpen) +
+    renderGroup(t('modals.sound_manager.group_builtin'), builtinSounds, 'haven_sb_sidebar_builtin_open', builtinOpen);
+  this._drawSoundTiles(grid, html, hotkeyMap, () => this._renderSoundboardSidebar());
   // Persist open/closed state of each category.
   grid.querySelectorAll('details.sb-sidebar-group').forEach(d => {
     d.addEventListener('toggle', () => {
@@ -518,9 +530,9 @@ _popOutSoundboard() {
   pip.className = 'sb-pip-overlay';
   pip.innerHTML = `
     <div class="music-pip-header" id="sb-pip-drag">
-      <button class="music-pip-btn" id="sb-pip-popin" title="${t('media_runtime.sound.pop_back_in')}">\u29c8</button>
-      <span class="music-pip-label">\uD83C\uDFB5 Soundboard</span>
-      <button class="music-pip-btn" id="sb-pip-close" title="${t('modals.common.close')}">\u2715</button>
+      <button class="music-pip-btn" id="sb-pip-popin" aria-label="${t('media_runtime.sound.pop_back_in')}" title="${t('media_runtime.sound.pop_back_in')}"><span data-habitat-mark="external" aria-hidden="true">\u29c8</span></button>
+      <span class="music-pip-label"><span data-habitat-mark="music" aria-hidden="true">♫</span> ${t('voice.panel.soundboard')}</span>
+      <button class="music-pip-btn" id="sb-pip-close" aria-label="${t('modals.common.close')}" title="${t('modals.common.close')}"><span data-habitat-mark="close" aria-hidden="true">\u2715</span></button>
     </div>
     <div class="sb-pip-body">
       <div class="sound-search-row" style="padding:0;margin-bottom:0">
@@ -566,6 +578,19 @@ _soundboardLevel(url) {
 },
 
 _playSoundFile(url) {
+  // Habitat fork: actual audio events drive tile feedback, including overlapping plays of one sound.
+  const playing = (delta) => {
+    if (!this._playingSounds) return;
+    const count = (this._playingSounds.get(url) || 0) + delta;
+    if (count > 0) this._playingSounds.set(url, count);
+    else this._playingSounds.delete(url);
+    for (const tile of document.querySelectorAll('.soundboard-btn[data-url]')) {
+      if (tile.dataset.url !== url) continue;
+      tile.classList.toggle('sb-playing', count > 0);
+      tile.querySelector('.sb-play')?.setAttribute('aria-label', count > 0 ? t('habitat.soundPlaying', { name: tile.dataset.name }) : tile.dataset.name);
+    }
+  };
+  const failed = () => this._showToast(t('habitat.soundPlayFailed'), 'error');
   try {
     const level = this._soundboardLevel(url);
     const vol = Math.max(0, Math.min(1, this.notifications.volume * this.notifications.volume)) * level;
@@ -579,13 +604,17 @@ _playSoundFile(url) {
       if (vcCh && vcCh.soundboard_enabled === 0) {
         return this._showToast(t('media.soundboard_disabled'), 'error');
       }
-      if (this.voice.playSoundToVC(url, vol, level)) return;
+      if (this.voice.playSoundToVC(url, vol, level, playing, failed)) return;
     }
     // Fallback: play locally only
     const audio = new Audio(url);
     audio.volume = vol;
-    audio.play().catch(() => { /* autoplay blocked until the next click; nothing to recover */ });
-  } catch { /* audio not available */ }
+    let started = false;
+    audio.onplaying = () => { if (!started) playing(1); started = true; };
+    audio.onended = () => { if (started) playing(-1); started = false; };
+    audio.onerror = () => { if (started) failed(); audio.onended(); };
+    audio.play().catch(failed);
+  } catch { failed(); }
 },
 
 async _saveSoundVolume(name, volume) {
@@ -608,12 +637,22 @@ async _saveSoundVolume(name, volume) {
 },
 
 async _loadCustomSounds() {
+  // Habitat fork: distinguish an empty board from a failed read and ignore superseded requests.
+  this._soundRead?.abort();
+  const request = this._soundRead = new AbortController();
+  const deadline = setTimeout(() => request.abort(), 10000);
+  this._soundReadState = 'loading';
+  this._renderSoundboard();
+  this._renderSoundboardSidebar();
+  this._renderSoundList([]);
   try {
     const res = await fetch('/api/sounds', {
-      headers: { 'Authorization': `Bearer ${this.token}` }
+      signal: request.signal, headers: { 'Authorization': `Bearer ${this.token}` }
     });
-    if (!res.ok) return;
+    if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
+    if (this._soundRead !== request) return;
+    this._soundReadState = 'ready';
     const sounds = data.sounds || [];
     this.customSounds = sounds; // [{name, url}]
 
@@ -633,7 +672,14 @@ async _loadCustomSounds() {
     if (sbPanel && !sbPanel.classList.contains('sb-hidden')) {
       this._renderSoundboardSidebar(document.getElementById('sb-sidebar-search')?.value?.trim() || '');
     }
-  } catch (err) { console.warn('[Sounds] could not load custom sounds', err); }
+  } catch (err) {
+    if (this._soundRead !== request) return;
+    this._soundReadState = 'failed';
+    this._renderSoundboard();
+    this._renderSoundboardSidebar();
+    this._renderSoundList([]);
+    console.warn('[Sounds] could not load custom sounds', err);
+  } finally { clearTimeout(deadline); }
 },
 
 async _loadUserSoundPrefs() {
@@ -676,12 +722,23 @@ async _moveSound(name, targetName) {
 },
 _bindSoundReorder(grid, rerender) {
   const buttons = [...grid.querySelectorAll('.soundboard-btn')];
+  // Habitat fork: keyboard users can move a tile within its visible group, like a pointer drag.
+  const peers = (a, b) => a.parentElement === b.parentElement &&
+    this._favoriteSounds.has(a.dataset.name) === this._favoriteSounds.has(b.dataset.name);
+  grid.querySelectorAll('.sb-play').forEach(play => play.addEventListener('keydown', async event => {
+    if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const tile = play.parentElement;
+    const group = buttons.filter(other => peers(tile, other));
+    const next = group[group.indexOf(tile) + (event.key === 'ArrowUp' ? -1 : 1)];
+    if (next && await this._moveSound(tile.dataset.name, next.dataset.name)) rerender();
+  }));
   const clear = () => buttons.forEach(b => b.classList.remove('sb-drop-target'));
   buttons.forEach(btn => btn.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.pointerType === 'touch' || e.target.closest('.sb-hide-btn, .sb-hotkey-clear, .sb-hotkey-set')) return;
+    if (e.button !== 0 || e.pointerType === 'touch' || e.target.closest('.sb-hide-btn, .sb-favorite, .sb-hotkey-clear, .sb-hotkey-set')) return;
     let moved = false;
     let target = null;
-    const hit = (ev) => { const b = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.soundboard-btn'); return b && b !== btn && b.parentElement === btn.parentElement ? b : null; };
+    const hit = (ev) => { const b = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.soundboard-btn'); return b && b !== btn && peers(btn, b) ? b : null; };
     const move = (ev) => {
       moved = moved || Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 6;
       btn.classList.toggle('sb-dragging', moved);
@@ -766,6 +823,7 @@ _renderSoundList(sounds) {
   const list = document.getElementById('custom-sounds-list');
   if (!list) return;
 
+  if (this._showSoundReadStatus(list)) return;
   const builtins = sounds.filter(s => s.builtin);
   const custom   = sounds.filter(s => !s.builtin);
 
@@ -913,6 +971,72 @@ _renderSoundList(sounds) {
 
 // ── Soundboard Tab ─────────────────────────────────────
 
+// Habitat fork: the modal, dock and popout use the same native tile actions and restore focus after sorting.
+_soundTileHtml(s, hotkey) {
+  const name = this._escapeHtml(s.name);
+  const hidden = this._soundPrefs[s.name]?.hidden;
+  const playing = this._playingSounds.has(s.url);
+  const favoriteLabel = this._escapeHtml(t('habitat.favoriteSound', { name: s.name }));
+  const hideLabel = t(hidden ? 'media_runtime.sound.show' : 'media_runtime.sound.hide');
+  return `<div class="soundboard-btn${hidden ? ' hidden-sound' : ''}${playing ? ' sb-playing' : ''}" data-name="${name}" data-url="${this._escapeHtml(s.url)}">
+    <button type="button" class="sb-play" aria-label="${playing ? this._escapeHtml(t('habitat.soundPlaying', { name: s.name })) : name}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="${this._escapeHtml(t('habitat.soundMove', { name: s.name }))}"><span data-habitat-mark="play" aria-hidden="true">▷</span><span class="sb-name">${name}</span></button>
+    <button type="button" class="sb-favorite" aria-label="${favoriteLabel}" title="${favoriteLabel}" aria-pressed="${this._favoriteSounds.has(s.name)}"><span data-habitat-mark="star" aria-hidden="true">☆</span></button>
+    <button type="button" class="sb-hide-btn" data-sound="${name}" aria-label="${hideLabel}" title="${hideLabel}">${hideLabel}</button>
+    ${this._sbHotkeyControlsHtml(s.name, hotkey)}
+  </div>`;
+},
+
+_drawSoundTiles(grid, html, hotkeyMap, redraw) {
+  const favorites = this._favoriteSounds;
+  const focused = document.activeElement;
+  const tileName = grid.contains(focused) && focused?.closest('.soundboard-btn')?.dataset.name;
+  grid.innerHTML = html;
+  if (tileName) {
+    const tile = [...grid.querySelectorAll('.soundboard-btn')].find(row => row.dataset.name === tileName);
+    (tile?.getElementsByClassName(focused.className)[0] || tile?.querySelector('button') || grid.closest('.sound-tab-content, .sb-pip-body, .sb-sidebar-body')?.querySelector('input'))?.focus();
+  }
+  grid.querySelectorAll('.sb-favorite').forEach(button => {
+    button.onclick = () => {
+      const name = button.parentElement.dataset.name;
+      if (favorites.has(name)) favorites.delete(name);
+      else favorites.add(name);
+      try { localStorage.setItem(this._favoriteSoundsKey, JSON.stringify([...favorites])); } catch {}
+      redraw();
+    };
+  });
+  grid.querySelectorAll('.sb-play').forEach(btn => {
+    btn.addEventListener('click', () => {
+      this._playSoundFile(btn.parentElement.dataset.url);
+    });
+  });
+  this._bindSbHotkeyControls(grid, hotkeyMap, redraw);
+  this._bindSoundReorder(grid, redraw);
+  grid.querySelectorAll('.sb-hide-btn').forEach(el => {
+    el.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const name = el.dataset.sound;
+      if (!this._soundPrefs[name]) this._soundPrefs[name] = {};
+      this._soundPrefs[name].hidden = !this._soundPrefs[name].hidden;
+      await this._saveUserSoundPrefs();
+      redraw();
+    });
+  });
+},
+
+_showSoundReadStatus(panel) {
+  const failed = this._soundReadState === 'failed';
+  if (!failed && this._soundReadState !== 'loading') return false;
+  panel.innerHTML = `<p class="surface-state" role="status">${t(failed ? 'habitat.soundsFailed' : 'habitat.soundsLoading')}</p>`;
+  if (failed) {
+    const retry = document.createElement('button');
+    retry.className = 'btn-sm';
+    retry.textContent = t('history.retry');
+    retry.onclick = () => this._loadCustomSounds();
+    panel.appendChild(retry);
+  }
+  return true;
+},
+
 _renderSoundboard(filter = '') {
   // Render into both the modal grid and the PiP grid if it's open
   const grids = [];
@@ -922,7 +1046,9 @@ _renderSoundboard(filter = '') {
   if (pipGrid) grids.push(pipGrid);
   if (grids.length === 0) return;
 
-  let sounds = this._orderedSounds(this.customSounds || []).filter(s =>
+  filter ||= document.getElementById(this._soundboardPip ? 'sb-pip-search' : 'soundboard-search')?.value.trim() || '';
+  const favorites = this._favoriteSounds;
+  const sounds = this._orderedSounds(this.customSounds || []).filter(s =>
     (!filter || s.name.toLowerCase().includes(filter.toLowerCase())) &&
     (!this._soundPrefs[s.name]?.hidden || this._showHiddenSounds)
   );
@@ -931,52 +1057,18 @@ _renderSoundboard(filter = '') {
   const hotkeyMap = {};
   Object.entries(this._soundHotkeys).forEach(([hk, name]) => { hotkeyMap[name] = hk; });
 
+  // Habitat fork: preserve Haven's drag order inside each group and keep all tile actions independent.
+  sounds.sort((a, b) => Number(favorites.has(b.name)) - Number(favorites.has(a.name)));
   const html = sounds.length === 0
-    ? `<p class="muted-text" style="grid-column:1/-1">${t(filter ? 'media_runtime.sound.no_matches' : 'modals.sound_manager.no_sounds')}</p>`
-    : sounds.map(s => {
-        const hotkeyHtml = this._sbHotkeyControlsHtml(s.name, hotkeyMap[s.name]);
-        return `<button class="soundboard-btn${this._soundPrefs[s.name]?.hidden ? ' hidden-sound' : ''}" data-name="${this._escapeHtml(s.name)}" data-url="${this._escapeHtml(s.url)}"><span class="sb-hide-btn" data-sound="${this._escapeHtml(s.name)}" title="${t(this._soundPrefs[s.name]?.hidden ? 'media_runtime.sound.show' : 'media_runtime.sound.hide')}">👁️</span><span class="sb-name">${this._escapeHtml(s.name)}</span>
-          ${hotkeyHtml}
-        </button>`;
-      }).join('');
+    ? `<p class="surface-state" role="status">${t(filter ? 'media_runtime.sound.no_matches' : 'modals.sound_manager.no_sounds')}</p>`
+    : sounds.map(s => this._soundTileHtml(s, hotkeyMap[s.name])).join('');
 
   grids.forEach(grid => {
-    grid.innerHTML = html;
-    if (sounds.length === 0) return;
-
+    if (this._showSoundReadStatus(grid)) return;
+    this._drawSoundTiles(grid, html, hotkeyMap, () => this._renderSoundboard());
     // Apply list mode class to popup/pip grids
     if (this._soundboardListMode) grid.classList.add('list-mode');
     else grid.classList.remove('list-mode');
-
-    // Click the main button area to play
-    grid.querySelectorAll('.soundboard-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        if (e.target.closest('.sb-hotkey-clear') || e.target.closest('.sb-hotkey-set')) return;
-        this._playSoundFile(btn.dataset.url);
-      });
-    });
-
-    const currentFilter = () => this._soundboardPip
-      ? (document.getElementById('sb-pip-search')?.value?.trim() || '')
-      : (document.getElementById('soundboard-search')?.value?.trim() || '');
-    this._bindSbHotkeyControls(grid, hotkeyMap, () => this._renderSoundboard(currentFilter()));
-    this._bindSoundReorder(grid, () => this._renderSoundboard(currentFilter()));
-
-    // Hide / show button (👁️)
-    grid.querySelectorAll('.sb-hide-btn').forEach(el => {
-      el.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        const name = el.dataset.sound;
-        if (!this._soundPrefs[name]) this._soundPrefs[name] = {};
-        this._soundPrefs[name].hidden = !this._soundPrefs[name].hidden;
-        await this._saveUserSoundPrefs();
-        const searchVal = this._soundboardPip
-          ? (document.getElementById('sb-pip-search')?.value?.trim() || '')
-          : (document.getElementById('soundboard-search')?.value?.trim() || '');
-        this._renderSoundboard(searchVal);
-      });
-    });
-
   });
 },
 

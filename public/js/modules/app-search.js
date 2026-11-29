@@ -126,8 +126,7 @@ _searchClose() {
   const key = this._searchContextKey();
   // Habitat fork: Escape from results also releases the compact drawer and its scrim.
   if (document.getElementById('app-body')?.classList.contains('mobile-right-open')) this._closeMobilePanels?.();
-  // Habitat fork: a pending query or a late public reply must not reopen a dismissed search.
-  clearTimeout(this._searchInputTimer);
+  // Habitat fork: a late public reply must not reopen a dismissed search.
   if (key === '__public__') { this._searchNextToken(); clearTimeout(this._searchTimer); }
   this._searchSetLoading(false);
   this._searchClearContext(key);
@@ -149,8 +148,9 @@ _searchClose() {
 // (global FTS, one page at a time); DMs walk the local decrypted cache.
 _searchRun(query, page = 1) {
   const key = this._searchContextKey();
-  // Habitat fork: the Inbox must not show the last search's cards or run its delayed keystroke.
-  clearTimeout(this._searchInputTimer);
+  // Habitat fork: submitting a query dismisses the filters and retires the previous cards.
+  const filters = document.getElementById('search-filter-popover');
+  if (filters) filters.style.display = 'none';
   const fresh = this._searchGetState(key)?.query !== query;
   const st = this._searchSetState(key, { open: true, query, stale: false });
   if (fresh) Object.assign(st, { results: [], total: 0, filters: null, page: 1, scrollTop: 0 });
@@ -458,7 +458,7 @@ _sfpSync() {
   const btn = document.getElementById('search-filter-btn');
   if (btn) btn.style.display = show ? '' : 'none';
   // Habitat fork: opening the Inbox shows its messages without covering them with search filters.
-  if (show && document.getElementById('search-panel')?.dataset.searchView !== 'mentions') { this._sfpShowRoot(); pop.style.display = 'flex'; keepInColumn(pop); }
+  if (show && document.getElementById('search-panel')?.style.display !== 'flex') { this._sfpShowRoot(); pop.style.display = 'flex'; keepInColumn(pop); }
   else pop.style.display = 'none';
 },
 
@@ -526,8 +526,7 @@ _sfpRenderSort() {
 _searchLoadRecent() {
   try { return JSON.parse(localStorage.getItem('haven_recent_searches') || '[]'); } catch { return []; }
 },
-// Saved on Enter (an explicit commit) rather than every debounced keystroke, so
-// the list holds real searches, not the partials typed on the way there.
+// Habitat fork: remember submitted public searches for the filter popup.
 _searchSaveRecent(query) {
   query = (query || '').trim();
   if (!query || this._searchContextKey() !== '__public__') return;
@@ -651,7 +650,13 @@ _searchRenderPanel() {
 
   const key = this._searchContextKey();
   const st = this._searchGetState(key);
-  if (!st || !st.open) { panel.style.display = 'none'; this._searchRestoreSidebar(); return; }
+  // Habitat fork: opening the field offers filters until the member submits a query.
+  if (!st?.open || !st.query) {
+    delete panel.dataset.searchView;
+    panel.style.display = 'none';
+    this._searchRestoreSidebar();
+    return;
+  }
   // Habitat fork: the Inbox shares the authorized mentions query, pager, deadline and Retry.
   const inbox = key === '__public__' && st.query.trim().toLowerCase() === 'mentions:me';
   panel.dataset.searchView = inbox ? 'mentions' : key === '__public__' ? 'public' : 'dm';
@@ -743,8 +748,9 @@ _searchRenderPanel() {
   list.innerHTML = total === 0
     ? `<p class="surface-state muted-text" role="status">${t(!st.query ? 'surface.search_prompt' : inbox ? 'surface.mentions_empty' : 'header.search_no_results')}</p>`
     : ordered.map((r, index, rows) => {
+        // Habitat fork: the heading's tooltip repeats the name it shows, never the channel's private code.
         const chan = key === '__public__' && r.channel_code && (inbox || rows[index - 1]?.channel_code !== r.channel_code)
-          ? `<h3 class="search-result-channel" title="#${this._escapeHtml(r.channel_code)}">#${this._escapeHtml(r.channel_name || r.channel_code)}${inbox ? ` <small>${this._escapeHtml(server)}</small>` : ''}</h3>`
+          ? `<h3 class="search-result-channel" title="#${this._escapeHtml(r.channel_name || r.channel_code)}">#${this._escapeHtml(r.channel_name || r.channel_code)}${inbox ? ` <small>${this._escapeHtml(server)}</small>` : ''}</h3>`
           : '';
         // Display-only thread badge on results that are thread parents. The
         // server attaches thread_count (a grouped COUNT); users open it by
@@ -757,12 +763,20 @@ _searchRenderPanel() {
         // .message-content class opts the row into the shared media/embed CSS
         // and lets _fetchLinkPreviews find its links. Content is deferred-embed
         // marked below so page links don't auto-fetch. (search-overhaul phase 3)
+        // Habitat fork: use the result channel's known role and the author's account portrait.
+        const rosterMember = this._onlineByChannel?.get(r.channel_code)?.find(u => String(u.id) === String(r.user_id));
+        const member = rosterMember || this._memberById?.(r.user_id);
+        const channelRole = (!r.channel_code || r.channel_code === this.currentChannel ? member : rosterMember)?.role;
+        const role = channelRole && (localStorage.getItem('haven-role-display') || 'colored-name') === 'colored-name' ? channelRole : null;
+        const name = this._getNickname(r.user_id, r.username);
+        const color = role?.color ? this._safeColor(role.color, 'var(--text-primary)') : 'var(--text-primary)';
+        const photo = r.avatar || member?.avatar;
         return `
         ${chan}<article class="search-result-item" data-msg-id="${r.id}" data-user-id="${this._escapeHtml(String(r.user_id ?? ''))}" data-channel-code="${this._escapeHtml(r.channel_code || '')}">
           <button type="button" class="search-result-jump">${t('habitat.panelJump')}</button>
-          <span class="search-result-author" title="${this._escapeHtml(this._getNickname(r.user_id, r.username))}" style="color:${this._getUserColor(r.username)}">${this._escapeHtml(this._getNickname(r.user_id, r.username))}</span>
-          <span class="search-result-time"${this._timeAttr(r.created_at)}>${this._formatTime(r.created_at)}</span>
-          ${thread}
+          <span class="search-result-face" aria-hidden="true">${photo ? `<img src="${this._escapeHtml(photo)}" width="32" height="32" alt="" loading="lazy">` : !r.user_id ? this._escapeHtml(name.slice(0, 1)) : ''}</span>
+          <div class="search-result-byline"><span class="search-result-author" title="${this._escapeHtml(name)}" style="color:${color}">${role ? this._roleNameHtml(role, name) : this._escapeHtml(name)}</span>
+            <span class="search-result-time"${this._timeAttr(r.created_at)}>${this._formatTime(r.created_at)}</span>${thread}</div>
           <div class="message-content search-result-content">${this._formatContent(r.content)}</div>
           ${this._renderAttachmentTags ? this._renderAttachmentTags(r.attachmentTags) : ''}
         </article>`;

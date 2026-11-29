@@ -11,6 +11,20 @@ const catIcons = { 'Smileys':'😀', 'People':'👋', 'Animals':'🐶', 'Food':'
 const categoryMarks = { Smileys: 'emoji', People: 'user', Animals: 'paw', Food: 'apple', Activities: 'gamepad',
   Travel: 'globe', Objects: 'box', Symbols: 'heart', Platforms: 'screen', Flags: 'flag', Custom: 'palette', Favorites: 'star' };
 
+// Habitat fork: Haven uses the first search word as the shortcode in its autocomplete.
+function emojiLabel(names, emoji) {
+  const word = names?.[emoji]?.split(/\s+/)[0]?.replace(/:+$/, '');
+  return emoji.startsWith(':') || !word ? emoji : `:${word}:`;
+}
+
+function categoryMark(category) {
+  const mark = document.createElement('span');
+  mark.setAttribute('data-habitat-mark', categoryMarks[category] || 'emoji');
+  mark.setAttribute('aria-hidden', 'true');
+  mark.textContent = catIcons[category] || category.charAt(0);
+  return mark;
+}
+
 // Habitat fork: the preview shows the toned glyph or image already rendered in the highlighted cell.
 function showEmojiPreview(preview, button) {
   preview.replaceChildren();
@@ -20,6 +34,36 @@ function showEmojiPreview(preview, button) {
   if (image) face.appendChild(image.cloneNode(false));
   else face.textContent = button.textContent;
   preview.append(face, button.getAttribute('aria-label'));
+}
+
+function pickerPreview(grid, selector) {
+  const preview = document.createElement('div');
+  preview.className = 'emoji-preview';
+  preview.setAttribute('aria-hidden', 'true');
+  for (const type of ['pointerover', 'focusin']) {
+    grid.addEventListener(type, event => {
+      const button = event.target.closest(selector);
+      if (button) showEmojiPreview(preview, button);
+    });
+  }
+  return preview;
+}
+
+// Habitat fork: measure the styled panel before clamping it beside a thread or pop-out.
+function showComposerPicker(picker, anchor) {
+  picker.style.display = 'flex';
+  picker.dataset.side = 'above';
+  if (!anchor) return;
+  if (picker.parentElement !== document.body) {
+    picker._havenOrigParent = picker.parentElement;
+    document.body.appendChild(picker);
+  }
+  const rect = anchor.getBoundingClientRect();
+  const above = rect.top - picker.offsetHeight - 8;
+  const top = above >= 8 ? above : Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - picker.offsetHeight - 8));
+  picker.dataset.side = top < rect.top ? 'above' : 'below';
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - picker.offsetWidth - 8));
+  Object.assign(picker.style, { position: 'fixed', top: top + 'px', left: left + 'px', bottom: 'auto', right: 'auto', zIndex: '100030' });
 }
 
 const SKIN_TONE_KEY = 'haven_emoji_skin_tone';
@@ -147,6 +191,90 @@ _aimEmojiAtComposer() {
   if (t && (t.id === 'thread-input' || t.id === 'dm-pip-input')) this._activeEditTextarea = null;
 },
 
+// Habitat fork: reactions and inserted emoji share the member’s tone control.
+_addPickerSkinTone(searchRow, refresh) {
+  const skinBtn = document.createElement('button');
+  skinBtn.className = 'emoji-skin-btn';
+  skinBtn.title = t('emoji.skin_tone');
+  skinBtn.setAttribute('aria-label', skinBtn.title);
+  const skinMenu = document.createElement('div');
+  skinMenu.className = 'emoji-skin-menu';
+  skinMenu.style.display = 'none';
+  // Habitat fork: Escape leaves the tone choices before closing the emoji picker.
+  skinBtn.setAttribute('aria-haspopup', 'menu');
+  skinBtn.setAttribute('aria-expanded', 'false');
+  skinMenu.setAttribute('aria-orientation', 'horizontal');
+  const closeSkinMenu = () => {
+    skinMenu.style.display = 'none';
+    skinBtn.setAttribute('aria-expanded', 'false');
+  };
+  skinMenu.addEventListener('close', closeSkinMenu);
+  const paintSkinBtn = () => { skinBtn.textContent = this._toneEmoji('✋'); };
+  paintSkinBtn();
+  ['default', 'light', 'medium-light', 'medium', 'medium-dark', 'dark'].forEach(tone => {
+    const opt = document.createElement('button');
+    opt.className = 'emoji-skin-opt';
+    opt.textContent = this._applySkinTone('✋', tone);
+    opt.title = t(`emoji.skin_tones.${tone.replace('-', '_')}`);
+    opt.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      this._saveEmojiSkinTone(tone);
+      paintSkinBtn();
+      closeSkinMenu();
+      skinBtn.focus({ preventScroll: true });
+      refresh();
+    });
+    skinMenu.appendChild(opt);
+  });
+  skinBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (skinMenu.style.display !== 'none') return closeSkinMenu();
+    skinMenu.style.display = 'flex';
+    skinBtn.setAttribute('aria-expanded', 'true');
+    this._focusContextMenu(skinMenu, skinBtn);
+  });
+  searchRow.appendChild(skinBtn);
+  searchRow.appendChild(skinMenu);
+},
+
+// Habitat fork: the reaction browser can retry the same optional catalogs as the composer.
+_pickerCatalogNotice(catalogs) {
+  const states = this._pickerCatalogs || {};
+  const failed = catalogs.filter(key => states[key] === 'failed');
+  if (failed.length) return HabitatSurface.line(catalogs.includes('Stickers') ? 'surface.stickers_failed' : 'surface.catalog_failed',
+    () => failed.forEach(key => this['_load' + key]()));
+  if (catalogs.some(key => states[key] === 'loading')) return HabitatSurface.line('thread_list.loading');
+  return null;
+},
+
+// Habitat fork: every composer surface uses the same section order and provider availability.
+_expressionTabs(active, select) {
+  const row = document.createElement('div');
+  row.className = 'emoji-section-row';
+  const sections = { gif: 'app.input_bar.gif_label', sticker: 'emoji.section_sticker', emoji: 'emoji.section_emoji' };
+  const edit = this._activeEditTextarea;
+  const editingMessage = edit && edit.id !== 'thread-input' && edit.id !== 'dm-pip-input';
+  // A channel with its text off hides its GIF button; a DM pop-out belongs to another conversation.
+  const gifButton = document.getElementById('gif-btn');
+  const gifHidden = this._emojiPickerContext !== 'dmpip' && gifButton?.style.display === 'none';
+  const gifsAvailable = document.getElementById('gif-picker') && !document.documentElement.hasAttribute('data-no-gif') && !gifHidden;
+  if (active !== 'gif' && (editingMessage || !gifsAvailable)) delete sections.gif;
+  for (const [section, key] of Object.entries(sections)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'emoji-section-tab' + (active === section ? ' active' : '');
+    button.dataset.expression = section;
+    button.textContent = t(key);
+    button.setAttribute('aria-pressed', String(active === section));
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      if (active !== section) select(section);
+    });
+    row.appendChild(button);
+  }
+  return row;
+},
+
 // Habitat fork: the two main shortcuts share a panel anchored to the field. Only thread and DM buttons need a portal.
 _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji-btn')) {
   const picker = document.getElementById('emoji-picker');
@@ -159,6 +287,7 @@ _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji
     }
     return;
   }
+  if (document.getElementById('gif-picker')?.style.display === 'flex') this._closeGifPicker();
   picker.innerHTML = '';
   this._emojiActiveCategory = this._emojiActiveCategory || Object.keys(this.emojiCategories)[0];
   this._emojiPickerSection = this._emojiPickerSection || 'emoji';
@@ -166,7 +295,6 @@ _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji
   // Habitat fork: bundled emoji stay usable while optional server catalogs load or retry.
   const stickerSection = this._emojiPickerSection === 'sticker';
   const catalogs = stickerSection ? ['Stickers'] : ['StandardEmojis', 'CustomEmojis'];
-  const states = this._pickerCatalogs || {};
   const refreshCatalog = name => {
     if (picker.style.display !== 'flex' || !catalogs.includes(name)) return;
     const search = picker.querySelector('.emoji-search-input');
@@ -184,45 +312,21 @@ _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji
     if (previous?.isConnected && !picker.contains(previous)) previous.focus({ preventScroll: true });
   };
   picker._catalogRefresh = refreshCatalog;
-  const catalogNotice = () => {
-    const failed = catalogs.filter(key => states[key] === 'failed');
-    if (failed.length) return HabitatSurface.line(stickerSection ? 'surface.stickers_failed' : 'surface.catalog_failed',
-      () => failed.forEach(key => this['_load' + key]()));
-    if (catalogs.some(key => states[key] === 'loading')) return HabitatSurface.line('thread_list.loading');
-    return null;
-  };
-
-  // Section toggle (Emoji | Sticker)
-  const sectionRow = document.createElement('div');
-  // Habitat fork: the shared picker remembers the composer button even after moving to the page root.
+  // Habitat fork: retain the composer and its opener across expression sections.
   picker._opener = opener;
-  sectionRow.className = 'emoji-section-row';
-  const mkSectionBtn = (key, label) => {
-    const b = document.createElement('button');
-    b.className = 'emoji-section-tab' + (this._emojiPickerSection === key ? ' active' : '');
-    b.textContent = label;
-    b.addEventListener('click', (ev) => {
-      // (#5335) Prevent the click from bubbling to the global outside-click
-      // handler in app-ui.js. Without this, the rebuild below detaches the
-      // tab DOM node mid-event, so by the time the document listener checks
-      // `picker.contains(e.target)` the original target is gone, the check
-      // returns false, and the picker is auto-closed every time the user
-      // switches between Emoji and Stickers.
-      ev.stopPropagation();
-      if (this._emojiPickerSection === key) return;
-      this._emojiPickerSection = key;
-      // Re-open to rebuild contents in the new section.
-      picker.style.display = 'none';
-      this._toggleEmojiPicker(anchorEl, picker._opener);
-    });
-    return b;
-  };
-  sectionRow.appendChild(mkSectionBtn('emoji', t('emoji.section_emoji')));
-  sectionRow.appendChild(mkSectionBtn('sticker', t('emoji.section_sticker')));
-  const notice = catalogNotice();
-  // Habitat fork: search leads both the visual and keyboard order, including after a tab change.
+  const sectionRow = this._expressionTabs(this._emojiPickerSection, key => {
+    if (key === 'gif') {
+      this._toggleGifPicker(this._emojiPickerContext || 'main', opener);
+      return;
+    }
+    this._emojiPickerSection = key;
+    picker.style.display = 'none';
+    this._toggleEmojiPicker(anchorEl, opener);
+  });
+  const notice = this._pickerCatalogNotice(catalogs);
+  // Habitat fork: all expression sections start with the same navigation.
   const appendHeader = search => {
-    picker.append(search, sectionRow);
+    picker.append(sectionRow, search);
     if (notice) picker.appendChild(notice);
   };
 
@@ -234,6 +338,7 @@ _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji
     stickerSearch.type = 'text';
     stickerSearch.className = 'emoji-search-input';
     stickerSearch.placeholder = t('emoji.sticker_search_placeholder');
+    stickerSearch.setAttribute('aria-label', stickerSearch.placeholder);
     stickerSearch.maxLength = 30;
     stickerSearchRow.appendChild(stickerSearch);
     appendHeader(stickerSearchRow);
@@ -244,6 +349,9 @@ _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji
       ? this._activeStickerPack
       : (packs[0] || null);
 
+    const browser = document.createElement('div');
+    browser.className = 'emoji-browser';
+    picker.appendChild(browser);
     if (packs.length > 1) {
       const packRow = document.createElement('div');
       packRow.className = 'sticker-pack-row';
@@ -261,12 +369,12 @@ _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji
         });
         packRow.appendChild(tab);
       });
-      picker.appendChild(packRow);
+      browser.appendChild(packRow);
     }
 
     const grid = document.createElement('div');
     grid.className = 'sticker-grid';
-    picker.appendChild(grid);
+    browser.appendChild(grid);
 
     const self = this;
     function renderStickers(filter) {
@@ -315,20 +423,7 @@ _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji
 
     renderStickers();
 
-    // Anchor positioning + display reused below, so fall through to common code.
-    if (anchorEl) {
-      if (picker.parentElement !== document.body) {
-        picker._havenOrigParent = picker.parentElement;
-        document.body.appendChild(picker);
-      }
-      const r = anchorEl.getBoundingClientRect();
-      const pickerW = 340;
-      const pickerH = 368;
-      const top = Math.max(4, r.top - pickerH - 4);
-      const left = Math.max(4, Math.min(r.left, window.innerWidth - pickerW - 4));
-      picker.style.cssText += '; position:fixed; top:' + top + 'px; left:' + left + 'px; bottom:auto; right:auto; z-index:100030;';
-    }
-    picker.style.display = 'flex';
+    showComposerPicker(picker, anchorEl);
     // Habitat fork: the sticker section can also be the first sheet opened over the keyboard.
     this._focusForPicker(picker, stickerSearch);
     return;
@@ -343,53 +438,14 @@ _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji
   searchInput.type = 'text';
   searchInput.className = 'emoji-search-input';
   searchInput.placeholder = t('emoji.search_placeholder');
+  searchInput.setAttribute('aria-label', searchInput.placeholder);
   searchInput.maxLength = 30;
   searchRow.appendChild(searchInput);
 
   // Skin-tone selector: a hand button whose glyph reflects the current tone,
   // opening a dropdown of Default + the five tones. Picking one saves the
   // preference and re-renders so every emoji adopts it.
-  const skinBtn = document.createElement('button');
-  skinBtn.className = 'emoji-skin-btn';
-  skinBtn.title = t('emoji.skin_tone');
-  const skinMenu = document.createElement('div');
-  skinMenu.className = 'emoji-skin-menu';
-  skinMenu.style.display = 'none';
-  // Habitat fork: Escape leaves the tone choices before closing the emoji picker.
-  skinBtn.setAttribute('aria-haspopup', 'menu');
-  skinBtn.setAttribute('aria-expanded', 'false');
-  skinMenu.setAttribute('aria-orientation', 'horizontal');
-  const closeSkinMenu = () => {
-    skinMenu.style.display = 'none';
-    skinBtn.setAttribute('aria-expanded', 'false');
-  };
-  skinMenu.addEventListener('close', closeSkinMenu);
-  const paintSkinBtn = () => { skinBtn.textContent = this._toneEmoji('✋'); };
-  paintSkinBtn();
-  ['default', 'light', 'medium-light', 'medium', 'medium-dark', 'dark'].forEach(tone => {
-    const opt = document.createElement('button');
-    opt.className = 'emoji-skin-opt';
-    opt.textContent = this._applySkinTone('✋', tone);
-    opt.title = t(`emoji.skin_tones.${tone.replace('-', '_')}`);
-    opt.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      this._saveEmojiSkinTone(tone);
-      paintSkinBtn();
-      closeSkinMenu();
-      skinBtn.focus({ preventScroll: true });
-      renderGrid(searchInput.value.trim() || null);
-    });
-    skinMenu.appendChild(opt);
-  });
-  skinBtn.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    if (skinMenu.style.display !== 'none') return closeSkinMenu();
-    skinMenu.style.display = 'flex';
-    skinBtn.setAttribute('aria-expanded', 'true');
-    this._focusContextMenu(skinMenu, skinBtn);
-  });
-  searchRow.appendChild(skinBtn);
-  searchRow.appendChild(skinMenu);
+  this._addPickerSkinTone(searchRow, () => renderGrid(searchInput.value.trim() || null));
   appendHeader(searchRow);
 
   // Build combined categories, custom first so they sit front and centre,
@@ -418,11 +474,7 @@ _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji
     const tab = document.createElement('button');
     tab.className = 'emoji-tab' + (cat === this._emojiActiveCategory ? ' active' : '');
     tab.setAttribute('aria-pressed', String(cat === this._emojiActiveCategory));
-    const mark = document.createElement('span');
-    mark.setAttribute('data-habitat-mark', categoryMarks[cat] || 'emoji');
-    mark.setAttribute('aria-hidden', 'true');
-    mark.textContent = catIcons[cat] || cat.charAt(0);
-    tab.appendChild(mark);
+    tab.appendChild(categoryMark(cat));
     tab.title = t(`emoji.categories.${cat.toLowerCase()}`) || cat;
     // Habitat fork: keyboard and screen-reader users get the category name even while its tooltip is open.
     tab.setAttribute('aria-label', tab.title);
@@ -456,16 +508,8 @@ _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji
   grid.tabIndex = -1;
   browser.appendChild(grid);
   // Habitat fork: delegate preview events so search and catalog redraws need no per-cell listeners.
-  const preview = document.createElement('div');
-  preview.className = 'emoji-preview';
-  preview.setAttribute('aria-hidden', 'true');
+  const preview = pickerPreview(grid, '.emoji-item');
   picker.appendChild(preview);
-  for (const type of ['pointerover', 'focusin']) {
-    grid.addEventListener(type, event => {
-      const button = event.target.closest('.emoji-item');
-      if (button) showEmojiPreview(preview, button);
-    });
-  }
 
   const self = this;
   function appendEmojiButton(parent, emoji) {
@@ -486,14 +530,10 @@ _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji
       }
     } else {
       btn.textContent = value;
-      // Use the first keyword (canonical name) as the tooltip,
-      // matching the reaction picker behavior.
-      const names = self.emojiNames && self.emojiNames[emoji];
-      btn.title = names ? names.split(/\s+/)[0] : emoji;
+      btn.title = emojiLabel(self.emojiNames, emoji);
     }
     btn.dataset.emoji = emoji;
-    // Habitat fork: keep the shortcode available while the tooltip holds the native title.
-    btn.setAttribute('aria-label', customMatch || btn.title === emoji ? btn.title : `:${btn.title.replace(/:+$/, '')}:`);
+    btn.setAttribute('aria-label', btn.title);
     btn.classList.toggle('emoji-fav', self._getEmojiFavorites().includes(emoji));
     self._bindEmojiFavorite(btn, emoji, refreshFavorites);
     btn.addEventListener('click', () => {
@@ -691,25 +731,7 @@ _toggleEmojiPicker(anchorEl, opener = anchorEl || document.getElementById('emoji
     }
   }
 
-  // Anchor-based positioning: used when opening from PiP or thread input buttons.
-  // Move the picker to document.body so it escapes any overflow clipping context,
-  // then position it with fixed coords above the anchor button. Boost z-index so
-  // it renders above the dm-pip-panel (z-index 99999) and pip-mode thread-panel
-  // (z-index 99999).
-  if (anchorEl) {
-    if (picker.parentElement !== document.body) {
-      picker._havenOrigParent = picker.parentElement;
-      document.body.appendChild(picker);
-    }
-    const r = anchorEl.getBoundingClientRect();
-    const pickerW = 340;
-    const pickerH = 368;
-    const top = Math.max(4, r.top - pickerH - 4);
-    const left = Math.max(4, Math.min(r.left, window.innerWidth - pickerW - 4));
-    picker.style.cssText += '; position:fixed; top:' + top + 'px; left:' + left + 'px; bottom:auto; right:auto; z-index:100030;';
-  }
-
-  picker.style.display = 'flex';
+  showComposerPicker(picker, anchorEl);
   // Habitat fork: the picker replaces the keyboard on a touch phone.
   this._focusForPicker(picker, searchInput);
 
@@ -826,14 +848,17 @@ _reactionBrowser(favorites, select) {
   rail.className = 'reaction-category-rail';
   browser.append(rail, grid);
 
+  const preview = favorites ? pickerPreview(grid, '.reaction-full-btn') : null;
   const emojiBtn = (emoji) => {
     const btn = document.createElement('button');
     btn.className = 'reaction-full-btn';
+    btn.dataset.emoji = emoji;
+    btn.setAttribute('data-user-content', '');
     const named = this._findNamedEmoji((typeof emoji === 'string' && (emoji.match(/^:([a-zA-Z0-9_-]+):$/) || [])[1]) || '');
     const value = this._toneEmoji(emoji); // custom emoji pass through unchanged
     if (named) { btn.innerHTML = `<img src="${this._escapeHtml(named.url)}" alt="${this._escapeHtml(emoji)}" title="${this._escapeHtml(emoji)}" class="custom-emoji">`; }
-    else { btn.textContent = value; btn.title = this.emojiNames?.[emoji] || ''; }
-    btn.setAttribute('aria-label', named ? emoji : this.emojiNames?.[emoji] || emoji);
+    else { btn.textContent = value; btn.title = emojiLabel(this.emojiNames, emoji); }
+    btn.setAttribute('aria-label', named ? emoji : btn.title);
     if (favorites) {
       btn.classList.toggle('emoji-fav', this._getEmojiFavorites().includes(emoji));
       this._bindEmojiFavorite(btn, emoji, () => { const top = grid.scrollTop; renderAll(searchInput.value.trim()); grid.scrollTop = top; });
@@ -856,7 +881,7 @@ _reactionBrowser(favorites, select) {
     const tab = document.createElement('button');
     tab.type = 'button';
     tab.className = 'emoji-tab';
-    tab.textContent = catIcons[category] || category.charAt(0);
+    tab.appendChild(categoryMark(category));
     tab.title = label;
     tab.setAttribute('aria-label', label);
     tab.addEventListener('click', () => {
@@ -884,6 +909,7 @@ _reactionBrowser(favorites, select) {
         : this.customEmojis;
       if (customMatching.length > 0) addSection('Custom', customMatching.map(ce => `:${ce.name}:`));
     }
+    if (preview) showEmojiPreview(preview, grid.querySelector('.reaction-full-btn'));
     if (!grid.firstChild) {
       const none = document.createElement('p');
       // Habitat fork: the no-match notice spans the reaction grid.
@@ -894,6 +920,7 @@ _reactionBrowser(favorites, select) {
     }
   };
 
+  if (preview) this._addPickerSkinTone(searchRow, () => renderAll(searchInput.value.trim()));
   renderAll('');
 
   // Debounced search
@@ -902,7 +929,18 @@ _reactionBrowser(favorites, select) {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => renderAll(searchInput.value.trim()), 150);
   });
-  return { searchRow, searchInput, browser };
+  const refresh = () => {
+    const focused = document.activeElement;
+    const glyph = focused?.closest?.('.reaction-full-grid') === grid ? focused.dataset.emoji : null;
+    const top = grid.scrollTop;
+    renderAll(searchInput.value.trim());
+    grid.scrollTop = top;
+    if (glyph) {
+      const cell = [...grid.querySelectorAll('.reaction-full-btn')].find(button => button.dataset.emoji === glyph);
+      (cell || searchInput).focus({ preventScroll: true });
+    }
+  };
+  return { searchRow, searchInput, browser, preview, refresh };
 },
 
 _showQuickEmojiEditor(picker, msgEl, msgId) {
@@ -953,7 +991,7 @@ _showQuickEmojiEditor(picker, msgEl, msgId) {
         }
       } else {
         slot.textContent = this._toneEmoji(emoji);
-        slot.title = (this.emojiNames && this.emojiNames[emoji]) ? this.emojiNames[emoji] : emoji;
+        slot.title = emojiLabel(this.emojiNames, emoji);
       }
       slot.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -1090,6 +1128,7 @@ _showReactionPicker(msgEl, msgId) {
   quickEmojis.forEach(emoji => {
     const btn = document.createElement('button');
     btn.className = 'reaction-pick-btn';
+    btn.setAttribute('data-user-content', '');
     // Check for custom emoji
     const customMatch = emoji.match(/^:([a-zA-Z0-9_-]+):$/);
     const value = this._toneEmoji(emoji); // custom emoji pass through unchanged
@@ -1104,7 +1143,7 @@ _showReactionPicker(msgEl, msgId) {
       }
     } else {
       btn.textContent = value;
-      btn.title = (this.emojiNames && this.emojiNames[emoji]) ? this.emojiNames[emoji] : emoji;
+      btn.title = emojiLabel(this.emojiNames, emoji);
     }
     btn.addEventListener('click', () => {
       this.socket.emit('add-reaction', { messageId: msgId, emoji: value });
@@ -1135,8 +1174,13 @@ _showReactionPicker(msgEl, msgId) {
 
   const gearBtn = document.createElement('button');
   gearBtn.className = 'reaction-pick-btn reaction-gear-btn';
-  gearBtn.textContent = '⚙️';
+  const gear = document.createElement('span');
+  gear.setAttribute('data-habitat-mark', 'gear');
+  gear.setAttribute('aria-hidden', 'true');
+  gear.textContent = '⚙️';
+  gearBtn.appendChild(gear);
   gearBtn.title = t('emoji.customize_quick_title');
+  gearBtn.setAttribute('aria-label', gearBtn.title);
   gearBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     this._showQuickEmojiEditor(picker, msgEl, msgId);
@@ -1219,15 +1263,29 @@ _showFullReactionPicker(msgEl, msgId, quickPicker) {
 
   const panel = document.createElement('div');
   panel.className = 'reaction-full-picker';
+  panel.id = 'full-reaction-picker';
   panel._opener = quickPicker?.querySelector('.reaction-more-btn') || document.activeElement;
 
   // Habitat fork: both reaction browsers navigate and search the same category structure.
-  const { searchRow, searchInput, browser } = this._reactionBrowser(true, (emoji, value) => {
+  const { searchRow, searchInput, browser, preview, refresh } = this._reactionBrowser(true, (emoji, value) => {
     this.socket.emit('add-reaction', { messageId: msgId, emoji: value });
     this._reactionUsage(emoji);
     this._closeReactionPickers();
   });
-  panel.append(searchRow, browser);
+  const catalogs = ['StandardEmojis', 'CustomEmojis'];
+  const heading = document.createElement('div');
+  heading.className = 'reaction-full-heading';
+  heading.textContent = t('emoji.all_emojis_title');
+  panel.append(heading, searchRow, browser, preview);
+  let notice = this._pickerCatalogNotice(catalogs);
+  if (notice) panel.insertBefore(notice, browser);
+  panel._catalogRefresh = name => {
+    if (!catalogs.includes(name)) return;
+    notice?.remove();
+    notice = this._pickerCatalogNotice(catalogs);
+    if (notice) panel.insertBefore(notice, browser);
+    refresh();
+  };
 
   // Pop to body with fixed positioning so the panel never causes the messages
   // container to scroll-jump when the message is near the top of the viewport.

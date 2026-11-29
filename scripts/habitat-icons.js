@@ -69,6 +69,7 @@ const ICONS = {
   paw: 'M6.5 16.5c0-2 1.5-2.5 2.5-4 1.5-2.5 4.5-2.5 6 0 1 1.5 2.5 2 2.5 4 0 3.5-3 2.5-5.5 2s-5.5 1.5-5.5-2zM6.5 10c0 3-3 3-3 0s3-3 3 0zM11 6.5c0 3.5-3.2 3.5-3.2 0S11 3 11 6.5zM16.2 6.5c0 3.5-3.2 3.5-3.2 0s3.2-3.5 3.2 0zM20.5 10c0 3-3 3-3 0s3-3 3 0z',
   apple: 'M12 8c-4-2.8-8.6-.6-8 4.5.6 4.6 3.3 8 5.6 7.5l2.4-.6 2.4.6c2.3.5 5-2.9 5.6-7.5.6-5.1-4-7.3-8-4.5zM12 8c-.2-2.7 1.2-4.3 3.5-4.8',
   flag: 'M5 21V4.5c4-4 9 4 14 0v10c-5 4-10-3-14 0',
+  gif: 'M9 8H5v8h4v-4H7M12 8v8M16 16V8h4m-4 4h3',
   sticker: 'M13 20H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v6l-7 7zM13 20v-4a3 3 0 0 1 3-3h4',
   image: 'M3.5 5h14l3 3v11h-17zM3.5 15.5l5-4.5 4.5 4 3-2.5 4.5 4M14 9.3v.1',
   send: 'M4.5 4.5 20 12 4.5 19.5 7 12zM7 12h6',
@@ -303,7 +304,7 @@ function encode(markup) {
 }
 
 // Voice status and settings categories also use these masks without the Glyphs plugin.
-const EXTRA = ['dot', 'hash', 'at', 'invite', 'signal', 'access', 'puzzle', 'bot', 'call', 'paw', 'apple', 'flag', 'sticker',
+const EXTRA = ['dot', 'hash', 'at', 'invite', 'signal', 'access', 'puzzle', 'bot', 'call', 'paw', 'apple', 'flag', 'gif', 'sticker',
   'play', 'grip', 'broom', 'bolt', 'candle', 'cloud', 'crop', 'cross', 'distort', 'drop', 'flame', 'ice', 'move', 'opacity', 'radiation', 'rain', 'ring', 'snow', 'sun', 'water', 'window'];
 
 function svg(name, weight = 1.75) {
@@ -370,13 +371,11 @@ function block() {
   }
   // Resolve the optical weight where the mask is sized. Shared 20px controls keep the regular set.
   for (const [selector, names] of [
-    [':not(#channel-list *) > .channel-hash', 'lock voice'],
     ['.voice-bar-channel', 'voice'],
     ['.thread-mention-badge', 'bell at'],
     ['.reaction-add', 'plus emoji'],
     ['[data-habitat-new-dm]', 'plus'],
     ['.voice-bar-icon', 'signal'],
-    ['.settings-search-wrap', 'search'],
     ['.cat-collapse-arrow, #channels-toggle-arrow, .channel-info:has([data-habitat-channel-title])::after', 'chevron-down'],
     ['.channel-item[data-habitat-room-row] .channel-name', 'chevron-right check'],
     ['#invite-code-create > summary, #sound-modal .sound-section-label', 'chevron-right'],

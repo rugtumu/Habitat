@@ -23,7 +23,8 @@ _forumBlogOn(code) {
 _forumBlogRepliesLabel(msg) {
   if (!this._forumBlogOn()) return null;
   const n = Number(msg && msg.thread && msg.thread.comments) || 0;
-  return n ? `💬 ${t(n === 1 ? 'forum.blog_comment_one' : 'forum.blog_comment_other', { count: n })}` : t('forum.blog_comment_cta');
+  // Habitat fork: the forum card draws one reply icon beside this count.
+  return n ? t(n === 1 ? 'forum.blog_comment_one' : 'forum.blog_comment_other', { count: n }) : t('forum.blog_comment_cta');
 },
 
 // The 'thread-messages' handler calls this after drawing the topic body and

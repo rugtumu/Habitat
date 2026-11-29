@@ -121,6 +121,16 @@ _forumReload() {
 
 // ── Topic helpers ──────────────────────────────────────────
 
+// Habitat fork: cards and the open post describe the same flags, including icon-only states.
+_forumPostTags(msg) {
+  const flags = [['nsfw', 'nsfw', 'forum.nsfw'], ['is_archived', 'protected archived-tag', 'app.messages.protected'],
+    ['closed', 'closed', 'forum.closed'], ['pinned', 'pinned', 'forum.pinned']];
+  const labels = flags.filter(([field]) => msg[field]).map(([, kind, key]) =>
+    `<span class="forum-tag forum-tag-${kind}">${this._escapeHtml(t(key))}</span>`);
+  for (const name of Array.isArray(msg.tags) ? msg.tags : []) labels.push(`<span class="forum-tag">${this._escapeHtml(name)}</span>`);
+  return labels.join('');
+},
+
 _forumActivityOf(msg) {
   const reply = msg.thread && msg.thread.lastReplyAt ? new Date(msg.thread.lastReplyAt).getTime() : 0;
   return Math.max(reply || 0, new Date(msg.created_at).getTime() || 0);
@@ -262,10 +272,11 @@ _forumToolbarEl(code) {
   const canSetDefault = this._forumCanManage();
   const layoutLocked = !!(this._forumLayoutOf(code) || {}).locked;
   const showViewControls = canSetDefault || !layoutLocked;
-  const chip = (tag) => `<button type="button" class="forum-tag-chip${p.tags.includes(tag.name) ? ' active' : ''}" data-tag="${this._escapeHtml(tag.name)}">${tag.emoji ? this._escapeHtml(tag.emoji) + ' ' : ''}${this._escapeHtml(tag.name)}</button>`;
+  // Habitat fork: tag names and the post action stay readable alongside Grafit's line icons.
+  const chip = (tag) => `<button type="button" class="forum-tag-chip${p.tags.includes(tag.name) ? ' active' : ''}" data-tag="${this._escapeHtml(tag.name)}">${this._escapeHtml(tag.name)}</button>`;
   bar.innerHTML = `
     <div class="forum-toolbar-row">
-      <button type="button" class="btn-sm btn-accent forum-new-post" id="forum-new-post">✏️ ${t('forum.new_post')}</button>
+      <button type="button" class="btn-sm btn-accent forum-new-post" id="forum-new-post">${t('forum.new_post')}</button>
       <div class="forum-sort-view">
         <select id="forum-sort" class="forum-select" title="${t('forum.sort')}">
           <option value="active"${p.sort === 'active' ? ' selected' : ''}>${t('forum.sort_active')}</option>
@@ -286,9 +297,9 @@ _forumToolbarEl(code) {
           <select id="forum-shape" class="forum-select forum-select-small" aria-label="${t('forum.shape')}">${this._tileShapeOptionsHtml(p.shape)}</select>
         </label>` : ''}
         <button type="button" class="btn-sm forum-mark-read" id="forum-mark-read" title="${t('forum.mark_all_read_title')}">${t('forum.mark_all_read')}</button>
-        ${this._forumCanSelect() ? `<button type="button" class="btn-sm forum-select-btn" id="forum-select-btn" title="${t('forum.select_title')}">☑️ ${t('forum.select')}</button>` : ''}
+        ${this._forumCanSelect() ? `<button type="button" class="btn-sm forum-select-btn" id="forum-select-btn" title="${t('forum.select_title')}">${t('forum.select')}</button>` : ''}
         ${canSetDefault ? `<button type="button" class="btn-sm forum-set-default" id="forum-set-default" title="${t('forum.set_default_title')}">${t('forum.set_default')}</button>
-        <button type="button" class="btn-sm forum-lock-layout" id="forum-lock-layout" title="${t(layoutLocked ? 'forum.unlock_layout_title' : 'forum.lock_layout_title')}">${layoutLocked ? '🔒' : '🔓'}</button>` : ''}
+        <button type="button" class="btn-sm forum-lock-layout" id="forum-lock-layout" aria-pressed="${layoutLocked}" title="${t(layoutLocked ? 'forum.unlock_layout_title' : 'forum.lock_layout_title')}">${layoutLocked ? '🔒' : '🔓'}</button>` : ''}
       </div>
     </div>
     ${tags.length ? `<div class="forum-toolbar-row forum-tags-row">
@@ -362,11 +373,10 @@ _createForumTopicEl(msg) {
   // Protected topics carry the same flag and shield as a message in chat, so
   // the card shows it and the context menu offers Unprotect (#5622).
   if (msg.is_archived) { el.classList.add('archived'); el.dataset.archived = '1'; }
-  const tagsOf = this._forumTagsOf();
-  const tags = Array.isArray(msg.tags) ? msg.tags : [];
   const thumb = this._forumThumbOf(msg);
   const count = msg.thread && msg.thread.count ? msg.thread.count : 0;
-  const when = this._forumPrefs().sort === 'created' ? new Date(msg.created_at) : new Date(this._forumActivityOf(msg));
+  // Habitat fork: the card reports last activity even when the list is sorted by creation.
+  const when = new Date(this._forumActivityOf(msg));
   const canEdit = this.user && (msg.user_id === this.user.id || this.user.isAdmin || (this._hasPerm && this._hasPerm('delete_message')));
   // An NSFW topic blurs its picture and preview behind a label until clicked,
   // like a spoiler; the title stays readable (#5633).
@@ -375,12 +385,12 @@ _createForumTopicEl(msg) {
     ${this._forumAvatarHtml(msg)}
     ${thumb ? `<div class="forum-topic-thumb"${cover}><img ${this._lazySrcAttr ? this._lazySrcAttr(this._imgSrcAttr(thumb)) : this._imgSrcAttr(thumb)} class="chat-image forum-thumb-img" alt=""></div>` : `<div class="forum-topic-thumb forum-topic-thumb-empty"${cover}><span>⬡</span></div>`}
     <div class="forum-topic-body">
-      <div class="forum-topic-tags">${msg.nsfw ? `<span class="forum-tag forum-tag-nsfw" title="${this._escapeHtml(t('forum.nsfw'))}">🔞</span>` : ''}${msg.is_archived ? `<span class="forum-tag forum-tag-protected archived-tag" title="${this._escapeHtml(t('app.messages.protected'))}">🛡️</span>` : ''}${msg.closed ? `<span class="forum-tag forum-tag-closed">✔ ${t('forum.closed')}</span>` : ''}${msg.pinned ? `<span class="forum-tag forum-tag-pinned">📌 ${t('forum.pinned')}</span>` : ''}${tags.map(name => { const tg = tagsOf.find(x => x.name === name); return `<span class="forum-tag">${tg && tg.emoji ? this._escapeHtml(tg.emoji) + ' ' : ''}${this._escapeHtml(name)}</span>`; }).join('')}</div>
-      <div class="forum-topic-title">${unread ? `<span class="forum-unread-dot" title="${t('forum.unread')}"></span>` : ''}${msg.thread && msg.thread.muted ? `<span class="forum-topic-muted" title="${this._escapeHtml(t('forum.topic_muted_title'))}">🔕</span>` : ''}${this._escapeHtml(this._forumTitleOf(msg))}</div>
+      <div class="forum-topic-tags">${this._forumPostTags(msg)}</div>
+      <button type="button" class="forum-topic-title">${unread ? `<span class="forum-unread-dot" title="${t('forum.unread')}"></span>` : ''}${msg.thread && msg.thread.muted ? `<span class="forum-topic-muted" title="${this._escapeHtml(t('forum.topic_muted_title'))}">🔕</span>` : ''}${this._escapeHtml(this._forumTitleOf(msg))}</button>
       <div class="forum-topic-snippet message-content">${this._escapeHtml(this._forumSnippetOf(msg))}</div>
       <div class="forum-topic-meta">
         <span class="message-author forum-topic-author">${this._escapeHtml(msg.username || '')}</span>
-        <span class="forum-topic-replies" data-thread-parent="${msg.id}">${this._forumBlogRepliesLabel?.(msg) || (count ? `💬 ${t('forum.replies', { count })}` : t('thread_runtime.reply_to_topic'))}</span>
+        <span class="forum-topic-replies" data-thread-parent="${msg.id}">${this._forumBlogRepliesLabel?.(msg) || t('forum.replies', { count })}</span>
         ${this._forumVotesHtml ? this._forumVotesHtml(msg) : ''}
         <span class="forum-topic-when" title="${this._fmtDateTime(when)}">${this._forumAgo(when)}</span>
         ${canEdit ? `<span class="forum-topic-actions">${this._forumCloseButtonHtml(msg)}<button type="button" class="forum-topic-edit" title="${t('forum.edit_post')}">✎</button></span>` : ''}
@@ -424,7 +434,7 @@ _forumCanEditTopic(msg) {
 
 _forumCloseButtonHtml(msg) {
   const label = this._escapeHtml(t(msg.closed ? 'forum.reopen_topic' : 'forum.close_topic'));
-  return `<button type="button" class="forum-close-btn" title="${label}">${msg.closed ? '🔓' : '🔒'} <span>${label}</span></button>`;
+  return `<button type="button" class="forum-close-btn" data-closed="${!!msg.closed}" title="${label}">${msg.closed ? '🔓' : '🔒'} <span>${label}</span></button>`;
 },
 
 _forumSetClosed(msg, closed) {
@@ -731,7 +741,8 @@ _openForumComposer(existing = null, draft = null) {
   // of its own, so a post can be text with pictures between it (#5689, #5690).
   // The pictures in the body show under it, the thumbnail marked, so a bare
   // /uploads/ line does not leave the poster guessing what the card will show.
-  const attachRow = `<div class="forum-attach-row"><button type="button" class="btn-sm forum-attach-btn" id="forum-post-attach">📎 ${t('forum.attach_file')}</button><input type="file" id="forum-post-file" multiple hidden><small class="settings-hint">${t('forum.attach_hint_inline')}</small></div><div class="forum-thumb-preview" id="forum-post-thumbs"></div>`;
+  // Habitat fork: use the translated posting controls without decorative emoji.
+  const attachRow = `<div class="forum-attach-row"><button type="button" class="btn-sm forum-attach-btn" id="forum-post-attach">${t('forum.attach_file')}</button><input type="file" id="forum-post-file" multiple hidden><small class="settings-hint">${t('forum.attach_hint_inline')}</small></div><div class="forum-thumb-preview" id="forum-post-thumbs"></div>`;
   const bodyField = !existing
     ? `<label class="forum-field"><span>${t('forum.body')}</span><textarea id="forum-post-body" rows="6" placeholder="${t('forum.body_placeholder')}">${draft ? this._escapeHtml(draft.body || '') : ''}</textarea></label>${attachRow}`
     : (canEditBody ? `<label class="forum-field"><span>${t('forum.body')}</span><textarea id="forum-post-body" rows="6" maxlength="${maxChars}">${this._escapeHtml(existing.content || '')}</textarea></label>${attachRow}` : '');
@@ -747,11 +758,11 @@ _openForumComposer(existing = null, draft = null) {
       <div class="modal-body">
         <label class="forum-field"><span>${t('forum.title')}</span><input type="text" id="forum-post-title" maxlength="120" placeholder="${t('forum.title_placeholder')}" value="${this._escapeHtml((existing ? existing.title : draft && draft.title) || '')}"></label>
         ${bodyField}
-        ${tags.length ? `<div class="forum-field"><span>${t('forum.tags')} <small>${t('forum.tags_hint')}</small></span><div class="forum-tag-picker">${tags.map(tg => `<button type="button" class="forum-tag-chip${picked.has(tg.name) ? ' active' : ''}" data-tag="${this._escapeHtml(tg.name)}">${tg.emoji ? this._escapeHtml(tg.emoji) + ' ' : ''}${this._escapeHtml(tg.name)}</button>`).join('')}</div></div>` : ''}
-        <label class="forum-field forum-field-closed forum-field-nsfw"><span><input type="checkbox" id="forum-post-nsfw"${(existing || draft) && (existing || draft).nsfw ? ' checked' : ''}> 🔞 ${t('forum.mark_nsfw')}</span></label>
-        ${existing ? `<div class="forum-field forum-state-field"><span>${t('forum.state')}</span><div class="forum-state-switch" role="radiogroup" aria-label="${this._escapeHtml(t('forum.state'))}"><label><input type="radio" name="forum-post-state" value="open"${existing.closed ? '' : ' checked'}><span>🔓 ${t('forum.state_open')}</span></label><label><input type="radio" name="forum-post-state" id="forum-post-closed" value="closed"${existing.closed ? ' checked' : ''}><span>🔒 ${t('forum.closed')}</span></label></div><small>${t('forum.state_hint')}</small></div>` : ''}
+        ${tags.length ? `<div class="forum-field"><span>${t('forum.tags')} <small>${t('forum.tags_hint')}</small></span><div class="forum-tag-picker">${tags.map(tg => `<button type="button" class="forum-tag-chip${picked.has(tg.name) ? ' active' : ''}" data-tag="${this._escapeHtml(tg.name)}">${this._escapeHtml(tg.name)}</button>`).join('')}</div></div>` : ''}
+        <label class="forum-field forum-field-closed forum-field-nsfw"><span><input type="checkbox" id="forum-post-nsfw"${(existing || draft) && (existing || draft).nsfw ? ' checked' : ''}> ${t('forum.mark_nsfw')}</span></label>
+        ${existing ? `<div class="forum-field forum-state-field"><span>${t('forum.state')}</span><div class="forum-state-switch" role="radiogroup" aria-label="${this._escapeHtml(t('forum.state'))}"><label><input type="radio" name="forum-post-state" value="open"${existing.closed ? '' : ' checked'}><span>${t('forum.state_open')}</span></label><label><input type="radio" name="forum-post-state" id="forum-post-closed" value="closed"${existing.closed ? ' checked' : ''}><span>${t('forum.closed')}</span></label></div><small>${t('forum.state_hint')}</small></div>` : ''}
       </div>
-      <div class="modal-footer">${canDelete ? `<button type="button" class="btn-sm btn-danger forum-post-delete" id="forum-post-delete">🗑️ ${t('forum.delete_topic')}</button>` : ''}<button type="button" class="btn-sm" id="forum-post-cancel">${t('modals.common.cancel')}</button><button type="button" class="btn-sm btn-accent" id="forum-post-go">${existing ? t('modals.common.save') : t('forum.post')}</button></div>
+      <div class="modal-footer">${canDelete ? `<button type="button" class="btn-sm btn-danger forum-post-delete" id="forum-post-delete">${t('forum.delete_topic')}</button>` : ''}<button type="button" class="btn-sm" id="forum-post-cancel">${t('modals.common.cancel')}</button><button type="button" class="btn-sm btn-accent" id="forum-post-go">${existing ? t('modals.common.save') : t('forum.post')}</button></div>
     </div>`;
   document.body.appendChild(overlay);
   let titleEl;
@@ -1032,16 +1043,9 @@ _forumApplyThreadChrome(parentId) {
   if (title) title.textContent = ch ? ch.name : t('thread_runtime.title');
   if (icon) icon.textContent = '🗂️';
 
-  const tagsOf = this._forumTagsOf();
-  const tags = Array.isArray(topic.tags) ? topic.tags : [];
+  // Habitat fork: repeat the card's state labels in the reading header.
   const thumb = this._forumThumbOf(topic);
-  const flags = [
-    topic.nsfw ? `<span class="forum-tag forum-tag-nsfw" title="${this._escapeHtml(t('forum.nsfw'))}">🔞</span>` : '',
-    topic.is_archived ? `<span class="forum-tag forum-tag-protected" title="${this._escapeHtml(t('app.messages.protected'))}">🛡️</span>` : '',
-    topic.closed ? `<span class="forum-tag forum-tag-closed">✔ ${t('forum.closed')}</span>` : '',
-    topic.pinned ? `<span class="forum-tag forum-tag-pinned">📌 ${t('forum.pinned')}</span>` : '',
-    ...tags.map(name => { const tg = tagsOf.find(x => x.name === name); return `<span class="forum-tag">${tg && tg.emoji ? this._escapeHtml(tg.emoji) + ' ' : ''}${this._escapeHtml(name)}</span>`; }),
-  ].join('');
+  const flags = this._forumPostTags(topic);
   const when = new Date(topic.created_at);
   bar.innerHTML = `
     ${thumb ? `<div class="thread-forum-thumb"><img ${this._imgSrcAttr(thumb)} alt=""></div>` : ''}

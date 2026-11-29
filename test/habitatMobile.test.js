@@ -163,7 +163,7 @@ test('the phone field shares a pill with emoji and exposes ready and empty Send 
   assert.match(phone, /#typing-indicator \{\s*flex-basis: calc\(1\.25rem \+ var\(--hb-safe-bottom\)\); min-height: 1\.25rem/);
   assert.match(phone, /body:is\(\.ios-keyboard-open, \.native-keyboard-open\) #message-area \{\s*--hb-safe-bottom: 0rem/);
   const touch = media(theme, '(max-width: 768px) and (pointer: coarse)');
-  assert.match(touch, /#jump-to-bottom\[data-habitat-present\] \{ height: 2\.5rem/);
+  assert.match(touch, /html\[data-habitat-layout="compact"\] #message-area \{ --hb-jump-height: 2\.5rem; \}/);
   assert.match(touch, /\[data-habitat-unread\] button,[^{}]*\.user-search-clear\) \{\s*min-width: 2\.75rem; min-height: 2\.75rem/);
 });
 
@@ -176,7 +176,8 @@ test('the phone drawer shows the real server rail in place of the two native cop
   assert.match(phone, /#app-body \[data-haven-region="server-rail"\]\s*\{\s*display: flex; position: fixed;/);
   assert.match(phone, /--hb-phone-drawer: min\(26rem, calc\(100vw - 3\.5rem\)\);/);
   assert.match(phone, /--hb-phone-rail: calc\(4\.5rem \+ env\(safe-area-inset-left/);
-  assert.match(phone, /transform: none; transition: translate/);
+  // The slide is switched on only after the drawers rest closed (_settleDrawers).
+  assert.match(phone, /#app-body\[data-habitat-drawer-motion\] :is\([^{}]+\) \{\s*transition: translate/);
   assert.match(phone, /#app-body\.mobile-right-open \[data-haven-region="context-sidebar"\] \{ translate: none;/);
   assert.match(phone, /#app-body\[data-habitat-dragging\] #mobile-overlay \{\s*opacity: var\(--hb-drag-ratio\)/);
 });
@@ -215,6 +216,7 @@ test('phone drawer tabs align wrapped labels below a 24px icon and anchor both M
   assert.match(phone, /\[data-habitat-tabs\] button > \[data-i18n\] \{\s*grid-area: 2 \/ 1; margin-top: \.25rem;/);
   assert.match(phone, /\[data-habitat-inbox\] > svg \{\s*width: 1\.5rem; height: 1\.5rem;/);
   assert.match(phone, /\[data-habitat-tabs\] \{[^}]*--hb-phone-badge-center-y: 1\.25rem/);
+  assert.match(phone, /min-width: 1\.25rem; height: 1\.25rem; padding: 0 \.25rem;/);
   assert.match(phone, /:is\(\[data-habitat-tabs\], \[data-habitat-inbox\]\) :is\(#mentions-btn-count, \[data-habitat-count\]:not\(:empty\)\) \{[^}]*inset: calc\(var\(--hb-phone-badge-center-y, 50%\) - \.75rem\) auto auto calc\(50% \+ \.75rem\);\s*translate: -50% -25%/);
 });
 
@@ -320,7 +322,7 @@ test('phone popovers can leave the header and the name ellipsizes at the availab
 
 test('phone channel actions use one centred mark per control and keep the pin and thread indicators', () => {
   const css = media(theme, '(max-width: 768px)');
-  for (const mark of ['search', 'pin', 'thread', 'folder', 'mic', 'edit', 'refresh', 'clipboard', 'gear', 'move', 'bell', 'key', 'warning', 'plus']) {
+  for (const mark of ['search', 'pin', 'thread', 'folder', 'call', 'check', 'bell-off', 'link', 'edit', 'refresh', 'clipboard', 'gear', 'move', 'bell', 'key', 'warning', 'plus']) {
     assert.ok(css.includes('--hb-sheet-icon: var(--hb-icon-' + mark + ')'), mark);
   }
   assert.match(css, /button:not\(\[hidden\], \.channel-topic-toggle\) \{[^}]*gap: 0; min-height: 3rem;[^}]*padding-inline: calc\(\.5rem \+ 1\.25rem \+ 1rem\) \.5rem; font-size: 0/);
@@ -342,6 +344,8 @@ test('every locale has the phone channel sheet group and short pin caption', () 
     const turkish = file === 'tr.json';
     assert.equal(habitat.channelSettings, turkish ? 'Kanal ayarları' : 'Channel settings');
     assert.equal(habitat.sheetPins, turkish ? 'Sabitler' : 'Pins');
+    assert.equal(habitat.noDM, turkish ? 'Henüz özel sohbetin yok.' : 'You have no direct conversations yet.');
+    assert.equal(habitat.newConversation, turkish ? 'Yeni özel mesaj' : 'New direct message');
     assert.ok(media_gallery.files && thread_list.title);
   }
 });
@@ -362,9 +366,9 @@ test('the compact Members drawer has room for the header toggle and the tablet h
   const escape = read('public/js/modules/app-ui.js');
   assert.match(escape, /const panels = \[[\s\S]*?\['\.mobile-right-open \[data-habitat-fixed-members="compact"\]', \(\) => this\._closeMobilePanels\(\)\],/);
   assert.match(media(layout, '(min-width: 769px)'), /#voice-join-mobile \{ display: none;/);
-  const phone = media(layout, '(max-width: 768px)');
-  assert.match(phone, /\[data-habitat-member-heading\]:has\(> \[data-habitat-room-members\]\) \{\s*display: flex; align-items: center;[^}]*position: sticky;/);
-  assert.match(phone, /\[data-habitat-member-heading\] > \.panel-title \{ margin-block: 0;/);
+  const compact = media(layout, '(max-width: 900px)');
+  assert.match(compact, /\[data-habitat-member-heading\]:has\(> \[data-habitat-room-members\]\) \{\s*display: flex; align-items: center;[^}]*position: sticky;/);
+  assert.match(compact, /\[data-habitat-member-heading\] > \.panel-title \{ margin-block: 0;/);
   const phoneTheme = media(theme, '(max-width: 768px)');
   assert.match(phoneTheme, /\[data-habitat-member-heading\]:has\(> \[data-habitat-room-members\]\) \.title-emoji \{ display: none;/);
   assert.match(phoneTheme, /\[data-habitat-member-heading\] \[data-habitat-room-members\] > \[data-habitat-mark\] \{ width: 1\.25rem; height: 1\.25rem;/);

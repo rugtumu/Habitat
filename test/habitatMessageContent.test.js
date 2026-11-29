@@ -163,10 +163,11 @@ test('article previews fit the message column, saved media width, and thumbnail 
   assert.match(rules(':is(.message-content, .thread-msg-content) > .link-preview:not(.media-theater)'), /max-width: min\(100%, var\(--hb-embed-width, 27rem\)\)/);
   assert.match(rules('.embed-size-small .link-preview'), /--hb-embed-width: 22\.5rem/);
   const core = read('public/css/style-profile-servers-modals.css');
-  for (const size of ['small', 'medium']) {
-    const cap = core.match(new RegExp('\\.embed-size-' + size + ' \\.link-preview--rich \\.link-preview-gallery \\{ max-width: ([\\d.]+rem)'))[1];
-    assert.ok(rules('.embed-size-' + size + ' .link-preview--rich:not(.lp-thumb):has(.lp-media)').includes('calc(' + cap + ' + 2.3125rem)'));
-  }
+  const cap = core.match(/\.embed-size-small \.link-preview--rich \.link-preview-gallery \{ max-width: ([\d.]+rem)/)[1];
+  assert.ok(rules('.embed-size-small .link-preview--rich:not(.lp-thumb):has(.lp-media)').includes('calc(' + cap + ' + 2.3125rem)'));
+  // Medium keeps the 27rem card and lets the picture fill it.
+  assert.match(rules('.embed-size-medium .link-preview--rich:not(.lp-thumb) :is(.lp-media, .lp-video, .link-preview-gallery)'), /max-width: 100%/);
+  assert.ok(!theme.includes('calc(21.25rem + 2.3125rem)'));
   assert.match(rules('.lp-thumb:not(.lp-collapsed) .lp-content'), /grid-template-columns: minmax\(0, 1fr\) min\(5rem, 35%\)/);
   assert.match(rules('.link-preview.lp-thumb .lp-media'), /grid-column: 2/);
   assert.match(rules('.link-preview--rich:not(.lp-thumb) .lp-media'), /width: 100%; max-height: var\(--lp-height-cap\)/);
@@ -317,7 +318,9 @@ test('people, roles and channels share a tinted pill with a stronger hover', () 
   assert.match(rules('[data-haven-page="app"] :is(.mention, .channel-link):hover'), /var\(--hb-mention-ink\) 28%/);
 });
 
-test('text links keep their underline and focus treatment', () => {
-  assert.match(rules('#messages .message-content a:not(.file-download-link)'), /text-decoration: underline/);
-  assert.match(rules('#messages .message-content a:is(:hover, :focus-visible)'), /text-decoration-color: currentColor/);
+test('text links underline only under the pointer or focus, unless the member asks for underlines', () => {
+  const link = ':is(#messages, #thread-messages, #dm-pip-messages) :is(.message-content, .thread-msg-content) a:not(.file-download-link, .lp-meta)';
+  assert.match(rules(link), /text-decoration: none;/);
+  assert.match(rules(link + ':is(:hover, :focus-visible)'), /text-decoration-line: underline/);
+  assert.match(read('public/css/style-accessibility.css'), /:root\[data-underline-links="on"\] a\[href\][^{]*\{\s*text-decoration: underline !important/);
 });

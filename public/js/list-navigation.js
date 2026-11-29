@@ -27,6 +27,8 @@
       return walker[direction]();
     }
     function key(row) {
+      // Habitat fork: the restore action survives a sidebar redraw under its fixed ID.
+      if (row.id === 'hidden-channels-row') return ['id', row.id];
       const d = row.dataset;
       if (d.code) return ['data-code', d.code];
       if (d.msgId) return ['data-msg-id', d.msgId];

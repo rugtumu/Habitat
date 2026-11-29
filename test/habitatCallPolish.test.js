@@ -21,6 +21,21 @@ test('a screen share asks the browser to leave this tab\'s own sound out', () =>
   assert.match(block, /\.\.\.\(displayMediaOptions\.audio === true \? \{\} : displayMediaOptions\.audio\)/);
 });
 
+test('solo room copy, stage header tools and voice diagnostics have room at compact widths', () => {
+  const { CSS } = require('../plugins/HabitatLayout.plugin.js');
+  const theme = read('themes/habitat-grafit.theme.css');
+  assert.match(CSS, /padding-bottom: calc\(var\(--hb-alone-bottom\) \+ var\(--hb-alone-height, 6rem\) \+ var\(--hb-stage-gap\)\)/);
+  assert.match(CSS, /\[data-habitat-alone\] \{[^}]*max-width: calc\(100% - 2rem\);[^}]*padding: \.75rem 1rem;/);
+  assert.match(CSS, /:is\(\[data-habitat-stage-invite\][^{]*fullscreen\]\) \{[^}]*width: 2\.25rem; height: 2\.25rem;/);
+  assert.match(theme, /\.voice-panel-header \{ inset-block-start: \.125rem; height: 2\.75rem;/);
+  assert.match(theme, /\.voice-bar \{[^}]*padding: \.5rem \.75rem;/);
+  assert.match(theme, /\.voice-bar-status-text \{[^}]*line-height: 1\.25rem;/);
+  assert.match(theme, /\[data-habitat-call-more\]\[aria-expanded="true"\]:enabled:hover \{[^}]*background-color: var\(--accent\)/);
+  assert.match(theme, /\.voice-bar-leave \{ width: 2\.75rem; height: 2\.75rem;/);
+  assert.match(theme, /\[data-haven-region="sidebar-footer"\] > \[data-haven-region="voice-controls"\] \{[^}]*padding: 0 \.75rem \.5rem;/);
+  assert.match(CSS, /\[data-habitat-connection\] dl \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); gap: \.5rem \.75rem;/);
+});
+
 test('the account avatar shows one dot while the connection is fine', () => {
   const theme = read('themes/habitat-grafit.theme.css');
   assert.match(theme, /\.user-bar-avatar > #connection-led\.on \{ opacity: 0; \}/);
@@ -36,10 +51,23 @@ test('tile menus clear the corner and the nameplate uses compact mute marks', ()
   assert.match(theme, /\.voice-user-item \.user-item-name,[^{]+\{[^}]+background: var\(--hb-media-plate\)/);
   assert.match(theme, /\.voice-user-item:not\(\[data-habitat-on-camera\]\) \{[^}]+var\(--hb-face-bg, var\(--accent\)\) 28%/);
   assert.match(theme, /:has\(\[data-habitat-call-photo\]\) \{\s*background: var\(--bg-secondary\)/);
-  assert.match(theme, /--hb-ring-speaking: inset 0 0 0 \.125rem var\(--led-on\);/);
+  assert.match(theme, /--hb-ring-speaking: inset 0 0 0 \.125rem var\(--success\);/);
   assert.match(theme, /\.screen-share-tile-label\[data-habitat-live\]::before \{[^}]+float: inline-end/);
   assert.match(theme, /\[data-habitat-dense\] [^{]+\[data-habitat-watch-label\]::after \{[^}]+var\(--hb-icon-play\)/);
   assert.match(theme, /@media \(hover: hover\) and \(pointer: fine\) \{\s*\[data-habitat-call-stage\][^}]+:not\(:hover, :focus-within\)[^}]+opacity: 0/);
+});
+
+test('a closed stage frees chat space and enlarged video and header tools use their own surfaces', () => {
+  const { CSS } = require('../plugins/HabitatLayout.plugin.js');
+  const theme = read('themes/habitat-grafit.theme.css');
+  const light = read('themes/habitat-grafit-light.theme.css');
+  assert.match(CSS, /\[data-haven-region="message-area"\]:has\(> \[data-habitat-phone-call\]:not\(\[hidden\]\)\) > :is\(#webcam-container, #screen-share-container\) \{\s*position: absolute; visibility: hidden;/);
+  assert.match(theme, /\.webcam-tile\[data-habitat-focused\] > video \{ object-fit: contain;/);
+  assert.match(CSS, /\.voice-panel-header \{\s*position: absolute; inset: \.375rem var\(--hb-stage-pad\) auto;/);
+  assert.match(light, /\.voice-panel-header button:is\([^}]+background: var\(--hb-raise\); color: var\(--text-secondary\); box-shadow: var\(--hb-ring-hairline\)/);
+  assert.match(theme, /\.voice-live-dot\[data-habitat-live\]::before \{\s*content: attr\(data-habitat-live\)/);
+  assert.match(theme, /\.voice-live-dot\[data-habitat-live\]::after \{[^}]*var\(--hb-icon-eye\)/);
+  assert.match(theme, /:is\(#webcam-container, #screen-share-container\) \{ background: var\(--hb-stage-surface\)/);
 });
 
 test('a shared video can be resized and audio players keep their own height', () => {
@@ -58,7 +86,8 @@ test('the phone dock fits the six primary actions and keeps the picture pop-out 
   assert.match(phone, /\[data-habitat-call-bar\] > \.voice-header-btn \{ display: inline-flex !important/);
   assert.match(phone, /\[data-habitat-call-bar\] > :is\(#voice-soundboard-btn, #voice-listen-together-btn, #voice-settings-toggle, \.voice-panel-divider\) \{ display: none/);
   assert.match(phone, /\[data-habitat-call-bar\] > :is\(\.muted, \.voice-panel-leave\) \{\s*background: var\(--danger\)/);
-  assert.match(phone, /@media \(max-width: 768px\) and \(pointer: coarse\)[^{]*\{[^}]*\.stream-popout-btn \{\s*width: 2\.75rem; height: 2\.75rem/);
+  assert.match(phone, /\.stream-popout-btn \{ display: none/);
+  assert.match(phone, /:is\(\.stream-fullscreen-btn, \.stream-minimize-btn, \.stream-close-btn\) \{\s*width: 2\.75rem; height: 2\.75rem/);
 });
 
 test('camera and share keep their own marks while they are on', () => {
@@ -69,9 +98,10 @@ test('camera and share keep their own marks while they are on', () => {
 
 test('the floating dock uses the same idle state as its scrim and clears an open strip', () => {
   const { CSS } = require('../plugins/HabitatLayout.plugin.js');
-  assert.match(CSS, /\[data-habitat-stage-controls\]\)\:\:after \{[^}]*linear-gradient\([^}]*opacity: var\(--hb-dock-opacity, 0\)/);
-  assert.match(CSS, /\[data-habitat-stage-controls\] \{[^}]*inset:[^;]*var\(--hb-strip-space\)[^}]*gap: \.75rem[^}]*opacity: var\(--hb-dock-opacity, 0\)/);
-  assert.match(CSS, /\[data-habitat-focus\]:not\(\[data-habitat-strip-collapsed\]\) \{\s*--hb-strip-space:[^;]*--hb-tile-h/);
+  assert.match(CSS, /:is\(\.webcam-tile, \.screen-share-tile\):not\([^}]+::after \{[^}]*linear-gradient\([^}]*opacity: var\(--hb-dock-opacity, 0\)/);
+  assert.match(CSS, /--hb-stage-bottom: var\(--hb-dock-clearance, var\(--hb-stage-pad\)\)/);
+  assert.match(CSS, /--hb-dock-opacity: 1;[^}]*--hb-dock-clearance: 5rem/);
+  assert.match(CSS, /\[data-habitat-stage-controls\] \{[^}]*inset: auto auto \.75rem 50%/);
   assert.match(CSS, /\[data-habitat-stage-controls\] > button \{[^}]*width: min\(3\.5rem,[^}]*aspect-ratio: 1[^}]*var\(--hb-media-plate\)[^}]*var\(--hb-elev-raised\)/);
   assert.match(read('themes/habitat-grafit.theme.css'), /:is\(\[data-habitat-stage-controls\], \[data-haven-region="voice-controls"\]\[data-habitat-call-bar\]\) \{ --hb-mark: 1\.5rem; \}/);
 });
@@ -118,12 +148,14 @@ test('the profile card gives the main action its own row and keeps every label i
   // A role chip is neutral with its colour in the dot, so a green role is not green on green.
   assert.match(theme, /\.profile-popup-role \{\s*gap: \.5rem;[^}]*background: var\(--bg-tertiary\);[^}]*-webkit-text-fill-color: var\(--text-primary\);/);
   assert.match(theme, /\[data-habitat-profile-action="call"\]::before \{[^}]*mask: var\(--hb-icon-call\)/);
+  assert.match(theme, /:not\(\.profile-dm-btn\):has\(> \.haven-glyph\) \{\s*flex: none; width: 2\.75rem; min-height: 2\.75rem;/);
+  assert.match(theme, /\[data-habitat-profile-action="video"\][^{}]+::before \{[^}]*mask: var\(--hb-icon-camera\)/);
   assert.match(theme, /--hb-icon-call: url\(/);
 });
 
 test('the Call tooltip does not repeat the telephone emoji', () => {
   const plugin = read('plugins/HabitatLayout.plugin.js');
-  assert.match(plugin, /add\('call', window\.t\('calls\.start'\)\.replace\(\/\^\\p\{Extended_Pictographic\}\\uFE0F\?\\s\*\/u, ''\)/);
+  assert.match(plugin, /const voiceLabel = window\.t\('calls\.start'\)\.replace\(\/\^\\p\{Extended_Pictographic\}\\uFE0F\?\\s\*\/u, ''\)/);
 });
 
 test('your own invisible row is grouped where everyone else sees it', () => {
@@ -168,7 +200,9 @@ test('joining while deafened tells the room, and group headings drop browser mar
 
 test('the unread bar dismisses only this channel and the reply band skips your own replies', () => {
   const plugin = read('plugins/HabitatLayout.plugin.js');
-  assert.doesNotMatch(plugin, /_markAllRead\(\)\);/);
+  const dismiss = plugin.match(/const dismiss = \(\) => \{[^}]*data-opening-unread[^}]*\}/);
+  assert.ok(dismiss);
+  assert.doesNotMatch(dismiss[0], /_markAllRead/);
   assert.match(plugin, /this\._on\(read, 'click', dismiss\);/);
   assert.match(plugin, /\|\| messages\.scrollHeight <= messages\.clientHeight \+ 1;/);
   assert.match(read('public/js/modules/app-message-content.js'), /replyCtx\.user_id === this\.user\.id && authorId !== this\.user\.id/);

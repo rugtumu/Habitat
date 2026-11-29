@@ -44,11 +44,11 @@ test('voice faces take the presence centre of their shape from the portrait', ()
 
 test('the speaking ring follows the avatar shape', () => {
   const circle = grafit.find(r => r.selector === ring + '::before' && r.property === 'box-shadow');
-  assert.equal(circle.value, '0 0 0 .125rem var(--led-on)');
+  assert.equal(circle.value, '0 0 0 .125rem var(--success)');
   const shaped = ring + ':has(> [data-habitat-face-art]:not(.avatar-circle))::before';
   const shapedValue = property => grafit.find(r => r.selector === shaped && r.property === property)?.value;
   assert.equal(shapedValue('box-shadow'), 'none');
-  assert.equal(shapedValue('background'), 'var(--led-on)');
+  assert.equal(shapedValue('background'), 'var(--success)');
   assert.equal(shapedValue('z-index'), '-1');
   assert.equal(shapedValue('inset'), '-.125rem');
   const clip = selector => grafit.find(r => r.selector === ring + selector + '::before' && r.property === 'clip-path')?.value;

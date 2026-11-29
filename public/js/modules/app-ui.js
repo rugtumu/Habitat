@@ -123,7 +123,6 @@ _bindSearchAndPins() {
   // the header input to it. The panel persists across channel switches and
   // only closes on its own X (or this input's close button).
   this._searchInit();
-  // Habitat fork: closing search also cancels a query still waiting for the typing delay.
   document.getElementById('search-toggle-btn').addEventListener('click', () => {
     this._searchToggle();
   });
@@ -131,15 +130,9 @@ _bindSearchAndPins() {
     this._searchClose();
   });
   document.getElementById('search-input').addEventListener('input', (e) => {
-    clearTimeout(this._searchInputTimer);
     const q = e.target.value.trim();
-    // DMs match substrings locally (2 chars is fine); public search uses the
-    // server tokenizer's minimum (trigram needs 3). (search-overhaul phase 2)
-    const ch = (this.channels || []).find(c => c.code === this.currentChannel);
-    const min = (ch && ch.is_dm) ? 2 : (this._searchMinChars || 2);
-    if (q.length >= min && this.currentChannel) {
-      this._searchInputTimer = setTimeout(() => this._searchRun(q), 400);
-    } else if (!q) {
+    // Habitat fork: keep filter suggestions open until Enter or the compact Search action.
+    if (!q) {
       // Habitat fork: a cleared query cannot reopen on a late reply or deadline.
       const key = this._searchContextKey();
       if (key === '__public__') { this._searchNextToken(); clearTimeout(this._searchTimer); }
@@ -149,11 +142,12 @@ _bindSearchAndPins() {
       this._searchSetState(key, { open: true });
       document.getElementById('search-panel').style.display = 'none';
       this._searchRestoreSidebar();
+      this._sfpSync();
     }
   });
   document.getElementById('search-input').addEventListener('keydown', (e) => {
-    // Habitat fork: Escape belongs to the front surface even while search has focus.
-    if (e.key === 'Enter') {
+    // Habitat fork: let an input method commit its characters before submitting the search.
+    if (e.key === 'Enter' && !e.isComposing) {
       const q = e.target.value.trim();
       if (q) { this._searchSaveRecent(q); this._searchRun(q); }
     }
@@ -313,8 +307,10 @@ _bindEscapeShortcuts() {
     ['#image-lightbox', () => this._closeLightbox()],
     ['#user-context-menu', closeMenu],
     ['.profile-popup', el => {
-      const returnFocus = el.contains(document.activeElement) || (!this._isHoverPopup && document.activeElement === document.body);
       const opener = this._profilePopupAnchor;
+      // Habitat fork: clicking a member name can leave focus there while its row owns the profile.
+      const returnFocus = el.contains(document.activeElement) || (!this._isHoverPopup &&
+        (document.activeElement === document.body || (opener?.matches?.('.user-item') && opener.contains(document.activeElement))));
       this._closeProfilePopup();
       if (returnFocus) focusRowOpener(opener);
     }],
@@ -381,6 +377,8 @@ _bindEscapeShortcuts() {
     const field = e.target;
     if ((field?.id === 'settings-search' || field?.id === 'user-search') && field.value) return;
     if (field?.closest?.('.bitrate-value, .cfn-input-wrap')) return;
+    // Habitat fork: an open select picker closes itself first. Browsers without :open throw on it.
+    if (field?.tagName?.toUpperCase() === 'SELECT') { try { if (field.matches(':open')) return; } catch { /* No customizable select. */ } }
     // Habitat fork: a focused confirmation takes Escape before the profile or menu that opened it.
     const question = field?.closest?.('.modal-confirm')?.closest('.modal-overlay');
     if (question?.getClientRects().length) return dismissModal(question, e);
@@ -648,7 +646,8 @@ _bindMemberSearch() {
     this._openInviteLinksModal();
   });
   document.getElementById('right-btn-invite-popout')?.addEventListener('click', () => {
-    this._openInviteLinksModal();
+    // Habitat fork: inviting someone opens directly on a shareable link.
+    this._openInviteLinksModal(true);
   });
   document.getElementById('aml-view-invite-btn')?.addEventListener('click', () => {
     this._openInviteLinksModal();
@@ -729,10 +728,19 @@ _setupImageUpload() {
   // Drag & drop: QUEUE instead of uploading immediately
   messageArea.addEventListener('dragover', (e) => {
     e.preventDefault();
+    // Habitat fork: show the actual destination only for a file the composer can queue.
+    if (!Array.from(e.dataTransfer?.types || []).includes('Files') || !this.currentChannel) return;
+    if (messageArea.classList.contains('drag-over') && messageArea.dataset.dropCode === this.currentChannel) return;
+    messageArea.dataset.dropCode = this.currentChannel;
+    const channel = this.channels.find(ch => ch.code === this.currentChannel);
+    if (channel?.media_enabled === 0) return;
+    messageArea.dataset.dropTarget = this._uploadTargetName(this.currentChannel);
+    messageArea.dataset.dropLabel = t('habitat.uploads.drop');
     messageArea.classList.add('drag-over');
   });
 
-  messageArea.addEventListener('dragleave', () => {
+  messageArea.addEventListener('dragleave', (e) => {
+    if (messageArea.contains(e.relatedTarget)) return;
     messageArea.classList.remove('drag-over');
   });
 
@@ -816,21 +824,69 @@ _setupCollapsibleSections() {
   });
 },
 
+// Habitat fork: the same readable name identifies a drop or retry in channels and private conversations.
+_uploadTargetName(code) {
+  const channel = this.channels.find(ch => ch.code === code);
+  if (channel?.is_group) return this._groupName(channel);
+  if (channel?.dm_target) return '@' + this._getNickname(channel.dm_target.id, channel.dm_target.username);
+  return channel?.name ? '#' + channel.name : code;
+},
+
+// Habitat fork: name the destination because a member can switch channels while a batch is uploading.
+_askUploadRetry(file, target, error) {
+  const progress = document.getElementById('upload-progress-bar');
+  const row = document.createElement('div');
+  row.className = 'habitat-upload-error';
+  const reason = document.createElement('span');
+  reason.setAttribute('role', 'alert');
+  reason.textContent = [target, file.name, error?.message || t('toasts.upload_failed')].join(' · ');
+  row.appendChild(reason);
+  progress.before(row);
+  return new Promise(resolve => {
+    this._uploadRetryDismissals ||= new Set();
+    const finish = retry => {
+      this._uploadRetryDismissals.delete(dismiss);
+      if (row.contains(document.activeElement)) document.getElementById('message-input')?.focus();
+      row.remove();
+      resolve(retry);
+    };
+    const dismiss = () => finish(false);
+    this._uploadRetryDismissals.add(dismiss);
+    for (const [label, retry] of [['history.retry', true], ['media.remove', false]]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = t(label);
+      button.addEventListener('click', () => finish(retry), { once: true });
+      row.appendChild(button);
+    }
+  });
+},
+
 // ── Upload with progress bar ───────────────────────────
 // Every in-flight request is kept in _activeUploads so the bar's × can abort
 // them. The general file queue fires its uploads without awaiting, so there
 // can be several at once, hence a set, and hence hiding the bar only once
 // the last one settles rather than whenever any single one does.
-_uploadWithProgress(url, formData) {
+_uploadWithProgress(url, formData, file, code) {
   // Photos and videos have their location data removed on the server once
   // they arrive; the bar says so while that happens.
+  const session = this.token;
   const media = [...formData.values()].find(v => v instanceof Blob && /^(image|video)\//.test(v.type));
   return new Promise((resolve, reject) => {
     const bar = document.getElementById('upload-progress-bar');
     const fill = document.getElementById('upload-progress-fill');
     const text = document.getElementById('upload-progress-text');
+    // Habitat fork: expose the file and both phases of the existing progress meter.
+    const meter = fill?.parentElement;
+    meter?.setAttribute('role', 'progressbar');
+    const setProgress = pct => {
+      if (bar) bar.dataset.filename = file?.name || '';
+      meter?.setAttribute('aria-label', file?.name || t('common.uploading'));
+      if (fill) fill.style.width = pct + '%';
+      meter?.setAttribute('aria-valuenow', String(pct));
+    };
     if (bar) { bar.style.display = 'flex'; }
-    if (fill) { fill.style.width = '0%'; }
+    setProgress(0);
     if (text) { text.textContent = t('common.uploading'); }
 
     if (!this._activeUploads) this._activeUploads = new Set();
@@ -855,7 +911,7 @@ _uploadWithProgress(url, formData) {
     xhr.upload.addEventListener('progress', (e) => {
       if (e.lengthComputable) {
         const pct = Math.round((e.loaded / e.total) * 100);
-        if (fill) fill.style.width = pct + '%';
+        setProgress(pct);
         if (text) text.textContent = `${pct}%`;
       }
     });
@@ -866,9 +922,9 @@ _uploadWithProgress(url, formData) {
     xhr.upload.addEventListener('load', () => {
       if (!media) return;
       if (text) text.textContent = t('common.removing_location');
-      if (/^video\//.test(media.type) && fill) fill.style.width = '0%';
+      if (/^video\//.test(media.type)) setProgress(0);
       this._uploadProcessing.set(uploadId, (percent) => {
-        if (fill) fill.style.width = percent + '%';
+        setProgress(percent);
         if (text) text.textContent = `${t('common.removing_location')} ${percent}%`;
       });
     });
@@ -910,6 +966,13 @@ _uploadWithProgress(url, formData) {
     // Habitat fork: an upload still goes out when the form helper failed to load.
     if (typeof HabitatForm !== 'undefined') HabitatForm.busy(picker, true);
     try { xhr.send(formData); } catch (error) { settle(); reject(error); }
+  }).catch(async error => {
+    // Habitat fork: retry only the failed transfer. The pending send still owns its caption, channel and ciphertext.
+    if (error.aborted || !file || !code) throw error;
+    if (this.token === session && await this._askUploadRetry(file, this._uploadTargetName(code), error) && this.token === session) {
+      return this._uploadWithProgress(url, formData, file, code);
+    }
+    throw Object.assign(new Error(t('toasts.upload_cancelled')), { aborted: true });
   });
 },
 
@@ -920,6 +983,8 @@ _cancelUploads() {
   const active = this._activeUploads ? [...this._activeUploads] : [];
   if (active.length === 0) return;
   this._uploadsCancelled = true;
+  // Habitat fork: cancel also releases any batches waiting for a retry choice.
+  this._uploadRetryDismissals?.forEach(dismiss => dismiss());
   active.forEach(xhr => { try { xhr.abort(); } catch { /* already settled */ } });
   this._showToast(t('toasts.upload_cancelled'), 'info');
 },
@@ -982,7 +1047,7 @@ async _uploadImage(file, targetCode, bundled = false, personaPrefix = '', spoile
       const formData = new FormData();
       formData.append('scope', 'dm');
       formData.append('file', blob, 'e2e-image.enc');
-      const data = await this._uploadWithProgress('/api/upload-file', formData);
+      const data = await this._uploadWithProgress('/api/upload-file', formData, file, targetChannel);
       const mime = file.type || 'image/png';
       const marker = `${spoiler ? 'spoiler-img:' : ''}e2e-img:${mime}:${data.url}`;
       const encryptedText = await this._e2eEncryptText(partner, marker);
@@ -1013,12 +1078,12 @@ async _uploadImage(file, targetCode, bundled = false, personaPrefix = '', spoile
       const fd = new FormData();
       fd.append('scope', uploadScope);
       fd.append('file', file);
-      data = await this._uploadWithProgress('/api/upload-file', fd);
+      data = await this._uploadWithProgress('/api/upload-file', fd, file, targetChannel);
     } else {
       const formData = new FormData();
       formData.append('scope', uploadScope);
       formData.append('image', file);
-      data = await this._uploadWithProgress('/api/upload', formData);
+      data = await this._uploadWithProgress('/api/upload', formData, file, targetChannel);
     }
 
     // Send the image URL as a message to the channel that was active at upload time.
@@ -1090,7 +1155,7 @@ _uploadGeneralFile(file, targetCode, { prefix = '', ferryDiscordUserId = null } 
     // report. It only ever splits this uploader's own total. (#5521)
     formData.append('scope', _ugCh && _ugCh.is_dm ? 'dm' : 'channel');
     formData.append('file', file);
-    this._uploadWithProgress('/api/upload-file', formData)
+    this._uploadWithProgress('/api/upload-file', formData, file, code)
     .then(data => {
       if (data.error) {
         this._showToast(data.error, 'error');
@@ -1145,7 +1210,7 @@ async _maybeUploadEncryptedDmFile(file, code, ch) {
     const formData = new FormData();
     formData.append('scope', 'dm');
     formData.append('file', blob, 'e2e-file.enc');
-    const data = await this._uploadWithProgress('/api/upload-file', formData);
+    const data = await this._uploadWithProgress('/api/upload-file', formData, file, code);
     if (!data || !data.url) {
       this._showToast(t('toasts.encrypted_image_failed'), 'error');
       return true;

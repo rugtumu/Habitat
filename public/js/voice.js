@@ -29,6 +29,19 @@ class VoiceManager {
       if (this.inVoice || this._joinInFlight || this._softLeftChannel) this.leave();
       else this._releaseMic();
     });
+    // Habitat fork: one tab holds an account's call. The server rebinds the
+    // slot to whichever socket last sent voice-rejoin without telling the tab
+    // it replaced, so a second tab that still thought it was in the call took
+    // the slot back after the first one pressed Disconnect, and everyone else
+    // saw a member who had left. A tab that starts a call tells the account's
+    // other tabs in this browser to end theirs.
+    this._voiceTab = Math.random().toString(36).slice(2);
+    try {
+      if (typeof window !== 'undefined' && typeof BroadcastChannel === 'function') {
+        this._voiceOwner = new BroadcastChannel('haven-voice-owner');
+        this._voiceOwner.onmessage = (event) => this._onVoiceClaim(event.data);
+      }
+    } catch { this._voiceOwner = null; }
     this.screenStream = null;       // Screen share MediaStream
     this.webcamStream = null;       // Webcam video MediaStream
     this._cameraSwitchGeneration = 0;
@@ -1808,6 +1821,7 @@ class VoiceManager {
       this._lastLiveRoom = channelCode;
 
       this.socket.emit('voice-join', { code: channelCode, ...this.getRelayClientInfo() });
+      this._claimVoice(channelCode);
       // Habitat fork: a reconnect may find an old roster entry, so announce both flags even when off.
       if (resume || this.isMuted) {
         try { this.socket.emit('voice-mute-state', { code: channelCode, muted: this.isMuted }); } catch (err) { console.warn('[Voice] could not send mute state', err); }
@@ -1845,6 +1859,20 @@ class VoiceManager {
       this.audioCtx.close().catch(() => { /* already closed */ });
       this.audioCtx = null;
     }
+  }
+
+  // Habitat fork: see the constructor. Only the same account's tabs answer.
+  _claimVoice(code) {
+    if (!this._voiceOwner || this.localUserId == null) return;
+    try { this._voiceOwner.postMessage({ userId: this.localUserId, tab: this._voiceTab, code }); } catch { /* channel closed */ }
+  }
+
+  _onVoiceClaim(claim) {
+    if (!claim || claim.tab === this._voiceTab || this.localUserId == null || claim.userId !== this.localUserId) return;
+    const code = this.currentChannel || this._softLeftChannel;
+    if (!code && !this._joinInFlight) return;
+    this.leave();
+    if (code) this.onVoiceKicked?.(code, null);
   }
 
   _releaseMic() {
@@ -2028,7 +2056,7 @@ class VoiceManager {
   // Play a soundboard audio file and mix it into the VC stream so other users hear it
   // level (0 to 1) is the sound's soundboard volume (#5804): it scales what
   // the call hears, not only the local preview.
-  playSoundToVC(url, localVolume = 0.5, level = 1) {
+  playSoundToVC(url, localVolume = 0.5, level = 1, playing, failed) {
     if (!this.inVoice || !this.audioCtx || !this._vcDest) return false;
     // Use fetch + decodeAudioData for reliable mixing into VC destination
     fetch(url).then(r => r.arrayBuffer()).then(buf => {
@@ -2046,8 +2074,11 @@ class VoiceManager {
       localGain.gain.value = localVolume;
       bufferSource.connect(localGain);
       localGain.connect(this.audioCtx.destination);
+      // Habitat fork: report the decoded clip's actual lifetime to the soundboard tile.
+      bufferSource.onended = () => playing?.(-1);
       bufferSource.start(0);
-    }).catch((err) => { console.warn('[Voice] soundboard clip could not be played into voice', err); });
+      playing?.(1);
+    }).catch((err) => { failed?.(); console.warn('[Voice] soundboard clip could not be played into voice', err); });
     return true;
   }
 

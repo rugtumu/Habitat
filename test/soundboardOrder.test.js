@@ -50,5 +50,6 @@ test('dropping a sound on itself or an unknown sound changes nothing and saves n
 });
 test('both soundboard views draw from the ordered list and bind the drag', () => {
   assert.equal((source.match(/this\._orderedSounds\(this\.customSounds \|\| \[\]\)\.filter/g) || []).length, 2);
-  assert.equal((source.match(/this\._bindSoundReorder\(grid,/g) || []).length, 2);
+  assert.equal((source.match(/this\._drawSoundTiles\(grid, html, hotkeyMap/g) || []).length, 2);
+  assert.match(source, /this\._bindSoundReorder\(grid, redraw\)/);
 });

@@ -698,7 +698,9 @@ _setupNotifications() {
   // Ask for the linked-account list whenever settings are wired up; the
   // response also tells us which providers this server actually has
   // credentials for, so we don't offer a button that can only fail.
-  this.socket?.emit('get-connections');
+  // Habitat fork: ask again after every reconnection; a request sent while connecting can be lost.
+  this._requestConnections();
+  this.socket?.on?.('connect', () => this._requestConnections());
 
   // ── Listening presence (any music player) ──
   // A single on/off switch: on generates a webhook token a player posts to,

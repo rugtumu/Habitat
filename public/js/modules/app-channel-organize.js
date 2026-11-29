@@ -812,17 +812,21 @@ _renderWebhookList(webhooks, channelCode) {
     const maskedToken = typeof wh.token === 'string' && wh.token
       ? wh.token.slice(0, 8) + '••••••••'
       : 'Hidden - owner/admin only';
-    const statusLabel = wh.is_active ? `🟢 ${t('channels.webhook_active')}` : `🔴 ${t('channels.webhook_disabled')}`;
-    const toggleLabel = wh.is_active ? t('channels.webhook_disable') : t('channels.webhook_enable');
+    // Habitat fork: reuse moderation rows so webhook names, status and actions wrap together on phones.
+    const statusLabel = t(wh.is_active ? 'channels.webhook_active' : 'channels.webhook_disabled');
+    const toggleLabel = t(wh.is_active ? 'channels.webhook_disable' : 'channels.webhook_enable');
     return `
-      <div class="webhook-item" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;background:rgba(255,255,255,0.04);margin-bottom:6px">
-        <div style="flex:1;min-width:0">
-          <div style="font-weight:600;font-size:0.9rem">${this._escapeHtml(wh.name)}</div>
-          <div style="font-size:0.75rem;opacity:0.5;font-family:monospace">${maskedToken}</div>
+      <div class="webhook-item ban-item">
+        <span data-habitat-mark="bot" aria-hidden="true">🤖</span>
+        <div class="ban-info">
+          <strong>${this._escapeHtml(wh.name)}</strong>
+          <code>${this._escapeHtml(maskedToken)}</code>
+          <small>${statusLabel}</small>
         </div>
-        <span style="font-size:0.75rem;white-space:nowrap">${statusLabel}</span>
-        <button class="btn-xs webhook-toggle-btn" data-id="${wh.id}" style="font-size:0.75rem">${toggleLabel}</button>
-        <button class="btn-xs webhook-delete-btn" data-id="${wh.id}" style="font-size:0.75rem;color:#ff4444">🗑️</button>
+        <div class="ban-actions">
+          <button class="btn-xs webhook-toggle-btn" data-id="${wh.id}">${toggleLabel}</button>
+          <button class="btn-xs webhook-delete-btn" data-id="${wh.id}" aria-label="${t('msg_toolbar.delete')}"><span data-habitat-mark="trash" aria-hidden="true">🗑️</span></button>
+        </div>
       </div>`;
   }).join('');
 

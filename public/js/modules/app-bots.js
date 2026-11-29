@@ -58,12 +58,13 @@ _renderBotSidebar(webhooks) {
   if (!sidebar) return;
   this._botWebhooks = webhooks; // cache for detail panel
   sidebar.innerHTML = webhooks.map(wh => {
+    // Habitat fork: use native selection buttons and a drawn fallback when a bot has no photo.
     const avatarSrc = this._botAvatarSrcAttr(wh.avatar_url);
     const avatarHtml = avatarSrc
-      ? `<img ${avatarSrc} style="width:20px;height:20px;border-radius:50%;object-fit:cover;flex-shrink:0">`
-      : `<span style="width:20px;height:20px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:0.625rem;flex-shrink:0;color:#fff">🤖</span>`;
+      ? `<img ${avatarSrc} alt="" width="20" height="20">`
+      : `<span data-habitat-mark="bot" aria-hidden="true">🤖</span>`;
     const activeClass = this._selectedBotId === wh.id ? ' active' : '';
-    return `<div class="role-sidebar-item${activeClass}" data-bot-id="${wh.id}">${avatarHtml}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${this._escapeHtml(wh.name)}</span></div>`;
+    return `<button type="button" class="role-sidebar-item${activeClass}" data-bot-id="${wh.id}">${avatarHtml}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${this._escapeHtml(wh.name)}</span></button>`;
   }).join('');
 
   sidebar.querySelectorAll('.role-sidebar-item').forEach(item => {
@@ -94,10 +95,10 @@ _showBotDetail(botId) {
       <label class="settings-label">${t('modals.bot_mgmt.avatar_label')}</label>
       <div class="bot-avatar-row" style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
         <div class="bot-avatar-preview" style="width:48px;height:48px;border-radius:50%;overflow:hidden;border:2px solid var(--border);background:var(--bg-tertiary);flex-shrink:0;display:flex;align-items:center;justify-content:center">
-          ${avatarSrc ? `<img ${avatarSrc} style="width:100%;height:100%;object-fit:cover">` : '<span style="font-size:1.5rem">🤖</span>'}
+          ${avatarSrc ? `<img ${avatarSrc} style="width:100%;height:100%;object-fit:cover">` : '<span data-habitat-mark="bot" aria-hidden="true">🤖</span>'}
         </div>
         <div style="display:flex;flex-direction:column;gap:4px">
-          <button class="btn-xs btn-accent" id="bot-upload-avatar-btn">📷 ${t('modals.bot_mgmt.upload_avatar_btn')}</button>
+          <button class="btn-xs btn-accent" id="bot-upload-avatar-btn"><span data-habitat-mark="camera" aria-hidden="true">📷</span> ${t('modals.bot_mgmt.upload_avatar_btn')}</button>
           <button class="btn-xs" id="bot-remove-avatar-btn" ${wh.avatar_url ? '' : 'disabled'}>${t('modals.bot_mgmt.remove_avatar_btn')}</button>
         </div>
         <input type="file" id="bot-avatar-file-input" accept="image/png,image/jpeg,image/gif,image/webp" style="display:none">
@@ -111,26 +112,26 @@ _showBotDetail(botId) {
 
       <label class="settings-label">${t('modals.bot_mgmt.status_label')}</label>
       <label class="toggle-row" style="margin-bottom:8px">
-        <span>${wh.is_active ? `🟢 ${t('modals.bot_mgmt.status_active')}` : `🔴 ${t('modals.bot_mgmt.status_disabled')}`}</span>
+        <span>${t(wh.is_active ? 'modals.bot_mgmt.status_active' : 'modals.bot_mgmt.status_disabled')}</span>
         <button class="btn-xs" id="bot-detail-toggle">${wh.is_active ? t('modals.bot_mgmt.disable_btn') : t('modals.bot_mgmt.enable_btn')}</button>
       </label>
 
       <label class="settings-label">${t('modals.bot_mgmt.webhook_url_label')}</label>
       <div style="display:flex;gap:4px;align-items:center;margin-bottom:8px">
         <code style="flex:1;font-size:0.6875rem;padding:6px 8px;background:var(--bg-input);border-radius:4px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${this._escapeHtml(webhookUrl || t('media_runtime.bot.hidden'))}</code>
-        <button class="btn-xs" id="bot-detail-copy-url" title="${t('modals.bot_mgmt.copy_url_title')}" ${tokenVisible ? '' : 'disabled'}>📋</button>
+        <button class="btn-xs" id="bot-detail-copy-url" title="${t('modals.bot_mgmt.copy_url_title')}" ${tokenVisible ? '' : 'disabled'}><span data-habitat-mark="clipboard" aria-hidden="true">📋</span></button>
       </div>
 
       <label class="settings-label">${t('modals.bot_mgmt.token_label')}</label>
       <div style="font-size:0.6875rem;font-family:monospace;padding:4px 8px;background:var(--bg-input);border-radius:4px;color:var(--text-muted);margin-bottom:12px">${maskedToken}</div>
 
-      <label class="settings-label">📡 ${t('media_runtime.bot.callback_url')} <span style="font-size:0.625rem;color:var(--text-muted)">${t('media_runtime.bot.callback_url_hint')}</span></label>
+      <label class="settings-label"><span data-habitat-mark="signal" aria-hidden="true">📡</span> ${t('media_runtime.bot.callback_url')} <span style="font-size:0.625rem;color:var(--text-muted)">${t('media_runtime.bot.callback_url_hint')}</span></label>
       <input type="url" id="bot-detail-callback-url" value="${this._escapeHtml(wh.callback_url || '')}" placeholder="https://mybot.example.com/haven-events" class="settings-text-input" style="width:100%;margin-bottom:8px">
 
-      <label class="settings-label">🔑 ${t('media_runtime.bot.callback_secret')} <span style="font-size:0.625rem;color:var(--text-muted)">${t('media_runtime.bot.callback_secret_hint')}</span></label>
+      <label class="settings-label"><span data-habitat-mark="key" aria-hidden="true">🔑</span> ${t('media_runtime.bot.callback_secret')} <span style="font-size:0.625rem;color:var(--text-muted)">${t('media_runtime.bot.callback_secret_hint')}</span></label>
       <input type="text" id="bot-detail-callback-secret" value="${this._escapeHtml(wh.callback_secret || '')}" placeholder="my-secret-key" class="settings-text-input" style="width:100%;margin-bottom:12px">
 
-      <label class="settings-label">🛡️ ${t('media_runtime.bot.moderation')} <span style="font-size:0.625rem;color:var(--text-muted)">${t('media_runtime.bot.moderation_hint')}</span></label>
+      <label class="settings-label"><span data-habitat-mark="shield" aria-hidden="true">🛡️</span> ${t('media_runtime.bot.moderation')} <span style="font-size:0.625rem;color:var(--text-muted)">${t('media_runtime.bot.moderation_hint')}</span></label>
       <label class="toggle-row" style="margin-bottom:12px">
         <input type="checkbox" id="bot-detail-can-moderate" ${wh.can_moderate ? 'checked' : ''} ${this.user && this.user.isAdmin ? '' : 'disabled'}>
         <span>${t('media_runtime.bot.allow_moderation')}</span>
@@ -143,8 +144,8 @@ _showBotDetail(botId) {
       </label>
 
       <div style="display:flex;gap:8px;margin-top:8px">
-        <button class="btn-sm btn-accent" id="bot-detail-save" style="flex:1">💾 ${t('modals.bot_mgmt.save_btn')}</button>
-        <button class="btn-sm btn-danger" id="bot-detail-delete">&#x1F5D1; ${t('modals.bot_mgmt.delete_btn')}</button>
+        <button class="btn-sm btn-accent" id="bot-detail-save" style="flex:1"><span data-habitat-mark="save" aria-hidden="true">💾</span> ${t('modals.bot_mgmt.save_btn')}</button>
+        <button class="btn-sm btn-danger" id="bot-detail-delete"><span data-habitat-mark="trash" aria-hidden="true">&#x1F5D1;</span> ${t('modals.bot_mgmt.delete_btn')}</button>
       </div>
     </div>
   `;
@@ -180,10 +181,12 @@ _showBotDetail(botId) {
   panel.querySelector('#bot-detail-copy-url').addEventListener('click', () => {
     if (!webhookUrl) return;
     const markCopied = () => {
-      panel.querySelector('#bot-detail-copy-url').textContent = '✅';
+      const mark = panel.querySelector('#bot-detail-copy-url [data-habitat-mark]');
+      mark.dataset.habitatMark = 'check';
+      mark.textContent = '✅';
       setTimeout(() => {
-        const btn = panel.querySelector('#bot-detail-copy-url');
-        if (btn) btn.textContent = '📋';
+        mark.dataset.habitatMark = 'clipboard';
+        mark.textContent = '📋';
       }, 1500);
     };
     navigator.clipboard.writeText(webhookUrl).then(markCopied).catch(() => {

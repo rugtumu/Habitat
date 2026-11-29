@@ -54,7 +54,7 @@ test('each page has an English label and Settings opens away from the account se
   assert.ok(admin.some((p) => p.id === opens[2]), 'the admin opening page exists');
 });
 
-test('jump links follow the on-screen order within each page', () => {
+test('sections follow the on-screen order within each page', () => {
   for (const page of [...user, ...admin]) {
     const rendered = [...html.matchAll(/<div class="(?:settings-section|admin-settings)" id="([^"]+)"/g)]
       .map(match => match[1]).filter(id => page.sections.includes(id));
@@ -228,4 +228,187 @@ test('Grafit Settings fills the desktop and keeps its close shortcut beside the 
   assert.match(html, /<button[^>]*id="close-settings-btn"[^>]*aria-keyshortcuts="Escape"/);
   assert.match(read('public/js/modules/app-settings.js'), /getElementById\('close-settings-btn'\)\.addEventListener\('click', \(\) => \{\s*this\._cancelAdminSettings\(\)/);
   assert.match(css, /@media \(max-width: 42rem\)[\s\S]*?\.sp-nav \.sp-list \{ display: none; \}[\s\S]*?\.sp-page-picker \{\s*display: block/);
+});
+
+test('destructive commands have one home at the end of their permitted admin page', () => {
+  const gates = read('public/js/modules/app-admin.js');
+  for (const [page, section, permission, controls] of [
+    ['people', 'section-people-danger', '', ['reset-roles-btn', 'transfer-admin-member', 'transfer-admin-btn']],
+    ['network', 'section-operations-danger', 'manage_server', ['backup-restore-file', 'backup-restore-btn', 'restore-progress', 'run-cleanup-now-btn', 'server-shutdown-btn']],
+  ]) {
+    assert.equal(admin.find(p => p.id === page).sections.at(-1), section);
+    assert.ok(gates.includes("'" + section + "': [" + (permission ? "'" + permission + "'" : "") + "]"));
+    const body = html.split('id="' + section + '">')[1].split('\n        </div>')[0];
+    assert.match(body, /<h5[^>]*><span data-i18n="habitat.adminDanger"/);
+    const card = body.split('<div class="admin-danger-card">')[1];
+    for (const id of controls) {
+      assert.ok(card.includes('id="' + id + '"'), id);
+      assert.equal(html.split('id="' + id + '"').length, 2, id);
+    }
+  }
+  assert.match(html, /data-admin-only hidden>\s*<button[^>]*id="server-shutdown-btn"/);
+  assert.match(html, /data-admin-only hidden>\s*<small[^>]*backup_restore_label/);
+  assert.match(gates, /action.hidden = !isAdmin/);
+  assert.match(read('themes/habitat-grafit.theme.css'), /#section-operations-danger \.restore-progress-fill \{ transition: none; animation: none; \}/);
+  assert.match(read('public/js/modules/app-members-admin.js'), /row.style.display = this.user\?\.isAdmin \? '' : 'none'/);
+});
+
+test('media size and message limits sit under distinct, translated form headings', () => {
+  const uploads = html.split('id="section-uploads"')[1].split('id="section-tags-admin"')[0];
+  const [messages, media] = uploads.split('data-i18n="habitat.adminMessages"')[1].split('data-i18n="habitat.adminMedia"');
+  for (const id of ['max-message-chars', 'max-poll-options', 'max-attachments']) assert.ok(messages.includes('id="' + id + '"'));
+  for (const id of ['max-sound-kb', 'max-emoji-kb', 'max-banner-mb']) assert.ok(media.includes('id="' + id + '"'));
+  for (const file of fs.readdirSync(path.join(ROOT, 'public/locales')).filter(f => f.endsWith('.json'))) {
+    const labels = JSON.parse(read('public/locales/' + file)).habitat;
+    for (const key of ['adminDanger', 'adminMessages', 'adminMedia', 'adminLogin', 'adminCleanupHint', 'adminBackupHint']) {
+      assert.ok(labels[key], file + ' ' + key);
+      if (file === 'tr.json') assert.notEqual(labels[key], en.habitat[key]);
+      else assert.equal(labels[key], en.habitat[key]);
+    }
+  }
+});
+
+test('bot, role and moderation lists share row height and keep native actions', () => {
+  const css = read('themes/habitat-grafit.theme.css');
+  const rule = css.match(/:is\(#roles-list-preview, #webhooks-list\) \.role-preview-item,([^{]+)\{([^}]+)\}/);
+  for (const list of ['role-list-sidebar', 'bot-list-sidebar', 'bans-modal', 'ip-bans-modal', 'webhook-list']) assert.ok(rule[1].includes('#' + list));
+  assert.match(rule[2], /min-height: 3rem/);
+  assert.match(read('public/js/modules/app-bots.js'), /<button type="button" class="role-sidebar-item[^>]+data-bot-id=/);
+  const hooks = read('public/js/modules/app-channel-organize.js');
+  assert.match(hooks, /class="webhook-item ban-item"[\s\S]*?class="ban-actions"[\s\S]*?webhook-toggle-btn[\s\S]*?webhook-delete-btn[^>]+aria-label=/);
+  assert.match(css, /#invite-codes-list \.invite-code-card[^{}]+\{\s*justify-content: flex-end/);
+});
+
+test('refreshing permissions updates both danger jump links, sections and admin-only operations', () => {
+  const sections = ['section-people-danger', 'section-operations-danger'].map(id => ({ id, style: {} }));
+  const nav = sections.map(({ id }) => ({ dataset: { target: id }, style: {} }));
+  const adminActions = [{ hidden: true }, { hidden: true }];
+  const nodes = {
+    '#admin-mod-panel .admin-settings': sections,
+    '.settings-nav-item.settings-nav-admin': nav,
+    '#section-operations-danger [data-admin-only]': adminActions,
+  };
+  const document = {
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: selector => nodes[selector] || [],
+  };
+  const adminJs = read('public/js/modules/app-admin.js').replace('export default {', 'var admin = {');
+  const methods = require('node:vm').runInNewContext(adminJs + '\nadmin', { document });
+  for (const [isAdmin, permission, visible] of [
+    [true, null, [true, true]],
+    [false, 'manage_server', [false, true]],
+    [false, 'manage_roles', [false, false]],
+    [true, null, [true, true]],
+  ]) {
+    methods._syncSettingsNav.call({ user: { isAdmin }, _hasPerm: p => p === permission });
+    assert.deepEqual(sections.map(s => !s.hidden && s.style.display !== 'none'), visible);
+    assert.deepEqual(nav.map(n => n.style.display !== 'none'), visible);
+    assert.ok(adminActions.every(action => action.hidden === !isAdmin));
+  }
+});
+
+test('member Settings uses headings, a phone category list and a single-column density picker', () => {
+  const css = read('themes/habitat-grafit.theme.css');
+  assert.match(source, /side === 'admin' \? sections : \[\]/);
+  assert.match(css, /#settings-tab-bar:has\(\.settings-tab-admin[^}]+display: none/);
+  const phone = css.slice(css.indexOf('@media (max-width: 42rem) {\n  #settings-modal .settings-header')).split('\n}')[0];
+  assert.match(phone, /\.settings-nav-user \.sp-page-picker \{ display: none/);
+  assert.match(phone, /:not\(\.sp-search, \[data-member-page\]\) \.settings-nav-user \.sp-list \{\s*display: flex/);
+  assert.match(phone, /#density-picker \{ grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(source, /list.querySelector\('\.active'\)\?\.focus\(\)/);
+  assert.match(css, /#settings-modal #settings-body-user select \{ font-size: var\(--hb-text-md\)/);
+  assert.match(css, /select::picker-icon \{[^}]+mask: var\(--hb-icon-chevron-down\)/);
+  assert.equal(en.settings.layout.density.title, 'Layout density');
+  assert.equal(en.settings.layout.channel_scrolling.title, 'Channel scrolling');
+  for (const file of fs.readdirSync(path.join(ROOT, 'public/locales'))) {
+    assert.doesNotMatch(JSON.parse(read('public/locales/' + file)).modals.wizard.tip, /⚙/);
+  }
+});
+
+test('connections offer setup to admins and preserve unlink for an existing member connection', () => {
+  const host = { querySelectorAll: () => [] };
+  const document = { getElementById: id => id === 'connections-list' && host };
+  const app = Function('document', 'location', 't', read('public/js/modules/app-users.js').replace('export default', 'return'))(
+    document, { origin: 'https://example.test' }, key => key);
+  app.user = { username: 'Mira' };
+  app._escapeHtml = value => value;
+  app._renderConnections();
+  assert.equal(host.innerHTML, '');
+  app._connections = { connections: [{ provider: 'steam' }], available: { lastfm: true } };
+  app._renderConnections();
+  assert.match(host.innerHTML, /connection-username-toggle" data-provider="lastfm"/);
+  assert.match(host.innerHTML, /connection-unlink" data-provider="steam"/);
+  assert.doesNotMatch(host.innerHTML, /spotify|connection-advanced/);
+  app.user.isAdmin = true;
+  app._renderConnections();
+  assert.match(host.innerHTML, /connection-setup" data-provider="spotify"/);
+  assert.match(host.innerHTML, /connection-advanced/);
+});
+
+test('connections ask again with a deadline and Retry until the server answers', () => {
+  const host = { querySelectorAll: () => [] };
+  const document = { getElementById: id => id === 'connections-list' && host };
+  const waits = [];
+  const HabitatSurface = { wait: (...args) => waits.push(args) };
+  const app = Function('document', 'location', 't', 'HabitatSurface', read('public/js/modules/app-users.js').replace('export default', 'return'))(
+    document, { origin: 'https://example.test' }, key => key, HabitatSurface);
+  const sent = [];
+  app.socket = { connected: true, emit: name => sent.push(name) };
+  app._requestConnections();
+  assert.deepEqual(sent, ['get-connections']);
+  assert.equal(waits.length, 1);
+  const [list, failure, retry, socket] = waits[0];
+  assert.equal(list, host);
+  assert.equal(failure, 'surface.connections_failed');
+  assert.equal(socket, app.socket);
+  retry();
+  assert.deepEqual(sent, ['get-connections', 'get-connections']);
+  // Once the list is known, a later request refreshes it without replacing the rows.
+  app._connections = { connections: [], available: {} };
+  app._requestConnections();
+  assert.equal(waits.length, 2);
+  assert.equal(sent.length, 3);
+  // Profile & account and every reconnection ask again; the first request can be lost.
+  assert.match(source, /page\[0\] === 'profile'\) this\._requestConnections\?\.\(\)/);
+  const context = read('public/js/modules/app-context.js');
+  assert.match(context, /this\.socket\?\.on\?\.\('connect', \(\) => this\._requestConnections\(\)\)/);
+  assert.doesNotMatch(context, /emit\('get-connections'\)/);
+  for (const locale of ['en', 'tr']) {
+    assert.ok(JSON.parse(read(`public/locales/${locale}.json`)).surface.connections_failed, locale);
+  }
+});
+
+test('opening and closing Settings moves the bound gallery and colour editor together', () => {
+  const { makeDocument } = require('./fakeDom');
+  const document = makeDocument();
+  const add = (id, parent = document.body) => {
+    const element = document.createElement('div');
+    element.id = id;
+    parent.append(element);
+    return element;
+  };
+  const modal = add('settings-modal');
+  modal.style.display = 'none';
+  add('settings-nav', modal);
+  const appearance = add('section-appearance', modal);
+  const popup = add('theme-popup');
+  const header = add('popup-header', popup);
+  const gallery = add('theme-selector', popup);
+  const editor = add('custom-theme-editor', popup);
+  document.querySelectorAll = () => [];
+  let visibilityChanged;
+  const app = Function('document', 'MutationObserver', source.replace('export default', 'return'))(
+    document, class { constructor(callback) { visibilityChanged = callback; } observe() {} });
+  app._setupSettingsPages();
+  for (let visit = 0; visit < 2; visit++) {
+    modal.style.display = 'flex';
+    visibilityChanged();
+    assert.deepEqual(appearance.children, [gallery, editor]);
+    modal.setAttribute('data-member-page', '');
+    modal.style.display = 'none';
+    visibilityChanged();
+    assert.deepEqual(popup.children, [header, gallery, editor]);
+    assert.equal(modal.hasAttribute('data-member-page'), false);
+  }
 });

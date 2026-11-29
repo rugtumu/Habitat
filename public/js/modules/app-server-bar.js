@@ -8,7 +8,8 @@ export default {
 _pushServerListToServer() {
   const wrappingKey = this._e2eWrappingKey || sessionStorage.getItem('haven_e2e_wrap') || null;
   if (wrappingKey && this.serverManager && this.token) {
-    this.serverManager._pushToServer(this.token, wrappingKey).catch((err) => { console.warn('[Sync] could not push the server list', err); });
+    // Habitat fork: manual sync reports the outcome of the final backup write.
+    return this.serverManager._pushToServer(this.token, wrappingKey);
   }
 },
 
@@ -73,6 +74,11 @@ _setupServerBar() {
 
   document.getElementById('add-server-btn').addEventListener('click', () => {
     this._editingServerUrl = null;
+    // Habitat fork: reset invite and validation state each time the shared form opens.
+    document.getElementById('server-invite-group').hidden = false;
+    document.getElementById('server-invite-input').value = '';
+    this._serverFieldError();
+    document.getElementById('add-server-modal').removeAttribute('data-opening-invite');
     document.getElementById('add-server-modal-title').textContent = t('modals.add_server.title');
     document.getElementById('add-server-modal').style.display = 'flex';
     document.getElementById('add-server-name-input').value = '';
@@ -90,11 +96,21 @@ _setupServerBar() {
     this._editingServerUrl = null;
   });
 
+  // Habitat fork: distinguish visiting an invite from saving an address to the rail.
+  document.getElementById('add-server-modal').addEventListener('input', () => {
+    this._serverFieldError();
+    if (!this._editingServerUrl) {
+      const invite = document.getElementById('server-invite-input').value.trim() || this._serverDestination()?.invite;
+      document.getElementById('add-server-modal').toggleAttribute('data-opening-invite', !!invite);
+      document.getElementById('save-server-btn').textContent = t(invite ? 'habitat.openServerInvite' : 'modals.add_server.add_btn');
+    }
+  });
+
   document.getElementById('save-server-btn').addEventListener('click', () => this._addServer());
 
   // Enter key in modal inputs
-  document.getElementById('server-url-input').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') this._addServer();
+  document.getElementById('add-server-modal').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing && e.target.matches('input[type=text]')) this._addServer();
   });
 
   // Close modal on overlay click
@@ -118,8 +134,27 @@ _setupServerBar() {
   });
 
   // ── Sync Servers button ─────────────────────────────
+  // Habitat fork: keep progress and retry in the server list dialog after the rail menu closes.
+  const syncDialog = document.getElementById('server-sync-modal');
+  const result = document.getElementById('server-sync-result');
+  const retry = document.getElementById('server-sync-retry');
+  const closeSync = document.getElementById('server-sync-close');
+  closeSync.addEventListener('click', () => {
+    syncDialog.style.display = 'none';
+    (document.querySelector('[data-habitat-servers-button]') || document.getElementById('sync-servers-btn')).focus();
+  });
+  retry.addEventListener('click', () => document.getElementById('sync-servers-btn').click());
+  const syncFailed = () => {
+    result.textContent = t('servers.sync_failed');
+    retry.hidden = false;
+  };
   document.getElementById('sync-servers-btn')?.addEventListener('click', async () => {
     const btn = document.getElementById('sync-servers-btn');
+    syncDialog.style.display = 'flex';
+    closeSync.focus();
+    if (btn.classList.contains('spinning')) return;
+    retry.hidden = true;
+    result.textContent = t('habitat.syncingServers');
     btn.classList.add('spinning');
     const manager = this.serverManager;
     const before = new Map(manager.servers.map(s => [s.url, s.name]));
@@ -133,10 +168,13 @@ _setupServerBar() {
       let synced = { ok: true };
       if (syncKey && this.token) synced = await manager.syncWithServer(this.token, syncKey);
 
+      // Habitat fork: leave the saved backup intact when the read fails and the dialog offers Retry.
+      if (!synced.ok) return syncFailed();
+
       // 3. Hand what that brought in to the Desktop app, and the merged list
       //    back to the encrypted backup
       if (window.havenDesktop) await manager.reconcileWithDesktop();
-      this._pushServerListToServer();
+      if (await this._pushServerListToServer() === false) return syncFailed();
 
       // 4. Health-check all servers (names follow their server)
       await manager.checkAll();
@@ -145,10 +183,6 @@ _setupServerBar() {
         this._renderManageServersList();
       }
 
-      if (!synced.ok) {
-        this._showToast(t('servers.sync_failed'), 'error');
-        return;
-      }
       const after = new Map(manager.servers.map(s => [s.url, s.name]));
       let added = 0, removed = 0, renamed = 0;
       for (const [url, name] of after) {
@@ -157,13 +191,13 @@ _setupServerBar() {
       }
       for (const url of before.keys()) if (!after.has(url)) removed++;
       if (added || removed || renamed) {
-        this._showToast(t('servers.sync_updated', { added, removed, renamed }), 'success');
+        result.textContent = t('servers.sync_updated', { added, removed, renamed });
       } else {
-        this._showToast(t('servers.sync_up_to_date'), 'success');
+        result.textContent = t('servers.sync_up_to_date');
       }
     } catch (err) {
       console.warn('[Sync] server list sync failed', err);
-      this._showToast(t('servers.sync_failed'), 'error');
+      syncFailed();
     } finally {
       btn.classList.remove('spinning');
     }
@@ -282,14 +316,63 @@ async _populateKnownServersDatalist() {
   urlInput.addEventListener('change', onChange);
 },
 
+// Habitat fork: bare codes belong to the specified server. Invite links already carry their destination.
+_serverDestination() {
+  const address = document.getElementById('server-url-input').value.trim();
+  const code = document.getElementById('server-invite-input').value.trim();
+  if (!address || /[\s\\]/u.test(address) || address.startsWith('/')) return null;
+  const absolute = /^https?:\/\//i.test(address);
+  if (!absolute && /^[a-z][a-z0-9+.-]*:(?!\d+(?:[/?#]|$))/i.test(address)) return null;
+  try {
+    const target = new URL(absolute ? address : 'https://' + address);
+    if (target.username || target.password) return null;
+    if (code) target.searchParams.set('invite', code);
+    return { target, invite: !!target.searchParams.get('invite') || /\/invite\/[^/]+\/?$/.test(target.pathname) };
+  } catch { return null; }
+},
+
+// Habitat fork: keep validation at its field until the member corrects it.
+_serverFieldError(id, key) {
+  const dialog = document.getElementById('add-server-modal');
+  dialog.querySelector('[aria-invalid]')?.removeAttribute('aria-invalid');
+  document.getElementById('server-field-error').textContent = key ? t(key) : '';
+  if (id) {
+    const field = document.getElementById(id);
+    field.setAttribute('aria-invalid', 'true');
+    field.focus();
+  }
+},
+
+// Habitat fork: match the monogram and palette swatch in the rail and the manager.
+_serverInitials(name) {
+  const words = String(name || '').replace(/^https?:\/\//i, '').match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) || [];
+  return words.slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase() || 'H';
+},
+
+_serverTone(url) {
+  let hash = 0;
+  for (const letter of url) hash = (hash * 31 + letter.codePointAt(0)) >>> 0;
+  return ['jade', 'gold', 'rose', 'green'][hash % 4];
+},
+
 async _addServer() {
   const typedName = document.getElementById('add-server-name-input').value.trim();
   const url = document.getElementById('server-url-input').value.trim();
   const iconInput = document.getElementById('add-server-icon-input').value.trim();
   const autoPull = document.getElementById('server-auto-icon').checked;
   const editUrl = this._editingServerUrl;
-  if (!url) return this._showToast(t('toasts.address_required'), 'error');
-  if (editUrl && !typedName) return this._showToast(t('toasts.name_address_required'), 'error');
+  // Habitat fork: validate before sending an address to Haven or opening a scoped invite.
+  if (!url) return this._serverFieldError('server-url-input', 'toasts.address_required');
+  if (!editUrl) {
+    const destination = this._serverDestination();
+    if (!destination) return this._serverFieldError('server-url-input', 'habitat.invalidServerAddress');
+    if (destination.invite) {
+      window.open(destination.target.href, '_blank', 'noopener');
+      document.getElementById('add-server-modal').style.display = 'none';
+      return;
+    }
+  }
+  if (editUrl && !typedName) return this._serverFieldError('add-server-name-input', 'toasts.name_address_required');
   // A new server needs only its address. With no name typed it is listed
   // under the address until the server reports its own name, which then
   // takes over (a name that is just the address is never kept as yours).
@@ -339,7 +422,7 @@ async _addServer() {
         setTimeout(() => this._autoPullServerIcon(finalUrl), 2000);
       }
     } else {
-      this._showToast(t('toasts.server_already_in_list'), 'error');
+      this._serverFieldError('server-url-input', 'toasts.server_already_in_list');
     }
   }
 },
@@ -351,7 +434,7 @@ async _addServerThroughDesktop(name, url, icon, autoPull) {
   const cleanUrl = url.replace(/\/+$/, '');
   const finalUrl = /^https?:\/\//.test(cleanUrl) ? cleanUrl : 'https://' + cleanUrl;
   if (this.serverManager.servers.some(s => this.serverManager._normalizeUrl(s.url) === this.serverManager._normalizeUrl(finalUrl))) {
-    return this._showToast(t('toasts.server_already_in_list'), 'error');
+    return this._serverFieldError('server-url-input', 'toasts.server_already_in_list');
   }
   let result = null;
   try { result = await window.havenDesktop.addServerHistory(finalUrl, name, { userInitiated: true }); }
@@ -398,6 +481,10 @@ _autoPullServerIcon(url) {
 _editServer(url) {
   const server = this.serverManager.servers.find(s => s.url === url);
   if (!server) return;
+  // Habitat fork: editing a saved entry cannot open an invite.
+  this._serverFieldError();
+  document.getElementById('server-invite-group').hidden = true;
+  document.getElementById('add-server-modal').removeAttribute('data-opening-invite');
   this._editingServerUrl = url;
   document.getElementById('add-server-modal-title').textContent = t('modals.manage_servers.edit_title');
   document.getElementById('add-server-name-input').value = server.name;
@@ -412,6 +499,8 @@ _editServer(url) {
 _openManageServersModal() {
   this._renderManageServersList();
   document.getElementById('manage-servers-modal').style.display = 'flex';
+  // Habitat fork: focus a visible action before the rail menu closes.
+  document.getElementById('manage-servers-add-btn').focus();
 },
 
 _renderManageServersList() {
@@ -420,7 +509,9 @@ _renderManageServersList() {
   // be deleted; the rail shows only the first.
   const servers = this.serverManager.otherServers(window.location.origin);
   container.innerHTML = '';
-  if (servers.length === 0) return;  // CSS :empty handles empty state
+  // Habitat fork: let the empty list use the member’s current language.
+  container.dataset.emptyLabel = t('servers.no_servers');
+  if (servers.length === 0) return;
 
   let dragSrcRow = null;
 
@@ -433,15 +524,15 @@ _renderManageServersList() {
     const online = s.status.online;
     const statusClass = online === true ? 'online' : online === false ? 'offline' : 'unknown';
     const statusText = online === true ? t('servers.online') : online === false ? t('servers.offline') : t('servers.checking');
-    const initial = this._escapeHtml(s.name.charAt(0).toUpperCase());
+    const initial = this._serverInitials(s.name);
     const iconUrl = this.serverManager.iconFor(s);
     const iconContent = iconUrl
       ? `<img src="${this._escapeHtml(iconUrl)}" alt="" class="manage-srv-icon-img">`
-      : initial;
+      : this._escapeHtml(initial);
 
     row.innerHTML = `
       <div class="manage-server-drag-handle" title="${t('channels.drag_to_reorder')}">⠿</div>
-      <div class="manage-server-icon">${iconContent}</div>
+      <div class="manage-server-icon" data-server-tone="${this._serverTone(s.url)}">${iconContent}</div>
       <div class="manage-server-info">
         <div class="manage-server-name">${this._escapeHtml(s.name)}</div>
         <div class="manage-server-url">${this._escapeHtml(s.url)}</div>
@@ -449,9 +540,9 @@ _renderManageServersList() {
       </div>
       <span class="manage-server-status ${statusClass}">${statusText}</span>
       <div class="manage-server-actions">
-        <button class="manage-server-visit" title="${t('servers.open_tab')}">🔗</button>
-        <button class="manage-server-edit" title="${t('servers.edit')}">✏️</button>
-        <button class="manage-server-delete danger-action" title="${t('servers.remove')}">🗑️</button>
+        <button class="manage-server-visit" aria-label="${t('servers.open_tab')}" title="${t('servers.open_tab')}">🔗</button>
+        <button class="manage-server-edit" aria-label="${t('servers.edit')}" title="${t('servers.edit')}">✏️</button>
+        <button class="manage-server-delete danger-action" aria-label="${t('servers.remove')}" title="${t('servers.remove')}">🗑️</button>
       </div>
     `;
 
@@ -733,10 +824,9 @@ _renderServerBar() {
   const servers = this.serverManager.railServers(window.location.origin);
 
   list.innerHTML = servers.map(s => {
-    const initial = s.name.charAt(0).toUpperCase();
-    const online = s.status.online;
-    const statusClass = online === true ? 'online' : online === false ? 'offline' : 'unknown';
-    const statusText = online === true ? '● ' + t('servers.online') : online === false ? '○ ' + t('servers.offline') : '◌ ' + t('servers.checking');
+    // Habitat fork: identify each server independently of list order and connection health.
+    const initial = this._serverInitials(s.name);
+    const tone = this._serverTone(s.url);
     // Use custom icon, auto-pulled icon from health check, or letter initial
     const iconUrl = this.serverManager.iconFor(s);
     // Append a stable cache-buster so browsers don't reuse a bad pre-CORS
@@ -750,9 +840,8 @@ _renderServerBar() {
         : `<span class="server-icon-text">${this._escapeHtml(initial)}</span>`);
     return `
       <div class="server-icon remote" data-url="${this._escapeHtml(s.url)}" draggable="true"
-           title="${this._escapeHtml(s.name)}&#10;${statusText}">
+           data-server-tone="${tone}" title="${this._escapeHtml(s.name)}">
         ${iconContent}
-        <span class="server-status-dot ${statusClass}"></span>
         ${window.havenDesktop ? '<span class="server-unread-dot"></span>' : ''}
         <!-- Habitat fork: visiting and removing a server have separate keyboard targets. -->
         <span class="server-bubble-face" aria-hidden="true"></span>
@@ -786,7 +875,7 @@ _renderServerBar() {
     el.addEventListener('click', (e) => {
       if (e.target.classList.contains('server-remove')) {
         e.stopPropagation();
-        const serverName = el.getAttribute('title')?.split('\n')[0] || el.dataset.url;
+        const serverName = el.querySelector('.server-visit').getAttribute('aria-label') || el.dataset.url;
         this._removeServerByUser(el.dataset.url, serverName, () => {
           this._renderServerBar();
           this._showToast(t('toasts.server_removed'), 'success');

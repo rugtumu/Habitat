@@ -83,13 +83,10 @@
     return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
-  // ── Theme switching ───────────────────────────────────
-  initThemeSwitcher('auth-theme-bar');
+  // Habitat fork: restore personal colours without drawing a pre-login theme picker.
+  const savedTheme = localStorage.getItem('haven_theme');
+  if (savedTheme === 'custom' || savedTheme === 'rgb') applyThemeFromServer(savedTheme, false);
 
-  // Themes an admin has published are .theme.css files rather than built-in
-  // data-theme values, and plugin-loader.js (which knows about them) only runs
-  // on the app page. So the login page fetched nothing and showed none of them.
-  // /api/themes is unauthenticated, which is what makes this possible here. (#5537)
   const publishedThemesPromise = (window.HavenThemeCompat?.fetchThemes?.(fetch) || fetch('/api/themes')
     .then(r => {
       if (!r.ok) throw new Error(`Theme metadata request failed (${r.status})`);
@@ -97,7 +94,8 @@
     }))
     .then(themes => {
       if (!Array.isArray(themes)) throw new Error('Invalid theme metadata response');
-      injectPublishedThemeBar('auth-theme-bar', themes);
+      window.HavenThemeCompat?.cacheThemes?.(themes);
+      restorePublishedTheme(themes);
       return themes;
     })
     .catch(() => null); // Preserve saved choices when theme metadata is temporarily unavailable.
@@ -166,16 +164,18 @@
         applyThemeFromServer(d.default_theme, false);
       }
     }
-    if (d.server_title) {
+    // Habitat fork: a configured title takes precedence over the public server name.
+    const serverName = d.server_name && !['haven', 'habitat'].includes(d.server_name.toLowerCase()) ? d.server_name : '';
+    if (d.server_title || serverName) {
       const titleEl = document.getElementById('server-title');
-      if (titleEl) titleEl.textContent = d.server_title;
+      if (titleEl) titleEl.textContent = d.server_title || serverName;
     }
     applyLoginBranding(d);
     // Tab branding for the login page (issue #5284). Mirrors what the
     // authenticated app does so multi-server tabs stay distinguishable
     // even before signing in.
-    if (d.server_name && !['haven', 'habitat'].includes(d.server_name.toLowerCase())) {
-      document.title = `Habitat: ${d.server_name}`;
+    if (serverName) {
+      document.title = `Habitat: ${serverName}`;
     }
     if (d.server_icon) {
       let link = document.querySelector('link[rel="icon"]');
@@ -344,6 +344,8 @@
   function showTab(target) {
     tabs.forEach(t => {
       t.classList.toggle('active', t.dataset.tab === target);
+      // Habitat fork: expose which form the segmented control has selected.
+      if (t.hasAttribute('aria-pressed')) t.setAttribute('aria-pressed', String(t.dataset.tab === target));
     });
 
     loginForm.style.display = target === 'login' ? 'flex' : 'none';
@@ -359,7 +361,7 @@
   }
 
   // Habitat fork: closing a sign-in disclosure returns keyboard focus to its summary.
-  for (const details of document.querySelectorAll('.auth-other, .auth-appearance')) {
+  for (const details of document.querySelectorAll('.auth-other')) {
     details.addEventListener('keydown', e => {
       if (e.key !== 'Escape' || !details.open || e.defaultPrevented) return;
       e.preventDefault();
@@ -374,6 +376,15 @@
     tab.addEventListener('click', () => {
       showTab(tab.dataset.tab);
       if (tab.dataset.tab === 'sso') document.getElementById('sso-server-url').focus();
+    });
+  });
+
+  // Habitat fork: the prompt disappears on activation, so focus the destination field.
+  document.querySelectorAll('[data-auth-switch]').forEach(button => {
+    button.addEventListener('click', () => {
+      const target = button.dataset.authSwitch;
+      showTab(target);
+      document.getElementById(target === 'register' ? 'reg-username' : 'login-username').focus();
     });
   });
 
@@ -1230,6 +1241,8 @@
       if (registerForm) registerForm.style.display = 'none';
       const ssoForm = document.getElementById('sso-form');
       if (ssoForm) ssoForm.style.display = 'none';
+      // Habitat fork: keep the segmented control in sync while the guest prompt owns the card.
+      document.querySelector('.auth-tabs').style.display = 'none';
       guestForm.style.display = '';
       // Guest creation still requires consent (guest submit calls checkEula), so
       // the checkboxes hidden on the login tab must reappear here.
@@ -1243,6 +1256,7 @@
       e.preventDefault();
       hideError();
       if (guestForm) guestForm.style.display = 'none';
+      document.querySelector('.auth-tabs').style.display = 'flex';
       if (loginForm) loginForm.style.display = '';
       if (eulaNotice) eulaNotice.style.display = 'none';
     });

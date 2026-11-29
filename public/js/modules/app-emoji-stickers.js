@@ -342,6 +342,8 @@ _renderEmojiCropFrame() {
 _pickerCatalogState(name, state) {
   (this._pickerCatalogs ||= {})[name] = state;
   document.getElementById('emoji-picker')?._catalogRefresh?.(name);
+  // Habitat fork: refresh the full reaction grid when an optional catalog settles.
+  document.getElementById('full-reaction-picker')?._catalogRefresh?.(name);
 },
 
 async _loadStandardEmojis() {

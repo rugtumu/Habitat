@@ -260,7 +260,8 @@ _bindAdminControls() {
       if (progWrap) progWrap.style.display = 'block';
       setBar(0, false);
       if (progLabel) progLabel.textContent = t('settings.admin.restore_upload_progress', { pct: 0 });
-      restoreBtn.innerHTML = `⏳ ${t('settings.admin.restore_uploading')}`;
+      // Habitat fork: readable stage labels and the progress bar describe the ongoing restore.
+      restoreBtn.textContent = t('settings.admin.restore_uploading');
 
       try {
         const data = await new Promise((resolve, reject) => {
@@ -281,7 +282,7 @@ _bindAdminControls() {
             // extraction phase; socket events refine this if/when they arrive.
             setBar(0, true);
             if (progLabel) progLabel.textContent = t('settings.admin.restore_upload_complete');
-            restoreBtn.innerHTML = `⏳ ${t('settings.admin.restore_extracting_short')}`;
+            restoreBtn.textContent = t('settings.admin.restore_extracting_short');
           };
           xhr.onload = () => {
             let d = {};
@@ -299,7 +300,7 @@ _bindAdminControls() {
         setBar(100, false);
         if (progLabel) progLabel.textContent = t('settings.admin.restore_done');
         this._showToast(data.message || t('settings.admin.restore_staged'), 'success');
-        restoreBtn.innerHTML = `✓ ${t('settings.admin.restore_restarting')}`;
+        restoreBtn.textContent = t('settings.admin.restore_restarting');
       } catch (err) {
         cleanup();
         if (progWrap) progWrap.style.display = 'none';
@@ -820,6 +821,19 @@ _bindAdminControls() {
   };
   this._renderInviteCreateChannels = _renderInviteCreateChannels;
 
+  // Habitat fork: reuse only the inviter's untouched single-use link with the same grants.
+  // Refreshes and repeated opens can share one outstanding creation.
+  let preparingInvite = false;
+  let quickCode = '';
+  // Habitat fork: a single-use link lasts days, so its expiry reads to the minute.
+  const inviteExpiry = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' };
+  const quickModal = document.getElementById('invite-links-modal');
+  document.getElementById('invite-manage-links')?.addEventListener('click', () => {
+    this._setQuickInvite(false);
+    if (this._inviteCodes) _renderInviteCodes(this._inviteCodes);
+    else this._requestInviteCodes();
+    document.querySelector('#invite-code-create > summary')?.focus();
+  });
   const _renderInviteCodes = (list) => {
     this._inviteCodes = Array.isArray(list) ? list : [];
     const countEl = document.getElementById('invite-links-count');
@@ -829,6 +843,62 @@ _bindAdminControls() {
     }
     const host = document.getElementById('invite-codes-list');
     if (!host) return;
+    const quick = quickModal?.dataset.quickInvite === 'true' && quickModal.style.display === 'flex';
+    let ready;
+    if (quick) {
+      const grants = new Set(_invitePublicChannels().map(ch => ch.id));
+      const storageKey = 'habitat_quick_invite_' + this.user.id;
+      try { quickCode = localStorage.getItem(storageKey) || quickCode; } catch { /* Private browsing. */ }
+      ready = this._inviteCodes.find(ic => ic.code === quickCode && ic.created_by === this.user.id && !ic.label && ic.enabled &&
+        !ic.is_expired && ic.expires_at && ic.max_uses === 1 && !ic.use_count &&
+        ic.channels.length === grants.size && ic.channels.every(id => grants.has(id)));
+      if (!ready) {
+        if (quickModal.dataset.prepare !== 'true' && !preparingInvite) {
+          host.replaceChildren(HabitatSurface.line('surface.invite_unconfirmed', () => this._openInviteLinksModal(true)));
+        }
+        if (!preparingInvite && quickModal.dataset.prepare === 'true') {
+          quickModal.dataset.prepare = 'false';
+          preparingInvite = true;
+          // A reserved code lets Retry reconcile a lost receipt without sharing a link made for someone else.
+          if (!quickCode || this._inviteCodes.some(ic => ic.code === quickCode)) {
+            // The server counts spent links toward each inviter's cap, so the spent or expired
+            // quick link this browser made gives way to its replacement. Edited links are kept.
+            const spent = this._inviteCodes.find(ic => ic.code === quickCode && ic.created_by === this.user.id &&
+              !ic.label && ic.max_uses === 1 && (ic.use_count >= 1 || ic.is_expired));
+            if (spent) {
+              this._quietToast = 'Invite link ' + spent.code + ' deleted';
+              this.socket.emit('delete-invite-code', { id: spent.id });
+            }
+            quickCode = Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, '0')).join('');
+            try { localStorage.setItem(storageKey, quickCode); } catch { /* The tab still owns the code. */ }
+          }
+          const code = quickCode;
+          HabitatForm.socketRequest(this.socket, 'create-invite-code',
+            { code, channels: [...grants], maxUses: 1, expiresInHours: 720 }, 'toast', {
+              accept: notice => notice?.type === 'success' && notice.message === 'Invite link created: ' + code,
+              refuses: msg => /^(That code is already|Invalid channel selection|You already have 25 invite links|You don't have permission to manage invite links|Invite links are limited)/.test(msg),
+            }).then(({ status, message }) => {
+              preparingInvite = false;
+              if (quickModal.dataset.quickInvite !== 'true' || quickModal.style.display !== 'flex') return;
+              // A resend refused as a duplicate means a lost receipt: the list now holds the link.
+              if (status === 'received' || (status === 'refused' && /^That code is already/.test(message))) return this._requestInviteCodes();
+              if (status === 'refused' && /^You already have 25 invite links/.test(message)) {
+                const limit = HabitatSurface.line('surface.invite_limit');
+                limit.setAttribute('role', 'alert');
+                const manage = document.createElement('button');
+                manage.type = 'button';
+                manage.className = 'btn-sm';
+                manage.textContent = t('settings.admin.invite_links_manage');
+                manage.addEventListener('click', () => document.getElementById('invite-manage-links')?.click());
+                limit.appendChild(manage);
+                return host.replaceChildren(limit);
+              }
+              host.replaceChildren(HabitatSurface.line('surface.invite_unconfirmed', () => this._openInviteLinksModal(true)));
+            });
+        }
+        return;
+      }
+    }
     if (!this._inviteCodes.length) {
       host.innerHTML = `<p class="surface-state" role="status">${t('settings.admin.invite_links.none')}</p>`;
       return;
@@ -852,7 +922,7 @@ _bindAdminControls() {
       /^https?:\/\/(localhost|127\.0\.0\.1|\[?::1\]?)(:|$)/i.test(origin);
     host.innerHTML = (localOnly
       ? `<p class="settings-hint invite-local-hint" style="margin:0 0 8px">${t('settings.admin.invite_links.local_address_hint')}</p>`
-      : '') + this._inviteCodes.map(ic => {
+      : '') + (quick ? [ready] : this._inviteCodes).map(ic => {
       // Habitat fork: the status dot follows its label colour in every theme, including on wrapped cards.
       const status = !ic.enabled
         ? `<span style="color:var(--text-muted)">${t('settings.admin.invite_links.disabled')}</span>`
@@ -862,6 +932,11 @@ _bindAdminControls() {
             ? `<span style="color:var(--danger)">${t('settings.admin.invite_links.expired')}</span>`
             : `<span style="color:var(--success)">${t('settings.admin.invite_links.active')}</span>`;
       const link = `${origin}/?invite=${encodeURIComponent(ic.code)}`;
+      if (quick) return `<div class="invite-code-card invite-ready" data-id="${ic.id}">
+        <input class="settings-text-input" data-role="invite-link" readonly aria-label="${t('settings.admin.invite_links.copy_link')}" value="${this._escapeHtml(link)}">
+        <button type="button" class="btn-sm btn-accent" data-act="copy">${t('settings.admin.invite_links.copy_link')}</button>
+        <small>${this._escapeHtml(t('settings.admin.invite_links.card_expires', { date: this._fmtDateTime(ic.expires_at, inviteExpiry) }))}</small>
+        <button type="button" class="btn-sm" data-act="edit">${t('msg_toolbar.edit')}</button></div>`;
       const chCount = t(ic.channels.length === 1
           ? 'settings.admin.invite_links.channel_one'
           : 'settings.admin.invite_links.channel_other', { count: ic.channels.length }
@@ -913,6 +988,13 @@ _bindAdminControls() {
         </div>
       </div>`;
     }).join('');
+    // Habitat fork: Copy link is the dialog's primary action, so it takes focus once the link exists.
+    // A later refresh leaves focus where the member put it.
+    if (quick && quickModal._habitatFocusCopy) {
+      delete quickModal._habitatFocusCopy;
+      const active = document.activeElement;
+      if (!active || active === document.body || quickModal.contains(active)) host.querySelector('[data-act="copy"]')?.focus();
+    }
   };
   this._renderInviteCodes = _renderInviteCodes;
 
@@ -1026,8 +1108,18 @@ _bindAdminControls() {
         this.socket.emit('delete-invite-code', { id });
       }
     } else if (act === 'edit') {
-      const ed = card.querySelector('.invite-code-editor');
-      if (ed) ed.style.display = ed.style.display === 'none' ? '' : 'none';
+      // Habitat fork: edit the exact link that was offered, using Haven's existing editor.
+      let target = card;
+      if (card.classList.contains('invite-ready')) {
+        this._setQuickInvite(false);
+        _renderInviteCodes(this._inviteCodes);
+        target = document.querySelector(`#invite-codes-list .invite-code-card[data-id="${id}"]`);
+      }
+      const ed = target?.querySelector('.invite-code-editor');
+      if (ed) {
+        ed.style.display = ed.style.display === 'none' ? '' : 'none';
+        if (target !== card) ed.querySelector('input, button')?.focus();
+      }
     } else if (act === 'cancel') {
       const ed = card.querySelector('.invite-code-editor');
       if (ed) ed.style.display = 'none';
@@ -1324,15 +1416,37 @@ _requestInviteCodes() {
   this.socket.emit('get-invite-codes');
 },
 
-_openInviteLinksModal() {
+// Habitat fork: the quick invitation and manager share one modal and its close controls.
+_setQuickInvite(quick) {
+  const modal = document.getElementById('invite-links-modal');
+  modal.dataset.quickInvite = String(quick);
+  modal.dataset.prepare = String(quick);
+  document.getElementById('invite-code-create').hidden = quick;
+  document.getElementById('invite-manage-links').hidden = !quick;
+  for (const [selector, key] of [
+    ['h3 [data-i18n]', quick ? 'habitat.invite' : 'settings.admin.invite_links_title'],
+    ['.modal > .settings-hint', quick ? 'habitat.singleUseInvite' : 'settings.admin.invite_links_hint'],
+  ]) {
+    const el = modal.querySelector(selector);
+    if (!el) continue;
+    el.setAttribute('data-i18n', key);
+    const text = t(key), prefix = el.dataset.habitatPrefix;
+    el.textContent = prefix && text.startsWith(prefix) ? text.slice(prefix.length).trimStart() : text;
+  }
+},
+
+_openInviteLinksModal(quick = false) {
   const modal = document.getElementById('invite-links-modal');
   if (!modal) return;
   if (!this.user.isAdmin && !this._hasGlobalPerm('manage_server') && !this._hasGlobalPerm('invite_users')) return this._showToast(t('settings.admin.invite_links_no_permission'), 'error');
   if (typeof this._renderInviteCreateChannels === 'function') {
     try { this._renderInviteCreateChannels(true); } catch (err) { console.warn('[Admin] _renderInviteCreateChannels failed', err); }
   }
-  this._requestInviteCodes();
+  this._setQuickInvite(quick);
+  // Habitat fork: the list's first ready link receives focus (see _renderInviteCodes).
+  if (quick) modal._habitatFocusCopy = true;
   modal.style.display = 'flex';
+  this._requestInviteCodes();
 
   // Setup max invite uses input limits.
   // admin and manage_server roles exempt from limitation.

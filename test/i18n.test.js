@@ -341,7 +341,7 @@ test('Turkish conversation copy names the destination, action and call route', a
   const catalog = require('../public/locales/tr.json');
   const { i18n } = await createI18n({ storedLocale: 'tr',
     fetchOverride: url => url === '/locales/tr.json' ? jsonResponse(structuredClone(catalog)) : undefined });
-  assert.equal(i18n.t('app.messages.placeholder_dm', { name: 'Ela' }), '@Ela sohbetine mesaj yaz');
+  assert.equal(i18n.t('app.messages.placeholder_dm', { name: 'Ela' }), '@Ela kişisine mesaj yaz');
   assert.equal(i18n.t('messages.new_messages'), 'Yeni mesajlar');
   assert.equal(i18n.t('confirm.delete_channel_sure'), 'Bu kanalı silmek istediğine emin misin? Bu işlem geri alınamaz.');
   const { TEXT } = require('../plugins/HabitatLayout.plugin.js');

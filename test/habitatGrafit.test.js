@@ -27,7 +27,7 @@ test('intro and jump geometry belong to the history scrollport', () => {
   assert.match(theme, /order: -2; margin-block-start: auto/);
   assert.match(theme, /@supports selector\(::-webkit-scrollbar\) \{\s*#messages \{ scrollbar-color: auto; scrollbar-width: auto/);
   assert.match(rule(theme, '#messages::-webkit-scrollbar'), /width: 1rem/);
-  assert.match(rule(theme, '#jump-to-bottom[data-habitat-present]'), /calc\(var\(--hb-below-list, 6rem\) \+ .5rem\)/);
+  assert.match(rule(theme, '#jump-to-bottom[data-habitat-present]'), /calc\(var\(--hb-below-list, 6rem\) - var\(--hb-jump-reserve\) - var\(--hb-jump-tuck\)\)/);
   assert.match(layout, /#message-area:has\(> \[data-habitat-call-stage\]\[data-habitat-voice-room\], > \[data-habitat-intro="voice"\]:not\(\[hidden\]\)\)\s*> :is\(\[data-habitat-history-preface\], \[data-habitat-unread\], #jump-to-bottom\) \{ display: none/);
 });
 
@@ -73,7 +73,7 @@ test('channel rows use the navigation sizes, palette states and focus-accessible
   assert.match(account, /height: 3\.25rem/);
 });
 
-test('Messages replaces the skyline with one search header and leaves room for the phone close button', () => {
+test('Messages replaces the skyline with one search header and uses the full drawer width until Close receives keyboard focus', () => {
   const header = '[data-habitat-header]';
   const withSearch = ':has(> [data-habitat-nav])';
   const skyline = header + ':not(' + withSearch + ')';
@@ -84,8 +84,27 @@ test('Messages replaces the skyline with one search header and leaves room for t
   assert.match(search, /background: var\(--bg-secondary\)/);
   assert.match(rule(layout, 'html[data-habitat-layout] ' + header + withSearch
     + ' > :is(.brand, [data-habitat-menu-button], [data-habitat-menu])'), /display: none/);
-  assert.match(rule(layout, header + ' > [data-habitat-nav] ~ #mobile-sidebar-close'), /position: static/);
+  assert.match(rule(layout, 'html[data-habitat-layout] #mobile-sidebar-close:not(:focus-visible)'), /opacity: 0; pointer-events: none/);
   assert.match(rule(layout, header + ' [data-habitat-jump] > span'), /white-space: nowrap; text-overflow: ellipsis/);
+});
+
+test('the phone rail distinguishes unread Messages and a blocked field spans the former Add track', () => {
+  assert.match(rule(theme, '[data-haven-region="server-rail"] .server-icon > .server-status-dot'), /display: none/);
+  const inbox = '[data-haven-region="server-rail"] [data-habitat-inbox][aria-pressed="false"]';
+  assert.match(rule(theme, inbox + '::before'), /opacity: 0/);
+  assert.match(rule(theme, inbox + ':has(> [data-habitat-count]:not(:empty))::before'), /height: .5rem; opacity: 1; background: var\(--hb-on-media\)/);
+  assert.match(rule(theme, 'html[data-habitat-layout="compact"] #message-input-area:has(> #composer-unavailable[data-blocked]) > #composer-unavailable'), /grid-column: 1 \/ -1/);
+});
+
+test('the rail divider follows Messages on phones and reorder has a visible drop line', () => {
+  const rail = '[data-haven-region="server-rail"]';
+  assert.match(rule(theme, rail + ' > [data-habitat-inbox]'), /order: -2/);
+  assert.match(rule(theme, 'body:not(.is-guest) ' + rail + ':has(> [data-habitat-inbox]) > .server-separator'), /order: -1/);
+  assert.match(rule(theme, '[data-haven-region="server-list"] .server-drop-indicator'), /width: 3rem/);
+  for (const [button, icon] of [['sync-servers-btn', 'refresh'], ['manage-servers-btn', 'gear']]) {
+    assert.match(rule(theme, '#habitat-menu-rail #' + button), new RegExp('--hb-icon-' + icon));
+  }
+  assert.match(rule(theme, '[data-haven-page="app"] .server-icon.sync-servers.spinning .server-icon-text'), /animation: none/);
 });
 
 test('expanded category headings leave unread marks to their rows', () => {
@@ -257,4 +276,98 @@ test('stage and voice marks use a bounded square with a centered, contained mask
   const dock = rule(theme, '[data-habitat-stage-controls]) > button::before');
   assert.match(dock, /width: var\(--hb-mark\); height: var\(--hb-mark\)/);
   assert.match(dock, /mask: var\(--hb-call-icon\) center \/ contain no-repeat/);
+});
+
+test('the skyline name and chevron share a 48px row above the two lists', () => {
+  assert.match(rule(theme, page + ' [data-habitat-header] .brand'), /min-height: 3rem;/);
+  const button = rule(theme, 'html[data-habitat-layout] [data-habitat-header] > [data-habitat-menu-button]');
+  assert.match(button, /grid-template-rows: 1fr 3rem;/);
+  assert.match(button, /padding-block: 0;/);
+  const core = read('public/css/style-sidebar.css');
+  assert.match(rule(core, 'html:is([data-habitat-boot], [data-habitat-layout]) [data-haven-region="channel-header"]'),
+    /box-sizing: border-box; height: 3rem;[^}]*min-height: 0;/);
+});
+
+test('anchored tools clear the header by four pixels and keyboard rings fit inside rows', () => {
+  assert.match(read('plugins/HabitatLayout.plugin.js'), /menu\.style\.top = rect\.bottom \+ 4 \+ 'px';/);
+  assert.match(rule(layout, '[data-habitat-channel-menu]'), /inset-block-start: calc\(100% \+ \.25rem\)/);
+  assert.match(rule(theme, '#message-area > #pinned-panel'), /inset-block-start: \.25rem/);
+  const rows = theme.match(/html\[data-haven-theme-api="1"\] :is\(\.channel-item, \.dm-item,([^{}]+)\):focus-visible \{([^}]+)\}/);
+  assert.ok(rows);
+  for (const row of ['.user-item', '.settings-nav-item', '#messages > [data-msg-id]']) assert.ok(rows[1].includes(row));
+  assert.match(rows[2], /outline-offset: -\.125rem !important;/);
+});
+
+test('channel marks, unread names and the message toolbar use the same sizes across contexts', () => {
+  const lock = rule(theme, page + ' .private-channel:not(.sub-channel-item, .dm-item) > .channel-hash');
+  const voice = rule(theme, '.channel-item[data-habitat-room-row] .channel-hash');
+  for (const mark of [lock, voice]) assert.match(mark, /center \/ var\(--hb-channel-mark\) no-repeat/);
+  const unread = [...theme.matchAll(/\.dm-item[^{}]*:has\(> \.channel-badge[^{}]*\) \.channel-name \{([^}]+)\}/g)];
+  assert.equal(unread.length, 2);
+  for (const match of unread) assert.match(match[1], /font-weight: 600;/);
+  const toolbar = page + ' .msg-toolbar > :where(.msg-toolbar-group, .msg-toolbar-more) > button ';
+  assert.match(rule(theme, toolbar + ':is(svg, .haven-glyph, .tb-icon)'), /width: 1.25rem; height: 1.25rem/);
+  // Only the mono icons take the line drawings, so the Colorful Emoji choice still shows emoji.
+  assert.match(rule(theme, toolbar + '.tb-icon-mono'), /mask: var\(--hb-message-mark, var\(--hb-icon-more\)\)/);
+  assert.match(rule(theme, toolbar + '.tb-icon-mono > *'), /visibility: hidden/);
+  assert.equal(theme.indexOf(toolbar + '.tb-icon {'), -1);
+  assert.equal(theme.indexOf(toolbar + '.tb-icon > * {'), -1);
+  assert.match(rule(theme, toolbar + '.tb-icon-emoji'), /font-size: var\(--hb-text-md\)/);
+  assert.doesNotMatch(rule(theme, toolbar + '.tb-icon-emoji'), /mask|visibility/);
+  assert.match(rule(theme, ':is(#message-context-menu, .msg-toolbar) [data-action="react"]'), /var\(--hb-icon-emoji\)/);
+});
+
+test('the stage shortcut, member toggle and DM actions share the responsive header target', () => {
+  const controls = theme.match(/html\[data-habitat-layout\] \.channel-header :is\(([^{}]+)\) \{\s*flex: none; width: var\(--hb-header-control\); height: var\(--hb-header-control\);/);
+  assert.ok(controls);
+  for (const button of ['[data-habitat-call-view]', '[data-habitat-room-members]', '[data-habitat-dm-action]', '[data-habitat-channel-tools] > summary']) {
+    assert.ok(controls[1].includes(button), button);
+  }
+  assert.match(theme, /--hb-header-gap: \.5rem; --hb-header-control: 2rem;/);
+  assert.match(theme, /--hb-header-gap: \.25rem; --hb-header-control: 2\.75rem;/);
+  assert.match(theme, /@media \(pointer: coarse\) \{\s*html\[data-habitat-layout\] \[data-haven-region="channel-header"\] \{ --hb-header-control: 2\.75rem;/);
+});
+
+test('sidebar surfaces and Messages shortcuts share the row and avatar columns', () => {
+  assert.match(rule(theme, ':root'), /--hb-sidebar-inset: \.5rem;/);
+  assert.match(rule(theme, '\n' + page + ' #channels-toggle'), /margin-inline: var\(--hb-sidebar-inset\)/);
+  for (const selector of ['#dm-list, ' + page + ' #channels-toggle', '[data-habitat-nav]:not([data-habitat-header] > *)',
+    '[data-habitat-dm-home]', '[data-habitat-header]:not(:has(> [data-habitat-nav]))']) {
+    assert.match(rule(theme, selector), /var\(--hb-sidebar-inset\)/, selector);
+  }
+  assert.match(rule(theme, page + ' [data-haven-region="sidebar-footer"]'), /margin: \.25rem var\(--hb-sidebar-inset\)/);
+  assert.match(rule(theme, '[data-habitat-dm-shortcut]'), /gap: \.5rem;/);
+  assert.match(rule(theme, '[data-habitat-dm-shortcut] > span[data-habitat-mark]'),
+    /width: 2rem; height: 2rem; mask-size: var\(--hb-control-mark\)/);
+  assert.match(rule(theme, '#dm-list .dm-item > .channel-hash'), /width: 2rem; height: 2rem;/);
+});
+
+test('search marks share the 20px drawing at their context heights', () => {
+  assert.match(theme, /--hb-control-mark: 1\.25rem;/);
+  assert.match(theme, /--hb-search-height: 2\.25rem;/);
+  assert.match(theme, /--hb-search-height: 2\.75rem;/);
+  assert.match(rule(layout, '\n[data-habitat-jump]'), /min-height: var\(--hb-search-height, 2\.25rem\)/);
+  assert.match(rule(theme, '#user-search'), /min-height: var\(--hb-search-height\)/);
+  assert.match(rule(theme, '#settings-modal .settings-search'), /height: max\(2\.5rem, var\(--hb-search-height\)\)/);
+  assert.match(rule(theme, '[data-habitat-header-search] #search-container'), /height: var\(--hb-header-control\)/);
+  for (const selector of ['#settings-modal .settings-search-wrap::before', '[data-habitat-jump] > svg']) {
+    assert.match(rule(theme, selector), /width: var\(--hb-control-mark\);\s*height: var\(--hb-control-mark\)/);
+  }
+});
+
+test('composer and account actions each share their box and mark sizes', () => {
+  assert.match(rule(theme, '#message-input-area > :is(.btn-send, .btn-composer-plus, #gif-btn, #habitat-sticker-btn, #emoji-btn)'),
+    /width: 2\.75rem; height: 2\.75rem;/);
+  for (const selector of ['#habitat-sticker-btn::before', ':is(#emoji-btn, #send-btn, #gif-btn)::before',
+    '[data-haven-region="account"] > #mentions-btn::before']) {
+    assert.match(rule(theme, selector), /width: var\(--hb-control-mark\); height: var\(--hb-control-mark\)/);
+  }
+  assert.match(rule(theme, '[data-haven-region="account"] > #mentions-btn'), /width: var\(--hb-account-control\); height: var\(--hb-account-control\)/);
+  assert.match(rule(layout, '[data-habitat-tools] > button'), /width: var\(--hb-account-control, 2rem\);\s*height: var\(--hb-account-control, 2rem\)/);
+  assert.match(rule(theme, '[data-haven-region="account"]:has(> #mentions-btn)'), /gap: 0/);
+});
+
+test('Members starts on the header centreline and the roster inset', () => {
+  assert.match(rule(theme, 'html[data-habitat-layout] [data-haven-region="member-list"] > .panel'), /padding-block-start: 0/);
+  assert.match(rule(theme, 'html[data-habitat-layout] [data-haven-region="member-list"] .panel-title'), /min-height: 3rem; padding-inline: \.5rem; margin: 0/);
 });

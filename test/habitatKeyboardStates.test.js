@@ -35,6 +35,21 @@ test('Grafit shares the focus, disabled, pending and invalid states across surfa
   assert.match(forms, /button\[aria-busy="true"\][^{]+::after \{\s*content: "…";\s*position: absolute/);
 });
 
+test('gallery, settings and conversation controls retain a visible focus ring and touch target', () => {
+  const css = read('themes/habitat-grafit.theme.css');
+  assert.match(css, /#theme-selector \.tp-card:focus-visible \{ outline-color: var\(--tp-page-accent\) !important/);
+  assert.match(css, /#section-members [^{]*button:focus-visible \{ outline-offset: -\.125rem !important/);
+  assert.match(css, /\[data-habitat-unread\] button:focus-visible \{\s*background: var\(--bg-secondary\)/);
+  assert.match(css, /html\.reduce-motion #toast-container \.toast \{ animation: none; \}/);
+  assert.match(css, /#theme-selector \.plugin-toggle-slider::before \{ transition: none; \}/);
+  const coarse = [...css.matchAll(/@media \(pointer: coarse\) \{([\s\S]*?)\n\}/g)].map(match => match[1]);
+  for (const selector of ['.tp-publish-row', '#theme-popup-close', '.plugin-toggle', '[data-habitat-quick-react] button',
+    '#channel-ctx-menu :is(.channel-ctx-item, .cfn-row)', '#hidden-channels-modal .modal button', '[data-habitat-dm-close]', '[data-habitat-unread] button']) {
+    assert.ok(coarse.some(block => block.split('}').some(rule => rule.includes(selector) &&
+      rule.includes('min-height: 2.75rem') && rule.includes('min-width: 2.75rem'))), selector);
+  }
+});
+
 test('a refused profile name describes its field until edited and preserves its existing hint and toast', async () => {
   const doc = makeDocument();
   const field = doc.createElement('input'), button = doc.createElement('button');

@@ -57,17 +57,19 @@ _applyServerBranding() {
   if (homeServer) {
     const existingImg = homeServer.querySelector('img');
     const iconText = homeServer.querySelector('.server-icon-text');
+    // Habitat fork: keep the named monogram ready when the server picture fails or is removed.
+    if (iconText) iconText.textContent = this._serverInitials(name);
     if (icon) {
+      const img = existingImg || document.createElement('img');
+      img.onerror = () => {
+        img.style.display = 'none';
+        if (iconText) iconText.style.display = '';
+      };
+      img.alt = '';
+      img.style.display = '';
       if (iconText) iconText.style.display = 'none';
-      if (!existingImg) {
-        const img = document.createElement('img');
-        img.src = icon;
-        img.alt = name;
-        homeServer.insertBefore(img, homeServer.firstChild);
-      } else {
-        existingImg.src = icon;
-        existingImg.style.display = '';
-      }
+      if (!existingImg) homeServer.insertBefore(img, homeServer.firstChild);
+      img.src = icon;
     } else {
       if (existingImg) existingImg.style.display = 'none';
       if (iconText) iconText.style.display = '';
@@ -81,7 +83,9 @@ _applyServerBranding() {
     if (icon) {
       preview.innerHTML = `<img src="${icon}" alt="${t('media.server_icon_alt')}">`;
     } else {
-      preview.innerHTML = '<span class="server-icon-text">⬡</span>';
+      // Habitat fork: preview the same initials the rail will display.
+      preview.innerHTML = '<span class="server-icon-text"></span>';
+      preview.firstElementChild.textContent = this._serverInitials(name);
     }
   }
 

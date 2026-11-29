@@ -304,12 +304,32 @@ _openHiddenChannelsModal() {
   this._renderHiddenChannelsModal();
   modal.style.display = 'flex';
   const closeBtn = document.getElementById('hidden-channels-close-btn');
+  // Habitat fork: the channel list can be rebuilt while the dialog is open.
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  const heading = modal.querySelector('h3 [data-i18n]');
+  heading.id = 'hidden-channels-title';
+  modal.setAttribute('aria-labelledby', heading.id);
+  const containTab = event => {
+    if (event.key !== 'Tab') return;
+    const buttons = [...modal.querySelectorAll('button')].filter(button => !button.disabled && button.getClientRects().length);
+    const edge = event.shiftKey ? buttons[0] : buttons.at(-1);
+    if (event.target !== edge) return;
+    event.preventDefault();
+    (event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
+  };
+  modal.addEventListener('keydown', containTab);
+  closeBtn?.focus();
   const closeHandler = () => {
     modal.style.display = 'none';
+    modal.removeEventListener('modal-dismiss', closeHandler);
+    modal.removeEventListener('keydown', containTab);
+    (document.querySelector('.hidden-channels-bar') || document.getElementById('channel-list'))?.focus();
     closeBtn?.removeEventListener('click', closeHandler);
     modal.removeEventListener('click', overlayHandler);
   };
   const overlayHandler = (e) => { if (e.target === modal) closeHandler(); };
+  modal.addEventListener('modal-dismiss', closeHandler);
   closeBtn?.addEventListener('click', closeHandler);
   modal.addEventListener('click', overlayHandler);
 },
@@ -333,10 +353,10 @@ _renderHiddenChannelsModal() {
   showAll.textContent = t('channels.show_all_hidden');
   showAll.addEventListener('click', () => {
     this._unhideAllChannels();
-    document.getElementById('hidden-channels-modal').style.display = 'none';
+    document.getElementById('hidden-channels-close-btn')?.click();
   });
   container.appendChild(showAll);
-  items.forEach(ch => {
+  items.forEach((ch, index) => {
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--border-color,rgba(255,255,255,0.08))';
     const nameSpan = document.createElement('span');
@@ -348,9 +368,13 @@ _renderHiddenChannelsModal() {
     const btn = document.createElement('button');
     btn.className = 'btn-sm';
     btn.textContent = t('channels.unhide_channel');
+    // Habitat fork: distinguish restore buttons by channel and retain focus after the row disappears.
+    btn.setAttribute('aria-label', btn.textContent + ' · ' + nameSpan.textContent);
     btn.addEventListener('click', () => {
       this._unhideChannel(ch.code);
       this._renderHiddenChannelsModal();
+      const remaining = container.querySelectorAll('.btn-sm');
+      (remaining[index + 1] || remaining[remaining.length - 1] || document.getElementById('hidden-channels-close-btn'))?.focus();
     });
     row.appendChild(nameSpan);
     row.appendChild(btn);
@@ -844,6 +868,17 @@ _focusContextMenu(menu, opener, focusFirst = true) {
     if (event.ctrlKey || event.altKey || event.metaKey || event.target.closest('input, select, textarea')) return;
     const items = visibleItems(event.target.closest('.channel-functions-panel, .user-ctx-submenu') || menu);
     if (!items.length) return;
+    // Habitat fork: traverse the visual reaction strip sideways without opening a submenu.
+    const strip = event.target.closest('[data-habitat-quick-react]');
+    if (strip && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      const buttons = items.filter(button => strip.contains(button));
+      // The computed direction works where :dir() would throw (Chromium before 120).
+      const step = (event.key === 'ArrowRight') !== (getComputedStyle(strip).direction === 'rtl') ? 1 : -1;
+      event.preventDefault();
+      event.stopPropagation();
+      buttons[(buttons.indexOf(event.target.closest('button')) + step + buttons.length) % buttons.length]?.focus();
+      return;
+    }
     const i = items.indexOf(document.activeElement);
     let next;
     // The tone choices are a single horizontal row.
@@ -902,7 +937,11 @@ _toggleContextSubmenu(panel, trigger, open) {
   if (!open) return;
   panel.setAttribute('popover', 'manual');
   panel.showPopover?.();
-  const rect = trigger.getBoundingClientRect();
+  const row = trigger.getBoundingClientRect();
+  // Habitat fork: meet the parent menu's outer edge. The row sits inside the menu's padding,
+  // so its own edge put the flyout over the parent.
+  const parent = trigger.closest?.('.channel-ctx-menu, .user-context-menu')?.getBoundingClientRect?.();
+  const rect = parent ? { left: parent.left, right: parent.right, top: row.top } : row;
   // Habitat fork: meet the trailing edge, switching sides when the other side has more usable space.
   const width = panel.offsetWidth, edge = 8;
   const roomLeft = rect.left - edge, roomRight = window.innerWidth - edge - rect.right;

@@ -269,11 +269,14 @@ class HabitatLayout {
       this._fixMemberPanel();
       this._buildMemberToggle();
       this._buildDmHeaders();
+      this._buildThreadHeader();
       if (mode === 'compact') this._watchPhoneDrawers();
+      this._buildEmptyPanelActions();
+      this._buildWelcomeStates();
       this._buildConversationIntro();
       this._buildHistoryControls();
       this._buildCallStage(mode);
-      if (mode === 'compact') this._watchToastClearance();
+      this._watchToastClearance();
       this._buildVoicePeople();
       this._buildMusicResize();
       this._buildConnectionInfo();
@@ -290,10 +293,26 @@ class HabitatLayout {
       }
       if (mode === 'desktop') document.documentElement.setAttribute('data-habitat-layout-desktop', '1');
       document.documentElement.removeAttribute('data-habitat-boot');
+      if (mode === 'compact') this._settleDrawers();
     } catch (error) {
       this._restoreDesktop();
       throw error;
     }
+  }
+
+  // The phone drawers switch from their desktop place to closed in the same
+  // style change that gives them a slide. Chrome holds a transition at its
+  // start value until a frame is produced, and during a cold load the page
+  // can go seconds without one, so the drawers sat open beside the
+  // conversation. Resolve the closed place first, then allow the slide.
+  _settleDrawers() {
+    const workspace = this._region('workspace');
+    if (!workspace) return;
+    for (const name of ['server-rail', 'navigation-sidebar', 'context-sidebar']) {
+      const region = this._region(name);
+      if (region) void getComputedStyle(region).translate;
+    }
+    this._setAttr(workspace, 'data-habitat-drawer-motion', '');
   }
 
   _watchToastClearance() {
@@ -305,18 +324,40 @@ class HabitatLayout {
     const workspace = this._region('workspace');
     if (!workspace) return;
     const property = '--hb-toast-clearance';
-    this._inlineRestores.push([toast, property, toast.style.getPropertyValue(property), toast.style.getPropertyPriority(property)]);
+    const centre = '--hb-toast-x';
+    const list = this._region('message-list');
+    const dock = this._stageDock;
+    for (const name of [property, centre]) {
+      this._inlineRestores.push([toast, name, toast.style.getPropertyValue(name), toast.style.getPropertyPriority(name)]);
+    }
     const sync = () => {
       const input = composer?.getBoundingClientRect();
       const bar = controls?.hasAttribute('data-habitat-call-bar') && controls.getBoundingClientRect();
       // The workspace ends above the status bar and shrinks with the PWA keyboard.
       const pill = call && !call.hidden && call.getBoundingClientRect();
-      const edge = pill?.height ? pill.top : input?.height ? input.top : workspace.getBoundingClientRect().bottom;
+      // A reply, an upload queue or the jump button sits between the list and
+      // the field; a notice rises above whichever of them is showing.
+      let top = input?.height ? input.top : 0;
+      for (let piece = top && composer.previousElementSibling; piece && piece !== list; piece = piece.previousElementSibling) {
+        const box = piece.getBoundingClientRect?.();
+        // The jump bar keeps its box while hidden.
+        if (piece.checkVisibility?.({ visibilityProperty: true }) === false) continue;
+        if (box?.height && box.top < top && box.bottom >= top - 2) top = box.top;
+      }
+      let edge = pill?.height ? pill.top : top || workspace.getBoundingClientRect().bottom;
+      // Without a composer the stage fills the conversation and its desktop
+      // dock sits at the bottom, so a notice rises above the call buttons.
+      const stand = !top && dock?.getBoundingClientRect();
+      if (stand?.height && stand.top < edge) edge = stand.top;
       const clearance = window.innerHeight - edge + (bar?.height || 0);
       toast.style.setProperty(property, Math.max(0, clearance) + 'px');
+      // Centred on the conversation, not on a window that also holds the sidebar and Members.
+      const area = composer?.parentElement?.getBoundingClientRect?.();
+      if (area?.width) toast.style.setProperty(centre, Math.round(area.left + area.width / 2) + 'px');
+      else toast.style.removeProperty(centre);
     };
     this._toastSize = new ResizeObserver(sync);
-    for (const box of [workspace, composer, controls, call]) {
+    for (const box of [workspace, composer, controls, call, list, dock]) {
       if (box) this._toastSize.observe(box, { box: 'border-box' });
     }
     this._syncToastClearance = sync;
@@ -343,7 +384,17 @@ class HabitatLayout {
     const newLabel = this._text('newConversation');
     const start = (opener, query = '') => window.app?._openGroupPicker?.({ directLabel: this._text('newConversation'), opener, query });
     this._on(jump, 'click', () => {
-      window.app?._openQuickSwitcher?.();
+      window.app?._openQuickSwitcher?.(jump);
+      // The fixed switcher cannot use Find as a CSS anchor, so it receives the button's edges.
+      const overlay = document.getElementById('quick-switcher-overlay');
+      if (overlay && jump.getBoundingClientRect) {
+        const rect = jump.getBoundingClientRect();
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        const rtl = getComputedStyle(jump).direction === 'rtl';
+        const start = rtl ? (document.documentElement.clientWidth || window.innerWidth) - rect.right : rect.left;
+        overlay.style.setProperty('--hb-switcher-top', rect.bottom / rem + 'rem');
+        overlay.style.setProperty('--hb-switcher-start', start / rem + 'rem');
+      }
       if (this._list !== 'messages') return;
       const box = document.querySelector('.quick-switcher-box');
       if (!box) return;
@@ -521,8 +572,18 @@ class HabitatLayout {
       if (description === null) mentions.removeAttribute('aria-describedby');
       else mentions.setAttribute('aria-describedby', description);
     };
+    const identity = this._make('div', { 'data-habitat-you-identity': '' });
     this._prepareAccountRows = () => {
       if (!tabs.parentNode) return;
+      const user = window.app?.user;
+      if (user?.username) {
+        const name = user.displayName || user.username;
+        identity.replaceChildren(this._memberFace(user, name));
+        const names = this._make('div', {}, identity);
+        this._make('strong', {}, names).textContent = name;
+        this._make('span', {}, names).textContent = '@' + user.username;
+        menu.prepend(identity);
+      }
       // Haven creates Status as part of account initialization; pick it up on a later opening too.
       for (const id of ['user-status-btn', 'open-settings-btn', 'voice-mute-btn', 'voice-deafen-btn']) {
         const row = document.getElementById(id);
@@ -535,6 +596,7 @@ class HabitatLayout {
       avatar.setAttribute('aria-expanded', 'false');
       avatar.setAttribute('aria-label', this._text('accountMenu'));
       describeMentions(false);
+      identity.remove();
       this._restoreMoves(placements);
       mentionsLabel.remove();
       you.remove();
@@ -778,6 +840,33 @@ class HabitatLayout {
     app.socket.emit('get-user-profile', { userId });
   }
 
+  _buildThreadHeader() {
+    const close = document.getElementById('thread-panel-close');
+    const host = close?.parentElement;
+    const title = document.getElementById('thread-panel-title');
+    const preview = document.getElementById('thread-parent-preview');
+    const popout = document.getElementById('thread-panel-pip');
+    const select = document.getElementById('thread-panel-select');
+    if (!host || !title || !preview || !popout || !select) return;
+
+    // Haven fills the root preview again when decrypted history arrives.
+    const heading = this._make('div', { 'data-habitat-thread-heading': '' });
+    host.insertBefore(heading, title);
+    this._move(preview, heading);
+    this._move(title, heading);
+    this._setAttr(title, 'data-i18n', null);
+    this._setAttr(close, 'aria-label', window.t('modals.common.close'));
+    this._setAttr(close, 'data-i18n-aria-label', 'modals.common.close');
+    const more = this._make('button', { type: 'button', class: 'icon-btn small', id: 'habitat-thread-more',
+      'aria-label': window.t('users.more_actions'), 'data-i18n-aria-label': 'users.more_actions' });
+    host.insertBefore(more, close);
+    more.appendChild(this._icon('M4 12h2m5 0h2m5 0h2'));
+    const menu = this._newMenu(host, 'thread');
+    this._move(popout, menu);
+    this._move(select, menu);
+    this._bindMenu(more, menu);
+  }
+
   _buildPipReadingMenu(host) {
     const app = window.app;
     const more = this._make('button', { id: 'habitat-dm-pip-more', type: 'button', class: 'icon-btn small', 'data-habitat-dm-action': 'more',
@@ -829,7 +918,7 @@ class HabitatLayout {
     const find = code => app.channels?.find(ch => ch.code === code && ch.is_dm);
     const updates = [];
     const observer = this._dmHeaderObserver = new MutationObserver(() => sync());
-    const sync = () => updates.forEach(update => update());
+    const sync = () => { updates.forEach(update => update()); this._syncDmPanel?.(); };
     const build = (title, pip) => {
       const host = title?.parentNode;
       const actions = pip ? host : this._region('channel-header')?.querySelector('.voice-controls');
@@ -931,6 +1020,63 @@ class HabitatLayout {
     sync();
   }
 
+  _drawDmProfile(card, profile) {
+    const app = window.app;
+    card.replaceChildren();
+    app._applyProfileTheme(card, profile.profileTheme);
+    const banner = this._make('div', { class: 'profile-popup-banner' }, card);
+    app._paintProfileBanner(banner, app._safeHexColor(profile.bannerColor) || app._getUserColor(profile.username));
+    app._setProfileBannerImage(banner, profile.banner, profile.animateProfile);
+    const name = profile.displayName || profile.username;
+    const face = this._memberFace(profile, name);
+    card.appendChild(face);
+    this._paintPresence(face, profile);
+    const body = this._make('div', { class: 'profile-popup-body' }, card);
+    const names = this._make('div', { class: 'profile-popup-names' }, body);
+    this._make('strong', { class: 'profile-popup-displayname' }, names).textContent = name;
+    this._make('span', { class: 'profile-popup-username' }, names).textContent = '@' + profile.username;
+    const details = this._make('div', { class: 'profile-popup-details' }, body);
+    const field = (label, value, cls) => {
+      if (!value) return;
+      this._make('div', { class: 'profile-popup-section-label' }, details).textContent = label;
+      this._make('div', { class: cls }, details).textContent = value;
+    };
+    field(this._text('aboutMe'), profile.bio, 'profile-popup-bio');
+    field(window.t('users.member_since_label'), profile.createdAt &&
+      app._fmtDate(profile.createdAt, { year: 'numeric', month: 'short', day: 'numeric' }), 'profile-popup-join-date');
+    // Accounts and DMs belong to this server. Linked servers do not disclose membership.
+    field(this._text('mutualServers'), app.serverSettings?.server_name || app.serverSettings?.server_name_effective, 'profile-popup-server');
+    const label = this._make('label', { class: 'profile-popup-section-label', for: 'habitat-dm-note' }, details);
+    label.textContent = this._text('noteHeading');
+    const key = this._profileNoteKey(profile.id);
+    const note = this._make('textarea', { id: 'habitat-dm-note', maxlength: '500', rows: '2',
+      placeholder: window.t('mod_cases.add_note') }, details);
+    const read = () => {
+      try { note.value = (localStorage.getItem(key) || '').slice(0, 500); } catch { /* Storage may be disabled. */ }
+    };
+    read();
+    // The profile card saves the same note, and this panel stays open beside it.
+    this._readDmNote = () => { if (card.contains(note) && document.activeElement !== note) read(); };
+    note.addEventListener('focus', read);
+    // Saved trimmed, like the card. The field keeps what is typed so a space can start the next word.
+    let warned = false;
+    note.addEventListener('input', () => {
+      const value = note.value.trim().slice(0, 500);
+      try {
+        if (value) localStorage.setItem(key, value);
+        else localStorage.removeItem(key);
+      } catch {
+        // Without storage every keystroke fails; say so once.
+        if (!warned) app._showToast(window.t('badges.save_failed'), 'error');
+        warned = true;
+      }
+    });
+  }
+
+  _profileNoteKey(userId) {
+    return 'habitat_profile_note_' + window.app.user.id + '_' + userId;
+  }
+
   _buildMemberToggle() {
     const mobile = document.getElementById('mobile-users-btn');
     const toggle = document.getElementById('sidebar-toggle-btn');
@@ -940,9 +1086,10 @@ class HabitatLayout {
     const button = this._make('button', { type: 'button', 'data-habitat-room-members': '', 'aria-controls': 'right-sidebar' });
     mobile.parentNode.insertBefore(button, mobile);
     this._setAttr(mobile, 'data-habitat-replaced', '');
-    this._make('span', { 'data-habitat-mark': 'members', 'aria-hidden': 'true' }, button).textContent = '👥';
+    const icon = this._make('span', { 'data-habitat-mark': 'members', 'aria-hidden': 'true' }, button);
+    icon.textContent = '👥';
     // Haven's phone button is called "All Members", which is the name of the
-    // members window on the server menu; this one only shows or hides the list.
+    // directory in the Members panel; this one only shows or hides the list.
     const results = document.getElementById('search-panel');
     const title = !this._media.matches && sidebar.querySelector('[data-haven-region="member-list"] .panel-title');
     let heading;
@@ -954,16 +1101,65 @@ class HabitatLayout {
     const sidebarOpen = () => this._media.matches
       ? !sidebar.classList.contains('collapsed')
       : body.classList.contains('mobile-right-open');
+    const app = window.app;
+    const roster = this._region('member-list');
+    const panel = this._make('section', { id: 'habitat-dm-profile', hidden: '' });
+    roster?.parentNode.insertBefore(panel, roster);
+    const partner = () => {
+      const ch = app.channels?.find(item => item.code === app.currentChannel);
+      return ch?.is_dm && !ch.is_group && !ch.is_self_dm && ch.dm_target?.id !== app.user?.id ? ch.dm_target : null;
+    };
+    let socket, current, loaded;
+    const receive = profile => {
+      if (profile.id !== current || partner()?.id !== current || loaded) return;
+      loaded = profile;
+      this._drawDmProfile(panel, profile);
+    };
+    const request = () => {
+      const id = current;
+      if (socket !== app.socket) {
+        socket?.off('user-profile', receive);
+        socket = app.socket;
+        socket?.on('user-profile', receive);
+      }
+      HabitatSurface.wait(panel, 'habitat.profileFailed', () => { if (current === id) request(); }, socket);
+      if (socket?.connected) socket.emit('get-user-profile', { userId: id, habitatDock: true });
+    };
+    this._stopDmProfile = () => {
+      current = null;
+      panel.replaceChildren();
+      socket?.off('user-profile', receive);
+    };
+    const originalLabel = sidebar.getAttribute('aria-labelledby');
+    this._setAttr(sidebar, 'aria-labelledby', originalLabel);
     const syncPressed = () => {
       const open = sidebarOpen();
       const showingMembers = open && results?.style.display !== 'flex';
-      const label = this._text(showingMembers ? 'hideMemberList' : 'showMemberList');
+      const person = partner();
+      const id = showingMembers && person ? person.id : null;
+      panel.hidden = !id;
+      if (current !== id) {
+        current = id;
+        loaded = null;
+        panel.scrollTop = 0;
+        panel.replaceChildren();
+        app._applyProfileTheme?.(panel, null);
+        if (id) request();
+      }
+      if (id) {
+        panel.setAttribute('aria-label', person.username);
+        sidebar.setAttribute('aria-labelledby', panel.id);
+      } else if (originalLabel !== null) sidebar.setAttribute('aria-labelledby', originalLabel);
+      else sidebar.removeAttribute('aria-labelledby');
+      icon.setAttribute('data-habitat-mark', person ? 'user' : 'members');
+      const label = person ? this._text(showingMembers ? 'hideUserProfile' : 'showUserProfile')
+        : this._text(showingMembers ? 'hideMemberList' : 'showMemberList');
       button.setAttribute('aria-pressed', String(showingMembers));
       button.setAttribute('title', label);
       button.setAttribute('aria-label', label);
       // The drawer covers the header. Keep its one toggle in reach on either side of opening it.
       if (!this._media.matches) {
-        const inHeading = this._phone.matches && showingMembers && heading;
+        const inHeading = showingMembers && !person && heading;
         const parent = open ? (inHeading || sidebar) : mobile.parentNode;
         if (button.parentNode !== parent) {
           const focused = document.activeElement === button ||
@@ -979,7 +1175,27 @@ class HabitatLayout {
         }
       }
     };
-    this._on(document, 'haven:localechange', syncPressed);
+    this._syncDmPanel = syncPressed;
+    this._on(document, 'haven:presence-change', () => {
+      const face = loaded && panel.querySelector('[data-habitat-face]');
+      if (face && partner()?.id === current) {
+        const channel = app.channels.find(item => item.code === app.currentChannel);
+        this._paintPresence(face, app._dmPartnerPresence(channel) || loaded);
+      }
+    });
+    this._on(document, 'haven:localechange', () => {
+      syncPressed();
+      if (!loaded) return;
+      // The redraw replaces the note field; a member typing in it keeps their place.
+      const typing = document.activeElement?.id === 'habitat-dm-note' && panel.contains(document.activeElement)
+        && document.activeElement;
+      this._drawDmProfile(panel, loaded);
+      const note = typing && panel.querySelector('#habitat-dm-note');
+      if (!note) return;
+      note.focus({ preventScroll: true });
+      note.value = typing.value;
+      note.setSelectionRange?.(typing.selectionStart, typing.selectionEnd, typing.selectionDirection);
+    });
     this._on(this._phone, 'change', syncPressed);
     this._drawerObserver = new MutationObserver(syncPressed);
     this._drawerObserver.observe(this._media.matches ? sidebar : body, { attributes: true, attributeFilter: ['class'] });
@@ -1054,7 +1270,7 @@ class HabitatLayout {
         const row = [...list?.querySelectorAll('[role="listitem"].active, [role="listitem"][tabindex="0"]') || []]
           .find(el => el.getClientRects().length);
         const fallback = current === 'right' ? membersButton
-          : (list?.getClientRects().length && list) || region.querySelector('#mobile-sidebar-close');
+          : (list?.getClientRects().length && list) || region.querySelector('[data-habitat-jump]') || region.querySelector('#mobile-sidebar-close');
         const results = current === 'right' && region.querySelector('#search-panel');
         const searchClose = results?.getClientRects?.().length && results.querySelector('#search-panel-close');
         (searchClose || row || fallback)?.focus({ preventScroll: true });
@@ -1147,7 +1363,7 @@ class HabitatLayout {
       window.app._focusContextMenu(menu, opener);
       const rect = heading.getBoundingClientRect();
       menu.style.left = rect.left + 'px';
-      menu.style.top = rect.bottom + 'px';
+      menu.style.top = rect.bottom + 4 + 'px';
       window.app._fitCtxMenu(menu, rect);
       menu.addEventListener('close', close, { once: true });
     });
@@ -1464,6 +1680,18 @@ class HabitatLayout {
     const create = this._region('create-channel');
     if (!list || !window.app?._renderChannels) return;
     const section = this._make('section', { 'data-habitat-voice-section': '', 'aria-label': this._text('voiceRooms') });
+    const emptyServer = this._make('div', { 'data-habitat-empty-server': '', hidden: '' });
+    list.parentNode.insertBefore(emptyServer, list);
+    this._make('p', { 'data-habitat-no-channels': '', class: 'surface-state', role: 'status', 'data-i18n': 'habitat.noChannels' }, emptyServer).textContent = this._text('noChannels');
+    if (this._addForms) {
+      const add = this._make('button', { type: 'button', class: 'btn-sm', 'data-i18n': 'habitat.add' }, emptyServer);
+      add.textContent = this._text('add');
+      this._on(add, 'click', () => this._toggleDialog(true, add));
+    }
+    section.showEmptyServer = empty => {
+      emptyServer.hidden = !empty;
+      if (empty) section.hidden = true;
+    };
     section.addSidebarActions = (row, channel) => this._addSidebarActions(row, channel);
     const header = this._make('div', { 'data-habitat-room-heading': '' }, section);
     const toggle = this._make('button', { type: 'button', 'aria-expanded': 'true', 'aria-controls': 'habitat-voice-rooms' }, header);
@@ -1638,23 +1866,38 @@ class HabitatLayout {
     };
     for (const row of [members, link, item('mute')]) if (row) this._move(row, menu, bulk);
     const notifications = this._make('button', { type: 'button', class: 'channel-ctx-item', 'data-action': 'notifications' });
-    this._make('span', { 'data-habitat-mark': 'bell', 'aria-hidden': 'true' }, notifications);
+    this._make('span', { 'data-habitat-mark': 'sliders', 'aria-hidden': 'true' }, notifications);
     notifications.appendChild(label('notifications'));
     menu.insertBefore(notifications, bulk);
     this._on(notifications, 'click', () => {
       window.app._closeChannelCtxMenu();
       this._openNotificationSettings();
     });
-    menu.insertBefore(this._make('hr', { class: 'channel-ctx-sep' }), bulk);
+    const everydayEnd = this._make('hr', { class: 'channel-ctx-sep' });
+    menu.insertBefore(everydayEnd, bulk);
     // Keyboard navigation enters the flyout through the trigger's next sibling.
     if (edit && panel) {
       this._move(edit, menu, bulk);
       this._move(panel, menu, bulk);
+      this._setAttr(edit.querySelector('.cfn-arrow'), 'aria-hidden', 'true');
       const nativeLabel = edit.querySelector('[data-i18n]');
       this._setAttr(nativeLabel, 'hidden', '');
       edit.insertBefore(label('editChannel'), nativeLabel);
     }
-    const danger = menu.querySelector('button.danger');
+    // Keep a delegated action in the main menu when Channel Functions is unavailable.
+    const management = ['rename-channel', 'create-sub-channel', 'organize', 'move-to-parent',
+      'promote-channel', 'channel-type', 'channel-roles', 'webhooks', 'merge-channel'].map(item).filter(Boolean);
+    if (edit && panel) {
+      const firstFunction = panel.firstElementChild;
+      for (const row of management) this._move(row, panel, firstFunction);
+      this._on(menu, 'habitat:context-menu', () => {
+        for (const row of management) {
+          if (edit.style.display === 'none') menu.insertBefore(row, bulk);
+          else panel.insertBefore(row, firstFunction);
+        }
+      });
+    }
+    const danger = item('leave-channel') || item('delete');
     if (danger) menu.insertBefore(this._make('hr', { class: 'channel-ctx-sep' }), danger);
 
     const nativeLabel = members?.querySelector('[data-i18n]');
@@ -1670,10 +1913,33 @@ class HabitatLayout {
         menu.insertBefore(members, link);
       } else {
         invite.remove();
-        menu.insertBefore(members, item('channel-type'));
+        // An everyday action, kept above the separator and away from Leave and Delete.
+        menu.insertBefore(members, everydayEnd);
       }
       nativeLabel.hidden = canInvite;
     });
+  }
+
+  // Both presentations change Haven's saved sort and reuse its ordinary list redraw.
+  _buildThreadOrder() {
+    const sort = document.getElementById('threads-list-sort');
+    if (!sort) return;
+    const order = this._make('div', { 'data-habitat-thread-order': '', role: 'radiogroup',
+      'aria-label': window.t('thread_list.sort_label'), 'data-i18n-aria-label': 'thread_list.sort_label' });
+    sort.parentNode.insertBefore(order, sort);
+    for (const option of sort.options) {
+      const label = this._make('label', {}, order);
+      const radio = this._make('input', { type: 'radio', name: 'habitat-thread-order', value: option.value }, label);
+      const caption = this._make('span', { 'data-i18n': option.getAttribute('data-i18n') }, label);
+      caption.textContent = option.textContent;
+      radio.checked = sort.value === option.value;
+      this._on(sort, 'change', () => { radio.checked = sort.value === option.value; });
+      this._on(radio, 'change', () => {
+        if (!radio.checked) return;
+        sort.value = radio.value;
+        sort.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
   }
 
   // The original buttons keep their handlers and permission-dependent visibility.
@@ -1683,9 +1949,9 @@ class HabitatLayout {
     const details = this._make('details', { 'data-habitat-channel-tools': '' });
     box.appendChild(details);
     const label = this._text('tools');
-    const trigger = this._make('summary', { 'aria-label': label, title: label }, details);
+    const trigger = this._make('summary', { 'aria-label': label, title: label, 'aria-haspopup': 'dialog', 'aria-controls': 'habitat-channel-actions-sheet' }, details);
     trigger.appendChild(this._icon('M4 12h2m5 0h2m5 0h2'));
-    const panel = this._make('div', { 'data-habitat-channel-menu': '' }, details);
+    const panel = this._make('div', { 'data-habitat-channel-menu': '', role: 'dialog', 'aria-label': label, 'data-i18n-aria-label': 'habitat.tools' }, details);
     const sheetName = this._make('h3', { 'data-habitat-sheet-name': '' });
     const quick = this._make('div', { 'data-habitat-quick-tools': '' });
     const move = (id, parent) => {
@@ -1696,7 +1962,7 @@ class HabitatLayout {
     const voices = header?.querySelector('.voice-controls');
     const info = header?.querySelector('.channel-info');
     const name = document.getElementById('channel-header-name');
-    const title = this._make('button', { type: 'button', 'data-habitat-channel-title': '', 'aria-haspopup': 'true',
+    const title = this._make('button', { type: 'button', 'data-habitat-channel-title': '', 'aria-haspopup': 'dialog',
       'aria-controls': 'habitat-channel-actions-sheet', 'aria-expanded': 'false' });
     panel.setAttribute('id', 'habitat-channel-actions-sheet');
     let opener = trigger;
@@ -1732,6 +1998,37 @@ class HabitatLayout {
       });
     }
     const threads = document.getElementById('threads-toggle-btn');
+    this._buildThreadOrder();
+    // Some browsers cannot resolve an anchor across the header and conversation.
+    const threadOverlay = document.getElementById('threads-list-modal');
+    const readingPanels = [[pins, pinPanel], [threads, threadOverlay]].filter(([button, surface]) => button && surface);
+    const placeReadingPanel = (button, surface) => {
+      if (this._phone.matches || !button.getBoundingClientRect || (!surface.offsetParent && surface !== threadOverlay)) {
+        surface.style.removeProperty('--hb-reading-end');
+        surface.style.removeProperty('--hb-reading-room');
+        return;
+      }
+      const bounds = (surface === threadOverlay ? surface : surface.offsetParent).getBoundingClientRect();
+      const anchor = button.getBoundingClientRect();
+      const rtl = getComputedStyle(button).direction === 'rtl';
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      surface.style.setProperty('--hb-reading-end', (rtl ? anchor.left - bounds.left : bounds.right - anchor.right) / rem + 'rem');
+      // Pins sits in the conversation. Between 769 and 900px that is narrower than the card,
+      // so the card may reach over the sidebar to stay under its button, as Threads does.
+      if (surface !== threadOverlay) {
+        const room = rtl ? (document.documentElement.clientWidth || window.innerWidth) - bounds.right : bounds.left;
+        surface.style.setProperty('--hb-reading-room', Math.max(0, room || 0) / rem + 'rem');
+      }
+    };
+    for (const [button, surface] of readingPanels) {
+      for (const prop of ['--hb-reading-end', '--hb-reading-room']) {
+        this._inlineRestores.push([surface, prop, surface.style.getPropertyValue(prop), surface.style.getPropertyPriority(prop)]);
+      }
+      this._on(button, 'click', () => placeReadingPanel(button, surface));
+    }
+    this._on(window, 'resize', () => {
+      for (const [button, surface] of readingPanels) if (surface.style.display !== 'none') placeReadingPanel(button, surface);
+    });
     const gallery = box.querySelector('#gallery-toggle-btn');
     if (gallery) this._move(gallery, panel);
     // Record each native button's home just once, even across phone rotations.
@@ -1750,7 +2047,8 @@ class HabitatLayout {
       [gallery, 'media_gallery.files'], [join, 'habitat.join']
     ].filter(([button]) => button).map(([button, key]) => {
       const caption = this._make('span', { 'data-habitat-quick-label': '', 'data-i18n': key });
-      return [button, caption];
+      caption.setAttribute('id', 'habitat-sheet-label-' + button.id);
+      return [button, caption, button.getAttribute('aria-labelledby')];
     });
     const managementLabel = this._make('h4', { 'data-i18n': 'habitat.channelSettings' });
     // Restore Haven's longer keyboard hint when the same button returns to the header.
@@ -1772,7 +2070,14 @@ class HabitatLayout {
       });
       return () => saved.forEach(restore => restore());
     };
-    this._restoreSheetLabels = () => restoreSearchLabels?.();
+    const restoreCaptions = () => {
+      for (const [button, caption, original] of quickActions) {
+        if (button.getAttribute('aria-labelledby') !== caption.id) continue;
+        if (original === null) button.removeAttribute('aria-labelledby');
+        else button.setAttribute('aria-labelledby', original);
+      }
+    };
+    this._restoreSheetLabels = () => { restoreSearchLabels?.(); restoreCaptions(); };
     let slot;
     // These optional actions otherwise take additional space beside More.
     const extras = ['thread-mentions-pill', 'e2e-verify-btn', 'e2e-recover-btn', 'e2e-reset-btn'].map(id => document.getElementById(id))
@@ -1796,9 +2101,11 @@ class HabitatLayout {
           const translated = window.t?.(key);
           caption.textContent = key.startsWith('habitat.') ? this._text(key.slice(8))
             : translated && translated !== key ? translated : button.getAttribute('aria-label');
+          button.setAttribute('aria-labelledby', caption.id);
           quick.appendChild(button);
           button.appendChild(caption);
         }
+        panel.insertBefore(everyday, topic);
         managementLabel.textContent = this._text('channelSettings');
         group.prepend(managementLabel);
         if (mentions) {
@@ -1810,8 +2117,10 @@ class HabitatLayout {
       } else {
         title.remove();
         sheetName.remove();
+        everyday.remove();
         managementLabel.remove();
         mentionsLabel.remove();
+        restoreCaptions();
         for (const [, caption] of quickActions) caption.remove();
         quick.remove();
         if (info && topicBar) info.appendChild(topicBar);
@@ -1867,16 +2176,29 @@ class HabitatLayout {
         };
         place();
         this._on(this._phone, 'change', place);
+        // A submitted query opens the drawer even while Haven is still drawing its panel.
         const showResults = () => {
-          if (this._media.matches || results.style.display !== 'flex') return;
+          if (this._media.matches || !input.value.trim()) return;
           // The filter picker lives behind the drawer. Escape should close the visible results.
           const filters = document.getElementById('search-filter-popover');
           if (filters) filters.style.display = 'none';
           if (!document.getElementById('app-body')?.classList.contains('mobile-right-open')) document.getElementById('mobile-users-btn')?.click();
           queueMicrotask(() => document.getElementById('search-panel-close')?.focus());
         };
-        this._on(submit, 'click', showResults);
-        this._on(input, 'keydown', event => { if (!event.isComposing && event.key === 'Enter') showResults(); });
+        this._on(submit, 'click', () => {
+          const query = input.value.trim();
+          if (!query) return;
+          window.app?._searchSaveRecent?.(query);
+          window.app?._searchRun?.(query);
+          showResults();
+        });
+        this._on(input, 'keydown', event => {
+          if (event.isComposing || event.key !== 'Enter' || this._media.matches || !input.value.trim()) return;
+          // Focus moves to the drawer's Close button during this keystroke. Without this the
+          // browser would then activate that button with the same Enter and clear the query.
+          event.preventDefault();
+          showResults();
+        });
         const closeSearch = document.getElementById('search-panel-close');
         if (closeSearch) this._on(closeSearch, 'click', () => {
           if (this._media.matches) return;
@@ -1913,6 +2235,24 @@ class HabitatLayout {
       if (canEdit()) window.app._editTopic();
     });
     topic.setAttribute('data-habitat-channel-action', 'topic');
+    const everyday = this._make('div', { 'data-habitat-sheet-actions': '' });
+    const actions = [
+      ['mark-read', 'check', 'habitat.markRead'], ['mute', 'bell-off', 'channels.mute_channel'],
+      ['notifications', 'bell', 'habitat.notifications'], ['copy-channel-link', 'link', 'context_menu.channel.copy_link']
+    ].map(([action, icon, key]) => {
+      const button = this._menuAction(everyday, null, '', icon, () => {
+        if (!channelSelected()) return;
+        const native = document.querySelector('#channel-ctx-menu [data-action="' + action + '"]');
+        if (!native) return;
+        // Haven's row handlers consume and clear the selected channel synchronously.
+        window.app._ctxMenuChannel = window.app.currentChannel;
+        native.click();
+      });
+      button.setAttribute('data-habitat-sheet-action', action);
+      // The sheet draws this name as the row's words, so it is set before the first sync.
+      button.setAttribute('aria-label', key.startsWith('habitat.') ? this._text(key.slice(8)) : window.t?.(key) || key);
+      return { button, action, key };
+    });
     const group = this._make('div', { 'data-habitat-channel-management': '' }, panel);
     readingTools();
     move('channel-code-display', group);
@@ -1925,6 +2265,20 @@ class HabitatLayout {
     move('channel-code-settings-btn', group);
     move('move-select-btn', group);
     const sync = () => {
+      const app = window.app;
+      everyday.hidden = !channelSelected();
+      if (this._phone.matches && !everyday.hidden) {
+        const code = app.currentChannel;
+        // Hide muted removes the row, so read the saved choice that Haven's own menu reads.
+        let muted = false;
+        try { muted = JSON.parse(localStorage.getItem('haven_muted_channels') || '[]').includes(code); } catch { /* A corrupt list offers Mute. */ }
+        for (const { button, action, key } of actions) {
+          const label = muted && action === 'mute' ? 'channels.unmute_channel' : key;
+          button.setAttribute('aria-label', label.startsWith('habitat.') ? this._text(label.slice(8)) : window.t(label));
+          button.disabled = action === 'mark-read' && !(app.unreadCounts?.[code] || app.forumUnread?.[code]);
+          button.hidden = action === 'copy-channel-link' && !app._canShareChannelLink?.(code);
+        }
+      }
       topic.hidden = !canEdit();
       rotate.hidden = !canRotate();
       const dmHeading = this._phone.matches && info?.querySelector('[data-habitat-dm-heading]');
@@ -1948,7 +2302,9 @@ class HabitatLayout {
       }
     }, true);
     this._on(panel, 'click', event => {
-      if (event.target.closest('button')) details.open = false;
+      if (!event.target.closest('button')) return;
+      if (panel.contains(document.activeElement)) opener.focus({ preventScroll: true });
+      details.open = false;
     });
     this._on(panel, 'click', event => {
       const id = event.target.closest('button')?.id;
@@ -2296,7 +2652,7 @@ class HabitatLayout {
         else app._copyTextFallback(value);
       });
     }
-    const leading = [react, action('reply'), thread, copy, action('copy-link')].filter(Boolean);
+    const leading = [react, action('reply'), action('edit'), thread, copy, action('copy-link')].filter(Boolean);
     for (const button of leading.reverse()) menu.prepend(button);
     if (react && app._channelAllowsReactions(code)) {
       rename(react, 'addReaction');
@@ -2313,9 +2669,13 @@ class HabitatLayout {
         const value = /\p{Emoji_Modifier}/u.test(emoji) ? emoji : app._toneEmoji(emoji);
         if (shown.has(value)) continue;
         shown.add(value);
-        const name = app.emojiNames?.[emoji] || emoji;
+        // Haven's search keywords are an English list ("thumbs up like good yes"). The tooltip uses the
+        // shortcode Haven's own reaction row shows, and a glyph names itself to a screen reader in the
+        // member's language, so only an image emoji needs a label.
+        const word = app.emojiNames?.[emoji]?.split(/\s+/)[0]?.replace(/:+$/, '');
+        const name = custom || !word ? emoji : `:${word}:`;
         const button = this._make('button', { type: 'button', tabindex: '-1', 'aria-checked': String(owns(value)),
-          'aria-label': name, title: name, 'data-habitat-quick-emoji': '' }, quick);
+          ...(url ? { 'aria-label': name } : {}), title: name, 'data-habitat-quick-emoji': '' }, quick);
         if (url) this._make('img', { src: url, alt: '' }, button);
         else button.textContent = value;
         button.addEventListener('click', () => {
@@ -2328,7 +2688,9 @@ class HabitatLayout {
         });
         if (quick.children.length === 4) break;
       }
-      const name = this._text('addReaction');
+      // The menu's own item below already reads Add Reaction. This one matches Haven's row.
+      const all = window.t?.('emoji.all_emojis_title');
+      const name = all && all !== 'emoji.all_emojis_title' ? all : 'All emojis';
       const more = this._make('button', { type: 'button', tabindex: '-1', 'data-habitat-quick-add': '', 'aria-label': name, title: name }, quick);
       this._make('span', { 'data-habitat-mark': 'plus', 'aria-hidden': 'true' }, more).textContent = '+';
       const pick = event => {
@@ -2352,6 +2714,82 @@ class HabitatLayout {
       delete menu._restoreHabitatActions;
     };
     return menu._restoreHabitatActions;
+  }
+
+  _buildEmptyPanelActions() {
+    const attach = (listId, key, activate) => {
+      const list = document.getElementById(listId);
+      if (!list) return;
+      const button = this._make('button', { type: 'button', class: 'btn-sm', 'data-habitat-empty-action': key, 'data-i18n': 'habitat.' + key });
+      button.textContent = this._text(key);
+      list.parentNode.insertBefore(button, list.nextSibling);
+      this._on(button, 'click', activate);
+    };
+    // Follow the panel's own close path before returning keyboard focus to the feed.
+    for (const [list, close] of [['pinned-list', 'pinned-close'], ['pins-pip-list', 'pins-pip-close'],
+      ['threads-list-body', 'threads-list-close'], ['media-gallery-body', 'media-gallery-close']]) {
+      attach(list, 'viewMessages', () => {
+        document.getElementById(close)?.click();
+        document.getElementById('messages')?.focus();
+      });
+    }
+    attach('online-users', 'invite', () => {
+      const permission = document.getElementById('sidebar-invite-panel');
+      if (permission?.style.display !== 'block') return;
+      window.app?._closeMobilePanels?.();
+      document.getElementById('right-btn-invite-popout')?.click();
+    });
+    attach('search-panel-list', 'editSearch', () => {
+      window.app?._closeMobilePanels?.();
+      const field = document.getElementById('search-input');
+      const container = document.getElementById('search-container');
+      if (container) container.style.display = 'flex';
+      field?.focus();
+      field?.select();
+    });
+  }
+
+  _buildWelcomeStates() {
+    const newcomer = document.getElementById('welcome-new-member');
+    if (newcomer && this._addForms) {
+      const button = this._make('button', { type: 'button', class: 'btn-sm btn-accent', 'data-habitat-welcome-add': '', 'data-i18n': 'habitat.add' });
+      button.textContent = this._text('add');
+      newcomer.parentNode.insertBefore(button, newcomer.nextSibling);
+      this._on(button, 'click', () => this._toggleDialog(true, button));
+    }
+
+    const led = document.getElementById('connection-led');
+    const header = this._region('channel-header');
+    if (!led || !header) return;
+    const banner = this._make('div', { 'data-habitat-network': '', hidden: '' });
+    header.parentNode.insertBefore(banner, header.nextSibling);
+    this._make('span', { 'data-habitat-mark': 'signal', 'aria-hidden': 'true' }, banner);
+    const line = this._make('span', { role: 'status' }, banner);
+    const retry = this._make('button', { type: 'button', class: 'btn-sm', 'data-i18n': 'history.retry' }, banner);
+    retry.textContent = window.t?.('history.retry');
+    const sync = () => {
+      const offline = window.navigator?.onLine === false;
+      const socket = window.app?.socket;
+      banner.hidden = !offline && !led.matches('.danger');
+      if (banner.hidden) return;
+      const key = offline ? 'networkOffline' : socket?.active ? 'networkReconnecting' : 'networkLost';
+      const label = this._text(key);
+      if (line.textContent !== label) line.textContent = label;
+      // A final handshake refusal (for example a ban) has no reconnect scheduled.
+      retry.hidden = offline || !socket || socket.active || (!window.app._refusedRetryTimer && !led.matches('.pulse'));
+    };
+    this._on(retry, 'click', () => {
+      const socket = window.app?.socket;
+      if (retry.hidden || !socket || socket.connected || socket.active) return;
+      socket.connect();
+      sync();
+    });
+    this._on(window, 'online', sync);
+    this._on(window, 'offline', sync);
+    this._on(document, 'haven:localechange', sync);
+    this._networkObserver = new MutationObserver(sync);
+    this._networkObserver.observe(led, { attributes: true, attributeFilter: ['class'] });
+    sync();
   }
 
   _buildConversationIntro() {
@@ -2643,8 +3081,8 @@ class HabitatLayout {
     const banner = this._make('div', { 'data-habitat-unread': '' });
     area.insertBefore(banner, messages);
     const bar = this._make('div', { 'data-habitat-unread-bar': '' }, banner);
-    const count = this._make('span', {}, bar);
-    const read = this._make('button', { type: 'button' }, bar);
+    const count = this._make('span', { id: 'habitat-opening-unread-count' }, bar);
+    const read = this._make('button', { type: 'button', 'aria-describedby': count.id }, bar);
     const sync = () => {
       const n = Number(messages.getAttribute('data-opening-unread'));
       // History that fits without scrolling has been seen whole.
@@ -2653,7 +3091,10 @@ class HabitatLayout {
         || messages.scrollHeight <= messages.clientHeight + 1;
       if (hidden && banner.contains(document.activeElement)) messages.focus({ preventScroll: true });
       banner.hidden = hidden;
-      if (!banner.hidden) count.textContent = this._text(n === 1 ? 'oneUnread' : 'manyUnread', { n });
+      if (!banner.hidden) {
+        const label = this._text(n === 1 ? 'oneUnread' : 'manyUnread', { n });
+        if (count.textContent !== label) count.textContent = label;
+      }
     };
     // Ignore the opening scroll to the unread divider. A member scrolling back to the live end has read it.
     let browsingView;
@@ -2699,11 +3140,12 @@ class HabitatLayout {
     measure();
   }
 
-  // Pick the widest 16:9 tiles that fit. A narrow grid can use squarer
+  // A landscape stage can trade a tenth of the tile width for another column. A narrow grid can use squarer
   // portraits, while a filmstrip always keeps its single row of 16:9 tiles.
   static stageGrid(count, width, height, gap, rows = 0, minRatio = 16 / 9) {
     let best = { cols: 1, rows: Math.max(1, count), width: 0, height: 0 };
-    for (let cols = 1; cols <= Math.max(1, count); cols++) {
+    let widest = 0;
+    for (let cols = 1; cols <= count; cols++) {
       const lines = rows || Math.ceil(count / cols);
       if (rows && cols * rows < count) continue;
       let w = (width - gap * (cols - 1)) / cols;
@@ -2711,7 +3153,8 @@ class HabitatLayout {
       if (w <= 0 || h <= 0) continue;
       if (w / h > 16 / 9) w = h * 16 / 9;
       else if (w / h < minRatio) h = w / minRatio;
-      if (w > best.width) best = { cols, rows: lines, width: w, height: h };
+      widest = Math.max(widest, w);
+      if (w === widest || (width > height && w >= widest * .9)) best = { cols, rows: lines, width: w, height: h };
     }
     return best;
   }
@@ -2777,12 +3220,15 @@ class HabitatLayout {
         if (panel && panel.style.display !== 'none') panel.querySelector('[data-habitat-close-settings]')?.focus();
       });
       if (this._openConnection) add(this._text('connection'), 'ⓘ', () => onPage(() => this._openConnection(button)));
+      const divider = () => this._make('div', { class: 'channel-ctx-sep', role: 'separator' }, menu);
+      if (menu.children.length && (document.getElementById('voice-soundboard-btn') || document.getElementById('voice-listen-together-btn'))) divider();
       forward('voice-soundboard-btn', 'soundboard', '♫', true);
       forward('voice-listen-together-btn', 'listenTogether', '♪', true);
       if (stage.hasAttribute('data-habitat-focus')) add(this._text('showGrid'), this._icon(CALL_GRID_PATH), showGrid);
       if (!spread.hidden && spread.getAttribute('aria-pressed') !== 'true') add(this._text('sideBySide'), this._icon(CALL_SPREAD_PATH), () => spread.click());
       const cameras = stage.querySelectorAll('.webcam-tile');
       const shares = [...stage.querySelectorAll('.screen-share-tile')].filter(tile => tile.getAttribute('data-hidden') !== 'true');
+      if (menu.children.length && (cameras.length || shares.length)) divider();
       for (const tile of [...cameras, ...shares]) {
         const popped = tile.matches('.stream-popped-out, .webcam-popped-out');
         const camera = tile.matches('.webcam-tile');
@@ -2863,7 +3309,20 @@ class HabitatLayout {
     this._make('span', {}, alone).textContent = this._text('aloneHint');
     const invite = this._make('button', { type: 'button' }, alone);
     invite.textContent = this._text('invite');
-    this._on(invite, 'click', () => document.getElementById('right-btn-invite-popout')?.click());
+    const headerInvite = this._make('button', {
+      type: 'button', 'data-habitat-stage-invite': '', 'aria-label': invite.textContent, title: invite.textContent, hidden: ''
+    }, stageBar);
+    headerInvite.appendChild(this._icon('M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 19.5c.5-3.1 2.8-5 6-5s5.5 1.9 6 5M18 8v6M15 11h6'));
+    const invitePeople = () => onPage(() => {
+      if (document.getElementById('sidebar-invite-panel')?.style.display !== 'none') document.getElementById('right-btn-invite-popout')?.click();
+    });
+    this._on(invite, 'click', invitePeople);
+    this._on(headerInvite, 'click', invitePeople);
+    const gridLabel = this._text('showGrid');
+    const gridButton = this._make('button', {
+      type: 'button', 'data-habitat-stage-grid': '', 'aria-label': gridLabel, title: gridLabel, hidden: ''
+    }, stageBar);
+    gridButton.appendChild(this._icon(CALL_GRID_PATH));
     const spreadLabel = this._text('sideBySide');
     const spreadButton = this._make('button', {
       type: 'button', 'data-habitat-stage-spread': '', 'aria-pressed': 'false',
@@ -2907,6 +3366,7 @@ class HabitatLayout {
     const proxies = [];
     const controls = mode === 'desktop'
       ? this._make('div', { 'data-habitat-stage-controls': '', role: 'group' }, stage) : this._region('voice-controls');
+    this._stageDock = mode === 'desktop' ? controls : null;
     if (mode === 'desktop') {
       for (const id of ['voice-cam-btn', 'screen-share-btn', 'voice-mute-btn', 'voice-deafen-btn', 'voice-bar-leave-btn']) {
         const proxy = this._make('button', { type: 'button', 'data-habitat-for': id }, controls);
@@ -2926,6 +3386,11 @@ class HabitatLayout {
       spread = false;
       arrange();
     };
+    this._on(gridButton, 'click', () => {
+      const tileButton = stage.querySelector('[data-habitat-focused] [data-habitat-enlarge]');
+      showGrid();
+      (tileButton || stage).focus({ preventScroll: true });
+    });
     // A full-screen element covers dialogs and floating windows attached to the page.
     const onPage = async action => {
       if (fullElement() === stage) {
@@ -2984,7 +3449,7 @@ class HabitatLayout {
         void enterFullscreen(tile);
         return;
       }
-      if (event.target.closest?.('.voice-user-menu-btn, .user-item-name, .stream-popout-btn, [data-habitat-alone], #voice-soundboard-btn, #voice-listen-together-btn')) {
+      if (event.target.closest?.('.voice-user-menu-btn, .user-item-name, .stream-popout-btn, #voice-soundboard-btn, #voice-listen-together-btn')) {
         void leaveFullscreen();
       }
     }, true);
@@ -3210,14 +3675,18 @@ class HabitatLayout {
       let focus = all.find(slot => slot.key === focusKey && !slot.away) || null;
       if (!focus) focusKey = null;
       if (!focus && autoFocus) focus = screens[0] || null;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       // A lone member's own camera fills the stage, and the notice would lie
       // across the picture.
       // On a short stage (a player open underneath) it would sit on the name.
       alone.hidden = all.length !== 1 || !all[0].row || !!all[0].camera
         || !stage.hasAttribute('data-habitat-voice-room')
-        || stage.clientHeight < 30 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+        || stage.clientHeight < 30 * rem;
       invite.hidden = document.getElementById('sidebar-invite-panel')?.style.display === 'none'
         || !document.getElementById('right-btn-invite-popout');
+      headerInvite.hidden = invite.hidden || !alone.hidden || !stage.hasAttribute('data-habitat-voice-room');
+      // Translated copy and the permitted Invite action determine the notice height.
+      if (!alone.hidden) stage.style.setProperty('--hb-alone-height', alone.getBoundingClientRect().height / rem + 'rem');
       let large = spread ? screens : focus ? [focus] : [];
       // Alone, there is nothing to enlarge, and a click made then must not
       // send that tile to the large spot when the next person arrives.
@@ -3228,7 +3697,6 @@ class HabitatLayout {
       stripButton.setAttribute('aria-pressed', String(!stripCollapsed));
       flag(stage, 'data-habitat-strip-collapsed', stripCollapsed);
       const look = getComputedStyle(stage);
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const gap = parseFloat(look.columnGap) || 0;
       const width = stage.clientWidth - (parseFloat(look.paddingLeft) || 0) - (parseFloat(look.paddingRight) || 0);
       const narrow = width < 30 * rem;
@@ -3242,6 +3710,7 @@ class HabitatLayout {
       stage.style.setProperty('--hb-tile-w', `${(grid.width / rem).toFixed(3)}rem`);
       stage.style.setProperty('--hb-tile-h', `${stripCollapsed ? 0 : (grid.height / rem).toFixed(3)}rem`);
       flag(stage, 'data-habitat-focus', large.length > 0);
+      gridButton.hidden = !large.length;
       // Too small for a name under the face: the face alone, the name on hover.
       const dense = grid.height < 5 * rem;
       flag(stage, 'data-habitat-dense', dense);
@@ -3266,6 +3735,9 @@ class HabitatLayout {
         if (slot.row) {
           flag(slot.row, 'data-habitat-camera-active', slot.camera && cameraActive(slot.row.dataset.userId));
           const badge = slot.row.querySelector('.voice-stream-badge.live');
+          const dot = badge?.querySelector('.voice-live-dot');
+          if (dot) decorate(dot, { 'data-habitat-live': liveLabel,
+            'data-habitat-no-viewers': String(!dot.nextSibling?.textContent.trim()) });
           const id = slot.row.dataset.userId;
           const offered = !!badge && id !== selfId && !visibleShares.has('screen-tile-' + id);
           flag(slot.row, 'data-habitat-offer', offered);
@@ -3323,15 +3795,17 @@ class HabitatLayout {
       // The large spot is everything above the row, shared out between the
       // tiles in it. A screen is shown whole inside its share, never cropped.
       const room = height - (rest.length && !stripCollapsed ? grid.height + gap : 0);
-      const fit = HabitatLayout.stageGrid(large.length, width, room, gap);
-      const cellWidth = (width - gap * (fit.cols - 1)) / fit.cols;
-      const cellHeight = (room - gap * (fit.rows - 1)) / fit.rows;
-      stage.style.setProperty('--hb-focused-h', `${(cellHeight / rem).toFixed(3)}rem`);
-      large.forEach((slot, index) => put(slot, null, {
-        left: (parseFloat(look.paddingLeft) || 0) + (index % fit.cols) * (cellWidth + gap),
-        top: (parseFloat(look.paddingTop) || 0) + Math.floor(index / fit.cols) * (cellHeight + gap),
-        width: cellWidth, height: cellHeight
-      }));
+      if (large.length) {
+        const fit = HabitatLayout.stageGrid(large.length, width, room, gap, spread && width > room ? 1 : 0);
+        const cellWidth = (width - gap * (fit.cols - 1)) / fit.cols;
+        const cellHeight = (room - gap * (fit.rows - 1)) / fit.rows;
+        stage.style.setProperty('--hb-focused-h', `${(cellHeight / rem).toFixed(3)}rem`);
+        large.forEach((slot, index) => put(slot, null, {
+          left: (parseFloat(look.paddingLeft) || 0) + (index % fit.cols) * (cellWidth + gap),
+          top: (parseFloat(look.paddingTop) || 0) + Math.floor(index / fit.cols) * (cellHeight + gap),
+          width: cellWidth, height: cellHeight
+        }));
+      } else stage.style.removeProperty('--hb-focused-h');
       for (const part of placed) if (!now.has(part)) unmark(part);
       restoreLabels(labels);
       placed = now;
@@ -3354,7 +3828,7 @@ class HabitatLayout {
       // Where each tile sits is read from the layout itself (offset*), which
       // a running animation does not disturb, so a second arrangement in the
       // same breath leaves a glide alone.
-      const size = `${stage.clientWidth}x${stage.clientHeight}`;
+      const size = `${width}x${height}`;
       const settled = size === lastSize && !document.documentElement.classList?.contains('reduce-motion');
       lastSize = size;
       for (const slot of all) {
@@ -3401,6 +3875,8 @@ class HabitatLayout {
         setTimeout(gone, 400)?.unref?.();
       }
       cast = present;
+      // The dock rides on the participant strip, which a resize does not report.
+      this._syncToastClearance?.();
       this._stageObserver?.takeRecords?.();
     };
     // Moving a playing video the plain way pauses it in some browsers.
@@ -3436,13 +3912,12 @@ class HabitatLayout {
     const audioHomes = [];
     const placeAudio = () => {
       this._restoreMoves(audioHomes);
-      if (mode !== 'compact' || !this._phone.matches || !controls?.hasAttribute('data-habitat-call-bar')) return;
+      if (mode !== 'compact' || !controls?.hasAttribute('data-habitat-call-bar')) return;
       for (const id of ['voice-mute-btn-header', 'voice-deafen-btn-header']) {
         const audio = document.getElementById(id);
         if (audio && roster.contains(audio)) this._move(audio, controls, more, audioHomes);
       }
     };
-    if (mode === 'compact') this._on(this._phone, 'change', placeAudio);
     let settingsWereHidden = false;
     const dockBar = (on) => {
       if (on) {
@@ -3506,12 +3981,13 @@ class HabitatLayout {
         const members = document.getElementById('online-users');
         const settings = this._region('voice-settings');
         const tiles = '.webcam-tile, .screen-share-tile';
+        const invitePanel = document.getElementById('sidebar-invite-panel');
         this._stageObserver = new MutationObserver(records => {
           if (settings && records.some(record => record.target === settings)) {
             flag(stage, 'data-habitat-settings-open', settings.style.display !== 'none');
           }
           const changed = records.some(({ type, target, addedNodes, removedNodes }) => {
-            if (type === 'attributes') return target.matches(tiles);
+            if (type === 'attributes') return target === invitePanel || target.matches(tiles);
             if (target === members) return false;
             if (target === users || target.closest?.('.user-item-name, .webcam-tile-label, .screen-share-tile-label')) return true;
             return [...addedNodes, ...removedNodes].some(node => node.matches?.(tiles) || node.querySelector?.(tiles));
@@ -3522,6 +3998,7 @@ class HabitatLayout {
         this._stageObserver.observe(stage, {
           childList: true, subtree: true, attributes: true, attributeFilter: ['data-hidden', 'class']
         });
+        if (invitePanel) this._stageObserver.observe(invitePanel, { attributes: true, attributeFilter: ['style'] });
         if (members) this._stageObserver.observe(members, { childList: true });
         if (settings && mode === 'desktop') {
           flag(stage, 'data-habitat-settings-open', settings.style.display !== 'none');
@@ -3530,6 +4007,7 @@ class HabitatLayout {
         if (typeof ResizeObserver === 'function') {
           this._stageSize = new ResizeObserver(arrange);
           this._stageSize.observe(stage);
+          this._stageSize.observe(alone);
         }
         focusKey = null; autoFocus = true; shareCount = 0; spread = false; cast = null; lastSize = '';
         if (proxies.length) {
@@ -3658,7 +4136,7 @@ class HabitatLayout {
     let stageRoom = null;
     const reply = document.getElementById('reply-bar');
     let syncPill = null;
-    if (mode === 'compact' && reply?.parentNode === area) {
+    if (reply?.parentNode === area) {
       const pill = this._make('div', { 'data-habitat-phone-call': '', hidden: '' });
       this._phoneCall = pill;
       const room = this._make('button', { type: 'button' }, pill);
@@ -3672,7 +4150,7 @@ class HabitatLayout {
         const code = window.app?.voice?.currentChannel;
         if (!code) return;
         await this._returnToVoiceChannel();
-        if (!pill.isConnected || !this._phone.matches || !window.app.voice?.inVoice ||
+        if (!pill.isConnected || !window.app.voice?.inVoice ||
             window.app.currentChannel !== code || window.app.voice.currentChannel !== code) return;
         closedByHand = false;
         sync();
@@ -3681,11 +4159,10 @@ class HabitatLayout {
       });
       syncPill = () => {
         const app = window.app;
-        if (!this._phone.matches) { pill.hidden = true; pill.remove(); return; }
         if (!pill.parentNode) area.insertBefore(pill, reply);
         pill.hidden = !app?.voice?.inVoice || roster.hasAttribute('data-habitat-stage');
         if (pill.hidden) return;
-        const name = app._getVoiceChannelLabel?.() || app.voice.currentChannel;
+        const name = (app._getVoiceChannelLabel?.() || app.voice.currentChannel || '').replace(/^(?:[#@]|👥) /u, '');
         roomName.textContent = name;
         room.setAttribute('aria-label', this._text('returnToCall', { name }));
         const muted = !!app.voice.isMuted;
@@ -3694,7 +4171,6 @@ class HabitatLayout {
         mic.setAttribute('aria-pressed', String(muted));
         mark.setAttribute('data-habitat-mark', muted ? 'mic-off' : 'mic');
       };
-      this._on(this._phone, 'change', syncPill);
       this._on(document, 'haven:localechange', syncPill);
     }
     const sync = () => {
@@ -3813,26 +4289,30 @@ class HabitatLayout {
     };
     if (!app.user.isGuest && (app.user.isAdmin || app._hasPerm?.('use_voice'))) {
       let expiry;
-      // Haven's label starts with a telephone emoji, which the tooltip and a
-      // screen reader would both repeat.
-      add('call', window.t('calls.start').replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ''), '📞', async event => {
+      const voiceLabel = window.t('calls.start').replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
+      const requestCall = async event => {
         if (!app.socket.connected) return app._showToast(window.t('voice.disconnected'), 'error');
         // One tap on a small square must not ring someone, or drop the call
         // the member is already in: ask first.
         const button = event.currentTarget;
-        if (!await app._showConfirmModal(this._text('callAsk'), app.voice?.inVoice ? this._text('callLeaves') : '',
-          { confirmLabel: window.t('calls.start') })) return;
+        const video = button.getAttribute('data-habitat-profile-action') === 'video';
+        if (!await app._showConfirmModal(this._text(video ? 'videoCallAsk' : 'callAsk'), app.voice?.inVoice ? this._text('callLeaves') : '',
+          { confirmLabel: video ? this._text('videoCall') : voiceLabel })) return;
         if (!button.isConnected || !app.socket.connected) return;
         // The matching DM reply can ring only while this card is still open,
         // and only for this press: a refused request must not leave it armed.
+        row.querySelector('[data-call-socket]')?.removeAttribute('data-call-socket');
         button.setAttribute('data-call-socket', app.socket.id);
         // Retrying on the same card gets the full wait for its own DM reply.
         clearTimeout(expiry);
         expiry = setTimeout(() => button.removeAttribute('data-call-socket'), 10000);
         app.socket.emit('start-dm', { targetUserId: userId });
-      });
+      };
+      add('call', voiceLabel, '📞', requestCall);
+      const dm = app.channels?.find(channel => channel.is_dm && channel.dm_target?.id === userId);
+      if (dm?.streams_enabled !== 0) add('video', this._text('videoCall'), this._text('videoCall'), requestCall);
     }
-    const noteKey = () => 'habitat_profile_note_' + app.user.id + '_' + userId;
+    const noteKey = () => this._profileNoteKey(userId);
     const limit = 500;
     const readNote = key => (localStorage.getItem(key) || '').trim().slice(0, limit);
     let saved = '';
@@ -3853,6 +4333,7 @@ class HabitatLayout {
         const value = text.trim().slice(0, limit);
         if (value) localStorage.setItem(key, value);
         else localStorage.removeItem(key);
+        this._readDmNote?.();
       } catch {
         app._showToast(window.t('badges.save_failed'), 'error');
       }
@@ -4108,21 +4589,26 @@ class HabitatLayout {
         : !call.relayed && !call.direct ? '–'
           : this._text(call.relayed && call.direct ? 'mixed' : call.relayed ? 'relay' : 'direct');
       cells.server.textContent = window.location?.host || '–';
+      if (stageAnchor) this._placeCallPopup(panel, stageAnchor);
     };
     const place = () => {
       panel.style.top = '';
       const box = bar.getBoundingClientRect();
       panel.style.setProperty('left', `${box.left + 8}px`);
       panel.style.setProperty('bottom', `${window.innerHeight - box.top + 8}px`);
+      panel.style.maxHeight = `calc(${box.top}px - 1rem)`;
       panel.style.setProperty('width', `${Math.max(box.width - 16, 200)}px`);
     };
     let stageAnchor = null;
     const setOpen = (open, anchor = null) => {
+      stageAnchor?.removeAttribute('data-habitat-details-open');
       stageAnchor = open ? anchor : null;
+      stageAnchor?.setAttribute('data-habitat-details-open', '');
       panel.hidden = !open;
       bar.querySelector('.voice-bar-status-text')?.setAttribute('aria-expanded', String(open));
       if (stageAnchor) {
         panel.style.bottom = 'auto';
+        panel.style.maxHeight = '';
         panel.style.width = 'min(20rem, 95vw)';
         this._placeCallPopup(panel, stageAnchor);
         draw();
@@ -4255,6 +4741,10 @@ class HabitatLayout {
     button.appendChild(this._icon('M6 9.5l6 6 6-6'));
     header.appendChild(button);
     const menu = this._newMenu(header, 'server');
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', this._text('menu'));
+    menu.setAttribute('data-i18n-aria-label', 'habitat.menu');
+    button.setAttribute('aria-haspopup', 'menu');
     const invitePanel = document.getElementById('sidebar-invite-panel');
     const invite = invitePanel?.querySelector('#right-btn-invite-popout');
     if (invite) {
@@ -4291,11 +4781,37 @@ class HabitatLayout {
     temporary.setAttribute('id', 'habitat-temp-channel-action');
     temporary.hidden = true;
     this._menuAction(menu, 'notifications', '🔔', 'bell', () => this._openNotificationSettings());
+    this._menuAction(menu, 'markServerRead', '', 'check-circle', () => window.app._markAllRead());
+    const list = document.getElementById('channel-list');
+    const preference = 'hideMuted_' + (window.app?.user?.id ?? 'guest');
+    const hideMuted = this._menuAction(menu, 'hideMuted', '', 'eye-off', () => {
+      const hide = !list.hasAttribute('data-habitat-hide-muted');
+      if (hide) list.setAttribute('data-habitat-hide-muted', '');
+      else list.removeAttribute('data-habitat-hide-muted');
+      hideMuted.setAttribute('aria-checked', String(hide));
+      HavenApi.Data.save('HabitatLayout', preference, hide ? '1' : '0');
+      window.app._renderChannels?.();
+    });
+    const hide = HavenApi.Data.load('HabitatLayout', preference, '0') === '1';
+    this._setAttr(list, 'data-habitat-hide-muted', hide ? '' : null);
+    hideMuted.setAttribute('aria-checked', String(hide));
+    const directory = actions.querySelector('#sidebar-members-btn');
+    const roster = this._region('member-list')?.querySelector('.panel');
+    if (directory && roster) {
+      this._move(directory, roster);
+      this._setAttr(directory, 'aria-label', directory.title);
+      this._setAttr(directory, 'data-i18n-aria-label', 'modals.all_members.title');
+    }
+    const profile = document.getElementById('rename-btn');
+    if (profile) this._menuAction(menu, 'editProfile', '', 'user', () => profile.click());
     const permissions = this._menuAction(menu, 'permissions', '🛡️', 'shield', () => {
       if (window.app?._hasPerm?.('manage_roles')) window.app._openPermMatrix();
     });
     this._make('div', { class: 'channel-ctx-sep', role: 'separator' }, menu);
     this._move(actions, menu);
+    for (const row of menu.querySelectorAll('button')) {
+      this._setAttr(row, 'role', row === hideMuted ? 'menuitemcheckbox' : 'menuitem');
+    }
     this._bindMenu(button, menu, () => {
       admin.hidden = !window.app?._hasAnyAdminSettingsAccess?.();
       permissions.hidden = !window.app?._hasPerm?.('manage_roles');
@@ -4357,7 +4873,7 @@ class HabitatLayout {
       // Haven's tooltip borrows title on hover. Copy the current name before
       // focus moves, including a translation applied since the last opening.
       for (const row of menu.querySelectorAll('button')) {
-        if (row.getAttribute('role') === 'menuitem') continue;
+        if (row.getAttribute('role') === 'menuitem' && menu.dataset.habitatMenu !== 'server') continue;
         const name = row.getAttribute('aria-label') || row.title;
         if (labelled.has(row)) row.setAttribute('data-habitat-label', name || '');
         else {
@@ -4597,7 +5113,10 @@ class HabitatLayout {
     if (item.hint) item.hint.textContent = this._text('joinHint');
     this._setAttr(field, 'aria-describedby', item.hint?.id || null);
     this._setAttr(field, 'aria-invalid', null);
-    this._on(field, 'input', () => this._showAddError(item, ''));
+    this._on(field, 'input', () => {
+      this._showAddError(item, '');
+      if (create) this._paintAddSubmit(item);
+    });
     if (create) this._buildChannelOptions(item, sidebar);
 
     const footer = this._make('footer', {}, form);
@@ -4767,7 +5286,7 @@ class HabitatLayout {
     }
     if (!waiting) item.submit.style.inlineSize = '';
     item.submit.setAttribute('aria-busy', String(waiting));
-    item.submit.disabled = waiting;
+    item.submit.disabled = waiting || (item.kind === 'create' && !item.field.value.trim());
     item.fields.disabled = waiting && !this._addRequest.dismissed;
     let key = item.submitKey || 'join';
     if (waiting) key = this._addRequest.dismissed ? 'waiting' : (this._addRequest.kind === 'join' ? 'joining' : 'creating');
@@ -4982,6 +5501,8 @@ class HabitatLayout {
   }
 
   _restoreDesktop() {
+    this._networkObserver?.disconnect();
+    this._networkObserver = null;
     this._stopComposerSticker?.();
     this._stopComposerSticker = null;
     this._releasePhoneDrawers?.();
@@ -5002,7 +5523,7 @@ class HabitatLayout {
     this._toastSize = this._syncToastClearance = null;
     this._closeStage?.();
     this._closeStage = null;
-    this._phoneCall = null;
+    this._phoneCall = this._stageDock = this._readDmNote = null;
     this._openConnection = this._closeCallConnection = null;
     this._selectList = null;
     this._restorePhoneTabs?.();
@@ -5018,6 +5539,8 @@ class HabitatLayout {
     for (const mark of channelList?.querySelectorAll('[data-habitat-camera-mark], [data-habitat-self-live]') || []) mark.remove();
     for (const live of channelList?.querySelectorAll('.cvu-live[data-habitat-live]') || []) live.removeAttribute('data-habitat-live');
     this._voiceCreateObserver?.disconnect();
+    this._stopDmProfile?.();
+    this._stopDmProfile = this._syncDmPanel = null;
     this._drawerObserver?.disconnect();
     this._dmHeaderObserver?.disconnect();
     this._callLabelObserver?.disconnect();
@@ -5117,6 +5640,7 @@ HabitatLayout.TEXT = Object.freeze({
     searchResultOne: '{n} Result',
     searchResultMany: '{n} Results',
     inboxTitle: 'Inbox',
+    noChannelThreads: 'No threads in this channel yet.',
     activeThreads: 'Active threads',
     otherThreads: 'Other threads',
     switcherPrompt: 'Where would you like to go?',
@@ -5137,6 +5661,7 @@ HabitatLayout.TEXT = Object.freeze({
     needCode: 'Enter a channel code.', needName: 'Enter a channel name.',
     connectionLost: 'Connection lost. Reconnect to check the channel and try again.',
     menu: 'Server menu', add: 'Add a channel', close: 'Close', accountMenu: 'Account menu', editProfile: 'Edit profile',
+    markServerRead: 'Mark all as read', hideMuted: 'Hide muted channels',
     serverActions: 'Server list actions', serverSettings: 'Server settings', createChannel: 'Create channel',
     notifications: 'Notification settings', editChannel: 'Edit Channel', topic: 'Set or edit topic', rotate: 'Rotate channel code',
     joinRoom: 'Join voice', moveMember: 'Move to voice channel…', permissions: 'Roles & permissions', speaking: 'Speaking', voiceRooms: 'Voice channels', emptyVoice: 'No voice channels yet.', addVoice: 'Create a voice channel',
@@ -5159,7 +5684,14 @@ HabitatLayout.TEXT = Object.freeze({
     noteHeading: 'Note', noteHint: 'This note is kept in this browser only (500 characters maximum).',
     addReaction: 'Add Reaction', createThread: 'Create Thread',
     tools: 'Channel actions', channelOptions: 'Channel options, {name}', copyMessageText: 'Copy text', showSearchResults: 'Show search results',
-    noDM: 'No conversations yet. Open a member’s profile to send a message.',
+    videoCall: 'Video call', videoCallAsk: 'Start a video call with this person?',
+    noDM: 'You have no direct conversations yet.',
+    noChannels: 'There are no channels in your list yet.',
+    networkOffline: 'You’re offline. Check your network connection.',
+    networkReconnecting: 'Connection lost. Reconnecting…',
+    networkLost: 'The connection to the server was lost.',
+    emptyThreads: 'There are no threads in this channel yet.',
+    viewMessages: 'View messages', editSearch: 'Edit search',
     callAsk: 'Start a call with this person?', callLeaves: 'You will leave the call you are in.',
     roomEmpty: 'No one is here yet. Be the first in.', roomOne: '1 person is here', roomMany: '{n} people are here',
     dmMemberOne: '1 member', dmMemberMany: '{n} members',
@@ -5175,6 +5707,8 @@ HabitatLayout.TEXT = Object.freeze({
     sideBySide: 'Show every shared screen together',
     tabServers: 'Servers', tabMentions: 'Mentions', tabYou: 'You', drawerNavigation: 'Drawer navigation',
     returnToCall: 'Return to call in {name}',
+    showUserProfile: 'Show user profile', hideUserProfile: 'Hide user profile',
+    mutualServers: 'Mutual servers', profileFailed: 'Could not load this profile.',
     showMemberList: 'Show member list', hideMemberList: 'Hide member list',
     musicResize: 'Resize the player',
     aloneTitle: 'You are the first one here', aloneHint: 'People appear here as they join.', invite: 'Invite people',
@@ -5190,11 +5724,12 @@ HabitatLayout.TEXT = Object.freeze({
     searchResultOne: '{n} sonuç',
     searchResultMany: '{n} sonuç',
     inboxTitle: 'Gelen kutusu',
+    noChannelThreads: 'Bu kanalda henüz alt başlık yok.',
     activeThreads: 'Etkin alt başlıklar',
     otherThreads: 'Diğer alt başlıklar',
     switcherPrompt: 'Nereye gitmek istersin?',
     switcherTip: 'İpucu: Özel mesajlar için @, metin kanalları için #, sesli kanallar için !, okunmamış sohbetler için * ile başla.',
-    swipePanels: 'Panelleri açmak için kaydır',
+    swipePanels: 'Kaydırarak panelleri aç',
     watchStream: 'Yayını izle', liveStream: 'CANLI', showParticipants: 'Katılımcıları göster',
     stageFullscreen: 'Tam ekran', exitStageFullscreen: 'Tam ekrandan çık', cameraOn: 'Kamera açık',
     create: 'Oluştur', joinCode: 'Kodla katıl', join: 'Katıl', cancel: 'İptal', advanced: 'Gelişmiş',
@@ -5210,6 +5745,7 @@ HabitatLayout.TEXT = Object.freeze({
     needCode: 'Bir kanal kodu gir.', needName: 'Bir kanal adı gir.',
     connectionLost: 'Bağlantı kesildi. Yeniden bağlan, kanalı kontrol et ve tekrar dene.',
     menu: 'Sunucu menüsü', add: 'Kanal ekle', close: 'Kapat', accountMenu: 'Hesap menüsü', editProfile: 'Profili düzenle',
+    markServerRead: 'Tümünü okundu olarak işaretle', hideMuted: 'Sessize alınan kanalları gizle',
     serverActions: 'Sunucu listesi işlemleri', serverSettings: 'Sunucu ayarları', createChannel: 'Kanal oluştur',
     notifications: 'Bildirim ayarları', editChannel: 'Kanalı düzenle', topic: 'Kanal konusunu belirle veya düzenle', rotate: 'Kanal kodunu yenile',
     joinRoom: 'Sesli sohbete katıl', moveMember: 'Sesli kanala taşı…', permissions: 'Roller ve izinler', speaking: 'Konuşuyor', voiceRooms: 'Sesli kanallar', emptyVoice: 'Henüz sesli kanal yok.', addVoice: 'Sesli kanal oluştur',
@@ -5229,25 +5765,34 @@ HabitatLayout.TEXT = Object.freeze({
     messageProfile: '@{name} ile mesajlaş',
     editProfileNote: 'Notu düzenle',
     profilePreview: 'Profil önizlemesi',
-    statusDndHint: 'Bildirim seslerini ve masaüstü bildirimlerini almazsın.',
+    statusDndHint: 'Bildirim sesleri ve açılır bildirimler kapanır.',
     statusInvisibleHint: 'Üye listesinde çevrimdışı görünürsün.',
     noteHeading: 'Not', noteHint: 'Bu not yalnızca bu tarayıcıda saklanır (en fazla 500 karakter).',
     addReaction: 'Tepki ekle', createThread: 'Alt başlık oluştur',
     tools: 'Kanal işlemleri', channelOptions: '{name} kanalının seçenekleri', copyMessageText: 'Metni kopyala', showSearchResults: 'Arama sonuçlarını göster',
-    noDM: 'Henüz sohbetin yok. Mesaj göndermek için bir üyenin profilini aç.',
+    videoCall: 'Görüntülü ara', videoCallAsk: 'Bu kişiyi görüntülü aramak istiyor musun?',
+    noDM: 'Henüz özel sohbetin yok.',
+    noChannels: 'Listende henüz kanal yok.',
+    networkOffline: 'Çevrimdışısın. İnternet bağlantını kontrol et.',
+    networkReconnecting: 'Bağlantı kesildi. Yeniden bağlanılıyor…',
+    networkLost: 'Sunucuyla bağlantı kesildi.',
+    emptyThreads: 'Bu kanalda henüz alt başlık yok.',
+    viewMessages: 'Mesajları gör', editSearch: 'Aramayı düzenle',
     callAsk: 'Bu kişiyi aramak istiyor musun?', callLeaves: 'Şu anki aramadan ayrılacaksın.',
     roomEmpty: 'Henüz kimse yok. İlk sen katıl.', roomOne: 'Burada 1 kişi var', roomMany: 'Burada {n} kişi var',
     dmMemberOne: '1 üye', dmMemberMany: '{n} üye',
-    channelWelcome: '#{name} kanalına hoş geldin!', channelStart: '#{name} kanalının başındasın.',
+    channelWelcome: '#{name} kanalına hoş geldin!', channelStart: 'Burası #{name} kanalının başlangıcı.',
     dmStart: '{name} ile özel mesaj geçmişin burada başlıyor.',
-    olderMessages: 'Eski mesajlara bakıyorsun', jumpPresent: 'En yeniye git',
+    olderMessages: 'Eski mesajlara bakıyorsun', jumpPresent: 'En yeni mesajlara git',
     oneUnread: '1 yeni mesaj', manyUnread: '{n} yeni mesaj', markRead: 'Okundu olarak işaretle',
-    volume: 'Kullanıcının ses düzeyi', mute: 'Sustur', unmute: 'Susturmayı kaldır', muteMic: 'Mikrofonu kapat', unmuteMic: 'Mikrofonu aç', connection: 'Bağlantı ayrıntıları',
+    volume: 'Kullanıcı ses düzeyi', mute: 'Sustur', unmute: 'Susturmayı kaldır', muteMic: 'Mikrofonu kapat', unmuteMic: 'Mikrofonu aç', connection: 'Bağlantı ayrıntıları',
     good: 'Bağlantı iyi', fair: 'Bağlantı dalgalı', poor: 'Bağlantı zayıf',
     people: 'Bağlı kişiler', alone: 'Henüz başka kimse yok', serverPing: 'Sunucu gecikmesi', voicePing: 'Ses gecikmesi',
     loss: 'Paket kaybı', jitter: 'Gecikme dalgalanması', route: 'Bağlantı yolu', server: 'Sunucu',
     direct: 'Doğrudan', relay: 'Aktarma sunucusu', mixed: 'Kısmen aktarma sunucusu üzerinden',
     sideBySide: 'Paylaşılan tüm ekranları bir arada göster',
+    showUserProfile: 'Kullanıcı profilini göster', hideUserProfile: 'Kullanıcı profilini gizle',
+    mutualServers: 'Ortak sunucular', profileFailed: 'Profil yüklenemedi.',
     showMemberList: 'Üye listesini göster', hideMemberList: 'Üye listesini gizle',
     musicResize: 'Oynatıcının boyutunu değiştir',
     aloneTitle: 'İlk gelen sensin', aloneHint: 'Katılanları burada göreceksin.', invite: 'Davet et',
@@ -5284,7 +5829,7 @@ HabitatLayout.CSS = `
   --hb-elev-popover: 0 .75rem 2rem var(--hb-shadow-ink);
   --hb-elev-dialog: 0 1.5rem 4rem var(--hb-shadow-ink);
   --hb-ring-hairline: inset 0 0 0 .0625rem color-mix(in srgb, var(--text-primary) 7%, transparent);
-  --hb-ring-speaking: inset 0 0 0 .125rem var(--led-on);
+  --hb-ring-speaking: inset 0 0 0 .125rem var(--success);
   --hb-scrim: rgba(0, 0, 0, .6);
   --hb-media-surface: #0b0c0f;
   --hb-media-plate: rgba(8, 9, 12, .78);
@@ -5358,8 +5903,8 @@ html[data-habitat-layout] [data-habitat-header] {
   align-items: center;
   gap: 0.5rem;
   box-sizing: border-box;
-  height: 3.25rem;
-  min-height: 3.25rem;
+  height: 3rem;
+  min-height: 3rem;
   padding: 0 0.5rem 0 1rem;
   border-bottom: 1px solid var(--border);
   overflow: visible;
@@ -5371,8 +5916,8 @@ html[data-habitat-layout] [data-habitat-header] > :where(.brand) {
   padding-inline-end: 2rem;
 }
 html[data-habitat-layout] :where([data-habitat-header] .brand-text) {
-  font-family: var(--font-heading);
-  font-size: var(--hb-text-lg);
+  font-family: var(--font-main);
+  font-size: var(--hb-text-md);
   font-weight: 600;
   letter-spacing: -0.01em;
   text-transform: none;
@@ -5418,13 +5963,6 @@ html[data-habitat-layout] [data-habitat-menu-button] {
   background: transparent;
 }
 html[data-habitat-layout] [data-habitat-menu-button] > [data-habitat-icon] { width: 1rem; height: 1rem; }
-/* On a phone Haven's own close button sits in the header's top right corner. */
-@media (max-width: 768px) {
-  html[data-habitat-layout] [data-habitat-header] > .brand { padding-inline-end: 4.75rem; }
-  html[data-habitat-layout] [data-habitat-menu-button] {
-    width: calc(100% - 2.75rem);
-  }
-}
 html[data-habitat-layout] [data-habitat-menu] {
   position: absolute;
   z-index: 60;
@@ -5482,6 +6020,7 @@ html[data-habitat-layout]:has(#sidebar-invite-panel[style*="none"]) [data-habita
 html[data-habitat-layout] :is([data-habitat-menu="rail"], [data-habitat-menu="call"]) {
   position: fixed; right: auto; width: min(14rem, 95vw); max-height: 90dvh; overflow: auto; z-index: 100001;
 }
+html[data-habitat-layout] [data-habitat-menu="call"] { width: min(17rem, 95vw); }
 html[data-habitat-layout] [data-haven-region="account"] { position: relative; }
 html[data-habitat-layout] [data-habitat-menu="account"] { top: auto; bottom: 100%; }
 html[data-habitat-layout] :is(#mobile-srv-add-btn, #mobile-server-add-btn, #mobile-settings-btn),
@@ -5555,9 +6094,9 @@ html[data-habitat-layout] [data-habitat-tools] > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  min-width: 2rem;
+  width: var(--hb-account-control, 2rem);
+  height: var(--hb-account-control, 2rem);
+  min-width: var(--hb-account-control, 2rem);
   margin: 0;
   padding: 0;
   border: 0;
@@ -5783,6 +6322,7 @@ html[data-habitat-layout] [data-haven-region="context-sidebar"] > [data-haven-re
 [data-habitat-fixed-members] > #right-sidebar-resize-handle,
 [data-habitat-fixed-members] > .mod-panel-handle,
 html[data-habitat-layout] :is(#sidebar-toggle-btn, #mobile-right-close) { display: none; }
+:where([data-habitat-thread-order]) { display: none; }
 [data-habitat-fixed-members="desktop"] { min-width: 15rem; max-width: 15rem; }
 /* The drawer header supplies its own height below the safe area. */
 html[data-habitat-layout="compact"] [data-habitat-fixed-members] {
@@ -5797,8 +6337,10 @@ html[data-habitat-layout="compact"] [data-habitat-fixed-members] {
 [data-habitat-fixed-members="compact"] > #search-panel[style*="flex"] ~ [data-haven-region="member-list"] {
   display: none;
 }
+#habitat-dm-profile:not([hidden]) { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+#habitat-dm-profile:not([hidden]) + [data-haven-region="member-list"] { display: none; }
 [data-habitat-member-heading] { display: contents; }
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   [data-habitat-member-heading]:has(> [data-habitat-room-members]) {
     display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 3rem;
     position: sticky; inset-block-start: 0; z-index: 1; background: var(--bg-secondary);
@@ -5809,7 +6351,7 @@ html[data-habitat-layout="compact"] [data-habitat-fixed-members] {
 [data-habitat-call-stage] {
   --hb-stage-top: 3rem;
   --hb-stage-bottom: var(--hb-stage-pad);
-  --hb-strip-space: 0rem;
+  --hb-alone-bottom: calc(var(--hb-stage-bottom) + .5rem);
   position: relative; flex: none; height: clamp(11rem, 42dvh, 30rem); min-height: 0; overflow: hidden;
   display: grid; gap: var(--hb-stage-gap); place-content: center;
   grid-template-columns: repeat(var(--hb-stage-cols, 2), calc((var(--hb-tile-w, 16rem) - var(--hb-stage-gap)) / 2));
@@ -5818,8 +6360,8 @@ html[data-habitat-layout="compact"] [data-habitat-fixed-members] {
   background: var(--hb-stage-surface); border-bottom: 1px solid var(--border);
 }
 [data-habitat-call-stage][data-habitat-focus] { height: clamp(14rem, 60dvh, 44rem); align-content: end; }
-[data-habitat-call-stage][data-habitat-focus]:not([data-habitat-strip-collapsed]) {
-  --hb-strip-space: calc(var(--hb-tile-h, 0rem) + var(--hb-stage-gap) + var(--hb-stage-pad));
+[data-habitat-call-stage]:has(> [data-habitat-stage-controls]) {
+  --hb-stage-bottom: var(--hb-dock-clearance, var(--hb-stage-pad));
 }
 /* Closing the stage brings back any history from before the room became voice-only. */
 [data-haven-region="message-area"] > [data-habitat-call-stage][data-habitat-voice-room] { flex: 1 1 auto; height: auto; }
@@ -5832,6 +6374,10 @@ html[data-habitat-layout="compact"] [data-habitat-fixed-members] {
 [data-habitat-call-stage]:has(> [data-habitat-fullscreen-bar] > [data-habitat-call-bar]) {
   --hb-stage-bottom: calc(var(--hb-stage-pad) + 4rem + env(safe-area-inset-bottom, 0rem));
 }
+/* A closed stage leaves the live videos attached and playing while chat owns the space. */
+[data-haven-region="message-area"]:has(> [data-habitat-phone-call]:not([hidden])) > :is(#webcam-container, #screen-share-container) {
+  position: absolute; visibility: hidden; pointer-events: none;
+}
 [data-habitat-call-bar] {
   flex: none; justify-content: safe center; gap: .5rem; overflow-x: auto;
   padding: .5rem .75rem calc(.5rem + env(safe-area-inset-bottom, 0px));
@@ -5842,7 +6388,7 @@ html[data-habitat-layout="compact"] [data-habitat-fixed-members] {
 [data-habitat-call-stage] :is(.webcam-popped-out, .stream-popped-out) { height: auto !important; }
 [data-habitat-call-stage] :is(.webcam-header, .screen-share-header, .panel-title, .webcam-tile .stream-minimize-btn) { display: none; }
 [data-habitat-call-stage] .voice-panel-header {
-  position: absolute; inset: .375rem .5rem auto var(--hb-stage-pad); z-index: 3;
+  position: absolute; inset: .375rem var(--hb-stage-pad) auto; z-index: 3;
   display: flex; align-items: center; gap: .5rem; height: 2.25rem; margin: 0; padding: 0;
 }
 [data-habitat-call-stage]:has(> [data-habitat-strip-in-header]:not([hidden])) .voice-panel-header { margin-inline-start: 3rem; }
@@ -5853,6 +6399,18 @@ html[data-habitat-layout="compact"] [data-habitat-fixed-members] {
 }
 [data-habitat-stage-title] > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-habitat-call-stage]:is(:fullscreen, :-webkit-full-screen) [data-habitat-stage-title] { color: var(--hb-on-media); }
+/* The stage opens only under its own channel's header, which already names
+   the room. The stage repeats it only where that header is too crowded to
+   show it (a narrow pane beside the rail and members) and in fullscreen,
+   where the header is gone. The hidden title keeps its place, so the
+   fullscreen and side-by-side buttons stay at the end of the row. */
+[data-habitat-call-stage] .voice-panel-header { container: hb-stage-head / inline-size; }
+@container hb-stage-head (min-width: 40rem) {
+  [data-habitat-call-stage]:not(:fullscreen, :-webkit-full-screen) [data-habitat-stage-title] { visibility: hidden; }
+}
+@media (max-width: 768px) {
+  html[data-habitat-layout="compact"] [data-habitat-call-stage]:not(:fullscreen, :-webkit-full-screen) [data-habitat-stage-title] { visibility: hidden; }
+}
 [data-habitat-call-stage] #voice-users > :not(.voice-user-item) { grid-column: 1 / -1; margin: 0; text-align: center; }
 [data-habitat-call-stage] :is(.voice-user-item, .webcam-tile, .screen-share-tile) {
   position: relative; box-sizing: border-box; width: auto; height: auto; min-width: 0; min-height: 0; margin: 0;
@@ -5900,8 +6458,14 @@ html[data-habitat-layout] #music-embed-container:has(iframe[src*="youtube-nocook
 html[data-habitat-layout] #music-embed-container:has(iframe[src*="youtube-nocookie.com/embed/"]) :is(.music-embed-wrapper, iframe) {
   width: 100%; height: 100%;
 }
+[data-habitat-call-stage]:has(> [data-habitat-alone]:not([hidden])) {
+  padding-bottom: calc(var(--hb-alone-bottom) + var(--hb-alone-height, 6rem) + var(--hb-stage-gap));
+}
+html[data-habitat-layout="desktop"] [data-habitat-call-stage] { --hb-alone-bottom: 5rem; }
 [data-habitat-alone] {
-  position: absolute; inset: auto 1rem clamp(5.5rem, 20%, 12rem); z-index: 2; display: grid; justify-items: center; gap: .25rem;
+  position: absolute; inset: auto 1rem var(--hb-alone-bottom); z-index: 2; display: grid; justify-items: center; gap: .25rem;
+  box-sizing: border-box; width: fit-content; max-width: calc(100% - 2rem); margin-inline: auto; padding: .75rem 1rem;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-card);
   color: var(--text-secondary); font-size: .875rem; text-align: center; pointer-events: none;
 }
 [data-habitat-alone][hidden], [data-habitat-alone] > [hidden] { display: none; }
@@ -5910,31 +6474,29 @@ html[data-habitat-layout] #music-embed-container:has(iframe[src*="youtube-nocook
   margin-top: .5rem; min-height: 2.25rem; padding: 0 1rem; border: 0; border-radius: var(--radius-sm);
   color: var(--accent-text); background: var(--accent); font: inherit; font-weight: 600; cursor: pointer; pointer-events: auto;
 }
-html[data-habitat-layout="compact"] [data-habitat-alone] { bottom: 1.25rem; }
+
 [data-habitat-call-stage]:is(:fullscreen, :-webkit-full-screen) [data-habitat-alone] {
-  width: fit-content; max-width: calc(100% - 2rem); margin-inline: auto; padding: .5rem; border-radius: var(--radius);
   color: var(--hb-on-media); background: var(--hb-media-plate);
 }
 [data-habitat-call-stage]:is(:fullscreen, :-webkit-full-screen) :is([data-habitat-alone] > strong, #voice-users > .surface-state) { color: var(--hb-on-media); }
-html[data-habitat-layout="compact"] [data-habitat-call-stage]:is(:fullscreen, :-webkit-full-screen) [data-habitat-alone] { bottom: calc(var(--hb-stage-bottom) + .5rem); }
 [data-habitat-leave] { pointer-events: none; }
-:is([data-habitat-stage-spread], [data-habitat-stage-fullscreen]) {
+:is([data-habitat-stage-invite], [data-habitat-stage-grid], [data-habitat-stage-spread], [data-habitat-stage-fullscreen]) {
   display: grid; flex: none; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0;
   border: 0; border-radius: var(--radius); color: var(--hb-on-media); background: var(--hb-media-plate); cursor: pointer;
 }
-:is([data-habitat-stage-spread], [data-habitat-stage-fullscreen])[hidden] { display: none; }
-[data-habitat-call-stage]:has(> [data-habitat-stage-controls])::after {
-  content: ''; position: absolute; inset: auto 0 var(--hb-strip-space); height: 6rem; z-index: 3; pointer-events: none;
+:is([data-habitat-stage-invite], [data-habitat-stage-grid], [data-habitat-stage-spread], [data-habitat-stage-fullscreen])[hidden] { display: none; }
+[data-habitat-call-stage]:has(> [data-habitat-stage-controls]) :is(.webcam-tile, .screen-share-tile):not(.webcam-popped-out, .stream-popped-out, :fullscreen, .is-fullscreen, .haven-manual-fullscreen)::after {
+  content: ''; position: absolute; inset: auto 0 0; height: min(3rem, 25%); pointer-events: none;
   background: linear-gradient(to top, color-mix(in srgb, var(--hb-media-surface) 70%, transparent), transparent);
   opacity: var(--hb-dock-opacity, 0); transition: opacity var(--hb-base) var(--hb-ease);
 }
 /* Mouse clicks also focus buttons. Only keyboard focus should hold the dock
    after the pointer stops, including after a click on Full screen. */
-[data-habitat-call-stage]:is(:has(:focus-visible), :has([data-habitat-stage-controls]:hover), [data-habitat-controls-awake], [data-habitat-settings-open], :has([data-habitat-call-more][aria-expanded="true"])) {
-  --hb-dock-opacity: 1; --hb-dock-pointer: auto;
+[data-habitat-call-stage]:is(:has(:focus-visible), :has([data-habitat-stage-controls]:hover), [data-habitat-controls-awake], [data-habitat-settings-open], :has([data-habitat-details-open]), :has([data-habitat-call-more][aria-expanded="true"])) {
+  --hb-dock-opacity: 1; --hb-dock-pointer: auto; --hb-dock-clearance: 5rem;
 }
 [data-habitat-stage-controls] {
-  position: absolute; inset: auto auto calc(var(--hb-strip-space) + .75rem) 50%; z-index: 4; translate: -50%;
+  position: absolute; inset: auto auto .75rem 50%; z-index: 4; translate: -50%;
   display: flex; justify-content: center; width: min(24.75rem, calc(100% - 1rem)); gap: .75rem; padding: 0;
   background: none; opacity: var(--hb-dock-opacity, 0); pointer-events: var(--hb-dock-pointer, none);
 }
@@ -5972,7 +6534,7 @@ html[data-habitat-layout] [data-habitat-menu="call"] button:disabled { opacity: 
 [data-habitat-call-stage] [data-habitat-on-camera] :is([data-habitat-call-avatar], .user-dot, .voice-stream-badge.webcam),
 [data-habitat-call-stage] .webcam-tile[data-habitat-paired] > .webcam-tile-label { display: none; }
 [data-habitat-connection] {
-  position: fixed; z-index: 100010; box-sizing: border-box; padding: .75rem;
+  position: fixed; z-index: 100010; box-sizing: border-box; padding: .75rem; max-height: calc(100dvh - 1rem); overflow-y: auto;
   border: 1px solid var(--border-light); border-radius: var(--hb-radius-lg);
   color: var(--text-primary); background: var(--bg-card); box-shadow: var(--hb-elev-popover); font-size: var(--hb-text-xs);
 }
@@ -5981,8 +6543,8 @@ html[data-habitat-layout] [data-habitat-menu="call"] button:disabled { opacity: 
 [data-habitat-connection] > strong::before { content: ''; width: .5rem; height: .5rem; flex: none; border-radius: 50%; background: var(--success); }
 [data-habitat-connection="fair"] > strong::before { background: var(--warning); }
 [data-habitat-connection="poor"] > strong::before { background: var(--danger); }
-[data-habitat-connection] dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; margin: 0; }
-[data-habitat-connection] dt { color: var(--text-secondary); }
+[data-habitat-connection] dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem .75rem; margin: 0; }
+[data-habitat-connection] dt { overflow-wrap: anywhere; color: var(--text-secondary); }
 [data-habitat-connection] dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; text-align: end; }
 html[data-habitat-layout] .voice-bar-status :is([role="button"], [role="link"]),
 html[data-habitat-layout] .voice-bar-icon { cursor: pointer; }
@@ -6047,7 +6609,10 @@ html[data-habitat-layout] [data-habitat-header]:has(> [data-habitat-nav]) > :is(
   display: none;
 }
 [data-habitat-header] > [data-habitat-nav] { flex: 1; min-width: 0; padding: 0; }
-[data-habitat-header] > [data-habitat-nav] ~ #mobile-sidebar-close { position: static; }
+/* A keyboard user can still tab to Close. Taps on the exposed conversation dismiss the drawer. */
+@media (max-width: 768px) {
+  html[data-habitat-layout] #mobile-sidebar-close:not(:focus-visible) { opacity: 0; pointer-events: none; }
+}
 [data-habitat-header] [data-habitat-jump] { min-width: 0; gap: .25rem; padding-inline: .5rem; font-size: .875rem; }
 [data-habitat-header] [data-habitat-jump] > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 [data-habitat-nav] button, [data-habitat-channel-tools] summary {
@@ -6139,6 +6704,13 @@ html[data-habitat-layout] [data-habitat-header]:has(> [data-habitat-nav]) > :is(
 #sidebar-split[data-habitat-list="messages"] > [data-haven-region="channels"],
 [data-habitat-list] > .sidebar-split-handle,
 [data-habitat-dm-empty] { display: none; }
+[data-habitat-empty-action] { display: none; }
+#right-sidebar:has(#sidebar-invite-panel[style*="block"]) #user-search-wrap[style*="none"] + #online-users:has(> p.surface-state.muted-text:only-child) + [data-habitat-empty-action="invite"],
+:is(.pinned-list, #threads-list-body, #media-gallery-body, #search-panel:not([data-search-view="mentions"]) #search-panel-list):not([hidden]):has(> .surface-state.muted-text[role="status"]:only-child) + [data-habitat-empty-action] {
+  display: block; align-self: center; width: fit-content; max-width: calc(100% - 2rem);
+  min-height: 2.75rem; margin: 0 auto 1rem; white-space: normal;
+}
+#welcome-new-member[hidden] + [data-habitat-welcome-add] { display: none; }
 [data-habitat-list="messages"]:has(> #dm-pane[style*="display: none"]) > [data-habitat-dm-empty] {
   display: block;
 }
@@ -6155,7 +6727,7 @@ html[data-habitat-layout] .lp-header .lp-size { display: none; }
   color: var(--text-primary); background: var(--bg-active);
 }
 [data-habitat-channel-menu] {
-  position: absolute; z-index: 60; inset-block-start: calc(100% + .375rem); inset-inline-end: 0;
+  position: absolute; z-index: 60; inset-block-start: calc(100% + .25rem); inset-inline-end: 0;
   display: grid; min-width: min(14rem, 82vw); padding: .25rem;
   background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius);
   box-shadow: var(--hb-elev-popover);
@@ -6280,7 +6852,12 @@ html[data-habitat-layout] .channel-header:has(#e2e-dropdown[style*="display: blo
     translate: calc(0rem - var(--hb-phone-drawer)) 0;
   }
   html[data-habitat-layout="compact"] #app-body :is([data-haven-region="server-rail"], [data-haven-region="navigation-sidebar"], [data-haven-region="context-sidebar"]) {
-    transform: none; transition: translate var(--hb-base) var(--hb-ease);
+    transform: none;
+  }
+  /* Motion starts only once the drawers rest closed (_settleDrawers); a busy
+     first load would otherwise hold them open while the slide waits for a frame. */
+  html[data-habitat-layout="compact"] #app-body[data-habitat-drawer-motion] :is([data-haven-region="server-rail"], [data-haven-region="navigation-sidebar"], [data-haven-region="context-sidebar"]) {
+    transition: translate var(--hb-base) var(--hb-ease);
   }
   html[data-habitat-layout="compact"] #app-body.mobile-sidebar-open :is([data-haven-region="server-rail"], [data-haven-region="navigation-sidebar"]),
   html[data-habitat-layout="compact"] #app-body.mobile-right-open [data-haven-region="context-sidebar"] { translate: none; }

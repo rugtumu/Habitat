@@ -242,7 +242,7 @@ test('missing conversations, invites and explicit links cannot mark the remember
 
 test('Welcome waits for the list, keeps onboarding for zero channels, and opens the picker for a member with conversations', () => {
   const c = client();
-  assert.match(html, /id="welcome-new-member" hidden data-i18n="welcome.subtitle"/);
+  assert.match(html, /id="welcome-new-member" hidden data-i18n="habitat.welcomeNoChannels"/);
   assert.match(html, /id="welcome-conversations" hidden/);
   for (const rows of [[], [dm], []]) {
     c.list(rows);

@@ -288,11 +288,13 @@ _openThread(parentId) {
   this._clearThreadUnread?.(parentId);
   // The server records the read position when it serves the thread; drop the
   // forum card's dot right away rather than on the next reload (#5641).
+  // Habitat fork: marking a forum topic read can replace the title button that opened it.
+  const opener = document.activeElement;
   if (this._forumActive && this._forumMarkTopicRead) this._forumMarkTopicRead(parentId);
   const panel = document.getElementById('thread-panel');
   if (!panel) return;
   // Habitat fork: a new thread clears the previous replies while its own history loads.
-  if (panel.style.display === 'none') this._threadOpener = document.activeElement;
+  if (panel.style.display === 'none') this._threadOpener = opener;
   const messages = document.getElementById('thread-messages');
   messages.replaceChildren();
   messages.setAttribute('aria-busy', 'true');
@@ -314,7 +316,8 @@ _openThread(parentId) {
   // Update header
   const msgEl = document.querySelector(`[data-msg-id="${parentId}"]`);
   const author = msgEl?.querySelector('.message-author')?.textContent || t('thread_runtime.starter');
-  document.getElementById('thread-panel-title').textContent = t('msg_toolbar.thread');
+  // Habitat fork: keep the parent conversation visible beside the thread's root preview.
+  document.getElementById('thread-panel-title').textContent = document.getElementById('channel-header-name')?.textContent || t('msg_toolbar.thread');
   document.getElementById('thread-parent-preview').textContent = this._threadRootPreview(msgEl?.dataset?.rawContent ?? msgEl?.querySelector('.message-content')?.textContent ?? '');
 
   const avatarImg = msgEl?.querySelector('.message-avatar-img');
@@ -401,7 +404,12 @@ _closeThread({ restoreFocus = true, discardDraft = false } = {}) {
   this._forumApplyThreadChrome?.(null);
   this._forumBlogClose?.();
   // Habitat fork: a channel change manages its own focus, including the touch keyboard guard.
-  if (restoreFocus) this._focusSurfaceOpener?.(this._threadOpener);
+  if (restoreFocus) {
+    const opener = this._threadOpener;
+    const topic = opener?.closest?.('.forum-topic')?.dataset.msgId;
+    const title = topic && !opener.isConnected && document.querySelector(`.forum-topic[data-msg-id="${Number(topic)}"]`)?.querySelector('.forum-topic-title');
+    this._focusSurfaceOpener?.(title || opener);
+  }
   this._threadOpener = null;
 },
 
@@ -491,17 +499,24 @@ _appendThreadMessage(msg, opts = {}) {
   const iEdit = iconPair('✏️', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4.5-1 9-9-3.5-3.5-9 9L4 20z" stroke-width="1.8" stroke-linejoin="round"></path><path d="M13.5 6.5l3.5 3.5" stroke-width="1.8" stroke-linecap="round"></path></svg>');
   const iDelete = iconPair('🗑️', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14" stroke-width="1.8" stroke-linecap="round"></path><path d="M9 7V5h6v2" stroke-width="1.8" stroke-linecap="round"></path><path d="M7 7l1 12h8l1-12" stroke-width="1.8" stroke-linejoin="round"></path></svg>');
   const iMore = iconPair('⋯', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.6" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"></circle><circle cx="18" cy="12" r="1.6" fill="currentColor" stroke="none"></circle></svg>');
-  const threadCoreToolbarBtns = `<button data-thread-action="react" title="${t('msg_toolbar.react')}" aria-label="${t('msg_toolbar.react')}">${iReact}</button><button data-thread-action="reply" title="${t('msg_toolbar.reply')}">${iReply}</button><button data-thread-action="quote" title="${t('msg_toolbar.quote')}">${iQuote}</button>`;
-  let threadOverflowToolbarBtns = '';
-  // NSFW mark (app-message-nsfw.js): your own reply, or anyone's you could delete.
+  // Habitat fork: thread replies use the member's channel toolbar order and the same author-only Edit slot.
+  const actions = { react: iReact, reply: iReply, quote: iQuote };
+  if (canEdit) actions.edit = iEdit;
+  if (canDelete) actions.delete = iDelete;
   if (canEdit || this.user.isAdmin || this._canModerate() || this._hasPerm?.('delete_message')) {
-    const iNsfw = iconPair('🔞', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" stroke-width="1.8" stroke-linejoin="round"></path><circle cx="12" cy="12" r="2.5" stroke-width="1.8"></circle><path d="M4 4l16 16" stroke-width="1.8" stroke-linecap="round"></path></svg>');
-    threadOverflowToolbarBtns += msg.nsfw
-      ? `<button data-thread-action="unnsfw" title="${t('msg_toolbar.unmark_nsfw')}">${iNsfw}</button>`
-      : `<button data-thread-action="nsfw" title="${t('msg_toolbar.mark_nsfw')}">${iNsfw}</button>`;
+    actions.nsfw = iconPair('🔞', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" stroke-width="1.8" stroke-linejoin="round"></path><circle cx="12" cy="12" r="2.5" stroke-width="1.8"></circle><path d="M4 4l16 16" stroke-width="1.8" stroke-linecap="round"></path></svg>');
   }
-  if (canEdit) threadOverflowToolbarBtns += `<button data-thread-action="edit" title="${t('msg_toolbar.edit')}">${iEdit}</button>`;
-  if (canDelete) threadOverflowToolbarBtns += `<button data-thread-action="delete" title="${t('msg_toolbar.delete')}">${iDelete}</button>`;
+  const { order, visibleSlots, isDefault } = this._toolbarPreferences();
+  const available = order.filter(key => actions[key]);
+  const count = isDefault ? order.slice(0, visibleSlots).filter(key => actions[key]).length : visibleSlots;
+  const button = key => {
+    const action = key === 'nsfw' && msg.nsfw ? 'unnsfw' : key;
+    const label = key === 'nsfw' ? (msg.nsfw ? 'unmark_nsfw' : 'mark_nsfw') : key;
+    const name = this._escapeHtml(t(`msg_toolbar.${label}`));
+    return `<button data-thread-action="${action}" title="${name}" aria-label="${name}">${actions[key]}</button>`;
+  };
+  const threadCoreToolbarBtns = available.slice(0, count).map(button).join('');
+  const threadOverflowToolbarBtns = available.slice(count).map(button).join('');
   const threadOverflowHtml = threadOverflowToolbarBtns
     ? `<div class="thread-msg-more"><button class="thread-msg-more-btn" type="button" aria-label="${t('app.actions.message_actions')}">${iMore}</button><div class="thread-msg-overflow">${threadOverflowToolbarBtns}</div></div>`
     : '';

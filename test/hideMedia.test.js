@@ -166,6 +166,7 @@ test('the same tooltip waits for hover, opens immediately from keyboard focus an
   doc.createElement = tag => {
     const el = create(tag);
     el.getBoundingClientRect = () => ({ left: 20, top: 50, right: 100, bottom: 80, width: 80, height: 30 });
+    el.getClientRects = () => el.hidden ? [] : [el.getBoundingClientRect()];
     el.isConnected = true;
     el.matches = selector => el._matches(selector);
     el.closest = selector => el.matches(selector) ? el : null;
@@ -222,6 +223,10 @@ test('the same tooltip waits for hover, opens immediately from keyboard focus an
   fire('focusin');
   ctx.mock.timers.tick(450);
   assert.equal(tip.hidden, false);
+  target.hidden = true;
+  ctx.mock.timers.tick(300);
+  assert.equal(tip.hidden, true);
+  assert.equal(target.getAttribute('aria-describedby'), 'shortcut');
   fire('focusout');
   assert.equal(tip.hidden, true);
   assert.equal(target.title, 'Microphone');

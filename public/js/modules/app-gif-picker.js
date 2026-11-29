@@ -156,6 +156,17 @@ _toggleGifPicker(target, anchor) {
     document.body.appendChild(picker);
     picker.classList.add('gif-picker-floating');
   }
+  // Habitat fork: switching sections keeps the originating thread, DM or main draft and Escape target.
+  picker.querySelector('.emoji-section-row')?.remove();
+  const tabs = this._expressionTabs('gif', section => {
+    this._closeGifPicker();
+    this._emojiPickerSection = section;
+    this._emojiPickerContext = target;
+    if (target === 'main') this._aimEmojiAtComposer();
+    else this._activeEditTextarea = document.getElementById(target === 'thread' ? 'thread-input' : 'dm-pip-input');
+    this._toggleEmojiPicker(target === 'main' ? null : anchor, picker._opener);
+  });
+  picker.insertBefore(tabs, picker.firstChild);
   picker.style.display = 'flex';
   // Habitat fork: the floating picker can flip below a thread or DM composer.
   picker.dataset.side = 'above';
@@ -228,6 +239,10 @@ _switchGifTab(tab) {
   this._gifTab = tab === 'favorites' ? 'favorites' : 'search';
   picker.querySelectorAll('.gif-tab').forEach(el => {
     el.classList.toggle('active', el.dataset.gifTab === this._gifTab);
+    // Habitat fork: the collection rail exposes its icon labels and selected state.
+    el.title = t(el.dataset.gifTab === 'favorites' ? 'emoji.categories.favorites' : 'gifs.tab_search');
+    el.setAttribute('aria-label', el.title);
+    el.setAttribute('aria-pressed', String(el.dataset.gifTab === this._gifTab));
   });
   clearTimeout(this._gifDebounce);
 
@@ -296,7 +311,7 @@ _showGifSetupGuide(grid) {
     // an existing tenor_api_key still works on the server if no GIPHY key is set.
     grid.innerHTML = `
       <div class="gif-setup-guide">
-        <h3>🎞️ ${t('gifs.setup.title')}</h3>
+        <h3>${t('gifs.setup.title')}</h3>
         <p>${t('gifs.setup.powered_by')}</p>
         <ol>
           <li>${t('gifs.setup.step_1')}</li>
@@ -309,7 +324,7 @@ _showGifSetupGuide(grid) {
           <input type="text" id="gif-provider-key-input" placeholder="${t('gifs.setup.key_placeholder')}" spellcheck="false" autocomplete="off" />
           <button id="gif-provider-key-save">${t('gifs.setup.save_btn')}</button>
         </div>
-        <p class="gif-setup-note">💡 ${t('gifs.setup.note')}</p>
+        <p class="gif-setup-note">${t('gifs.setup.note')}</p>
       </div>`;
     const saveBtn = document.getElementById('gif-provider-key-save');
     const input = document.getElementById('gif-provider-key-input');
@@ -325,7 +340,7 @@ _showGifSetupGuide(grid) {
   } else {
     grid.innerHTML = `
       <div class="gif-setup-guide">
-        <h3>🎞️ ${t('gifs.setup.unavailable_title')}</h3>
+        <h3>${t('gifs.setup.unavailable_title')}</h3>
         <p>${t('gifs.setup.unavailable_desc')}</p>
       </div>`;
   }

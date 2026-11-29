@@ -200,7 +200,8 @@ _setupImageZoom() {
         const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
         const dir = !cancelled && this._izSwipeDir(dx, dy);
         if (dir) this._lightboxNavigate(dir);
-        else this._izApply(true);
+        // Habitat fork: a swipe beyond either end must also return the picture to fit.
+        this._izApply(true);
       }
       return;
     }

@@ -6,6 +6,29 @@ export default {
 
 // ── Music Streaming ───────────────────────────────
 
+// Habitat fork: local listening membership follows the call's current track without sending a room command.
+_syncMusicMembership() {
+  const button = document.getElementById('music-membership');
+  if (!button) return;
+  button.hidden = !this._listeningTrack || this._listeningTrack.channelCode !== this.voice?.currentChannel;
+  button.textContent = t(this._listeningLeft ? 'habitat.joinListening' : 'habitat.leaveListening');
+  button.onclick = () => {
+    const track = this._listeningTrack;
+    if (!track || track.channelCode !== this.voice?.currentChannel) return;
+    this._listeningLeft = !this._listeningLeft;
+    if (this._listeningLeft) {
+      if (Number.isFinite(this._musicLastTrackedPosition)) {
+        track.syncState = { ...track.syncState, isPlaying: this._musicPlaying,
+          positionSeconds: this._musicLastTrackedPosition, updatedAt: this._musicLastTrackedAt };
+      }
+      this._hideMusicPanel(true);
+    } else {
+      this._handleMusicShared(track, true);
+    }
+    this._syncMusicMembership();
+  };
+},
+
 _openMusicModal() {
   if (!this.voice || !this.voice.inVoice) {
     this._showToast(t('toasts.join_voice_first'), 'error');
@@ -14,9 +37,13 @@ _openMusicModal() {
   document.getElementById('music-link-input').value = '';
   document.getElementById('music-link-preview').innerHTML = '';
   document.getElementById('music-link-preview').classList.remove('active');
+  this._syncMusicMembership();
   this._updateMusicModalButtons(null);
   document.getElementById('music-modal').style.display = 'flex';
-  setTimeout(() => document.getElementById('music-link-input').focus(), 100);
+  requestAnimationFrame(() => {
+    if (document.getElementById('music-modal').style.display !== 'flex') return;
+    document.getElementById(matchMedia('(pointer: coarse)').matches ? 'music-modal-heading' : 'music-link-input').focus();
+  });
 },
 
 _closeMusicModal() {
@@ -213,13 +240,17 @@ _closeMusicSearchPicker() {
   if (existing) existing.remove();
 },
 
-_handleMusicShared(data) {
+_handleMusicShared(data, rejoining = false) {
   //Switch to active voice channel if reconnecting and music is shared so playback will resume
   if (!this.currentChannel && this.voice && this.voice.currentChannel) {
     this.switchChannel(this.voice.currentChannel);
   }
   const embedUrl = this._getMusicEmbed(data.url);
   if (!embedUrl) return;
+  if (this._listeningTrack?.channelCode !== data.channelCode) this._listeningLeft = false;
+  this._listeningTrack = data;
+  this._syncMusicMembership();
+  if (this._listeningLeft) return;
   const platform = this._getMusicPlatform(data.url);
   const panel = document.getElementById('music-panel');
   const container = document.getElementById('music-embed-container');
@@ -242,6 +273,7 @@ _handleMusicShared(data) {
   this._setMusicActivityHint('');
   this._pendingMusicSyncState = data.syncState || null;
   this._musicSuppressBroadcastUntil = 0;
+  if (rejoining) this._suppressMusicBroadcasts();
   this._musicLastTrackedPosition = null;
   this._musicLastTrackedAt = 0;
   this._musicLastSeekBroadcastAt = 0;
@@ -274,12 +306,26 @@ _handleMusicShared(data) {
       platform: platform ? platform.name : t('voice.music'),
       user: data.username || t('voice.someone')
     });
-  label.innerHTML = `<span class="music-pip-label-icon" aria-hidden="true">🎶</span> ${this._escapeHtml(labelText)}`;
+  // Habitat fork: put the track title above the queue and retain the sharing attribution.
+  label.textContent = data.title || labelText;
+  label.title = labelText;
+  const cover = panel.querySelector('.music-cover');
+  cover.querySelector('img')?.remove();
+  const video = embedUrl.match(/^https:\/\/www\.youtube-nocookie\.com\/embed\/([\w-]{11})\?/);
+  if (video) {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.referrerPolicy = 'no-referrer';
+    image.onerror = () => image.remove();
+    image.src = 'https://i.ytimg.com/vi/' + video[1] + '/default.jpg';
+    cover.append(image);
+  }
   panel.style.display = 'flex';
 
   // Update play/pause button; hide for Spotify (no external API)
   const ppBtn = document.getElementById('music-play-pause-btn');
   if (ppBtn) {
+    ppBtn.dataset.playing = String(this._musicPlaying);
     ppBtn.textContent = isSpotify ? '' : (data.syncState?.isPlaying === false ? '▶' : '⏸');
     ppBtn.style.display = isSpotify ? 'none' : '';
   }
@@ -300,6 +346,7 @@ _handleMusicShared(data) {
   // For Spotify: volume can only be controlled inside the embed, so show disclaimer
   const volSlider = document.getElementById('music-volume-slider');
   const muteBtn = document.getElementById('music-mute-btn');
+  if (muteBtn) muteBtn.setAttribute('aria-pressed', String(savedVol === 0));
   if (isSpotify) {
     if (volSlider) { volSlider.disabled = true; volSlider.title = t('media.spotify_volume_hint'); }
     if (muteBtn) { muteBtn.disabled = true; muteBtn.title = t('media.spotify_volume_hint'); }
@@ -332,7 +379,7 @@ _handleMusicShared(data) {
   this._applyMusicControlPermissions();
 
   const platformLabel = data.resolvedFrom === 'spotify' ? 'Spotify (via YouTube)' : (platform ? platform.name : t('voice.music'));
-  this._showToast(t('voice_runtime.shared_platform', { who, platform: platformLabel }), 'info');
+  if (!rejoining) this._showToast(t('voice_runtime.shared_platform', { who, platform: platformLabel }), 'info');
 },
 //Check for perms to adjust music stuff, like queue and removals
 _canControlMusic() {
@@ -364,7 +411,8 @@ _applyMusicControlPermissions() {
   }
   if (stopBtn) {
     stopBtn.disabled = !allowed;
-    stopBtn.title = allowed ? t('media.music_stop') : restricted;
+    stopBtn.setAttribute('aria-label', t('habitat.stopListeningRoom'));
+    stopBtn.title = allowed ? t('habitat.stopListeningRoom') : restricted;
   }
   if (pipPpBtn) {
     pipPpBtn.disabled = !allowed;
@@ -372,7 +420,7 @@ _applyMusicControlPermissions() {
   }
   if (pipStopBtn) {
     pipStopBtn.disabled = !allowed;
-    pipStopBtn.title = allowed ? t('media.music_stop') : restricted;
+    pipStopBtn.title = allowed ? t('habitat.stopListeningRoom') : restricted;
   }
   this._syncMusicMediaKeys();
 },
@@ -423,6 +471,7 @@ _truncateMusicQueueTitle(title, max = 54) {
 _openMusicQueueModal() {
   this._renderMusicQueueModal();
   document.getElementById('music-queue-modal').style.display = 'flex';
+  document.getElementById('music-queue-modal-heading')?.focus();
 },
 
 _closeMusicQueueModal() {
@@ -447,9 +496,10 @@ _renderMusicQueueModal() {
     body.innerHTML = `<tr><td colspan="5" class="music-queue-empty">${t('media.music_queue_is_empty')}</td></tr>`;
     return;
   }
+  const focusedGrip = document.activeElement?.closest('.music-queue-drag-handle')?.closest('.music-queue-row')?.dataset.entryId;
   body.innerHTML = queue.map((item, idx) => `
     <tr class="music-queue-row" data-entry-id="${this._escapeHtml(item.id)}" draggable="${canManage ? 'true' : 'false'}">
-      <td class="music-queue-col-handle">${canManage ? `<span class="music-queue-drag-handle" title="${t('voice_runtime.drag_reorder')}"><span data-habitat-mark="grip" aria-hidden="true">⋮⋮</span></span>` : ''}</td>
+      <td class="music-queue-col-handle">${canManage ? `<span class="music-queue-drag-handle" role="slider" tabindex="0" aria-label="${this._escapeHtml(item.title || t('voice_runtime.untitled_track'))}" aria-valuemin="1" aria-valuemax="${queue.length}" aria-valuenow="${idx + 1}" aria-orientation="vertical" title="${t('habitat.queueMove')}"><span data-habitat-mark="grip" aria-hidden="true">⋮⋮</span></span>` : ''}</td>
       <td class="music-queue-col-pos"><span class="music-queue-pos">${idx + 1}</span></td>
       <td class="music-queue-col-requested-by">
         <span class="music-queue-requestor" title="${this._escapeHtml(item.username || t('app.messages.unknown_user'))}">${this._escapeHtml(this._truncateMusicQueueTitle(item.username || t('app.messages.unknown_user'), 24))}</span>
@@ -491,6 +541,20 @@ _renderMusicQueueModal() {
     body.querySelectorAll('.music-queue-row').forEach(row => {
       // dragstart fires on the <tr> (the draggable element), so e.target is always the
       // row, never the handle child. Track mousedown on the handle instead.
+      const grip = row.querySelector('.music-queue-drag-handle');
+      if (row.dataset.entryId === focusedGrip) grip?.focus();
+      // Habitat fork: the queue position can be changed without dragging, using Haven's reorder event.
+      grip?.addEventListener('keydown', event => {
+        const ids = queue.map(item => item.id);
+        const from = ids.indexOf(row.dataset.entryId);
+        const positions = { ArrowUp: from - 1, ArrowDown: from + 1, Home: 0, End: ids.length - 1 };
+        if (!Object.hasOwn(positions, event.key)) return;
+        event.preventDefault();
+        const to = positions[event.key];
+        if (from < 0 || to < 0 || to >= ids.length || to === from || !this.voice?.currentChannel) return;
+        ids.splice(to, 0, ids.splice(from, 1)[0]);
+        this.socket.emit('music-queue-reorder', { code: this.voice.currentChannel, entryIds: ids });
+      });
       let dragFromHandle = false;
       row.querySelector('.music-queue-drag-handle')?.addEventListener('mousedown', () => {
         dragFromHandle = true;
@@ -552,9 +616,9 @@ _setMusicPlayingUi(isPlaying) {
   this._musicPlaying = !!isPlaying;
   const label = this._musicPlaying ? '⏸' : '▶';
   const ppBtn = document.getElementById('music-play-pause-btn');
-  if (ppBtn && ppBtn.style.display !== 'none') ppBtn.textContent = label;
+  if (ppBtn && ppBtn.style.display !== 'none') { ppBtn.textContent = label; ppBtn.dataset.playing = String(this._musicPlaying); }
   const pipPP = document.getElementById('music-pip-pp');
-  if (pipPP) pipPP.textContent = label;
+  if (pipPP) { pipPP.textContent = label; pipPP.dataset.playing = String(this._musicPlaying); }
   this._syncMusicMediaKeys();
 },
 
@@ -635,7 +699,7 @@ _restoreMusicSyncStateAfterMove(syncState) {
 },
 
 _emitMusicControl(action) {
-  if (!this.voice || !this.voice.inVoice) return;
+  if (this._listeningLeft || !this.voice || !this.voice.inVoice) return;
   this._withMusicTiming((positionSeconds, durationSeconds) => {
     this.socket.emit('music-control', {
       code: this.voice.currentChannel,
@@ -846,6 +910,8 @@ _handleMusicStopped(data) {
 },
 
 _handleMusicControl(data) {
+  if (data.syncState && this._listeningTrack) this._listeningTrack.syncState = data.syncState;
+  if (this._listeningLeft) return;
   if (data.action === 'pause') {
     this._suppressMusicBroadcasts();
     this._pauseMusicEmbed();
@@ -871,6 +937,8 @@ _handleMusicControl(data) {
 
 _handleMusicSeek(data) {
   if (!data) return;
+  if (data.syncState && this._listeningTrack) this._listeningTrack.syncState = data.syncState;
+  if (this._listeningLeft) return;
   if (data.syncState) this._applyMusicSyncState(data.syncState);
   else if (typeof data.positionSeconds === 'number') this._applyMusicSyncState({ positionSeconds: data.positionSeconds });
   else if (typeof data.position === 'number') this._seekMusic(data.position);
@@ -981,7 +1049,14 @@ _pauseMusicEmbed() {
   } catch { /* player may be destroyed */ }
 },
 
-_hideMusicPanel() {
+_hideMusicPanel(keepListeningTrack = false) {
+  if (!keepListeningTrack) {
+    this._listeningTrack = null;
+    this._listeningLeft = false;
+    this._syncMusicMembership();
+  }
+  this._musicYTPlayer = null;
+  this._musicSCWidget = null;
   this._stopMusicTimeTracking();
   // Clean up PiP overlay if active
   if (this._musicPip) {
@@ -1038,27 +1113,32 @@ _popOutMusicPlayer() {
 
     pip.innerHTML = `
       <div class="music-pip-header" id="music-pip-drag">
-        <button class="music-pip-btn" id="music-pip-popin" title="${t('media.music_pip_minimize')}">─</button>
+        <button class="music-pip-btn" id="music-pip-popin" title="${t('media.music_pip_minimize')}" aria-label="${t('media.music_pip_minimize')}"><span data-habitat-mark="minus" aria-hidden="true">─</span></button>
         <div class="music-pip-copy">
-          <span class="music-pip-label"><span class="music-pip-label-icon" aria-hidden="true">🎶</span> ${platform}</span>
+          <span class="music-pip-label"><span data-habitat-mark="music" aria-hidden="true">♫</span> ${this._escapeHtml(this._musicTitle || platform)}</span>
           <span class="music-up-next music-pip-up-next" id="music-pip-up-next">${t('media.music_up_next_empty')}</span>
         </div>
         <span class="music-activity-hint" id="music-pip-activity-hint"></span>
-        <button class="music-pip-btn" id="music-pip-queue-btn" title="${t('media.music_queue')}">☰</button>
-        <button class="music-pip-btn" id="music-pip-fullscreen" title="${t('media.fullscreen')}">⤢</button>
-        <button class="music-pip-btn" id="music-pip-close" title="${t('media.music_stop')}">✕</button>
+        <button class="music-pip-btn" id="music-pip-queue-btn" title="${t('media.music_queue')}" aria-label="${t('media.music_queue')}"><span data-habitat-mark="clipboard" aria-hidden="true">☰</span></button>
+        <button class="music-pip-btn" id="music-pip-fullscreen" aria-label="${t('media.fullscreen')}" title="${t('media.fullscreen')}">⤢</button>
+        <button class="music-pip-btn" id="music-pip-close" title="${t('habitat.stopListeningRoom')}" aria-label="${t('habitat.stopListeningRoom')}"><span data-habitat-mark="close" aria-hidden="true">✕</span></button>
       </div>
       <div class="music-pip-embed" id="music-pip-embed"></div>
       <div class="music-pip-controls">
-        <button class="music-pip-btn" id="music-pip-pp" title="${t('media.music_play_pause')}">${playing ? '⏸' : '▶'}</button>
-        <span class="music-pip-vol-icon" id="music-pip-mute" title="${t('media.music_mute')}">🔊</span>
-        <input type="range" class="music-pip-vol" id="music-pip-vol" min="0" max="100" value="${volume}">
+        <button class="music-pip-btn" id="music-pip-pp" data-playing="${playing}" aria-label="${t('media.music_play_pause')}" title="${t('media.music_play_pause')}">${playing ? '⏸' : '▶'}</button>
+        <button class="music-pip-btn" id="music-pip-mute" aria-label="${t('media.music_mute')}" aria-pressed="${volume === 0}" title="${t('media.music_mute')}">🔊</button>
+        <input type="range" class="music-pip-vol" id="music-pip-vol" aria-label="${t('media.music_volume')}" min="0" max="100" value="${volume}">
         <span class="pip-opacity-divider"></span>
-        <span class="music-pip-vol-icon" id="music-pip-opacity-icon" title="${t('voice_runtime.window_opacity')}">👁</span>
-        <input type="range" class="music-pip-vol pip-opacity-slider" id="music-pip-opacity" min="20" max="100" value="${savedOpacity}">
+        <span class="music-pip-vol-icon" id="music-pip-opacity-icon" data-habitat-mark="eye" aria-hidden="true" title="${t('voice_runtime.window_opacity')}">👁</span>
+        <input type="range" class="music-pip-vol pip-opacity-slider" id="music-pip-opacity" aria-label="${t('voice_runtime.window_opacity')}" min="20" max="100" value="${savedOpacity}">
       </div>
     `;
 
+    // Habitat fork: preserve the provider's control availability in the floating player.
+    const spotify = this._musicPlatform === 'Spotify';
+    pip.querySelector('#music-pip-pp').hidden = spotify;
+    pip.querySelector('#music-pip-vol').disabled = spotify;
+    pip.querySelector('#music-pip-mute').disabled = spotify;
     pip.style.opacity = savedOpacity / 100;
 
     document.body.appendChild(pip);
@@ -1093,6 +1173,7 @@ _popOutMusicPlayer() {
       document.getElementById('music-pip-pp').textContent = this._musicPlaying ? '⏸' : '▶';
     });
     document.getElementById('music-pip-vol').addEventListener('input', (e) => {
+      document.getElementById('music-volume-slider').value = e.target.value;
       this._setMusicVolume(parseInt(e.target.value));
       document.getElementById('music-pip-mute').textContent = parseInt(e.target.value) === 0 ? '🔇' : '🔊';
     });
@@ -1125,9 +1206,9 @@ _popOutMusicPlayer() {
       const fsBtn = document.getElementById('music-pip-fullscreen');
       if (!fsBtn) return;
       if (document.fullscreenElement === pip) {
-        fsBtn.textContent = '⤡'; fsBtn.title = t('media.exit_fullscreen');
+        fsBtn.textContent = '⤡'; fsBtn.title = t('media.exit_fullscreen'); fsBtn.setAttribute('aria-label', fsBtn.title);
       } else {
-        fsBtn.textContent = '⤢'; fsBtn.title = t('media.fullscreen');
+        fsBtn.textContent = '⤢'; fsBtn.title = t('media.fullscreen'); fsBtn.setAttribute('aria-label', fsBtn.title);
       }
     });
 
@@ -1249,7 +1330,7 @@ _initPipDrag(pip, handle) {
     ind = document.createElement('button');
     ind.id = 'music-indicator';
     ind.className = 'music-indicator';
-    ind.textContent = `🎵 ${t('voice.music_playing')}`;
+    ind.innerHTML = `<span data-habitat-mark="music" aria-hidden="true">♫</span> ${t('voice.music_playing')}`;
     ind.title = t('voice.music_show_player');
     ind.addEventListener('click', () => {
       // If PiP is active, pop back in first
@@ -1283,7 +1364,8 @@ _removeMusicIndicator() {
 _setMusicVolume(vol) {
   localStorage.setItem('haven_music_volume', vol);
   const muteBtn = document.getElementById('music-mute-btn');
-  if (muteBtn) muteBtn.textContent = vol === 0 ? '🔇' : '🔊';
+  if (muteBtn) { muteBtn.textContent = vol === 0 ? '🔇' : '🔊'; muteBtn.setAttribute('aria-pressed', String(vol === 0)); }
+  document.getElementById('music-pip-mute')?.setAttribute('aria-pressed', String(vol === 0));
   // Apply to active player
   try {
     if (this._musicApiPlayer() && this._musicApiPlayer().setVolume) {

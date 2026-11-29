@@ -4,7 +4,7 @@
 const SETTINGS_PAGES = {
   user: [
     // The two desktop sections are hidden in a browser and simply do not show.
-    ['look', '🎨', 'settings.pages.interface', 'Interface & accessibility', ['section-layout', 'section-toolbar-icons', 'section-banner-display', 'section-role-display', 'section-zoom', 'section-toggle-style', 'section-language', 'section-plugins', 'section-desktop-shortcuts', 'section-desktop-app', 'section-debug']],
+    ['look', '🎨', 'settings.pages.interface', 'Interface & accessibility', ['section-appearance', 'section-layout', 'section-toolbar-icons', 'section-banner-display', 'section-role-display', 'section-zoom', 'section-toggle-style', 'section-language', 'section-plugins', 'section-desktop-shortcuts', 'section-desktop-app', 'section-debug']],
     // Habitat fork: content filters remain in Chat & media after retiring score badges.
     ['chat', '💬', 'settings.pages.chat', 'Chat & media', ['section-chat-behavior', 'section-image-display', 'section-embed-size', 'section-reaction-size', 'section-content-privacy']],
     ['voice', '🎧', 'settings.pages.voice', 'Voice & video', ['section-call-settings']],
@@ -13,10 +13,11 @@ const SETTINGS_PAGES = {
   ],
   admin: [
     ['server', '🏠', 'settings.pages.server_channels', 'Server & channels', ['section-branding', 'section-channel-types', 'section-presence', 'section-custom-tos', 'section-modmode']],
-    ['people', '👥', 'settings.pages.people_safety', 'People & safety', ['section-members', 'section-roles', 'section-badges', 'section-moderation', 'section-security', 'section-automod', 'section-whitelist', 'section-invite', 'section-guests', 'section-audit-log']],
+    // Habitat fork: keep destructive commands last in the page and jump links.
+    ['people', '👥', 'settings.pages.people_safety', 'People & safety', ['section-members', 'section-roles', 'section-badges', 'section-moderation', 'section-security', 'section-automod', 'section-whitelist', 'section-invite', 'section-guests', 'section-audit-log', 'section-people-danger']],
     ['content', '😎', 'settings.pages.content_integrations', 'Content & integrations', ['section-emojis', 'section-stickers', 'section-gifs', 'section-sounds-admin', 'section-uploads', 'section-tags-admin', 'section-bots', 'section-ferry', 'section-import']],
     // Habitat fork: release preferences stay on Operations for delegated managers.
-    ['network', '🛠️', 'settings.pages.operations', 'Operations', ['section-update', 'section-update-preferences', 'section-extension-updates', 'section-connectivity', 'section-privacy', 'section-large-server', 'section-tunnel', 'section-backup', 'section-template', 'section-cleanup']]
+    ['network', '🛠️', 'settings.pages.operations', 'Operations', ['section-update', 'section-update-preferences', 'section-extension-updates', 'section-connectivity', 'section-privacy', 'section-large-server', 'section-tunnel', 'section-backup', 'section-template', 'section-cleanup', 'section-operations-danger']]
   ]
 };
 // Habitat fork: the fields that wait for the admin Save button (_saveAdminSettings).
@@ -57,7 +58,7 @@ _setupSettingsPages() {
     s.pages = [...SETTINGS_PAGES[side], ...(extra.length ? [['more', '➕', 'settings.pages.more', 'More', extra]] : [])];
     const list = document.createElement('div');
     list.className = 'sp-list';
-    // Habitat fork: use the same available categories in the sidebar and phone picker.
+    // Habitat fork: the admin picker and member drill-down follow the available sidebar categories.
     s.picker = document.createElement('select');
     s.picker.className = 'sp-page-picker';
     s.picker.setAttribute('aria-label', tr('settings.title', 'Settings'));
@@ -68,10 +69,23 @@ _setupSettingsPages() {
         search.value = '';
         search.dispatchEvent(new Event('input', { bubbles: true }));
       }
+      if (side === 'user') modal.setAttribute('data-member-page', '');
       this._showSettingsPage(side, id);
+      if (side === 'user' && s.back.getClientRects().length) s.back.focus();
     };
     s.picker.addEventListener('change', () => choose(s.picker.value));
     s.nav.prepend(s.picker);
+    if (side === 'user') {
+      // Habitat fork: phones reuse the permission-filtered category list and return focus to the chosen row.
+      s.back = Object.assign(document.createElement('button'), { type: 'button', className: 'sp-back', hidden: true,
+        textContent: tr('settings.title', 'Settings') });
+      s.nav.prepend(s.back);
+      s.back.setAttribute('aria-controls', s.body.id);
+      s.back.addEventListener('click', () => {
+        modal.removeAttribute('data-member-page');
+        list.querySelector('.active')?.focus();
+      });
+    }
     s.intro = document.createElement('header');
     s.intro.className = 'sp-page-intro';
     s.body.prepend(s.intro);
@@ -109,10 +123,30 @@ _setupSettingsPages() {
     this._spTips(s.body, tr);
   });
   nav.classList.add('sp-nav');
+  // Habitat fork: both entry points use the same bound cards and custom colour editor.
+  const appearance = document.getElementById('section-appearance');
+  const gallery = document.getElementById('theme-selector');
+  const editor = document.getElementById('custom-theme-editor');
+  const popup = gallery?.parentElement;
+  const syncAppearance = () => {
+    const open = modal.style.display !== 'none';
+    if (!open) modal.removeAttribute('data-member-page');
+    if (appearance && popup) {
+      const host = open ? appearance : popup;
+      if (gallery.parentElement !== host) {
+        host.append(gallery);
+        if (editor) host.append(editor);
+      }
+    }
+  };
+  new MutationObserver(syncAppearance).observe(modal, { attributes: true, attributeFilter: ['style'] });
+  syncAppearance();
   document.addEventListener('click', (e) => {
     const item = !this._spBusy && e.target.closest?.('#settings-nav .settings-nav-item[data-target]');
     if (!item) return;
     const side = item.closest('.settings-nav-admin-group') ? 'admin' : 'user', page = sides[side].pages?.find(p => p[4].includes(item.dataset.target));
+    // Habitat fork: a direct link into the current category also opens its phone page.
+    if (page && side === 'user') modal.setAttribute('data-member-page', '');
     page && page[0] !== this._spPage[side] && this._showSettingsPage(side, page[0], item.dataset.target);
   }, true);
   modal.addEventListener('input', e => {
@@ -180,7 +214,11 @@ _spChoiceCards(group) {
     const enabled = available();
     const at = enabled.indexOf(event.target);
     if (at < 0) return;
-    const rtl = group.matches(':dir(rtl)');
+    // Habitat fork: :dir() throws in Chromium/WebView before 120; fall back to the computed direction there.
+    let rtl;
+    try { rtl = group.matches(':dir(rtl)'); } catch {
+      rtl = group.ownerDocument?.defaultView?.getComputedStyle?.(group).direction === 'rtl';
+    }
     const index = { Home: 0, End: enabled.length - 1, ArrowUp: at - 1, ArrowDown: at + 1,
       ArrowLeft: at + (rtl ? 1 : -1), ArrowRight: at + (rtl ? -1 : 1) }[event.key];
     if (index === undefined) return;
@@ -338,7 +376,10 @@ _spAccountCard(s, show) {
     const edit = make('button', 'btn-sm btn-accent sp-account-edit');
     edit.type = 'button';
     s.card = make('section', 'sp-account-card', make('div', 'sp-account-banner'),
-      make('div', 'sp-account-main', make('span', 'sp-account-face', art), make('span', 'sp-account-names', make('strong'), make('span')), edit));
+      make('div', 'sp-account-main', make('span', 'sp-account-face', art), make('span', 'sp-account-names', make('strong'))),
+      make('dl', 'sp-account-fields',
+        make('div', '', make('dt', '', t('modals.edit_profile.display_name_label')), make('dd', '', make('span', 'sp-account-display'), edit)),
+        make('div', '', make('dt', '', t('auth.login.username_label')), make('dd', 'sp-account-handle'))));
     edit.addEventListener('click', async () => {
       // Closing Settings cancels pending admin edits, so the member chooses whether to discard them.
       if (this._spUnsaved?.() && !await this._showConfirmModal?.(t('settings.admin.perm_matrix.unsaved_title'),
@@ -353,9 +394,10 @@ _spAccountCard(s, show) {
   if (s.card.hidden) return;
   const user = this.user, name = user.displayName || user.username;
   s.card.setAttribute('aria-label', name);
-  const [display, handle] = s.card.querySelector('.sp-account-names').children;
-  display.textContent = name;
-  handle.textContent = user.username;
+  // Habitat fork: the display name is editable while the login handle identifies the account.
+  s.card.querySelector('.sp-account-names').firstElementChild.textContent = name;
+  s.card.querySelector('.sp-account-display').textContent = name;
+  s.card.querySelector('.sp-account-handle').textContent = user.username;
   const edit = s.card.querySelector('.sp-account-edit');
   edit.textContent = typeof t === 'function' ? t('users.edit_profile') : 'Edit Profile';
   const face = s.card.querySelector('.sp-account-face'), art = face.firstElementChild;
@@ -393,14 +435,16 @@ _showSettingsPage(side, id, skip) {
   s.picker.value = page[0];
   const sections = page[4].filter(sid => this._spAvailable(side, sid));
   s.intro.replaceChildren();
-  s.intro.hidden = sections.length < 2;
+  // Habitat fork: a delegate with one visible section still needs the admin page title.
+  s.intro.hidden = side === 'user' && sections.length < 2;
   s.body.classList.toggle('sp-single', s.intro.hidden);
   if (!s.intro.hidden) {
     const title = document.createElement('h4');
     title.textContent = s.picker.selectedOptions[0].textContent;
     const links = document.createElement('div');
     links.className = 'sp-section-links';
-    for (const sid of sections) {
+    // Habitat fork: member sections already have headings in reading order. Admins keep their jump links.
+    for (const sid of side === 'admin' ? sections : []) {
       const anchor = s.nav.querySelector(`.settings-nav-item[data-target="${sid}"]`);
       if (!anchor) continue;
       const jump = document.createElement('button');
@@ -415,10 +459,13 @@ _showSettingsPage(side, id, skip) {
       });
       links.append(jump);
     }
-    s.intro.append(title, links);
+    s.intro.append(title);
+    if (links.childElementCount > 1) s.intro.append(links);
   }
   // Habitat fork: Profile & account opens with the member's own card, like Discord's My Account.
   if (side === 'user') this._spAccountCard(s, page[0] === 'profile');
+  // Habitat fork: opening the page refreshes connections, and retries a list that never arrived.
+  if (side === 'user' && page[0] === 'profile') this._requestConnections?.();
   s.list.querySelectorAll('.sp-cat').forEach(c => { const on = c.dataset.sp === page[0]; c.classList.toggle('active', on); c.setAttribute('aria-current', on ? 'page' : 'false'); c.style.display = usable.some(p => p[0] === c.dataset.sp) ? '' : 'none'; on && s.list.scrollWidth > s.list.clientWidth && c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
   s.body.querySelectorAll(s.sel).forEach(sec => sec.id !== 'admin-mod-panel' && sec.classList.toggle('sp-off', !page[4].includes(sec.id)));
   this._spBusy = true;

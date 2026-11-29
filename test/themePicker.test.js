@@ -263,7 +263,11 @@ test('the picker features the permitted Grafit swatches and keeps search, select
   builtin.setAttribute('data-theme', 'haven');
   builtin.title = 'Haven';
   const sections = add(root, 'div', 'theme-gallery-sections');
-  sections.contains = () => false;
+  const ancestor = (node, selector) => {
+    while (node && !node._matches(selector)) node = node.parentElement;
+    return node;
+  };
+  sections.contains = node => !!ancestor(node, '#theme-gallery-sections');
   const replace = sections.replaceChildren.bind(sections);
   sections.replaceChildren = fragment => replace(...fragment.children);
   const search = add(root, 'input', 'theme-search');
@@ -297,6 +301,17 @@ test('the picker features the permitted Grafit swatches and keeps search, select
   assert.equal(sections.children[0].dataset.section, 'grafit');
   assert.deepEqual(sections.children[1].querySelectorAll('.tp-section').map(s => s.dataset.section), ['seasonal', 'builtin']);
   assert.equal(sections.children[1].querySelector('.tp-other-title').textContent, 'Diğer temalar');
+  const upstream = sections.querySelector('.tp-other-groups');
+  const disclosure = sections.querySelector('.tp-other-title');
+  assert.equal(upstream.hidden, true);
+  disclosure.dispatch('click');
+  assert.equal(upstream.hidden, false);
+  assert.equal(disclosure.getAttribute('aria-expanded'), 'true');
+  disclosure.dispatch('click');
+  search.value = 'Winter';
+  app._renderThemePicker();
+  assert.equal(sections.querySelector('.tp-other-groups').hidden, false, 'search reveals an upstream match');
+  search.value = '';
   app._themeCollapsed.add('grafit');
   app._renderThemePicker();
   assert.equal(sections.children[0].querySelector('.tp-grid').hidden, true);
@@ -322,6 +337,13 @@ test('the picker features the permitted Grafit swatches and keeps search, select
   search.value = '';
   app._renderThemePicker();
   assert.deepEqual(names(), ['Habitat Grafit', 'Habitat Grafit Light', 'Winter', 'Haven']);
+  const header = sections.querySelector('.tp-section-toggle');
+  header.closest = selector => ancestor(header, selector);
+  header.focus();
+  app._renderThemePicker();
+  assert.notEqual(doc.activeElement, header);
+  assert.equal(doc.activeElement, sections.querySelector('.tp-section-toggle'));
+  doc.activeElement.blur();
   const lightCard = cards()[1];
   assert.equal(lightCard.getAttribute('aria-pressed'), 'false', 'a previously filtered card loses its old check');
   lightCard.dispatch('click');
@@ -339,11 +361,11 @@ test('the picker features the permitted Grafit swatches and keeps search, select
 
 test('Grafit cards wrap their names with a taller preview above a common label surface in both palettes', () => {
   const css = fs.readFileSync(path.join(ROOT, 'themes/habitat-grafit.theme.css'), 'utf8');
-  assert.match(css, /#theme-popup :is\(\.tp-name, \.tp-author, \.tp-publish-text\) \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
-  assert.match(css, /#theme-popup \[data-section="grafit"\] \.tp-grid \{[^}]*repeat\(auto-fit, minmax\(min\(100%, 6rem\), 1fr\)\)/);
-  assert.match(css, /#theme-popup \[data-section="grafit"\] \.tp-preview \{ height: 3rem;/);
-  assert.match(css, /#theme-popup \.tp-label \{[^}]*background: var\(--tp-label-surface\);[^}]*color: var\(--tp-label-ink\);/);
-  assert.match(css, /#theme-popup :is\(\.tp-search, \.tp-publish-mode\) \{ min-height: 2\.5rem;/);
+  assert.match(css, /#theme-selector :is\(\.tp-name, \.tp-author, \.tp-publish-text\) \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
+  assert.match(css, /#theme-selector \[data-section="grafit"\] \.tp-grid \{[^}]*repeat\(auto-fit, minmax\(min\(100%, 6rem\), 1fr\)\)/);
+  assert.match(css, /#theme-selector \[data-section="grafit"\] \.tp-preview \{ height: 3rem;/);
+  assert.match(css, /#theme-selector \.tp-label \{[^}]*background: var\(--tp-label-surface\);[^}]*color: var\(--tp-label-ink\);/);
+  assert.match(css, /#theme-selector :is\(\.tp-search, \.tp-publish-mode\) \{ min-height: 2\.5rem;/);
   for (const file of fs.readdirSync(path.join(ROOT, 'public/locales')).filter(f => f.endsWith('.json'))) {
     const { habitat } = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/locales', file), 'utf8'));
     assert.equal(habitat.grafitThemes, 'Grafit', file);

@@ -319,10 +319,11 @@ _refuseBlockedUploadType(file) {
 // Upload one file and return the line it takes in a message, or null when
 // it failed (already reported). In an encrypted DM the bytes are encrypted
 // first, as before, and the line is the encrypted picture or file marker.
-async _mediaUploadLine(file, { partner = null, isDm = false } = {}) {
+async _mediaUploadLine(file, { partner = null, isDm = false, retryTarget = null } = {}) {
   const type = file.type || '';
   const isImage = type.startsWith('image/');
   const spoiler = file._spoiler ? 'spoiler-img:' : '';
+  // Habitat fork: keep the original file and destination available if its transfer needs a retry.
   try {
     if (partner) {
       if (this._refuseBlockedUploadType(file)) return null;
@@ -331,7 +332,7 @@ async _mediaUploadLine(file, { partner = null, isDm = false } = {}) {
       fd.append('scope', 'dm');
       const asPicture = isImage && E2E_PICTURE_MIME.test(type);
       fd.append('file', new Blob([encrypted], { type: 'application/octet-stream' }), asPicture ? 'e2e-image.enc' : 'e2e-file.enc');
-      const data = await this._uploadWithProgress('/api/upload-file', fd);
+      const data = await this._uploadWithProgress('/api/upload-file', fd, file, retryTarget);
       if (!data || !data.url) throw new Error(t('toasts.encrypted_image_failed'));
       const line = asPicture
         ? `${spoiler}e2e-img:${type}:${data.url}`
@@ -343,7 +344,7 @@ async _mediaUploadLine(file, { partner = null, isDm = false } = {}) {
     // SVG goes through /api/upload-file; the picture route takes rasters only.
     const raster = isImage && type !== 'image/svg+xml';
     fd.append(raster ? 'image' : 'file', file);
-    const data = await this._uploadWithProgress(raster ? '/api/upload' : '/api/upload-file', fd);
+    const data = await this._uploadWithProgress(raster ? '/api/upload' : '/api/upload-file', fd, file, retryTarget);
     if (!data || data.error || !data.url) throw new Error((data && data.error) || t('toasts.upload_failed'));
     const line = (raster || data.isImage)
       ? `${spoiler}${data.url}`
@@ -418,7 +419,7 @@ async _sendMediaGroups({ code, files, text = '', base = {}, partner = null, pref
     const mediaTags = [];
     for (const file of chunks[i]) {
       if (this._uploadsCancelled) break;
-      const up = await this._mediaUploadLine(file, { partner, isDm });
+      const up = await this._mediaUploadLine(file, { partner, isDm, retryTarget: code });
       if (!up) continue;
       lines.push(up.line);
       urls.push(up.url);

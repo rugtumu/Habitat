@@ -83,6 +83,7 @@ test('an explicit server choice restores capability badges while mute, privacy a
   const node = () => ({ children: [], dataset: {}, style: {}, querySelector: () => null,
     addEventListener() {}, setAttribute() {}, append(...items) { this.children.push(...items); }, appendChild(child) { this.children.push(child); } });
   const list = node();
+  list.hasAttribute = () => false;
   const document = { createElement: node, getElementById: id => id === 'channel-list' ? list : null };
   const app = moduleMethods('app-channels.js', { document, t: k => k, setTimeout() {}, clearTimeout() {},
     localStorage: { getItem: k => k === 'haven_muted_channels' ? '["general"]' : null } });

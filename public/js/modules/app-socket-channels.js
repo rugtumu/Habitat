@@ -1016,6 +1016,8 @@ _listenPresenceAndVoice() {
   this.socket.on('toast', (data) => {
     // Habitat fork: creating from a category already confirms the dialog's category assignment.
     if (this._habitatAddToast?.(data)) return;
+    // Habitat fork: the quick invite's cleanup of its own spent link is not news to the member.
+    if (data?.message && data.message === this._quietToast) { this._quietToast = null; return; }
     // Habitat fork: the category dialog consumes the server receipt before its text is translated.
     if (data && data.message) this._showToast(this._serverToastText(data.message), data.type || 'info');
   });
