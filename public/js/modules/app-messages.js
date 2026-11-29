@@ -1143,7 +1143,12 @@ _createMessageEl(msg, prevMsg) {
     el.dataset.time = msg.created_at;
     if (Number.isInteger(msg.id) && msg.id > 0) el.dataset.msgId = msg.id;
     const mine = msg.user_id === this.user?.id;
-    el.textContent = `${mine ? t('calls.missed_own') : t('calls.missed', { name: this._getNickname(msg.user_id, msg.real_username || msg.username) })} · ${this._formatTime(msg.created_at)}`;
+    // Habitat fork: a real clock stays readable with or without Grafit's smaller timestamp style.
+    el.textContent = mine ? t('calls.missed_own') : t('calls.missed', { name: this._getNickname(msg.user_id, msg.real_username || msg.username) });
+    const time = document.createElement('time');
+    time.dateTime = msg.created_at;
+    time.textContent = this._fmtTime(msg.created_at);
+    el.append(' ', time);
     return el;
   }
   // Habitat fork: an answered DM call, stored by src/dmCalls.js. The caller is
@@ -1614,7 +1619,7 @@ _promoteCompactToFull(compactEl) {
 },
 
 // Habitat fork: pin and moderation icons occupy the avatar column beside the notice.
-_appendSystemMessage(text, symbol) {
+_appendSystemMessage(text, markName, targetId) {
   const container = document.getElementById('messages');
   const wasAtBottom = this._coupledToBottom;
   const el = document.createElement('div');
@@ -1622,15 +1627,34 @@ _appendSystemMessage(text, symbol) {
   el.dataset.time = new Date().toISOString();
   // Habitat fork: live notices have the same trailing clock as historical notices.
   el.dataset.timeShort = this._fmtTime(el.dataset.time);
-  el.title = text;
   el.textContent = text;
-  if (symbol) {
+  if (markName) {
     const mark = document.createElement('span');
     mark.className = 'system-mark';
-    if (symbol === '📌') mark.dataset.habitatMark = 'pin';
+    mark.dataset.habitatMark = markName;
     mark.setAttribute('aria-hidden', 'true');
-    mark.textContent = symbol + ' ';
-    el.prepend(mark);
+    el.insertBefore(mark, el.firstChild);
+  }
+  // Habitat fork: live actions have no history ID. Keep their button inside the original notice.
+  if (markName === 'pin' || Number.isSafeInteger(targetId) && targetId > 0) {
+    const channel = this.currentChannel;
+    const pins = markName === 'pin';
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.className = 'system-action';
+    action.tabIndex = -1;
+    action.textContent = t(pins ? 'habitat.viewPinnedMessages' : 'app.actions.jump_to_message');
+    action.addEventListener('click', () => {
+      if (this.currentChannel !== channel) return;
+      if (!pins) return this._jumpToMessage(targetId);
+      // Haven's page always has the pin panel; a page without it has nothing to open.
+      const panel = document.getElementById('pinned-panel');
+      if (!panel) return;
+      if (panel.style.display !== 'block') document.getElementById('pinned-toggle-btn')?.click();
+      document.getElementById('pinned-close')?.focus();
+    });
+    el.classList.add('system-action-row');
+    el.append(' ', action);
   }
   container.appendChild(el);
   if (wasAtBottom) this._scrollToBottom(true);

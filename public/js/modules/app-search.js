@@ -31,6 +31,32 @@ function groupSearchPage(rows) {
   return [...groups.values()].flat();
 }
 
+// Habitat fork: public full-text search matches words independently, while encrypted DMs match the literal query.
+// A quoted phrase is marked as one run of words. "OR", "AND", "NOT" and
+// "-word" are search syntax, not text the reader typed to find, and a term
+// shorter than the index can match (minChars, from search-config) would mark
+// stray letters everywhere.
+function searchMatchPattern(query, isDM, minChars = 2) {
+  const escape = term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (isDM) return query ? new RegExp(escape(query), 'gi') : null;
+  const text = query.replace(/\btag:"[^"]+"|\b(?:from|in|has|pinned|before|after|during|tag):\S+|\bmentions:me\b/gi, ' ');
+  const shortest = Math.max(2, Number(minChars) || 2);
+  const terms = new Map();
+  for (const [, minus, phrase, word] of text.matchAll(/(-?)"([^"]*)"|(\S+)/g)) {
+    if (phrase !== undefined) {
+      const words = phrase.trim().split(/\s+/).filter(Boolean);
+      if (!minus && words.join(' ').length >= shortest) terms.set(words.join(' '), words.map(escape).join('\\s+'));
+      continue;
+    }
+    if (word.startsWith('-') || /^(?:OR|AND|NOT)$/.test(word)) continue;
+    const bare = word.replace(/^"+|"+$/g, '');
+    if (bare.length >= shortest) terms.set(bare, escape(bare));
+  }
+  // Longest first, so a phrase or longer word wins over a word inside it.
+  const kept = [...terms].sort((a, b) => b[0].length - a[0].length).map(([, pattern]) => pattern);
+  return kept.length ? new RegExp(kept.join('|'), 'gi') : null;
+}
+
 export default {
 
 _searchInit() {
@@ -400,6 +426,25 @@ _searchRestoreSidebar() {
 _searchFilterInit() {
   const pop = document.getElementById('search-filter-popover');
   if (!pop) return;
+  // Habitat fork: use the same choices for typing and browsing, with native button activation.
+  const input = document.getElementById('search-input');
+  input?.addEventListener('input', () => this._sfpSuggest(input, pop));
+  const navigate = event => {
+    if (event.isComposing || !['ArrowDown', 'ArrowUp'].includes(event.key) ||
+        pop.style.display !== 'flex' || event.target.type === 'date') return;
+    const choices = [...pop.querySelectorAll('button, input[type="date"]')].filter(button => button.getClientRects().length);
+    if (!choices.length) return;
+    const index = choices.indexOf(document.activeElement);
+    const down = event.key === 'ArrowDown';
+    const origin = index < 0 && !down ? 0 : index;
+    const next = (origin + (down ? 1 : -1) + choices.length) % choices.length;
+    event.preventDefault();
+    const firstValue = down && event.target === input && pop.querySelector('.sfp-picker')?.style.display === 'flex'
+      ? choices.find(choice => choice.matches('.sfp-item, #sfp-date-input')) : null;
+    (firstValue || choices[next]).focus();
+  };
+  input?.addEventListener('keydown', navigate);
+  pop.addEventListener('keydown', navigate);
   pop.querySelectorAll('.sfp-chip[data-sfp-filter]').forEach(chip => {
     chip.addEventListener('click', () => {
       const f = chip.dataset.sfpFilter;
@@ -412,12 +457,14 @@ _searchFilterInit() {
   document.getElementById('sfp-sort')?.querySelectorAll('.sfp-sort-btn').forEach(b => {
     b.addEventListener('click', () => this._searchSetSort(b.dataset.sort));
   });
-  document.getElementById('sfp-back')?.addEventListener('click', () => this._sfpShowRoot());
+  // Habitat fork: return focus to the query when Back hides its picker.
+  document.getElementById('sfp-back')?.addEventListener('click', () => { this._sfpShowRoot(); input?.focus(); });
   const fbox = document.getElementById('sfp-filter-input');
   fbox?.addEventListener('input', () => this._sfpRenderList(this._sfpActive, fbox.value.trim()));
   document.getElementById('sfp-date-apply')?.addEventListener('click', () => this._sfpApplyDate());
   document.getElementById('sfp-date-input')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') this._sfpApplyDate();
+    // Habitat fork: Enter follows Apply so a compact search reveals the results drawer too.
+    if (e.key === 'Enter') { e.preventDefault(); document.getElementById('sfp-date-apply')?.click(); }
   });
   // Filter button toggles the popover open/closed (separate from the 🔍 button).
   document.getElementById('search-filter-btn')?.addEventListener('click', (e) => {
@@ -427,12 +474,13 @@ _searchFilterInit() {
     else pop.style.display = 'none';
   });
   // Clicking into the text box reopens the popover too (parity with the filter
-  // button), so dismissing it by clicking away isn't a dead end. Public only:
-  // DM search has no filters. If it's already open we leave it alone.
+  // button), so dismissing it by clicking away isn't a dead end. DM search has no filters.
   document.getElementById('search-input')?.addEventListener('click', () => {
     const ch = (this.channels || []).find(c => c.code === this.currentChannel);
     if (ch && ch.is_dm) return;
-    if (pop.style.display === 'none' || !pop.style.display) {
+    // Habitat fork: clicking back into a partial token refreshes the completion at the new caret.
+    this._sfpSuggest(input, pop);
+    if (pop.style.display === 'none') {
       this._sfpShowRoot();
       pop.style.display = 'flex';
       keepInColumn(pop);
@@ -462,7 +510,40 @@ _sfpSync() {
   else pop.style.display = 'none';
 },
 
+// Habitat fork: complete the token at the caret without dropping the surrounding search.
+_sfpSuggest(input, pop) {
+  if (this._searchContextKey() !== '__public__') return;
+  this._sfpShowRoot();
+  const caret = input.selectionStart ?? input.value.length;
+  const left = input.value.slice(0, caret);
+  const fragment = /(?:^|\s)(tag:"[^"]*|[^\s"]*)$/i.exec(left)?.[1];
+  const chips = [...pop.querySelector('.sfp-chips').querySelectorAll('button')];
+  const key = chip => chip.dataset.sfpFilter || 'mentions';
+  const token = chip => ({ pinned: 'pinned:true', mentions: 'mentions:me' })[key(chip)] || key(chip) + ':';
+  const prefix = fragment?.toLowerCase();
+  const matches = chips.filter(chip => prefix !== undefined &&
+    (token(chip).startsWith(prefix) || prefix.startsWith(key(chip) + ':') && token(chip).endsWith(':')));
+  if (!matches.length) { pop.style.display = 'none'; return; }
+  const tail = input.value.slice(caret);
+  const suffix = prefix.startsWith('tag:"') ? /^[^"]*"?/.exec(tail)[0] : /^\S*/.exec(tail)[0];
+  this._sfpRange = { query: input.value, start: caret - fragment.length, end: caret + suffix.length };
+  for (const chip of chips) chip.hidden = !matches.includes(chip);
+  const type = key(matches[0]);
+  if (prefix.startsWith(type + ':') && token(matches[0]).endsWith(':')) {
+    let value = fragment.slice(type.length + 1);
+    if (type === 'from') value = value.replace(/^@/, '');
+    if (type === 'in') value = value.replace(/^#/, '');
+    if (type === 'tag') value = value.replace(/^"/, '');
+    this._sfpOpenPicker(type, value);
+  }
+  pop.style.display = 'flex';
+  keepInColumn(pop);
+},
+
 _sfpShowRoot() {
+  // Habitat fork: reopening Filters restores every chip after an inline completion.
+  this._sfpRange = null;
+  document.getElementById('sfp-root').querySelectorAll('.sfp-chip').forEach(chip => { chip.hidden = false; });
   document.getElementById('sfp-root').style.display = 'flex';
   document.getElementById('sfp-picker').style.display = 'none';
   this._sfpActive = null;
@@ -470,7 +551,8 @@ _sfpShowRoot() {
   this._sfpRenderRecent();
 },
 
-_sfpOpenPicker(type) {
+// Habitat fork: typing a value leaves the caret in the query and shares the chip picker.
+_sfpOpenPicker(type, term) {
   this._sfpActive = type;
   document.getElementById('sfp-root').style.display = 'none';
   document.getElementById('sfp-picker').style.display = 'flex';
@@ -485,12 +567,16 @@ _sfpOpenPicker(type) {
     if (fbox) fbox.style.display = 'none';
     if (dwrap) dwrap.style.display = 'flex';
     const di = document.getElementById('sfp-date-input');
-    if (di) { di.value = ''; di.focus(); }
+    if (di) {
+      di.setAttribute('aria-label', t(`habitat.searchFilter_${type}`));
+      di.value = /^\d{4}-\d{2}-\d{2}$/.test(term) ? term : '';
+      if (term === undefined) di.focus();
+    }
   } else {
-    if (fbox) { fbox.style.display = ''; fbox.value = ''; }
+    if (fbox) { fbox.style.display = term === undefined ? '' : 'none'; fbox.value = term || ''; }
     if (dwrap) dwrap.style.display = 'none';
-    this._sfpRenderList(type, '');
-    fbox?.focus();
+    this._sfpRenderList(type, term || '');
+    if (term === undefined) fbox?.focus();
   }
 },
 
@@ -524,14 +610,31 @@ _sfpRenderSort() {
 
 // ── Recent searches (client-only, localStorage) ──
 _searchLoadRecent() {
-  try { return JSON.parse(localStorage.getItem('haven_recent_searches') || '[]'); } catch { return []; }
+  // Habitat fork: keep local history with the signed-in member on a shared browser.
+  const key = 'habitat_search_history_' + this.user.id;
+  // Haven's list belonged to no account. It moves once, into the first
+  // account without its own history, and then leaves the browser.
+  try {
+    const shared = localStorage.getItem('haven_recent_searches');
+    if (shared !== null) {
+      localStorage.removeItem('haven_recent_searches');
+      let rows = null;
+      try { rows = JSON.parse(shared); } catch { /* a corrupt list is dropped */ }
+      rows = Array.isArray(rows) ? rows.filter(q => typeof q === 'string' && q.trim()).slice(0, 6) : [];
+      if (rows.length && localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(rows));
+    }
+  } catch { /* storage unavailable */ }
+  try {
+    const rows = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(rows) ? rows.filter(q => typeof q === 'string').slice(0, 6) : [];
+  } catch { return []; }
 },
 // Habitat fork: remember submitted public searches for the filter popup.
 _searchSaveRecent(query) {
   query = (query || '').trim();
   if (!query || this._searchContextKey() !== '__public__') return;
   const list = [query, ...this._searchLoadRecent().filter(q => q !== query)].slice(0, 6);
-  try { localStorage.setItem('haven_recent_searches', JSON.stringify(list)); } catch { /* quota */ }
+  try { localStorage.setItem('habitat_search_history_' + this.user.id, JSON.stringify(list)); } catch { /* quota */ }
 },
 // Recent list lives at the top of the popover, only when the box is empty.
 _sfpRenderRecent() {
@@ -565,18 +668,21 @@ _sfpRenderList(type, term) {
   if (type === 'from') {
     const seen = new Set();
     entries = (this._lastOnlineUsers || [])
-      .filter(u => u && u.username && !seen.has(u.username) && seen.add(u.username))
+      // Habitat fork: the roster can send display names, but from: accepts only one unquoted word.
+      .filter(u => u?.username && !/\s/.test(u.username) && !seen.has(u.username) && seen.add(u.username))
       .map(u => ({ label: this._getNickname(u.id, u.username), sub: '@' + u.username, token: `from:${u.username}`, key: u.username }))
       .filter(e => !p || e.key.toLowerCase().startsWith(p) || e.label.toLowerCase().startsWith(p));
   } else if (type === 'in') {
+    // Habitat fork: typing a channel code narrows the same rows as typing a name.
     entries = (this.channels || [])
       .filter(c => c && !c.is_dm)
       .map(c => ({ label: `#${c.name}`, sub: `(${c.display_code || c.code})`, token: `in:#${c.code}`, key: c.name || '' }))
-      .filter(e => !p || e.key.toLowerCase().startsWith(p));
+      .filter(e => !p || e.key.toLowerCase().startsWith(p) || e.token.slice(4).toLowerCase().startsWith(p));
   } else if (type === 'has') {
+    // Habitat fork: present translated media names while keeping the server's token spelling.
     entries = SEARCH_HAS_OPTIONS
-      .map(h => ({ label: h.charAt(0).toUpperCase() + h.slice(1), sub: `has:${h}`, token: `has:${h}`, key: h }))
-      .filter(e => !p || e.key.startsWith(p));
+      .map(h => ({ label: t(`habitat.searchHas_${h}`), sub: `has:${h}`, token: `has:${h}`, key: h }))
+      .filter(e => !p || e.key.startsWith(p) || e.label.toLowerCase().startsWith(p));
   }
 
   if (!entries.length) {
@@ -633,8 +739,14 @@ _sfpRenderTagList(term) {
 _sfpAppend(token) {
   const input = document.getElementById('search-input');
   if (!input) return;
-  const base = input.value.replace(/\s+$/, '');
-  input.value = (base ? base + ' ' : '') + token + ' ';
+  // Habitat fork: selecting a suggestion replaces the partial token and records the completed query.
+  const range = this._sfpRange;
+  if (range?.query === input.value) {
+    input.setRangeText(token + ' ', range.start, range.end + (/^\s/.test(input.value.slice(range.end)) ? 1 : 0), 'end');
+  } else {
+    input.value = (input.value.trimEnd() + ' ' + token).trimStart() + ' ';
+  }
+  this._searchSaveRecent(input.value);
   input.focus();
   this._sfpShowRoot();
   this._searchRun(input.value.trim());
@@ -736,11 +848,8 @@ _searchRenderPanel() {
   count.innerHTML = inbox ? `${title}<span class="search-inbox-tab">${t('habitat.tabMentions')} · ${total}</span>`
     : `${st.query ? resultCount : title}${localTag}${filterInfo}`;
 
-  // Highlight the plain text (all filter tokens stripped).
-  const highlightQuery = (st.query || '')
-    .replace(/\btag:"[^"]*"/gi, '')
-    .replace(/\b(?:from|in|has|pinned|before|after|during|tag|mentions):\S+/gi, '')
-    .trim();
+  // Habitat fork: use one matcher for snippet placement and visible marks.
+  const highlight = searchMatchPattern(st.query || '', st.isDM, this._searchMinChars);
 
   // Habitat fork: mentions keep their time order and identify every destination.
   const ordered = inbox || !st.serverPaged ? pageRows : groupSearchPage(pageRows);
@@ -790,12 +899,13 @@ _searchRenderPanel() {
     // results keep their original links, spoilers, attachments and embed controls.
     if (content && !content.childElementCount && content.textContent.length > 220) {
       const text = content.textContent;
-      const match = text.toLowerCase().indexOf(highlightQuery.toLowerCase());
-      const start = Math.max(0, match - 60);
-      const end = start + Math.max(220, highlightQuery.length + 100);
+      if (highlight) highlight.lastIndex = 0;
+      const match = highlight?.exec(text);
+      const start = Math.max(0, (match?.index || 0) - 60);
+      const end = start + Math.max(220, (match?.[0].length || 0) + 100);
       content.textContent = (start ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '');
     }
-    if (highlightQuery) this._searchHighlightTextNodes(content, highlightQuery);
+    if (highlight) this._searchHighlightTextNodes(content, highlight);
     this._searchDeferEmbeds(item);
     // Row click jumps to the message, but never when the click lands on
     // interactive content (media, links, the Load button, or the thread badge).
@@ -828,17 +938,13 @@ _searchRenderPanel() {
   showFailure();
 },
 
-// Wrap query matches in <mark> across the text nodes of a rendered result,
-// skipping links, code and already-marked spans. DOM-based (not string
-// replace) so it can't corrupt the HTML _formatContent produced.
-_searchHighlightTextNodes(root, query) {
-  if (!root || !query) return;
-  const safe = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp(safe, 'gi');
+// Habitat fork: mark visible message text inside its original links and formatting without changing their actions.
+_searchHighlightTextNodes(root, re) {
+  if (!root || !re) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (n) => {
       if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
-      if (n.parentElement && n.parentElement.closest('a, code, pre, mark, .link-preview, .search-load-embed')) return NodeFilter.FILTER_REJECT;
+      if (n.parentElement && n.parentElement.closest('button, mark, .spoiler:not(.revealed), .link-preview, .search-load-embed')) return NodeFilter.FILTER_REJECT;
       return NodeFilter.FILTER_ACCEPT;
     }
   });
@@ -917,10 +1023,11 @@ _searchShowContextMenu(e, item) {
   const canDelete = isOwn || this.user?.isAdmin || this._canModerate() || this._hasPerm('delete_message');
 
   const items = [];
-  if (canShareLink) items.push(`<button class="channel-ctx-item" data-action="copy-link">🔗 <span>${t('msg_toolbar.copy_link')}</span></button>`);
+  // Habitat fork: Grafit draws search actions with its shared line icons.
+  if (canShareLink) items.push(`<button class="channel-ctx-item" data-action="copy-link"><span>${t('msg_toolbar.copy_link')}</span></button>`);
   if (canDelete) {
     if (items.length) items.push('<hr class="channel-ctx-sep">');
-    items.push(`<button class="channel-ctx-item danger" data-action="delete">🗑️ <span>${t('msg_toolbar.delete')}</span></button>`);
+    items.push(`<button class="channel-ctx-item danger" data-action="delete"><span>${t('msg_toolbar.delete')}</span></button>`);
   }
   if (!items.length) return;   // nothing actionable → leave the native menu
 
@@ -933,7 +1040,7 @@ _searchShowContextMenu(e, item) {
   menu.style.top  = e.clientY + 'px';
   document.body.appendChild(menu);
   // Habitat fork: search-result actions use the message menu's keyboard controls.
-  this._focusContextMenu?.(menu, item);
+  this._focusContextMenu?.(menu, item.querySelector('.search-result-jump') || item);
   const rect = menu.getBoundingClientRect();
   if (rect.right  > window.innerWidth)  menu.style.left = (window.innerWidth  - rect.width  - 8) + 'px';
   if (rect.bottom > window.innerHeight) menu.style.top  = (window.innerHeight - rect.height - 8) + 'px';

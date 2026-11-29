@@ -5,7 +5,7 @@ const mediaGroup = require('../mediaGroup');
 const { looksEncrypted, isGroupEnvelope, sizeCeiling, sizeRefusal, editNeedsOriginalImage } = require('../messageLimits');
 const { getActiveMute, muteNotice, updateMessageContent } = require('../db/messagePosting');
 const { addReaction, removeReaction, listReactions } = require('../db/messageReactions');
-const { messageChannel, messageChannelMember, messageForAction, messageAuthor,
+const { messageChannel, messageChannelMember, messageForAction, messageAuthor, SYSTEM_EDIT_REFUSAL,
         ownDeleteOverride, deleteMessage, findPin, countPins, insertPin, deletePin, clearDestructAt,
         setProtection, listPins, formatPins } = require('../db/messageManagement');
 const protectedMessages = require('../protectedMessages');
@@ -109,6 +109,8 @@ function createPostgresMessageActions(io, db, channelMembers) {
     return changeMessage(socket, data.messageId, code, async (tx, { channel, permissions }) => {
       const message = await lockMessage(tx, channel.id, data.messageId);
       if (!message) return;
+      // Habitat fork: as in messages.js, server-written lines stay as written.
+      if ((message.type || 'user') !== 'user') throw new Error(SYSTEM_EDIT_REFUSAL);
       if (message.user_id !== user.id) throw new Error('You can only edit your own messages');
       if (message.is_archived) throw new Error('This message is protected. Unprotect it first.');
       if (!user.isAdmin && !await permissions.userHasPermission(user.id, 'edit_own_messages', channel.id)) {

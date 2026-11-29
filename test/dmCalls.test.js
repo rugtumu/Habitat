@@ -5,7 +5,7 @@ const Database = require('better-sqlite3');
 const createDmCalls = require('../src/dmCalls');
 function setup() {
   const db = new Database(':memory:');
-  db.exec('CREATE TABLE channels (id INTEGER PRIMARY KEY, name TEXT, code TEXT, is_dm INTEGER DEFAULT 0); CREATE TABLE channel_members (channel_id INTEGER, user_id INTEGER); CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id INTEGER, user_id INTEGER, content TEXT, type TEXT DEFAULT \'user\', created_at TEXT DEFAULT CURRENT_TIMESTAMP);');
+  db.exec('CREATE TABLE channels (id INTEGER PRIMARY KEY, name TEXT, code TEXT, is_dm INTEGER DEFAULT 0); CREATE TABLE channel_members (channel_id INTEGER, user_id INTEGER); CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id INTEGER, user_id INTEGER, content TEXT, type TEXT DEFAULT \'user\', silent INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP);');
   const addChannel = (name, code, isDm, members) => {
     const id = db.prepare('INSERT INTO channels (name, code, is_dm) VALUES (?, ?, ?)').run(name, code, isDm).lastInsertRowid;
     for (const m of members) db.prepare('INSERT INTO channel_members (channel_id, user_id) VALUES (?, ?)').run(id, m);
@@ -122,7 +122,8 @@ test('a caller who hangs up while it is still ringing leaves a \"Missed call\" m
   assert.equal(t.events('new-message', 'channel:bbbbbbbb').length, 1);
 });
 test('an answered call, or one everybody declined, leaves no \"Missed call\" message', (ctx) => {
-  ctx.mock.timers.enable({ apis: ['setTimeout'] });
+  // The answered call lasts the 45 seconds ticked below (shorter ones leave no line).
+  ctx.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
   const t = setup();
   t.enter('bbbbbbbb', 1);
   t.calls.joined('bbbbbbbb', { id: 1, username: 'u1' });
@@ -142,7 +143,8 @@ test('an answered call, or one everybody declined, leaves no \"Missed call\" mes
   assert.deepEqual(t.events('new-message').map(e => e.data.message.type), ['call_summary']);
 });
 test('in a group call one member answered, nobody is told they missed it', (ctx) => {
-  ctx.mock.timers.enable({ apis: ['setTimeout'] });
+  // The answered call lasts the 45 seconds ticked below (shorter ones leave no line).
+  ctx.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
   const t = setup();
   t.enter('aaaaaaaa', 1);
   t.calls.joined('aaaaaaaa', { id: 1, username: 'u1' });

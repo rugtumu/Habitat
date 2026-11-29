@@ -1485,14 +1485,17 @@ _noteE2EKeyChange(userId) {
 _updateE2EIndicator() {
   const btn = document.getElementById('e2e-menu-btn');
   const ch = this.channels?.find(c => c.code === this.currentChannel);
-  if (!btn || !ch || !ch.is_dm || !ch.dm_target) return;
-  const id = ch.dm_target.id;
-  const name = ch.dm_target.username;
+  // Habitat fork: a group shares this lock and must clear the previous partner's warning.
+  if (!btn || !ch?.is_dm || (!ch.is_group && !ch.dm_target)) return;
+  const id = ch.dm_target?.id;
+  const name = ch.dm_target?.username;
   const jwk = this._dmPublicKeys[id];
   const self = ch.is_self_dm || id === this.user?.id;
   const pinned = jwk && !self ? this._e2ePins()[id] : null;
   let icon = '🔐', off = false, changed = false, title = t('platform.e2e.status_on');
-  if (!this._e2eSupported()) {
+  if (ch.is_group) {
+    title = t('groups.e2e_hint');
+  } else if (!this._e2eSupported()) {
     icon = '🔓'; off = true; title = t('platform.e2e.status_off_unsupported');
   } else if (!this.e2e?.ready) {
     icon = '🔓'; off = true; title = t('platform.e2e.status_off_locked');
@@ -1727,7 +1730,8 @@ _appendE2ENotice(text) {
   const wasAtBottom = this._coupledToBottom;
   const el = document.createElement('div');
   el.className = 'system-message e2e-notice';
-  el.textContent = text;
+  // Habitat fork: the lock identifies this event. Keep the localized date and the member’s name.
+  el.textContent = text.replace(/^🔄\s*/u, '');
   container.appendChild(el);
   if (wasAtBottom) this._scrollToBottom(true);
 },

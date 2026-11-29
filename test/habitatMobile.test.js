@@ -500,3 +500,18 @@ test('sidebar headings expose only their translated title and sort buttons have 
   }
   assert.match(html, /id="manage-servers-add-btn"><span data-habitat-mark="plus" aria-hidden="true"><\/span><span data-i18n="app.sidebar.add_server"/);
 });
+
+test('the phone dialog grid, sheet controls and jump reserve fit the phone layout', () => {
+  const css = read('themes/habitat-grafit.theme.css');
+  const block = css.slice(css.indexOf('/* The keyboard can cover fixed surfaces'), css.indexOf("/* A call's closing line"));
+  assert.match(block, /@media \(max-width: 768px\)/);
+  assert.match(block, /#habitat-channel-settings\.modal-overlay > \[role="dialog"\][^}]*grid-template: auto fit-content\(32%\) minmax\(0, 1fr\) \/ minmax\(0, 1fr\)/);
+  assert.match(block, /dialog\[data-habitat-personal\]\[open\][^}]*--hb-phone-covered-bottom[^}]*--hb-phone-visible-height/);
+  assert.match(block, /dialog\[data-habitat-personal\]::before, [^{]+\.call-ring::before[^}]*--hb-sheet-handle-height/);
+  assert.match(block, /\[data-habitat-dm-media\]:not\(:fullscreen, :-webkit-full-screen\)[^}]*--hb-stage-bottom: 2\.75rem/);
+  assert.match(block, /\[data-habitat-dm-call-resize\] \{[^}]*height: 2\.75rem/);
+  assert.match(block, /\[data-voice-only\]\) > #typing-indicator \{ display: none/);
+  assert.match(block, /#message-area \{ --hb-jump-height: 2\.75rem/);
+  assert.match(block, /height: var\(--hb-picker-height\) !important; --picker-cell: 2\.75rem/);
+  assert.match(block, /\.profile-popup\[data-habitat-sheet\]:not\(\.has-profile-theme\) \.profile-dm-btn[^}]*min-height: 2\.75rem/);
+});

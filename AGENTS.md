@@ -88,7 +88,7 @@ badge run `node scripts/habitat-icons.js`; never edit between the
   Messages controls share a list and badge. Mentions opens its search results.
   You opens Edit profile, Status, Settings and Log out and keeps the member’s
   pre-call audio controls reachable. On larger screens the avatar and name
-  open the account menu, with dedicated Status and Settings buttons.
+  open the account menu, with dedicated Status and Settings buttons. The menu opens with the member’s avatar, display name, username and presence at every width.
 - Phone swipes follow the finger in either direction. Leave vertical scroll,
   horizontal scrollers, selections, call media and the system edges alone.
   Swipe to open panels defaults on in Interface & accessibility. Switching

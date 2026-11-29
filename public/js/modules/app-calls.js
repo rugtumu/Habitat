@@ -41,10 +41,24 @@ _setupCallListeners() {
     this._stopCallTone('ringback', d.code);
     this._showToast(t('habitat.callRetryLater'), 'info');
   });
+  this.socket.on('call-summary-updated', (d) => this._updateCallSummary(d));
   this.socket.on('dm-call-state', (d) => {
     this._resumeCallTimers(d.calls || []);
     (d.calls || []).filter(c => c.ringing && c.expiresAt > Date.now()).forEach(c => this._ringIncomingCall(c));
   });
+},
+
+// Habitat fork: a quick reconnect rewrites the last summary in place
+// (src/dmCalls.js). Only the drawn words change: the line was counted unread
+// once, when it first arrived, and is not counted again.
+_updateCallSummary(data) {
+  const msg = data?.message;
+  if (!msg || msg.type !== 'call_summary' || !Number.isInteger(msg.id)) return;
+  let seconds = null;
+  try { seconds = JSON.parse(msg.content)?.durationSec; } catch { /* not a duration: keep the drawn line */ }
+  if (!Number.isFinite(seconds) || seconds < 0) return;
+  const text = this._callSummaryText({ callerId: msg.user_id, callerName: msg.real_username || msg.username }, seconds * 1000);
+  document.querySelectorAll(`.call-notice[data-msg-id="${msg.id}"]`).forEach(line => { line.textContent = text; });
 },
 
 // Habitat fork: a reload used to restart the call timer at zero. The server

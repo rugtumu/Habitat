@@ -20,7 +20,7 @@ const { REPLY_CONTEXT_SELECT, insertMessage, getActiveMute, muteNotice, updateMe
 const { addReaction, removeReaction, reactionsForMessages, reactionsByMessage } = require('../db/messageReactions');
 const { threadParent, threadMessages, threadReplyContexts, insertThreadReply, threadSummaries,
         channelThreads, formatChannelThreads, formatThreadParent, formatThreadMessage } = require('../db/messageThreads');
-const { messageChannel, messageChannelMember, messageForAction, messageAuthor,
+const { messageChannel, messageChannelMember, messageForAction, messageAuthor, SYSTEM_EDIT_REFUSAL,
         ownDeleteOverride, deleteMessage, findPin, countPins, insertPin, deletePin, clearDestructAt,
         setProtection, listPins, formatPins } = require('../db/messageManagement');
 const { takeSilent } = require('../silentMessages');
@@ -2115,9 +2115,12 @@ module.exports = function register(socket, ctx) {
     if (channel.is_group && !isGroupEnvelope(data.content)) return socket.emit('error-msg', 'Group messages must be end-to-end encrypted. Update Habitat to send here.');
 
     const msg = db.prepare(
-      'SELECT id, user_id, is_archived, thread_id FROM messages WHERE id = ? AND channel_id = ?'
+      'SELECT id, user_id, is_archived, thread_id, type FROM messages WHERE id = ? AND channel_id = ?'
     ).get(data.messageId, channel.id);
     if (!msg) return;
+    // Habitat fork: a call line, welcome or group notice is a record the
+    // server wrote under a member's name; its author must not rewrite it.
+    if ((msg.type || 'user') !== 'user') return socket.emit('error-msg', SYSTEM_EDIT_REFUSAL);
     // The same size rules as sending: the typed text, with room for the
     // upload lines of pictures sent together (#5799).
     const editSizeWhy = sizeRefusal(data.content, channel, { maxChars: _editMax, maxAttachments: maxAttachmentsSetting(), forumTopic: !!channel.is_forum && !msg.thread_id });

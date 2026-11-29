@@ -883,7 +883,8 @@ _listenPresenceAndVoice() {
 
   this.socket.on('user-joined', (data) => {
     if (data.channelCode === this.currentChannel) {
-      this._appendSystemMessage(t('header.messages.user_joined', { name: this._getNickname(data.user.id, data.user.username) }));
+      // Habitat fork: channel joins share the group membership drawing.
+      this._appendSystemMessage(t('header.messages.user_joined', { name: this._getNickname(data.user.id, data.user.username) }), 'members');
       this.notifications.play('join');
       // Welcome messages are no longer drawn here. They're now posted once, as a
       // persisted message, when a member first registers (see the 'welcome-message'

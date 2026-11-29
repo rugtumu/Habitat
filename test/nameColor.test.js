@@ -12,9 +12,11 @@ const registerNameColor = require('../src/socketHandlers/nameColor');
 
 function freshDb() {
   const db = new Database(':memory:');
+  // The table mirrors the columns the role queries read, including the
+  // Habitat fork's list_separately (src/database.js migrations).
   db.exec(`
     CREATE TABLE roles (id INTEGER PRIMARY KEY, name TEXT, level INTEGER, color TEXT, color2 TEXT, color_shimmer INTEGER DEFAULT 0,
-      icon TEXT, transparent INTEGER DEFAULT 0, scope TEXT DEFAULT 'server');
+      icon TEXT, transparent INTEGER DEFAULT 0, list_separately INTEGER NOT NULL DEFAULT 1, scope TEXT DEFAULT 'server');
     CREATE TABLE user_roles (user_id INTEGER, role_id INTEGER, channel_id INTEGER, custom_level INTEGER);
     CREATE TABLE user_preferences (user_id INTEGER, key TEXT, value TEXT, PRIMARY KEY (user_id, key));
     INSERT INTO roles (id, name, level, color, color2, color_shimmer, transparent) VALUES

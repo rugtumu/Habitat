@@ -32,6 +32,8 @@
       if (row.id === 'hidden-channels-row') return ['id', row.id];
       const d = row.dataset;
       if (d.code) return ['data-code', d.code];
+      // Habitat fork: live notice actions expire with their row and have no stored message identity.
+      if (row.classList.contains('system-action-row')) return null;
       if (d.msgId) return ['data-msg-id', d.msgId];
       if (d.userId) return ['data-user-id', d.userId];
       if (d.category) return ['data-category', d.category];
@@ -49,7 +51,7 @@
     }
     function messageAt(start, forward) {
       for (let row = start; row; row = forward ? row.nextElementSibling : row.previousElementSibling) {
-        if (row.matches(selector) && visible(row)) return row;
+        if ((row.matches(selector) || row.classList.contains('system-action-row')) && visible(row)) return row;
       }
     }
     function first() {
@@ -60,7 +62,7 @@
       if (walker) walker.currentNode = list;
       if (current) {
         current.tabIndex = -1;
-        if (!messages) current.querySelectorAll('button').forEach(button => { button.tabIndex = -1; });
+        if (!messages || current.classList.contains('system-action-row')) current.querySelectorAll('button').forEach(button => { button.tabIndex = -1; });
       }
       current = null;
       list.tabIndex = 0;
@@ -73,7 +75,7 @@
         identity = key(row);
         list.tabIndex = -1;
         row.tabIndex = 0;
-        if (!messages) row.querySelectorAll('button').forEach(button => { button.tabIndex = 0; });
+        if (!messages || row.classList.contains('system-action-row')) row.querySelectorAll('button').forEach(button => { button.tabIndex = 0; });
       }
       if (focus) row.focus({ preventScroll });
       observer.observe(list, { childList: true, subtree: !messages });
@@ -93,7 +95,7 @@
       // A click on the list, a row or a button inside one never adopts a row:
       // the next letter belongs to the composer, not to that message.
       if (pointer) return;
-      const row = event.target.closest(selector);
+      const row = event.target.closest(selector) || (messages && event.target.closest('.system-action-row'));
       if (event.target === list || (messages && row && reverseTab && !list.contains(event.relatedTarget))) {
         select(remembered() || first());
         if (!current) observer.observe(list, { childList: true });
@@ -170,6 +172,9 @@
           else if (k === 'End') select(sidebarStep(list, 'lastChild'));
           else select(sidebarStep(row, forward ? 'nextSibling' : 'previousSibling'));
         }
+      } else if (messages && row.classList.contains('system-action-row')) {
+        if (k !== 'Enter' && k !== ' ') return;
+        if (!event.repeat) row.querySelector('.system-action').click();
       } else if (menu || (messages && k === 'Enter')) {
         if (event.repeat) { event.preventDefault(); return; }
         const bounds = row.getBoundingClientRect();

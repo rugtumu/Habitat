@@ -231,7 +231,14 @@ class FakeDocument extends FakeTarget {
     this.documentElement.appendChild(this.body);
     this.activeElement = null;
   }
-  createElement(tag) { return new FakeElement(tag, this); }
+  createElement(tag) {
+    const node = new FakeElement(tag, this);
+    if (tag === 'dialog') {
+      node.showModal = () => node.setAttribute('open', '');
+      node.close = () => node.removeAttribute('open');
+    }
+    return node;
+  }
   createElementNS(namespace, tag) { return new FakeElement(tag, this); }
   async exitFullscreen() {
     this.fullscreenElement = null;
@@ -765,6 +772,34 @@ test('nothing leaves the sidebar without staying reachable', () => {
   plugin.stop();
 });
 
+test('account and rail menus label their original actions and restore the openers', () => {
+  const { doc } = buildApp();
+  window.app.user = { id: 17, username: 'ada', displayName: 'Ada Deniz' };
+  window.app._getUserColor = () => '#abcdef';
+  const before = snapshot(doc.body);
+  const plugin = new HabitatLayout();
+  plugin.start();
+  for (const name of ['account', 'rail']) {
+    const menu = doc.getElementById('habitat-menu-' + name);
+    const trigger = doc.getElementById(menu.getAttribute('aria-labelledby'));
+    assert.equal(menu.getAttribute('role'), 'menu');
+    assert.equal(trigger.getAttribute('aria-haspopup'), 'menu');
+    trigger.click();
+    for (const row of menu.querySelectorAll('button')) {
+      assert.equal(row.getAttribute('role'), 'menuitem');
+      assert.ok(row.hasAttribute('data-habitat-label'));
+    }
+    if (name === 'account') {
+      assert.equal(menu.firstElementChild.querySelector('strong').textContent, 'Ada Deniz');
+      assert.equal(menu.firstElementChild.children[1].children[1].textContent, '@ada');
+    }
+    doc.fire('keydown', { key: 'Escape' });
+    assert.equal(doc.activeElement, trigger);
+  }
+  plugin.stop();
+  assert.equal(snapshot(doc.body), before);
+});
+
 test('switching the layout off puts every element back where it was', () => {
   const app = buildApp();
   const before = snapshot(app.doc.documentElement);
@@ -1240,7 +1275,7 @@ test('phone footer tabs share the rail selection and count, and restore every ac
     phoneMedia.set(phone);
     assert.equal(doc.body.contains(tabs), phone);
     assert.equal(account.contains(you), !phone);
-    assert.equal(menu.contains(identity), phone);
+    assert.ok(menu.contains(identity));
     assert.equal(menu.contains(doc.getElementById('open-settings-btn')), phone);
     assert.equal(menu.contains(doc.getElementById('user-status-btn')), phone);
     assert.equal(tabs.contains(mentions), phone);
@@ -2147,6 +2182,74 @@ test('on a phone the way into a text channel\'s call moves from the hidden roste
   assert.equal(join.style.display, 'none', 'Haven still decides when it shows');
   layout.stop();
   assert.equal(join.parentNode, roster);
+  assert.equal(snapshot(doc.body), before);
+});
+
+test('on a phone the lock focuses the first encryption row still shown, or the sheet when none is', () => {
+  const { doc } = buildApp({ desktop: false, phone: true });
+  const lock = el(doc, 'button', { id: 'e2e-menu-btn' });
+  const [verify, recover, reset] = ['e2e-verify-btn', 'e2e-recover-btn', 'e2e-reset-btn'].map(id => el(doc, 'button', { id }));
+  doc.body.appendChild(el(doc, 'div', { id: 'header-actions-box' }, [lock, el(doc, 'div', { id: 'e2e-dropdown' }, [verify, recover, reset])]));
+  const before = snapshot(doc.body);
+  const layout = new HabitatLayout();
+  layout.start();
+  const details = doc.querySelector('[data-habitat-channel-tools]');
+  const panel = doc.querySelector('[data-habitat-channel-menu]');
+  assert.ok(panel.contains(verify));
+  const open = () => {
+    details.open = false;
+    details.fire('toggle');
+    doc.activeElement = null;
+    lock.fire('click');
+    assert.equal(details.open, true);
+    details.fire('toggle');
+    return doc.activeElement;
+  };
+  assert.equal(open(), verify);
+  verify.hidden = true; // a group or self DM
+  assert.equal(open(), recover);
+  recover.style.display = 'none';
+  reset.hidden = true;
+  assert.equal(open(), panel, 'not an unrelated action, and never the hidden Verify row');
+  assert.equal(panel.getAttribute('tabindex'), '-1');
+  verify.hidden = false;
+  recover.style.display = '';
+  reset.hidden = false;
+  layout.stop();
+  assert.equal(panel.isConnected ?? false, false);
+  assert.equal(snapshot(doc.body), before);
+});
+
+test('on a phone the account menu keeps mute and deafen checked for assistive technology', () => {
+  const { doc } = buildApp({ desktop: false, phone: true });
+  window.t = key => ({ 'voice.mute': 'Mute', 'voice.deafen': 'Deafen' })[key] || key;
+  const mute = doc.getElementById('voice-mute-btn');
+  const deafen = doc.getElementById('voice-deafen-btn');
+  mute.setAttribute('class', 'sidebar-bottom-btn muted');
+  const before = snapshot(doc.body);
+  const layout = new HabitatLayout();
+  layout.start();
+  const menu = doc.getElementById('habitat-menu-account');
+  assert.ok(menu.contains(mute) && menu.contains(deafen));
+  for (const [row, name, checked] of [[mute, 'Mute', 'true'], [deafen, 'Deafen', 'false']]) {
+    assert.equal(row.getAttribute('role'), 'menuitemcheckbox');
+    assert.equal(row.getAttribute('aria-checked'), checked);
+    // Haven's label flips to "Unmute"; a checked "Unmute" would read backwards.
+    const label = doc.getElementById(row.getAttribute('aria-labelledby'));
+    assert.equal(label.textContent, name);
+    assert.ok(label.hidden);
+  }
+  mute.setAttribute('class', 'sidebar-bottom-btn');
+  deafen.setAttribute('class', 'sidebar-bottom-btn muted');
+  FakeMutationObserver.notify(mute);
+  FakeMutationObserver.notify(deafen);
+  assert.equal(mute.getAttribute('aria-checked'), 'false');
+  assert.equal(deafen.getAttribute('aria-checked'), 'true');
+  // Settings stays a plain menu item.
+  assert.equal(doc.getElementById('open-settings-btn').getAttribute('role'), 'menuitem');
+  deafen.removeAttribute('class');
+  mute.setAttribute('class', 'sidebar-bottom-btn muted');
+  layout.stop();
   assert.equal(snapshot(doc.body), before);
 });
 
@@ -4172,6 +4275,14 @@ test('the header keeps native controls in tab order across desktop, tablet and p
       channelName.textContent = '#next';
       FakeMutationObserver.notify(channelName);
       assert.equal(sheetName.textContent, '#next');
+      const app = window.app;
+      const savedChannels = app.channels;
+      app.channels = [{ code: app.currentChannel, is_dm: true }];
+      channelName.textContent = '@ admin';
+      FakeMutationObserver.notify(channelName);
+      assert.equal(sheetName.textContent, '@admin');
+      assert.equal(info.querySelector('[data-habitat-channel-title]').getAttribute('aria-label'), 'Conversation options, @admin');
+      app.channels = savedChannels;
       channelName.textContent = '#habitat';
       FakeMutationObserver.notify(channelName);
     } else {
@@ -4373,6 +4484,11 @@ test('DM headers keep their own actions while the main dock follows the partner 
   assert.equal(panel.querySelector('.profile-popup-server').textContent, 'Garden');
   assert.ok(panel.matches('.has-profile-theme'));
   assert.equal(panel.querySelector('.profile-popup-banner').style.getPropertyValue('--profile-banner'), '#123456');
+  const full = panel.querySelector('[data-i18n="habitat.fullProfile"]');
+  assert.equal(full.textContent, 'View full profile');
+  full.click();
+  assert.equal(app._profilePopupAnchor, full);
+  assert.deepEqual(visits.pop(), ['get-user-profile', { userId: 2 }]);
   const note = panel.querySelector('textarea');
   assert.equal(panel.getAttribute('aria-label'), 'Ada');
   assert.equal(doc.getElementById(note.getAttribute('aria-describedby')).textContent, HabitatLayout.TEXT.en.noteHint);
@@ -4479,6 +4595,12 @@ test('DM headers keep their own actions while the main dock follows the partner 
   FakeMutationObserver.notify(title);
   assert.ok(!add.hidden && add.parentNode === nativeCall.parentNode, 'tablet keeps Add People in the header');
   phoneMedia.set(true);
+  const sheet = head.querySelector('[data-habitat-channel-menu]');
+  encryption.click();
+  assert.ok(sheet.parentNode.open);
+  sheet.parentNode.fire('toggle');
+  doc.fire('keydown', { key: 'Escape' });
+  assert.equal(doc.activeElement, encryption);
   assert.ok(add.parentNode === head.querySelector('[data-habitat-channel-menu]'), 'phone offers Add People in the sheet');
   add.click();
   assert.deepEqual(visits.pop(), ['invite', 'group']);
@@ -5143,12 +5265,6 @@ test('the channel context menu keeps native actions, invite permissions and keyb
   Object.assign(app, { channels: [ch], user: { id: 3 }, _ctxMenuChannel: ch.code,
     _openChannelCtxMenu(code, opener, point) { calls.push([code, opener, point.clientX, point.clientY]); },
     _closeChannelCtxMenu() { calls.push('close'); } });
-  doc.getElementById('open-settings-btn').addEventListener('click', () => calls.push('settings'));
-  const sounds = el(doc, 'button', { class: 'settings-nav-item', 'data-target': 'section-sounds' });
-  sounds.addEventListener('click', () => calls.push('notification controls'));
-  const mode = el(doc, 'select', { id: 'notif-server-mute-mode' });
-  doc.body.appendChild(sounds);
-  doc.body.appendChild(mode);
   const members = menu.querySelector('[data-action="add-members"]');
   members.setAttribute('data-can-invite', 'true');
   const before = snapshot(menu);
@@ -5192,9 +5308,20 @@ test('the channel context menu keeps native actions, invite permissions and keyb
   members.setAttribute('data-can-invite', 'true');
   prepare();
   assert.ok(invite());
+  menu._anchorEl = dots;
   menu.querySelector('[data-action="notifications"]').click();
-  assert.deepEqual(calls, ['close', 'settings', 'notification controls']);
-  assert.equal(doc.activeElement, mode);
+  const notification = doc.getElementById('habitat-notification-settings');
+  const choices = notification.querySelectorAll('input');
+  assert.equal(notification.querySelector('p').textContent, ch.code);
+  assert.deepEqual(choices.map(input => input.getAttribute('value')), ['default', 'mute']);
+  assert.equal(doc.activeElement, choices[0]);
+  menu.querySelector('[data-action="mute"]').addEventListener('click', () => calls.push(app._ctxMenuChannel));
+  app._ctxMenuChannel = null;
+  choices[1].checked = true;
+  choices[1].fire('change');
+  assert.deepEqual(calls, ['close', ch.code]);
+  notification.fire('cancel');
+  assert.equal(doc.getElementById('habitat-notification-settings'), null);
   const form = el(doc, 'div', { class: 'form-group' });
   const hooks = el(doc, 'div', { id: 'webhook-list' });
   const token = el(doc, 'div', { id: 'webhook-token-reveal' });
@@ -5239,6 +5366,80 @@ test('the channel context menu keeps native actions, invite permissions and keyb
   assert.equal(events.size, 0);
   assert.equal(snapshot(menu), before);
   assert.equal(list.fire('contextmenu', mouse).stopped, false);
+  layout.stop();
+});
+
+test('server notification settings preserve native device controls and restrict overrides to server channels', t => {
+  const { doc } = buildApp();
+  const layout = new HabitatLayout();
+  const settings = el(doc, 'div', {});
+  doc.body.appendChild(settings);
+  const mode = el(doc, 'select', { id: 'notif-server-mute-mode' });
+  settings.appendChild(mode);
+  mode.value = 'mentions';
+  const changes = [];
+  mode.addEventListener('change', () => changes.push(mode.value));
+  for (const id of ['notif-enabled', 'notif-role-mentions-enabled', 'push-notif-enabled', 'push-notif-status']) {
+    settings.appendChild(el(doc, id.endsWith('status') ? 'small' : 'input', { id }));
+  }
+  const dismiss = el(doc, 'button', { id: 'push-error-dismiss-btn' });
+  const error = el(doc, 'div', { id: 'push-error-modal' }, [dismiss]);
+  doc.body.appendChild(error);
+  const original = snapshot(settings);
+  window.app.channels = [{ code: 'lobby' }, { code: 'work' }, { code: 'dm', is_dm: true }];
+  const saved = new Set(['work']);
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => key === 'haven_muted_channels' ? JSON.stringify([...saved]) : null
+  } });
+  t.after(() => {
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else delete globalThis.localStorage;
+  });
+  const nativeMenu = el(doc, 'div', { id: 'channel-ctx-menu' });
+  const mute = el(doc, 'button', { 'data-action': 'mute' });
+  nativeMenu.appendChild(mute);
+  doc.body.appendChild(nativeMenu);
+  mute.addEventListener('click', () => {
+    const code = window.app._ctxMenuChannel;
+    if (saved.has(code)) saved.delete(code); else saved.add(code);
+    window.app._ctxMenuChannel = null;
+  });
+  layout.start();
+  const button = doc.querySelector('[data-habitat-menu-button]');
+  button.click();
+  doc.querySelector('[aria-label="Notification settings"]').click();
+  const dialog = doc.getElementById('habitat-notification-settings');
+  const radios = dialog.querySelectorAll('input[type="radio"]');
+  assert.deepEqual(radios.map(radio => radio.getAttribute('value')), ['off', 'mentions', 'all']);
+  assert.equal(doc.activeElement, radios[1]);
+  radios[2].checked = true;
+  radios[2].fire('change');
+  assert.deepEqual(changes, ['all']);
+  mode.value = 'off';
+  FakeMutationObserver.notify(doc.getElementById('home-server'));
+  assert.deepEqual(radios.map(radio => radio.checked), [true, false, false]);
+  assert.deepEqual(changes, ['all'], 'receiving an account update never saves it again');
+  assert.ok(dialog.contains(doc.getElementById('push-notif-enabled')));
+  assert.ok(dialog.contains(doc.getElementById('push-notif-status')));
+  assert.deepEqual(dialog.querySelector('details').querySelectorAll('span').map(label => label.textContent), ['lobby', 'work']);
+  const switches = dialog.querySelector('details').querySelectorAll('input');
+  assert.deepEqual(switches.map(input => input.checked), [false, true]);
+  switches[1].checked = false;
+  switches[1].fire('change');
+  switches[1].fire('change');
+  assert.deepEqual([...saved], [], 'repeating the event keeps the requested mute state');
+  error.style.display = 'flex';
+  FakeMutationObserver.notify(error);
+  assert.equal(doc.activeElement, dismiss, 'push recovery owns focus above the notification settings');
+  assert.equal(snapshot(settings), original);
+  error.style.display = 'none';
+  window.havenDesktop = { isDesktopApp: true };
+  layout._openNotificationSettings(null, button);
+  assert.ok(settings.contains(doc.getElementById('push-notif-enabled')), 'desktop keeps its native notification handling');
+  layout._disengage();
+  assert.equal(doc.getElementById('habitat-notification-settings'), null);
+  assert.equal(snapshot(settings), original);
   layout.stop();
 });
 
@@ -5400,7 +5601,11 @@ test('phone channel sheet dispatches everyday actions for the current channel an
   sheet.parentNode.fire('toggle');
   assert.equal(buttons[0].disabled, false);
   for (const button of buttons) button.click();
-  assert.deepEqual(calls, ['mark-read', 'mute', 'notifications', 'copy-channel-link'].map(action => [action, 'room']));
+  assert.deepEqual(calls, ['mark-read', 'mute', 'copy-channel-link'].map(action => [action, 'room']));
+  const dialog = doc.getElementById('habitat-notification-settings');
+  assert.equal(dialog.querySelector('p').textContent, 'room');
+  assert.ok(window.fire('keydown', { key: 'Escape' }).defaultPrevented);
+  assert.equal(doc.getElementById('habitat-notification-settings'), null);
   channel.is_private = true;
   sheet.parentNode.fire('toggle');
   assert.ok(buttons[3].hidden);
@@ -5559,9 +5764,11 @@ test('toast clearance follows multiline input, a docked call bar and the keyboar
   input = { top: 610, height: 120 };
   check(290);
   voiceControls.setAttribute('data-habitat-call-bar', '');
-  check(330);
+  voiceControls.getBoundingClientRect = () => ({ top: 360, height: 44 });
+  check(290);
   input = { top: 0, height: 0 };
-  check(60);
+  voiceControls.getBoundingClientRect = () => ({ top: 812, height: 44 });
+  check(88);
   voiceControls.removeAttribute('data-habitat-call-bar');
   check(20);
   window.app.voice = { inVoice: true, currentChannel: 'another-room' };
@@ -6459,4 +6666,25 @@ test('the desktop shape does not mark the drawers for motion', () => {
   plugin.start();
   assert.equal(workspace.hasAttribute('data-habitat-drawer-motion'), false);
   plugin.stop();
+});
+
+test('phone surfaces track the keyboard and release viewport listeners and properties on stop', () => {
+  const { doc } = buildApp({ desktop: false, phone: true });
+  const viewport = Object.assign(new FakeTarget(), { scale: 1, height: 900, offsetTop: 0 });
+  window.visualViewport = viewport;
+  const style = doc.documentElement.style;
+  style.setProperty('--hb-phone-visible-height', '75vh');
+  const plugin = new HabitatLayout();
+  plugin.start();
+  viewport.height = 410;
+  viewport.fire('resize');
+  assert.equal(style.getPropertyValue('--hb-phone-visible-height'), '410px');
+  assert.equal(style.getPropertyValue('--hb-phone-covered-bottom'), '490px');
+  viewport.offsetTop = 24;
+  viewport.fire('scroll');
+  assert.equal(style.getPropertyValue('--hb-phone-covered-bottom'), '466px');
+  plugin.stop();
+  assert.equal(viewport.listenerCount(), 0);
+  assert.equal(style.getPropertyValue('--hb-phone-visible-height'), '75vh');
+  assert.equal(style.getPropertyValue('--hb-phone-covered-bottom'), '');
 });

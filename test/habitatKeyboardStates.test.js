@@ -435,3 +435,27 @@ test('selected phone tabs use their silhouette and leave the count as the unread
   assert.match(theme, /\[data-habitat-tabs\] button\[aria-selected="true"\] \{ color: var\(--text-primary\)/);
   assert.match(theme, /\[data-habitat-count\]:not\(:empty\)/);
 });
+
+test('live notice actions join history navigation without taking a stored message ID', () => {
+  const { doc, element } = navigation();
+  const list = doc.getElementById('messages');
+  const message = element('li');
+  message.setAttribute('data-msg-id', '24');
+  const row = element('div');
+  row.className = 'system-action-row';
+  const action = element('button');
+  action.className = 'system-action';
+  action.tabIndex = -1;
+  let activations = 0;
+  action.addEventListener('click', () => activations++);
+  row.append(action);
+  list.append(message, row);
+  list.dispatch('focusin');
+  assert.equal(doc.activeElement, row);
+  assert.equal(action.tabIndex, 0);
+  for (const key of ['Enter', ' ']) list.dispatch('keydown', { key, target: row });
+  assert.equal(activations, 2);
+  list.dispatch('keydown', { key: 'ArrowUp', target: row });
+  assert.equal(doc.activeElement, message);
+  assert.equal(action.tabIndex, -1);
+});

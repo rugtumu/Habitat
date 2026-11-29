@@ -77,6 +77,19 @@ test('the main typing line speaks once per change of typers', () => {
   assert.deepEqual(writes, ['Ayşe is typing', '']);
 });
 
+test('the DM header lock clears a previous partner key warning on entering a group', () => {
+  const doc = page();
+  doc.body.innerHTML = '<button id="e2e-menu-btn" class="e2e-changed"></button>';
+  const app = load(doc, ['platform']);
+  app.channels = [{ code: 'group', is_group: true, is_dm: true }];
+  app.currentChannel = 'group';
+  app._dmPublicKeys = {};
+  app._updateE2EIndicator();
+  const button = doc.getElementById('e2e-menu-btn');
+  assert.equal(button.classList.contains('e2e-changed'), false);
+  assert.equal(button.title, t('groups.e2e_hint'));
+});
+
 test('DM privacy preserves both dismissals and shows the open conversation’s encryption state on demand', () => {
   const doc = page();
   const saved = new Map();
@@ -3999,6 +4012,82 @@ test('search groups a page by channel code and leaves DM matches local; the Inbo
   assert.equal(panel.dataset.searchView, 'dm');
   assert.equal(list.querySelector('h3'), null);
   assert.deepEqual(rowIds(), ['16']);
+});
+
+test('typing a filter keeps the caret in the query and completing it preserves the remaining terms', () => {
+  const doc = page();
+  const html = read('public/app.html');
+  doc.body.innerHTML = html.slice(html.indexOf('<input type="text" id="search-input"'), html.indexOf('<!-- Update available banner'));
+  const storage = new Map();
+  const queries = [];
+  const app = load(doc, ['search'], { keepInColumn() {}, localStorage: {
+    getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value),
+  } });
+  Object.assign(app, { user: { id: 7 }, _searchState: {}, _searchRun: query => queries.push(query) });
+  const input = doc.getElementById('search-input');
+  const pop = doc.getElementById('search-filter-popover');
+  input.setRangeText = (text, start, end) => { input.value = input.value.slice(0, start) + text + input.value.slice(end); };
+  for (const control of pop.querySelectorAll('button, input')) {
+    control.getClientRects = () => {
+      for (let node = control; node; node = node.parentElement) {
+        if (node.hidden || node.style.display === 'none') return [];
+      }
+      return [{}];
+    };
+  }
+  app._searchFilterInit();
+  const type = (value, caret = value.length) => {
+    input.focus();
+    input.value = value;
+    input.selectionStart = caret;
+    input.dispatch('input');
+  };
+  type('fr');
+  const visibleKeys = () => pop.querySelectorAll('[data-sfp-filter]').filter(chip => !chip.hidden).map(chip => chip.dataset.sfpFilter);
+  assert.deepEqual(visibleKeys(), ['from']);
+  type('cat has:im later', 'cat has:im'.length);
+  const choice = pop.querySelector('.sfp-item');
+  assert.equal(choice.dataset.token, 'has:image');
+  assert.equal(doc.activeElement, input);
+  input.dispatch('keydown', { key: 'ArrowDown' });
+  assert.equal(doc.activeElement?.dataset.token, 'has:image');
+  choice.click();
+  assert.deepEqual(queries, ['cat has:image later']);
+  type('');
+  assert.equal(pop.querySelector('.sfp-recent-item').dataset.q, queries[0]);
+  assert.equal(visibleKeys().length, 8);
+  app.user.id++;
+  type('');
+  assert.equal(pop.querySelector('.sfp-recent-item'), null);
+  app._lastOnlineUsers = [{ username: 'Ada' }, { username: 'Ada Lovelace' }];
+  app._getNickname = (_, name) => name;
+  type('from:@Ad');
+  assert.deepEqual(pop.querySelectorAll('.sfp-item').map(row => row.dataset.token), ['from:Ada']);
+  app.channels = [{ name: 'Garden', code: 'AB3' }, { name: 'Ada', code: 'AB4', is_dm: true }];
+  type('in:#ab');
+  assert.deepEqual(pop.querySelectorAll('.sfp-item').map(row => row.dataset.token), ['in:#AB3']);
+  type('has:embed');
+  assert.equal(pop.querySelector('.sfp-item'), null);
+  type('during:2026-11-29');
+  assert.equal(doc.getElementById('sfp-date-input').value, '2026-11-29');
+  type('on:');
+  assert.equal(pop.style.display, 'none');
+  app.channels = [{ code: 'private', is_dm: true }];
+  app.currentChannel = 'private';
+  type('has:im');
+  assert.equal(pop.style.display, 'none');
+  app._searchSaveRecent('private query');
+  assert.equal(storage.size, 1);
+});
+
+test('search highlights separate public terms and keeps filter-shaped text literal in DMs', () => {
+  const source = read('public/js/modules/app-search.js');
+  const matcher = vm.runInNewContext(source.slice(source.indexOf('function searchMatchPattern'), source.indexOf('export default')) + 'searchMatchPattern', { RegExp });
+  const query = 'rain from:ada tag:"field work" has:image C++ mentions:me';
+  assert.deepEqual('C++ in the rain near Ada'.match(matcher(query, false)), ['C++', 'rain']);
+  assert.equal(matcher('during:2026-11-29 pinned:true', false), null);
+  assert.deepEqual('ask mentions:someone'.match(matcher('mentions:someone', false)), ['mentions:someone']);
+  assert.deepEqual('say has:image please'.match(matcher('has:image please', true)), ['has:image please']);
 });
 
 test('moved search sort buttons query and page with the original filters', () => {

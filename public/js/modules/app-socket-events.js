@@ -484,7 +484,8 @@ _listenMessageChanges() {
 
   this.socket.on('user-renamed', (data) => {
     if (data.channelCode === this.currentChannel) {
-      this._appendSystemMessage(t('header.messages.user_renamed', { oldName: data.oldName, newName: data.newName }));
+      // Habitat fork: identify name changes with the edit drawing in the notice gutter.
+      this._appendSystemMessage(t('header.messages.user_renamed', { oldName: data.oldName, newName: data.newName }), 'edit');
     }
   });
 
@@ -738,7 +739,7 @@ _listenMessageChanges() {
         if (pinBtn) { pinBtn.dataset.action = 'unpin'; pinBtn.title = t('msg_toolbar.unpin'); }
       }
       // Habitat fork: give the notice icon its own column.
-      this._appendSystemMessage(t('header.messages.pinned_by', { name: data.pinnedBy }), '📌');
+      this._appendSystemMessage(t('header.messages.pinned_by', { name: data.pinnedBy }), 'pin');
       this._markPinUnread?.(data.messageId);
       this._bumpPinIndicator?.(1);
       // A pinned topic heads the forum list and its menu should offer Unpin,
@@ -796,7 +797,7 @@ _listenMessageChanges() {
         this._lastPins = this._lastPins.filter(p => p.id !== data.messageId);
       }
       // Habitat fork: give the notice icon its own column.
-      this._appendSystemMessage(t('header.messages.message_unpinned'), '📌');
+      this._appendSystemMessage(t('header.messages.message_unpinned'), 'pin');
       this._bumpPinIndicator?.(-1);
     }
   });
@@ -857,7 +858,7 @@ _listenMessageChanges() {
         if (archBtn) { archBtn.dataset.action = 'unarchive'; archBtn.title = t('app.messages.unprotect_btn'); }
       }
       // Habitat fork: give the notice icon its own column.
-      this._appendSystemMessage(t('header.messages.protected_by', { name: data.archivedBy }), '🛡️');
+      this._appendSystemMessage(t('header.messages.protected_by', { name: data.archivedBy }), 'shield', Number(data.messageId));
     }
     // Keep the cached topic in step so a re-rendered card keeps its shield.
     const topic = this._forumTopics && this._forumTopics.get(data.messageId);
@@ -880,7 +881,7 @@ _listenMessageChanges() {
         if (unarchBtn) { unarchBtn.dataset.action = 'archive'; unarchBtn.title = t('app.messages.protect_btn'); }
       }
       // Habitat fork: give the notice icon its own column.
-      this._appendSystemMessage(t('header.messages.message_unprotected'), '🛡️');
+      this._appendSystemMessage(t('header.messages.message_unprotected'), 'shield', Number(data.messageId));
     }
     const topic = this._forumTopics && this._forumTopics.get(data.messageId);
     if (topic) topic.is_archived = 0;

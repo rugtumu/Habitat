@@ -114,7 +114,7 @@ test('a client that sends no tab still takes the slot on rejoin, but the replace
   X.close(); A.close();
 });
 
-test('an answered DM call is in the history after a reload as a system call summary', { timeout: 20000 }, async () => {
+test('an answered DM call is in the history after a reload as a silent system call summary its caller cannot rewrite', { timeout: 30000 }, async () => {
   const A = await h.connect(admin.token);
   const B = await h.connect(bob.token);
   const opened = h.next(A, 'dm-opened');
@@ -135,7 +135,7 @@ test('an answered DM call is in the history after a reload as a system call summ
   B.emit('get-channels');
   const call = (await state)?.calls?.find(c => c.code === dm.code);
   assert.ok(call?.answeredAt > 0 && call.now >= call.answeredAt, 'the call state says when it was answered');
-  await wait(1100);
+  await wait(5300); // shorter calls leave no line
   B.emit('voice-leave', { code: dm.code });
   A.emit('voice-leave', { code: dm.code });
   await wait(400);
@@ -147,6 +147,17 @@ test('an answered DM call is in the history after a reload as a system call summ
   assert.equal(rows.length, 1);
   assert.equal(rows[0].user_id, admin.id);
   assert.equal(rows[0].system, true);
-  assert.ok(JSON.parse(rows[0].content).durationSec >= 1);
+  assert.ok(JSON.parse(rows[0].content).durationSec >= 5);
+  assert.equal(rows[0].silent, true, 'as silent as the live line was');
+
+  const refused = h.next(A, 'error-msg');
+  const edited = h.next(A, 'message-edited', () => true, 1000);
+  A.emit('edit-message', { messageId: rows[0].id, channelCode: dm.code, content: '{"durationSec":360000}' });
+  assert.equal(await refused, 'This message cannot be edited');
+  assert.equal(await edited, null);
+  const again = h.next(fresh, 'message-history', d => d.channelCode === dm.code);
+  fresh.emit('get-messages', { code: dm.code });
+  const kept = ((await again)?.messages || []).find(m => m.id === rows[0].id);
+  assert.deepEqual([kept.content, kept.edited_at], [rows[0].content, null]);
   A.close(); B.close(); fresh.close();
 });

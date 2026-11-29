@@ -19,6 +19,10 @@ function messageChannelMember(db, channelId, userId) {
     .get(channelId, userId);
 }
 
+// Habitat fork: the refusal for editing a line the server wrote (a call
+// summary, missed call, welcome or group notice), shared by both databases.
+const SYSTEM_EDIT_REFUSAL = 'This message cannot be edited';
+
 function messageForAction(db, channelId, messageId, { historyOnly = false, deleting = false } = {}) {
   const lock = db.kind === 'postgres' ? (deleting ? 'FOR UPDATE OF m' : 'FOR NO KEY UPDATE OF m') : '';
   const roleMenu = db.kind === 'postgres'
@@ -26,7 +30,7 @@ function messageForAction(db, channelId, messageId, { historyOnly = false, delet
     : '';
   return db.prepare(`
     SELECT m.id, m.user_id, m.content, m.is_archived, m.original_name, m.e2e_files,
-           m.thread_id, m.destruct_at, m.burn_seconds ${roleMenu}
+           m.thread_id, m.destruct_at, m.burn_seconds, m.type ${roleMenu}
     FROM messages m
     WHERE m.id = ? AND m.channel_id = ?
       ${historyOnly ? 'AND m.thread_id IS NULL AND m.destruct_at IS NULL AND COALESCE(m.burn_seconds, 0) = 0' : ''}
@@ -108,6 +112,6 @@ function formatPins(pins) {
 }
 
 module.exports = {
-  messageChannel, messageChannelMember, messageForAction, messageAuthor,
+  messageChannel, messageChannelMember, messageForAction, messageAuthor, SYSTEM_EDIT_REFUSAL,
   ownDeleteOverride, deleteMessage, findPin, countPins, insertPin, deletePin, clearDestructAt, setProtection, listPins, formatPins,
 };

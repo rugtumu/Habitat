@@ -52,6 +52,16 @@ test('search and both pin lists share keyboard rows, with separate permission-ga
   hasRule('#search-panel .search-result-content mark', ['background: var(--accent-glow)']);
 });
 
+test('a narrow DM reserves the closed search button and opens a usable field', () => {
+  const band = css.split('@media (min-width: 769px) and (max-width: 1100px) {').at(-1).split('@media')[0];
+  assert.match(band, /\.viewing-dm [^{]+:has\(#search-container\[style\*="none"\]\) \{\s*flex: none; width: var\(--hb-header-control\)/);
+  assert.match(band, /#search-container\[style\*="none"\] > #search-input \{ display: none/);
+  assert.match(band, /:has\(#search-container\[style\*="flex"\]\) \{\s*flex: none; width: 14rem; max-width: none/);
+  hasRule('body.viewing-dm .channel-header', ['box-shadow: none']);
+  hasRule('.viewing-dm #dm-private-tag', ['display: none']);
+  hasRule('#habitat-dm-profile .profile-popup-banner:not(.has-banner-image)', ['background-color: var(--cover)']);
+});
+
 test('pins and threads use bounded header popouts in both Grafit palettes', () => {
   hasRule('#message-area > #pinned-panel', ['width: min(26rem, calc(100% - .75rem))', 'position-anchor: --hb-pins',
     'inset-inline-end: .375rem', 'var(--hb-popover-edge)', 'box-shadow: var(--hb-elev-popover)']);
