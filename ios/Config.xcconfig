@@ -1,0 +1,8 @@
+// Placeholders for a public checkout. Put your own Apple Developer team id
+// and a bundle id registered under it in Local.xcconfig next to this file;
+// it is git-ignored and overrides these. The team id is shown at
+// developer.apple.com > Account > Membership details.
+HABITAT_BUNDLE_ID = app.habitat.ios
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

@@ -39,6 +39,7 @@ An admin can set the server's default sounds from its uploaded sounds (Settings 
 | Avatar decorations, profile effects, card colour presets (drawings and manifests) | `public/habitat-cosmetics/` |
 | Drawing them on avatars and cards, Edit Profile pickers | `public/js/modules/app-habitat-cosmetics.js`, `public/css/habitat-cosmetics.css` |
 | Server whitelist for decoration and effect ids | `src/habitatCosmetics.js` (tests: `test/habitatCosmetics.test.js`) |
+| iOS app (native shell, TestFlight steps) | `ios/` (`ios/README.md`) |
 
 The icon block at the end of the theme is generated. After changing an icon or
 badge run `node scripts/habitat-icons.js`; never edit between the
@@ -306,8 +307,11 @@ server's owner; the steps, checks and rollback are in
 3. **Light theme.** Grafit Light shares the base sheet’s fonts, icons and layout.
    Visual review at 1440px and 375px, including a camera and screen share in
    both themes, remains open.
-4. **Native apps.** The TestFlight and Play Store apps are upstream's and
-   probably do not show the Habitat theme or layout. Not started.
+4. **Native apps.** `ios/` is Habitat's own iOS app: a Swift WKWebView shell
+   around the server's web client, no dependencies (see `ios/README.md`). It
+   has been checked in the Simulator against a local server: setup, login,
+   Grafit, the phone drawer. Still open: a real-device call, push (APNs),
+   CallKit, a first TestFlight build. Android is not started.
 5. **Installed phone web app.** Check cold launch and relaunch on an iPhone in
    both palettes, status text and safe areas, keyboard opening and dismissal,
    long-press selection and Android system Back. Check sheets with 125% text

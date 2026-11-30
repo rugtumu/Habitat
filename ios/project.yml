@@ -1,0 +1,26 @@
+# The Xcode project is generated from this file: run `xcodegen` in ios/
+# after changing it. Signing values live in Config.xcconfig.
+name: Habitat
+options:
+  bundleIdPrefix: app.habitat
+  deploymentTarget:
+    iOS: "16.0"
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+targets:
+  Habitat:
+    type: application
+    platform: iOS
+    sources: [Habitat]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(HABITAT_BUNDLE_ID)
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Habitat/Info.plist
+        CODE_SIGN_STYLE: Automatic

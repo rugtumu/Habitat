@@ -32,7 +32,8 @@
       <form id="login-form" class="auth-form">
         <div class="form-group">
           <label for="login-username" data-i18n="auth.login.username_label">Username</label>
-          <input type="text" id="login-username" autocomplete="username" required>
+          <!-- Habitat fork: phone keyboards must not capitalise or correct usernames. -->
+          <input type="text" id="login-username" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required>
         </div>
         <div class="form-group">
           <label for="login-password" data-i18n="auth.login.password_label">Password</label>
@@ -103,7 +104,7 @@
         </p>
         <div class="form-group">
           <label for="guest-username" data-i18n="auth.guest.username_label">Username</label>
-          <input type="text" id="guest-username" autocomplete="off" minlength="3" maxlength="20" pattern="[a-zA-Z0-9_]+" required>
+          <input type="text" id="guest-username" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" minlength="3" maxlength="20" pattern="[a-zA-Z0-9_]+" required>
           <small data-i18n="auth.guest.username_hint">3-20 characters, letters/numbers/underscores</small>
         </div>
         <button type="submit" class="btn-primary" data-i18n="auth.guest.submit">Join as Guest</button>
@@ -115,7 +116,7 @@
       <form id="register-form" class="auth-form" style="display:none">
         <div class="form-group">
           <label for="reg-username" data-i18n="auth.register.username_label">Username</label>
-          <input type="text" id="reg-username" aria-describedby="reg-username-hint" autocomplete="username"
+          <input type="text" id="reg-username" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="reg-username-hint" autocomplete="username"
                  minlength="3" maxlength="20" pattern="[a-zA-Z0-9_]+" required>
           <small id="reg-username-hint" data-i18n="auth.register.username_hint">3-20 characters, letters/numbers/underscores</small>
         </div>
@@ -172,7 +173,7 @@
           </div>
           <div class="form-group">
             <label for="sso-username" data-i18n="auth.sso.username_label">Username on this server</label>
-            <input type="text" id="sso-username" autocomplete="username" maxlength="20" required>
+            <input type="text" id="sso-username" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" maxlength="20" required>
             <small data-i18n="auth.sso.username_hint">Taken from your home server. If it is already in use here, pick another. 3-20 characters, letters/numbers/underscores.</small>
           </div>
           <div class="form-group">
@@ -257,7 +258,7 @@
         </div>
         <div class="form-group">
           <label for="recover-username" data-i18n="auth.recover.username_label">Username</label>
-          <input type="text" id="recover-username" autocomplete="username" required>
+          <input type="text" id="recover-username" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required>
         </div>
         <div class="form-group">
           <label for="recover-code" data-i18n="auth.recover.code_label">Recovery Code</label>
