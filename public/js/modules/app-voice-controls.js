@@ -264,14 +264,15 @@ _bindVoiceControls() {
 
   // Wire up voice join/leave audio cues + Desktop OS notifications
   this.voice.onVoiceJoin = (userId, username) => {
-    this.notifications.playDirect('voice_join');
+    // Habitat fork: someone else's arrival can have its own server sound.
+    this.notifications.playDirect('voice_join', { other: userId !== this.user?.id });
     if (window.havenDesktop?.notify && userId !== this.user?.id && this.notifications.popupAllowed()) {
       const name = this._getNickname(userId, username) || username;
       window.havenDesktop.notify(t('voice.notification_title'), t('voice.joined_notification', { name }), { silent: true });
     }
   };
   this.voice.onVoiceLeave = (userId, username) => {
-    this.notifications.playDirect('voice_leave');
+    this.notifications.playDirect('voice_leave', { other: userId !== this.user?.id });
     if (window.havenDesktop?.notify && userId !== this.user?.id && this.notifications.popupAllowed()) {
       const name = this._getNickname(userId, username) || username;
       window.havenDesktop.notify(t('voice.notification_title'), t('voice.left_notification', { name }), { silent: true });

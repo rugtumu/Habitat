@@ -179,7 +179,7 @@ module.exports = function register(socket, ctx) {
       'fcm_hide_content',
       'unicode_emoji_auto_update', // monthly refresh of the built-in emoji set from unicode.org, opt-in
       // Habitat fork: the server's default sounds, picked from its uploaded sounds.
-      'default_sound_message', 'default_sound_mention', 'default_sound_leave', 'default_sound_disconnect', 'default_sound_call'
+      'default_sound_message', 'default_sound_mention', 'default_sound_join', 'default_sound_leave', 'default_sound_connect', 'default_sound_disconnect', 'default_sound_call'
     ];
     if (!allowedKeys.includes(key)) return;
 

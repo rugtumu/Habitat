@@ -37,11 +37,10 @@ class NotificationManager {
     this._audioCache = {}; // cache Audio objects for custom sounds
     // Habitat fork: an admin can set the server's default sounds. They apply to
     // every sound a member has not picked for themselves.
-    this._builtinSounds = { message: this.sounds.message, mention: this.sounds.mention, leave: this.sounds.leave };
+    this._builtinSounds = { message: this.sounds.message, mention: this.sounds.mention };
     this._ownSound = {
       message: localStorage.getItem('haven_notif_msg_sound') !== null || localStorage.getItem('haven_notif_message_sound') !== null,
       mention: localStorage.getItem('haven_notif_mention_sound') !== null,
-      leave: localStorage.getItem('haven_notif_leave_sound') !== null,
     };
     this.serverSounds = {};
   }
@@ -50,8 +49,9 @@ class NotificationManager {
   applyServerDefaults(settings) {
     const pick = key => (settings?.[key] || '').startsWith('custom:') ? settings[key] : '';
     this.serverSounds = {
-      message: pick('default_sound_message'), mention: pick('default_sound_mention'), leave: pick('default_sound_leave'),
-      disconnect: pick('default_sound_disconnect'), call: pick('default_sound_call'),
+      message: pick('default_sound_message'), mention: pick('default_sound_mention'),
+      join: pick('default_sound_join'), leave: pick('default_sound_leave'),
+      connect: pick('default_sound_connect'), disconnect: pick('default_sound_disconnect'), call: pick('default_sound_call'),
     };
     for (const event of Object.keys(this._builtinSounds)) {
       if (!this._ownSound[event]) this.sounds[event] = this.serverSounds[event] || this._builtinSounds[event];
@@ -245,14 +245,16 @@ class NotificationManager {
   }
 
   /** Play a named tone directly (bypasses event→sound mapping). Used for UI cues. */
-  playDirect(toneName) {
+  playDirect(toneName, opts) {
     if (this._level() <= 0) return;
     const ownCue = /^(mute|deafen)_(on|off)$/.test(toneName);
     if (ownCue && !this.voiceActionCuesEnabled) return;
     if (!ownCue && this._deafened()) return; // Habitat fork: see _deafened.
-    // Habitat fork: leaving a call plays the server's disconnect sound when one is set.
-    const disconnect = toneName === 'voice_leave' && this._customUrl(this.serverSounds.disconnect);
-    if (disconnect) { this._playFile(disconnect); return; }
+    // Habitat fork: a call's join and leave cues play the server's sounds when set:
+    // join and leave for other people, connect and disconnect for yourself.
+    const cue = (opts?.other ? { voice_join: 'join', voice_leave: 'leave' } : { voice_join: 'connect', voice_leave: 'disconnect' })[toneName];
+    const file = cue && this._customUrl(this.serverSounds[cue]);
+    if (file) { this._playFile(file); return; }
     if (typeof this[toneName] === 'function') this[toneName]();
   }
 
