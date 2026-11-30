@@ -183,7 +183,10 @@ test('large type can reflow the reviewed rows without a fixed-width text column'
   assert.match(css, /#rename-modal :is\(\.avatar-upload-row[^}]+flex-wrap: wrap/);
   assert.match(css, /#search-panel :is\(\.search-panel-header[^}]+flex-wrap: wrap/);
   assert.match(css, /#dm-pip-title, #pins-pip-title \{[^}]*text-overflow: ellipsis/);
-  assert.match(css, /#music-queue-modal > \.music-queue-modal \{[^}]*width: min\(20rem, 100%\)/);
+  // Wide enough for a title and artist without sideways scrolling, still compact beside its button.
+  assert.match(css, /#music-queue-modal > \.music-queue-modal \{[^}]*width: min\(28rem, 100%\); max-height: min\(34rem, 90dvh\)/);
+  assert.match(css, /#music-queue-modal \.music-queue-col-actions \{ width: 2\.25rem; \}/, 'the remove button fits its cell, so the list never scrolls sideways');
+  assert.match(css, /left: clamp\(\.5rem, var\(--queue-left\), 100vw - 28\.5rem\);\s*top: clamp\(\.5rem, var\(--queue-top\), 100dvh - 34\.5rem\);/);
 });
 
 test('Grafit shows the theme name on the card and the server invite in jade at rest', () => {

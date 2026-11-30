@@ -8731,14 +8731,15 @@ html[data-habitat-layout] #status-picker .status-text-row[hidden] { display: non
 }
 
 [data-haven-page="app"] #music-queue-modal > .music-queue-modal {
-  display: flex; flex-direction: column; gap: .5rem; width: min(20rem, 100%); max-height: min(22rem, 90dvh);
+  /* Compact beside its button, yet wide enough for a title and artist without sideways scrolling. */
+  display: flex; flex-direction: column; gap: .5rem; width: min(28rem, 100%); max-height: min(34rem, 90dvh);
   padding: .75rem; overflow: hidden; box-sizing: border-box;
 }
 #music-rejoin-room[hidden] { display: none; }
 @media (min-width: 769px) {
   #music-queue-modal[style*="--queue-left"] > .music-queue-modal {
-    position: fixed; margin: 0; left: clamp(.5rem, var(--queue-left), 100vw - 20.5rem);
-    top: clamp(.5rem, var(--queue-top), 100dvh - 22.5rem);
+    position: fixed; margin: 0; left: clamp(.5rem, var(--queue-left), 100vw - 28.5rem);
+    top: clamp(.5rem, var(--queue-top), 100dvh - 34.5rem);
   }
 }
 #music-queue-modal-heading { position: sticky; top: 0; margin: 0; background: var(--hb-popover-surface); }
@@ -8753,7 +8754,7 @@ html[data-habitat-layout] #status-picker .status-text-row[hidden] { display: non
 #music-queue-modal .music-queue-art { width: 2.75rem; }
 .music-queue-art span, .music-queue-art img { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; object-fit: cover; border-radius: var(--radius); background: var(--bg-tertiary); }
 #music-queue-modal .music-queue-duration { width: 3rem; text-align: end; }
-#music-queue-modal .music-queue-col-actions { width: 2rem; }
+#music-queue-modal .music-queue-col-actions { width: 2.25rem; } /* The 2rem remove button plus the cell's padding: no sideways scroll. */
 #music-queue-modal .music-queue-remove-btn { width: 2rem; min-height: 2rem; padding: 0; }
 @media (max-width: 768px) {
   [data-haven-page="app"] #music-queue-modal > .music-queue-modal { width: 100%; padding-bottom: calc(.75rem + env(safe-area-inset-bottom)); }
