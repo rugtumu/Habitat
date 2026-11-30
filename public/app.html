@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/css/style.css?v=4.29.101">
   <!-- Habitat fork: avatar decorations and profile effects. -->
-  <link rel="stylesheet" href="/css/habitat-cosmetics.css?v=4.29.99">
+  <link rel="stylesheet" href="/css/habitat-cosmetics.css?v=4.29.102">
   <!-- Habitat fork: the owner's one-off countdown bar; remove after 2 December 2026. -->
   <link rel="stylesheet" href="/css/habitat-countdown.css?v=1">
   <script src="/js/theme-compat.js?v=4.24.18"></script>
@@ -1225,6 +1225,7 @@
       <div class="profile-editor-body">
       <section class="profile-editor-preview" aria-labelledby="profile-editor-heading">
         <h5 id="profile-editor-heading" class="settings-section-subtitle" data-i18n="habitat.profilePreview">Profile preview</h5>
+        <button type="button" id="profile-preview-toggle" aria-expanded="false" aria-controls="profile-editor-card" data-i18n="habitat.editorPreview">Preview</button>
         <div id="profile-editor-card">
           <div class="edit-profile-banner-preview" id="banner-color-preview"></div>
           <div class="profile-editor-face profile-popup-avatar-wrapper">
@@ -1235,9 +1236,20 @@
           <div class="profile-editor-identity profile-theme-sample">
             <strong class="profile-popup-displayname"></strong>
             <span class="profile-popup-username"></span>
+            <div id="profile-editor-badges"></div>
+            <div id="profile-editor-status"></div>
             <div class="profile-editor-about">
               <div class="profile-popup-section-label" data-i18n="habitat.aboutMe">About Me</div>
               <div class="profile-popup-bio"></div>
+            </div>
+            <div id="profile-editor-membership" hidden>
+              <div class="profile-popup-section-label" data-i18n="users.member_since_label">Member since</div>
+              <div class="profile-popup-join-date"></div>
+            </div>
+            <div class="profile-popup-birthday"></div>
+            <div id="profile-editor-roles" hidden>
+              <div class="profile-popup-section-label" data-i18n="users.profile_roles_label">Roles</div>
+              <div class="profile-popup-roles"></div>
             </div>
           </div>
         </div>
@@ -1250,20 +1262,8 @@
         <small id="profile-name-help" data-i18n="modals.edit_profile.display_name_desc">Letters, numbers, underscores, and spaces (2-20 chars)</small>
       </div>
 
-      <!-- Bio -->
-      <div class="form-group" style="margin-top:0.5rem">
-        <label for="edit-profile-bio" data-i18n="modals.edit_profile.bio_label">Bio</label> <span class="muted-text" data-i18n="modals.edit_profile.bio_max">(max 190 chars)</span>
-        <textarea id="edit-profile-bio" class="edit-profile-textarea" maxlength="190" data-i18n-placeholder="modals.edit_profile.bio_placeholder" placeholder="Tell people about yourself…" rows="2"></textarea>
-      </div>
-
-      <div class="avatar-settings edit-profile-avatar">
-        <!-- // Habitat fork: choose one image to upload, edit or clear with its original controls. -->
-        <label class="settings-section-subtitle" for="profile-image-target" data-i18n="surface.image">Image</label>
-        <select id="profile-image-target" class="form-select">
-          <option value="avatar" data-i18n="modals.edit_profile.avatar_title">Avatar</option>
-          <option value="banner" data-i18n="modals.edit_profile.banner_title">Banner</option>
-          <option value="border" data-i18n="modals.edit_profile.border_title">Border</option>
-        </select>
+      <section class="profile-edit-section">
+        <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.avatar_title">Avatar</h5>
         <div data-profile-image="avatar">
           <div class="avatar-upload-row" style="margin-bottom: 0.75rem;">
             <div class="profile-image-actions">
@@ -1276,19 +1276,18 @@
           <small class="muted-text" style="display:block;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.avatar_hint">JPG, PNG, GIF (animated!), WebP · Max 2 MB</small>
           <small class="muted-text" id="avatar-edit-note" style="display:none;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.avatar_edit_animated">Animated images can't be edited.</small>
         </div>
-        <div data-profile-image="banner" hidden>
-          <div class="avatar-upload-row" style="margin-bottom: 0.75rem;">
-            <div class="profile-image-actions">
-              <button type="button" class="btn-sm" id="banner-upload-btn" data-i18n="modals.edit_profile.upload_btn">Upload</button>
-              <button type="button" class="btn-sm" id="banner-edit-btn" data-i18n="modals.edit_profile.edit_btn" disabled>Edit</button>
-              <button type="button" class="btn-sm" id="banner-remove-btn" data-i18n="modals.edit_profile.clear_btn" disabled>Clear</button>
-            </div>
-            <input type="file" id="banner-file-input" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none">
-          </div>
-          <small class="muted-text" id="banner-hint" style="display:block;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1"></small>
-          <small class="muted-text" id="banner-edit-note" style="display:none;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.avatar_edit_animated">Animated images can't be edited.</small>
-        </div>
-        <div data-profile-image="border" hidden>
+      </section>
+      <section class="profile-edit-section">
+        <h5 class="settings-section-subtitle" data-i18n="habitat.avatarDecoration">Avatar decoration</h5>
+        <button type="button" class="btn-sm" id="hb-decoration-picker" aria-haspopup="dialog" data-i18n="habitat.changeDecoration">Change decoration</button>
+      </section>
+      <section class="profile-edit-section">
+        <h5 class="settings-section-subtitle" data-i18n="habitat.profileEffect">Profile effect</h5>
+        <button type="button" class="btn-sm" id="hb-effect-picker" aria-haspopup="dialog" data-i18n="habitat.changeEffect">Change effect</button>
+      </section>
+      <section class="profile-edit-section">
+        <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.border_title">Border</h5>
+        <div data-profile-image="border">
           <div class="avatar-upload-row" style="margin-bottom: 0.75rem;">
             <div class="avatar-upload-preview" id="border-upload-preview"></div>
             <div class="profile-image-actions">
@@ -1300,15 +1299,28 @@
           </div>
           <small class="muted-text" style="display:block;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.border_hint">JPG, PNG, GIF (animated!), WebP · Max 2 MB</small>
         </div>
-        <!-- Habitat fork: every avatar is a circle, so Edit Profile offers no shape picker. -->
-        <!-- Banner: a picture over a color that is picked, or left to follow the avatar -->
-        <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.banner_color_title">Banner color</h5>
+      </section>
+      <section class="profile-edit-section">
+        <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.banner_title">Banner</h5>
+        <div data-profile-image="banner">
+          <div class="avatar-upload-row" style="margin-bottom: 0.75rem;">
+            <div class="profile-image-actions">
+              <button type="button" class="btn-sm" id="banner-upload-btn" data-i18n="modals.edit_profile.upload_btn">Upload</button>
+              <button type="button" class="btn-sm" id="banner-edit-btn" data-i18n="modals.edit_profile.edit_btn" disabled>Edit</button>
+              <button type="button" class="btn-sm" id="banner-remove-btn" data-i18n="modals.edit_profile.clear_btn" disabled>Clear</button>
+            </div>
+            <input type="file" id="banner-file-input" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none">
+          </div>
+          <small class="muted-text" id="banner-hint" style="display:block;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1"></small>
+          <small class="muted-text" id="banner-edit-note" style="display:none;margin-top:-0.25rem;margin-bottom:0.5rem;opacity:1" data-i18n="modals.edit_profile.avatar_edit_animated">Animated images can't be edited.</small>
+        </div>
         <div class="banner-color-row">
           <input type="color" id="banner-color-input" data-i18n-title="modals.edit_profile.banner_color_pick" title="Pick a banner color">
           <button type="button" class="btn-sm" id="banner-color-auto-btn" data-i18n="modals.edit_profile.banner_color_auto">Match avatar</button>
           <small class="muted-text" id="banner-color-note"></small>
         </div>
-        <!-- Profile theme: two colors the whole card fades between, top to bottom -->
+      </section>
+      <section class="profile-edit-section">
         <h5 class="settings-section-subtitle" data-i18n="modals.edit_profile.theme_title">Profile theme</h5>
         <div class="profile-theme-preview" id="profile-theme-preview">
           <input type="color" class="profile-theme-swatch" id="profile-theme-top" data-i18n-title="modals.edit_profile.theme_top" title="Top color" data-i18n-aria-label="modals.edit_profile.theme_top" aria-label="Top color">
@@ -1319,12 +1331,12 @@
           <button type="button" class="btn-sm" id="profile-theme-off-btn" data-i18n="modals.edit_profile.theme_off">No theme</button>
           <small class="muted-text" id="profile-theme-note"></small>
         </div>
-        <!-- Habitat fork: colour presets for the profile theme, then avatar decorations and profile effects (app-habitat-cosmetics.js fills them). -->
         <div class="hb-preset-row" id="hb-theme-presets" role="radiogroup" data-i18n-aria-label="habitat.themePresets" aria-label="Colour presets"></div>
-        <h5 class="settings-section-subtitle" id="hb-decoration-label" data-i18n="habitat.avatarDecoration">Avatar decoration</h5>
-        <div class="hb-cos-grid" id="hb-decoration-picker" role="radiogroup" aria-labelledby="hb-decoration-label"></div>
-        <h5 class="settings-section-subtitle" id="hb-effect-label" data-i18n="habitat.profileEffect">Profile effect</h5>
-        <div class="hb-cos-grid hb-cos-grid--effects" id="hb-effect-picker" role="radiogroup" aria-labelledby="hb-effect-label"></div>
+      </section>
+      <!-- Bio -->
+      <div class="form-group" style="margin-top:0.5rem">
+        <label for="edit-profile-bio" data-i18n="habitat.aboutMe">About Me</label> <span class="muted-text" id="profile-bio-count">0 / 190</span>
+        <textarea id="edit-profile-bio" class="edit-profile-textarea" maxlength="190" aria-describedby="profile-bio-count" data-i18n-placeholder="modals.edit_profile.bio_placeholder" placeholder="Tell people about yourself…" rows="2"></textarea>
       </div>
 
       <!-- Birthday: set once and never changed; hiding it keeps the date -->
@@ -1391,8 +1403,24 @@
       <!-- // Habitat fork: only staged edits need a footer in the profile editor. -->
       <div class="modal-actions" id="profile-save-bar" hidden>
         <span id="avatar-save-status" role="status" class="settings-hint" style="flex:1"></span>
-        <button class="btn-sm" id="cancel-rename-btn" data-i18n="modals.common.cancel">Cancel</button>
-        <button class="btn-sm btn-accent" id="save-rename-btn" data-i18n="modals.common.save">Save</button>
+        <button class="btn-sm" id="profile-reset-btn" data-i18n="habitat.editorReset">Reset</button>
+        <button class="btn-sm btn-accent" id="save-rename-btn" data-i18n="habitat.editorSave">Save changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Habitat fork: cosmetic choices remain local to this dialog until applied. -->
+  <div class="modal-overlay" id="profile-cosmetic-dialog" style="display:none">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="profile-cosmetic-title">
+      <h3 id="profile-cosmetic-title"></h3>
+      <div class="profile-category-tabs" role="tablist" aria-labelledby="profile-cosmetic-title"></div>
+      <div class="profile-picker-body">
+        <div role="tabpanel" id="profile-category-panel"><div class="hb-cos-grid" role="radiogroup" aria-labelledby="profile-cosmetic-title"></div></div>
+        <figure class="profile-picker-preview"><div></div><figcaption></figcaption></figure>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-sm" id="profile-picker-cancel" data-i18n="modals.common.cancel">Cancel</button>
+        <button class="btn-sm btn-accent" id="profile-picker-apply" data-i18n="habitat.editorApply">Apply</button>
       </div>
     </div>
   </div>
@@ -4217,6 +4245,25 @@
         </div>
       </div>
         </div><!-- /settings-body-admin -->
+        <!-- Habitat fork: Roles shares the Settings content slot and its navigation. -->
+        <section class="settings-body" id="role-modal" aria-labelledby="role-management-heading" hidden>
+          <button type="button" class="btn-sm hb-role-back" id="role-editor-back" data-i18n="habitat.roleManager.back">← Roles</button>
+          <h3 id="role-management-heading"><span data-habitat-mark="crown" aria-hidden="true">👑</span> <span id="role-editor-title"></span></h3>
+          <div class="role-editor-layout">
+            <div class="role-sidebar">
+              <button type="button" class="btn-sm" id="role-sidebar-create" data-i18n-aria-label="habitat.roleManager.create" aria-label="Create role"><span data-habitat-mark="plus" aria-hidden="true">+</span></button>
+              <div id="role-list-sidebar" class="role-list-sidebar"></div>
+            </div>
+            <div class="role-detail" id="role-detail-panel">
+              <p class="muted-text" style="padding:20px;text-align:center" data-i18n="modals.role_management.select_to_edit">Select a role to edit</p>
+            </div>
+          </div>
+          <div class="hb-role-save" id="role-save-bar" hidden>
+            <span role="status" data-i18n="habitat.roleManager.unsaved">You have unsaved changes</span>
+            <button class="btn-sm" id="role-reset-btn" data-i18n="habitat.settingsReset">Reset</button>
+            <button class="btn-sm btn-accent" id="save-role-btn" data-i18n="modals.common.save" style="display:none">Save</button>
+          </div>
+        </section>
       </div><!-- /settings-layout -->
       <!-- Admin save bar: changes only apply when Save is clicked -->
       <div class="admin-save-bar" style="display:none">
@@ -4418,28 +4465,6 @@
     </div>
   </div>
 
-
-  <!-- Role Management Modal -->
-  <!-- // Habitat fork: announce the dialog by its visible heading. -->
-  <div class="modal-overlay" id="role-modal" role="dialog" aria-modal="true" aria-labelledby="role-management-heading" style="display:none" data-habitat-window>
-    <div class="modal modal-wide role-management-modal">
-      <button type="button" class="btn-sm hb-role-back" id="close-role-modal-btn" data-i18n="habitat.roleManager.back">← Roles</button>
-      <h3 id="role-management-heading"><span data-habitat-mark="crown" aria-hidden="true">👑</span> <span id="role-editor-title"></span></h3>
-      <div class="role-editor-layout">
-        <div class="role-sidebar">
-          <div id="role-list-sidebar" class="role-list-sidebar"></div>
-        </div>
-        <div class="role-detail" id="role-detail-panel">
-          <p class="muted-text" style="padding:20px;text-align:center" data-i18n="modals.role_management.select_to_edit">Select a role to edit</p>
-        </div>
-      </div>
-      <div class="modal-actions hb-role-save" id="role-save-bar" hidden>
-        <span role="status" data-i18n="habitat.roleManager.unsaved">You have unsaved changes</span>
-        <button class="btn-sm" id="role-reset-btn" data-i18n="habitat.settingsReset">Reset</button>
-        <button class="btn-sm btn-accent" id="save-role-btn" data-i18n="modals.common.save" style="display:none">Save</button>
-      </div>
-    </div>
-  </div>
 
   <!-- Role Members Modal (assign/remove role directly from role detail) -->
   <!-- // Habitat fork: announce the dialog by its visible heading. -->

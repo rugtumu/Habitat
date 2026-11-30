@@ -445,6 +445,11 @@ _bindEscapeShortcuts() {
     if (dialog && (!modal || Number(modal.style.zIndex || 0) < Number(getComputedStyle(dialog).zIndex))) return;
     // These small editors have their own keys, including above a gallery or settings window.
     if (top('.emoji-chooser, .lang-picker-list') || e.target?.closest?.('.tag-editor-popup, .lp-size-menu, #tag-popup')) return;
+    // Habitat fork: Back leaves the role editor one level before dismissing Settings.
+    if (modal?.id === 'settings-modal' && modal.querySelector('#role-modal:not([hidden])')) {
+      consume(e);
+      return this._leaveRoleEditor(true);
+    }
     if (modal) return dismissModal(modal, e);
     // The other bundled layouts also restore their own popovers and DM drawer.
     if (top('#channel-actions-menu, html.dms-open, html[data-fc-pop]')) return;

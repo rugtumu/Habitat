@@ -86,9 +86,8 @@ export default {
       }, (res) => {
         if (res.error) { this._showToast(res.error, 'error'); return; }
         this._showToast(t('settings.admin.roles_created'), 'success');
-        if (res.roleId) this._selectedRoleId = res.roleId;
         // Habitat fork: continue from the template into the newly created role.
-        this._loadRoles(() => this._openRoleModal(document.getElementById('create-role-btn')));
+        this._loadRoles(() => this._openRoleEditor(res.roleId));
       });
     }));
   },

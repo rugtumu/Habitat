@@ -41,7 +41,7 @@ _initPermMatrix() {
   document.getElementById('perm-view-users')?.addEventListener('click', () => this._setPermView('users'));
   document.getElementById('perm-add-role-btn')?.addEventListener('click', () => this._addPermRole());
   document.getElementById('perm-open-classic-btn')?.addEventListener('click', async () => {
-    if (await this._requestClosePermMatrix()) this._openRoleModal();
+    if (await this._requestClosePermMatrix()) this._openRoleEditor();
   });
   // A click anywhere in a box's cell ticks the box, not only on the box itself.
   document.getElementById('perm-matrix-table')?.addEventListener('click', (e) => {
@@ -246,13 +246,10 @@ _renderPermMatrix() {
       if (radio.checked) this._draftSetAutoRole(parseInt(radio.value, 10));
     });
   });
-  // The full role editor opens on top, so ticks waiting for Save stay put;
-  // when it saves, roles-updated redraws this table with the new name,
-  // level and color.
+  // Habitat fork: resolve the matrix draft before following a role into Settings.
   table.querySelectorAll('[data-edit-role]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      this._selectedRoleId = parseInt(btn.dataset.editRole, 10);
-      this._openRoleModal();
+    btn.addEventListener('click', async () => {
+      if (await this._requestClosePermMatrix()) this._openRoleEditor(Number(btn.dataset.editRole));
     });
   });
   table.querySelectorAll('[data-remove-role]').forEach(btn => {

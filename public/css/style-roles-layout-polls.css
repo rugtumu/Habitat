@@ -6,26 +6,38 @@
 @media (max-width: 48rem) {
   #role-modal .role-sidebar { display: none; }
 }
-/* ── Role management modal ───────────────────────────── */
-/* Make the role-modal flex its body so the sidebar/detail panes grow with the
-   modal and the Close button pins to the bottom-right at any resize size. */
-.role-management-modal {
+/* Habitat fork: Settings owns the navigation while the selected role scrolls above its save bar. */
+#settings-modal #role-modal[hidden] { display: none; }
+#settings-modal #role-modal:not([hidden]) {
   display: flex;
   flex-direction: column;
-  width: min(95vw, 45rem);
-  max-width: 95vw;
-  height: min(85vh, 40rem);
-  min-height: 22.5rem;
-  padding-bottom: 1.125rem;
-}
-.role-management-modal > .role-editor-layout {
-  flex: 1 1 auto;
   min-height: 0;
-  max-height: none;
+  overflow: hidden;
 }
-.role-management-modal > .modal-actions {
-  flex-shrink: 0;
-  margin-top: 0.75rem;
+#role-modal > * { max-width: var(--hb-settings-content, 46rem); }
+#role-modal .hb-role-back { align-self: start; }
+#role-modal > .role-editor-layout { flex: 1; min-height: 0; max-height: none; }
+#role-modal .role-sidebar { width: clamp(7rem, 22%, 11.25rem); }
+#role-modal .role-list-sidebar { max-height: none; overflow: visible; }
+#role-modal .role-detail { display: flex; flex-direction: column; min-height: 0; padding: 0; }
+#role-modal .role-sections { flex: none; }
+#role-modal .hb-role-row button { flex: 1; min-width: 0; }
+#role-modal .hb-role-row button[aria-pressed="true"] { background: var(--bg-active); }
+#role-modal .hb-role-save:not([hidden]) {
+  display: flex; flex: none; align-items: center; gap: .5rem;
+  position: sticky; bottom: 0; padding: .75rem; background: var(--bg-secondary);
+}
+#role-modal .hb-role-save span { margin-inline-end: auto; }
+#settings-modal:has(#role-modal:not([hidden])) .admin-save-bar { display: none; }
+.hb-role-member { display: flex; align-items: center; gap: .75rem; }
+.hb-role-member-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.hb-role-member-name small { display: block; color: var(--text-secondary); }
+.hb-role-member :is(.user-avatar-wrapper, .user-item-avatar) {
+  width: 2rem; height: 2rem; flex: none;
+}
+.hb-role-member .user-item-avatar { border-radius: 50%; object-fit: cover; }
+@media (max-width: 48rem) {
+  #settings-modal #role-modal { padding-inline: 1rem; }
 }
 .role-editor-layout {
   display: flex;

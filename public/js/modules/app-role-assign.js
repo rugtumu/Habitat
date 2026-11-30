@@ -715,9 +715,8 @@ _initRoleAssignCenter() {
   // Manage Roles button (admin only - opens main role management modal)
   document.getElementById('rac-manage-roles-btn')?.addEventListener('click', () => {
     document.getElementById('role-assign-center-modal').style.display = 'none';
-    // _openRoleModal shows the modal first, then loads. This ensures the sidebar
-    // re-renders once roles arrive (fixes #5xxx: blank role list when opened from RAC).
-    this._openRoleModal();
+    // Habitat fork: assignment shortcuts go directly into Settings.
+    this._openRoleEditor();
   });
 
   // User search

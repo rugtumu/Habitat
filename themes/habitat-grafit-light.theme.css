@@ -249,10 +249,12 @@ html[data-haven-theme-api] #toast-container button:focus-visible {
 }
 
 /* Haven sets each author's colour inline. Mix the glyph ink with graphite
-   so badges keep their background and scrolling needs no per-name filter. */
+   so badges keep their background and scrolling needs no per-name filter.
+   A profile card's role chip is left out: as in the dark palette it is a
+   neutral chip whose colour is in the dot. */
 :is(.message-author, .reply-author, .thread-msg-author, .pinned-item-author, .search-result-author,
     [data-haven-region="member-list"] .user-item-name[style], .user-role-badge, .role-member-badge,
-    .aml-role-badge, .role-style-preview-name, .profile-popup:not(.has-profile-theme) .profile-popup-role, .mention-role, .msg-highlight-badge) {
+    .aml-role-badge, .role-style-preview-name, .mention-role, .msg-highlight-badge) {
   -webkit-text-fill-color: color-mix(in srgb, currentColor var(--hb-name-weight), var(--text-primary));
   /* Where relative colours work, only a light role is darkened, to the OKLCH
      lightness that keeps 4.5:1 on the selected row; admin red stays red. A

@@ -167,7 +167,7 @@ test('profile actions appear on a staged edit and disappear when all changes are
   get('edit-profile-bio').value = 'new bio';
   modal.dispatch('input');
   assert.equal(bar.hidden, false);
-  assert.equal(get('avatar-save-status').textContent, 'media_runtime.avatar.unsaved');
+  assert.equal(get('avatar-save-status').textContent, 'habitat.editorUnsaved');
   get('edit-profile-birthday-hidden').checked = true;
   get('edit-profile-bio').value = 'saved';
   modal.dispatch('input');
@@ -183,18 +183,76 @@ test('profile actions appear on a staged edit and disappear when all changes are
   assert.equal(bar.hidden, true);
 });
 
-test('selecting a profile image shows only its original controls and leaves the editor clean', () => {
+test('image sections retain their own controls and cosmetic grids open outside the form', () => {
+  const { get } = editor();
+  const fields = get('rename-modal').querySelector('.profile-editor-fields');
+  for (const target of ['banner', 'border', 'avatar']) {
+    const section = fields.querySelector('[data-profile-image="' + target + '"]');
+    assert.equal(section.hasAttribute('hidden'), false);
+    for (const action of ['upload', 'remove']) assert.ok(section.querySelector('#' + target + '-' + action + '-btn'));
+  }
+  for (const id of ['hb-decoration-picker', 'hb-effect-picker']) assert.equal(get(id).getAttribute('aria-haspopup'), 'dialog');
+  assert.equal(fields.querySelector('.hb-cos-grid'), null);
+  assert.ok(get('profile-cosmetic-dialog').querySelector('.hb-cos-grid'));
+});
+
+test('reset restores saved values and cancelling dismissal keeps a dirty draft', async () => {
   const { app, get } = editor();
   app._openRenameModal();
-  const picker = get('profile-image-target');
-  const panels = get('rename-modal').querySelectorAll('[data-profile-image]');
-  for (const target of ['banner', 'border', 'avatar']) {
-    picker.value = target;
-    picker.dispatch('change');
-    const shown = panels.filter(panel => !panel.hidden);
-    assert.equal(shown.length, 1);
-    assert.ok(shown[0].querySelector('#' + target + '-upload-btn'));
-    assert.ok(shown[0].querySelector('#' + target + '-remove-btn'));
+  const modal = get('rename-modal');
+  get('edit-profile-bio').value = 'draft';
+  modal.dispatch('input');
+  app._confirm = async () => false;
+  modal.dispatch('modal-dismiss');
+  await Promise.resolve();
+  assert.equal(modal.style.display, 'flex');
+  assert.equal(get('edit-profile-bio').value, 'draft');
+  get('profile-reset-btn').dispatch('click');
+  assert.equal(get('edit-profile-bio').value, 'saved');
+  assert.equal(get('profile-save-bar').hidden, true);
+});
+
+test('cosmetic category changes keep a temporary selection until Apply and Cancel preserves the draft', () => {
+  for (const [kind, field, button] of [
+    ['decorations', '_pendingDecoration', 'hb-decoration-picker'],
+    ['effects', '_pendingProfileEffect', 'hb-effect-picker'],
+  ]) {
+    const { app, get, doc } = editor();
+    app._openRenameModal();
+    doc.documentElement = { lang: 'en' };
+    const source = read('public/js/modules/app-habitat-cosmetics.js');
+    const methods = vm.runInNewContext(source.replace('export default {', 'const methods = {') + '\nmethods',
+      { document: doc, t: key => key });
+    const items = JSON.parse(read('public/habitat-cosmetics/' + kind + '/manifest.json'));
+    const opener = get(button);
+    Object.assign(app, methods, {
+      _hbCos: { [kind]: items }, _hbCosMotionIn() {}, _hbCosQueue() {},
+      _openSurfaceDialog(dialog, trigger) { assert.equal(trigger, opener); dialog.style.display = 'flex'; },
+      _closeSurfaceDialog(dialog) { dialog.style.display = 'none'; opener.focus(); },
+    });
+    const dialog = get('profile-cosmetic-dialog');
+    const grid = dialog.querySelector('.hb-cos-grid');
+    const tabs = dialog.querySelector('[role="tablist"]');
+    app._hbCosPick(kind, opener);
+    assert.equal(grid.children.length, items.length + 1);
+    assert.equal(grid.children[0].firstChild.checked, true);
+    tabs.children[1].onclick();
+    assert.equal(grid.children.length, 1 + items.filter(item => item.category === items[0].category).length);
+    grid.onchange({ target: grid.children[1].firstChild });
+    assert.equal(dialog.querySelector('figcaption').textContent, items[0].name_en || items[0].nameEn);
+    assert.equal(app[field], null);
+    get('profile-picker-cancel').onclick();
+    assert.equal(app[field], null);
+    app._hbCosPick(kind, opener);
+    grid.onchange({ target: grid.children[1].firstChild });
+    get('profile-picker-apply').onclick();
+    assert.equal(app[field], items[0].id);
+    assert.equal(get('profile-save-bar').hidden, false);
+    app._hbCosPick(kind, opener);
+    assert.equal(grid.children[1].firstChild.checked, true);
+    grid.onchange({ target: grid.children[0].firstChild });
+    get('profile-picker-apply').onclick();
+    assert.equal(app[field], null);
     assert.equal(get('profile-save-bar').hidden, true);
   }
 });

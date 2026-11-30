@@ -29,7 +29,7 @@
 .habitat-countdown-close {
   position: absolute; inset-block-end: 0; inset-inline-end: max(.25rem, env(safe-area-inset-right, 0rem));
   display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0;
-  border: 0; border-radius: var(--hb-radius-sm, .25rem); background: transparent; color: inherit;
+  border: 0; border-radius: var(--radius-sm, .375rem); background: transparent; color: inherit;
   cursor: pointer; opacity: .85;
 }
 .habitat-countdown-close:is(:hover, :focus-visible) { opacity: 1; background: color-mix(in oklab, var(--hb-badge-ink, #ffffff) 18%, transparent); }

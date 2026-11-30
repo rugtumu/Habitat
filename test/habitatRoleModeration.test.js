@@ -73,6 +73,38 @@ test('switching role sections keeps the draft and keyboard focus, including on r
   assert.equal(panel.querySelectorAll('[data-swatch]').length, 20);
 });
 
+test('leaving or switching an edited role keeps the draft until reset, then Back focuses its row', () => {
+  const document = makeDocument();
+  document.documentElement = document.body;
+  const app = Object.assign(methods('roles', { document }), methods('role-manager', { document }));
+  appendMarkup(document, document.body, '<section id="role-modal"><div id="role-save-bar"></div></section>' +
+    '<div id="settings-body-admin"><input id="role-list-search"><div id="roles-list-preview">' +
+    '<div data-role-id="7"><button id="selected-row">Helpers</button></div></div></div>');
+  const get = id => document.getElementById(id);
+  app._selectedRoleId = 7;
+  app._roleDirty = true;
+  get('role-modal').hidden = false;
+  let shakes = 0;
+  get('role-save-bar').getAnimations = () => [];
+  get('role-save-bar').animate = (frames, duration) => {
+    assert.ok(duration <= 250 && frames.every(frame => Object.keys(frame).join() === 'translate'));
+    shakes++;
+  };
+  assert.equal(app._leaveRoleEditor(true), false);
+  app._openRoleEditor(8);
+  assert.equal(shakes, 2);
+  assert.equal(app._selectedRoleId, 7);
+  assert.equal(app._roleDirty, true);
+  assert.equal(get('role-modal').hidden, false);
+  document.body.classList.add('reduce-motion');
+  assert.equal(app._leaveRoleEditor(true), false);
+  assert.equal(shakes, 2);
+  app._roleDirty = false;
+  assert.equal(app._leaveRoleEditor(true), true);
+  assert.equal(get('role-modal').hidden, true);
+  assert.equal(document.activeElement, get('selected-row'));
+});
+
 test('every grant has a description in the role editor and member override list in all catalogs', () => {
   const catalog = read('public/js/modules/perm-catalog.js').split('export const ALL_PERMS = [')[1].split('];')[0];
   const permissions = [...catalog.replace(/\/\/.*$/gm, '').matchAll(/'([a-z_]+)'/g)].map(match => match[1]).sort();
@@ -182,7 +214,8 @@ test('role picker keeps selections across searches and retries only failed serve
   let refreshed = 0;
   const app = methods('role-manager', { document, t: key => key, requestAnimationFrame: fn => fn() });
   Object.assign(app, {
-    _escapeHtml: String, _showToast() {}, _refreshRoleRoster() { refreshed++; },
+    _escapeHtml: String, user: { id: 3 }, _onlineByChannel: new Map([['room', [{ id: 1, status: 'away' }]]]),
+    _ownPresence: () => ({ status: 'online' }), _statusDotClass: u => u.status, _getUserColor: () => '#aaa', _showToast() {}, _refreshRoleRoster() { refreshed++; },
     socket: { timeout(ms) {
       assert.equal(ms, 10000);
       return { emit(event, payload, cb) {
@@ -200,6 +233,8 @@ test('role picker keeps selections across searches and retries only failed serve
   const search = get('role-members-search'), list = get('role-members-list'), add = get('role-members-add-btn');
   assert.equal(document.activeElement, search);
   assert.equal(add.disabled, true);
+  assert.match(list.innerHTML, /data-habitat-avatar-id="1"/);
+  assert.match(list.innerHTML, /user-status-dot away/);
   assert.match(list.innerHTML, /Anna/);
   assert.doesNotMatch(list.innerHTML, /Chris/);
   list.onchange({ target: { value: '1', checked: true } });
@@ -324,10 +359,13 @@ test('creating above Member redistributes crowded roles and skips groups and pro
 
 test('keyboard and pointer reorder the same rows and Member only accepts drops', () => {
   const document = makeDocument();
-  appendMarkup(document, document.body, '<input id="role-list-search"><div id="roles-list-preview"></div>');
-  const list = document.getElementById('roles-list-preview');
-  Object.defineProperty(list, 'innerHTML', { set(value) { appendMarkup(document, list, value); } });
-  list.contains = () => false;
+  appendMarkup(document, document.body, '<input id="role-list-search"><div id="roles-list-preview"></div>' +
+    '<section id="role-modal"><div id="role-list-sidebar"></div></section>');
+  const lists = ['roles-list-preview', 'role-list-sidebar'].map(id => document.getElementById(id));
+  for (const list of lists) {
+    Object.defineProperty(list, 'innerHTML', { set(value) { appendMarkup(document, list, value); } });
+    list.contains = () => false;
+  }
   const moves = [];
   const app = Object.assign(methods('role-manager', { document, t: key => key }), {
     _allRoles: hierarchy, user: { isAdmin: true }, _roleDisplayName: r => r.name,
@@ -335,13 +373,18 @@ test('keyboard and pointer reorder the same rows and Member only accepts drops',
     _writeRolePosition: (...args) => moves.push(args)
   });
   app._renderRolesPreview();
-  const row = id => list.querySelector('[data-role-id="' + id + '"]');
-  row(5).querySelector('button').onkeydown({ key: 'ArrowDown', altKey: true, preventDefault() {} });
-  row(6).querySelector('button').onkeydown({ key: 'ArrowUp', altKey: true, preventDefault() {} });
-  assert.equal(row(3).querySelector('[draggable]'), null);
-  row(5).querySelector('[draggable]').ondragstart({ dataTransfer: { setData() {} } });
-  row(3).getBoundingClientRect = () => ({ top: 10 });
-  row(3).offsetHeight = 20;
-  row(3).ondrop({ clientY: 12, preventDefault() {} });
-  assert.deepEqual(moves, [[5, 6, true], [6, 5, false], [5, 3, false]]);
+  const order = list => list.querySelectorAll('[data-role-id]').map(row => row.dataset.roleId);
+  assert.deepEqual(order(lists[0]), order(lists[1]));
+  for (const list of lists) {
+    moves.length = 0;
+    const row = id => list.querySelector('[data-role-id="' + id + '"]');
+    row(5).querySelector('button').onkeydown({ key: 'ArrowDown', altKey: true, preventDefault() {} });
+    row(6).querySelector('button').onkeydown({ key: 'ArrowUp', altKey: true, preventDefault() {} });
+    assert.equal(row(3).querySelector('[draggable]'), null);
+    row(5).querySelector('[draggable]').ondragstart({ dataTransfer: { setData() {} } });
+    row(3).getBoundingClientRect = () => ({ top: 10 });
+    row(3).offsetHeight = 20;
+    row(3).ondrop({ clientY: 12, preventDefault() {} });
+    assert.deepEqual(moves, [[5, 6, true], [6, 5, false], [5, 3, false]]);
+  }
 });

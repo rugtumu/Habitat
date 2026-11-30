@@ -16,27 +16,58 @@ export default {
   _initRoleManager() {
     byId('role-list-search').oninput = () => this._renderRolesPreview();
     byId('role-assignment-center-btn').onclick = () => this._openRoleAssignCenter();
-    const modal = byId('role-modal');
-    const close = async () => {
-      modal.style.display = 'flex';
-      if (!await this._canLeaveRoleDraft()) return;
-      modal.style.display = 'none';
-      this._roleDirty = false;
-      const opener = modal._dialogOpener;
-      delete modal._dialogOpener;
-      const id = opener?.closest('[data-role-id]')?.dataset.roleId || this._selectedRoleId;
-      const row = byId('roles-list-preview').querySelector('[data-role-id="' + id + '"]');
-      (opener?.isConnected && opener.getClientRects().length ? opener : row?.querySelector('button') || byId('role-list-search')).focus();
+    byId('role-editor-back').onclick = () => this._leaveRoleEditor(true);
+    byId('role-sidebar-create').onclick = () => {
+      if (this._canLeaveRoleDraft()) this._openRoleTemplatePicker();
     };
-    byId('close-role-modal-btn').onclick = close;
-    modal.addEventListener('modal-dismiss', close);
-    modal.onclick = e => { if (e.target === modal) close(); };
+    document.addEventListener('haven:presence-change', () => {
+      if (byId('role-modal').hidden || byId('role-held-pane')?.hidden !== false) return;
+      const presence = this._roleMemberPresence();
+      for (const dot of document.querySelectorAll('.hb-role-member .user-status-dot')) {
+        const state = presence.get(Number(dot.parentElement.dataset.habitatAvatarId)) || 'offline';
+        dot.className = 'user-status-dot ' + state;
+        dot.setAttribute('aria-label', t(`app.profile.${state}`));
+      }
+    });
+    // Habitat fork: navigation uses the same draft guard as the editor's Back button.
+    const settings = byId('settings-modal');
+    const navigate = event => {
+      if (byId('role-modal').hidden || this._spBusy) return;
+      const target = event.target;
+      if (target !== settings && !target.closest('#close-settings-btn, #settings-tab-bar button, .sp-cat, .sp-page-picker, .settings-nav-item, #settings-search')) return;
+      if (target.matches('select') && event.type !== 'change') return;
+      if (event.type === 'keydown' && (!target.closest('.sp-cat') || !['Enter', ' '].includes(event.key))) return;
+      if (this._leaveRoleEditor(false)) return;
+      if (target.matches('.sp-page-picker')) target.value = this._spPage.admin;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    for (const type of ['click', 'change', 'keydown', 'beforeinput']) settings.addEventListener(type, navigate, true);
   },
 
-  async _canLeaveRoleDraft() {
-    if (this._roleSaving) return false;
-    if (!this._roleDirty) return true;
-    return this._showConfirmModal(t('settings.admin.perm_matrix.unsaved_title'), t('settings.admin.perm_matrix.unsaved_body'), { danger: true, confirmLabel: t('settings.admin.perm_matrix.discard') });
+  _leaveRoleEditor(restoreFocus) {
+    if (!this._canLeaveRoleDraft()) return false;
+    byId('role-modal').hidden = true;
+    byId('settings-body-admin').style.display = '';
+    if (restoreFocus) {
+      const list = byId('roles-list-preview');
+      const selector = `[data-role-id="${this._selectedRoleId}"]`;
+      if (!list.querySelector(selector) && byId('role-list-search').value) {
+        byId('role-list-search').value = '';
+        this._renderRolesPreview();
+      }
+      (list.querySelector(selector)?.querySelector('button') || byId('role-list-search')).focus();
+    }
+    return true;
+  },
+
+  _canLeaveRoleDraft() {
+    if (this._roleDirty && !document.documentElement.classList.contains('reduce-motion')) {
+      const bar = byId('role-save-bar');
+      bar.getAnimations().forEach(animation => animation.cancel());
+      bar.animate(['0', '-.375rem', '.375rem', '0'].map(translate => ({ translate })), 200);
+    }
+    return !this._roleDirty && !this._roleSaving;
   },
 
   async _refreshRoleRoster() {
@@ -189,8 +220,14 @@ export default {
   },
 
   _renderRolesPreview() {
-    const list = byId('roles-list-preview');
-    const query = byId('role-list-search').value;
+    this._renderRoleRows(byId('roles-list-preview'), byId('role-list-search').value, false);
+    const editor = byId('role-modal');
+    if (editor && !editor.hidden) this._renderRoleRows(byId('role-list-sidebar'), '', true);
+    this._renderAutomodRoleSelect?.();
+    this._renderChannelCreatorRoleSelect();
+  },
+
+  _renderRoleRows(list, query, sidebar) {
     const ranked = orderedRoles(this._allRoles.filter(r => r.level > 0));
     const roles = [...this._allRoles.filter(r => !r.level), ...ranked];
     const member = defaultRole(ranked);
@@ -212,18 +249,18 @@ export default {
         ? `<p class="role-sidebar-section-label">${t(role.level ? 'settings.admin.roles_title' : 'modals.role_management.groups_label')}</p>` : '';
       return `${label}<div class="hb-role-row" data-role-id="${role.id}" data-default="${role === member}">
         ${canMove ? `<span class="hb-role-grip" draggable="true" title="${copy('move')}" aria-hidden="true">⠿</span>` : ''}
-        <button type="button" class="role-preview-item">
+        <button type="button" class="${sidebar ? 'role-sidebar-item' + (role.id === this._selectedRoleId ? ' active' : '') : 'role-preview-item'}" ${sidebar ? `aria-pressed="${role.id === this._selectedRoleId}"` : ''}>
           <span class="role-color-dot" style="background:${this._roleFill(role, 'var(--text-muted)')}"></span>
           <span class="role-name">${this._escapeHtml(this._roleDisplayName(role))}</span>
-          <span class="hb-role-count" aria-label="${this._roleRoster ? copy('count', { count }) : t('modals.common.loading')}"><span data-habitat-mark="members" aria-hidden="true">👥</span> ${this._roleRoster ? count : '—'}</span>
-          <span aria-hidden="true">›</span>
+          ${sidebar ? '' : `<span class="hb-role-count" aria-label="${this._roleRoster ? copy('count', { count }) : t('modals.common.loading')}"><span data-habitat-mark="members" aria-hidden="true">👥</span> ${this._roleRoster ? count : '—'}</span>
+          <span aria-hidden="true">›</span>`}
         </button></div>`;
     }).join('') || `<p class="surface-state" role="status">${copy('empty')}</p>`;
     for (const row of list.querySelectorAll('[data-role-id]')) {
       const id = Number(row.dataset.roleId);
       const btn = row.querySelector('button');
       if (focused === String(id)) btn.focus();
-      btn.onclick = () => { this._selectedRoleId = id; this._openRoleModal(); };
+      btn.onclick = () => { if (!sidebar || id !== this._selectedRoleId) this._openRoleEditor(id); };
       const grip = row.querySelector('[draggable]');
       const role = roles.find(r => r.id === id);
       if (!role.level) continue;
@@ -247,8 +284,29 @@ export default {
         this._writeRolePosition(this._dragRole, id, after);
       };
     }
-    this._renderAutomodRoleSelect?.();
-    this._renderChannelCreatorRoleSelect();
+  },
+
+  // Habitat fork: the assignment directory has no presence field. A member may be in another shared room.
+  _roleMemberPresence() {
+    const states = new Map();
+    for (const roster of this._onlineByChannel?.values() || []) {
+      for (const member of roster) {
+        const state = this._statusDotClass(member);
+        if (state !== 'offline') states.set(member.id, state);
+      }
+    }
+    states.set(this.user.id, this._statusDotClass(this._ownPresence()));
+    return states;
+  },
+
+  _roleMemberIdentity(user, presence) {
+    const esc = value => this._escapeHtml(value);
+    const state = presence.get(user.id) || 'offline';
+    const face = user.avatar
+      ? `<img class="user-item-avatar avatar-circle" src="${esc(user.avatar)}" alt="">`
+      : `<span class="user-item-avatar avatar-circle" style="background-color:${this._getUserColor(user.username)}">${esc(user.displayName.charAt(0))}</span>`;
+    return `<span class="user-avatar-wrapper" data-habitat-avatar-id="${user.id}">${face}<span class="user-status-dot ${state}" role="img" aria-label="${esc(t(`app.profile.${state}`))}"></span></span>
+      <span class="hb-role-member-name">${esc(user.displayName)}<small>@${esc(user.username)}</small></span>`;
   },
 
   _canAssignServerRole(role) {
@@ -272,13 +330,14 @@ export default {
       return;
     }
     const users = this._roleRoster.users.filter(u => holds(u, role) && matches(u.displayName + ' ' + u.username, search.value));
-    list.innerHTML = users.map(u => `<div class="hb-role-member"><span>${this._escapeHtml(u.displayName)} <small>@${this._escapeHtml(u.username)}</small></span>
+    const presence = this._roleMemberPresence();
+    list.innerHTML = users.map(u => `<div class="hb-role-member">${this._roleMemberIdentity(u, presence)}
       <button class="btn-sm" data-remove="${u.id}" aria-label="${this._escapeHtml(copy('remove', { name: u.displayName }))}" ${add.disabled ? 'disabled' : ''}>×</button></div>`).join('') || `<p class="surface-state" role="status">${copy('empty')}</p>`;
     for (const btn of list.querySelectorAll('[data-remove]')) btn.onclick = async () => {
       btn.disabled = true;
       await this._changeRoleMember('revoke-role', role.id, Number(btn.dataset.remove));
       this._refreshRoleRoster();
-      if (search.isConnected && byId('role-modal').style.display !== 'none' && !byId('role-held-pane').hidden) search.focus();
+      if (search.isConnected && !byId('role-modal').hidden && !byId('role-held-pane').hidden) search.focus();
     };
   },
 
@@ -303,7 +362,8 @@ export default {
     let saving = false;
     const render = () => {
       const visible = users.filter(u => matches(u.displayName + ' ' + u.username, search.value));
-      list.innerHTML = visible.map(u => `<label class="hb-role-member"><span>${this._escapeHtml(u.displayName)} <small>@${this._escapeHtml(u.username)}</small></span>
+      const presence = this._roleMemberPresence();
+      list.innerHTML = visible.map(u => `<label class="hb-role-member">${this._roleMemberIdentity(u, presence)}
         <input type="checkbox" value="${u.id}" ${chosen.has(u.id) ? 'checked' : ''}></label>`).join('') || `<p class="surface-state" role="status">${copy('empty')}</p>`;
       submit.disabled = !chosen.size;
     };

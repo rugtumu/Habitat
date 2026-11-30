@@ -31,10 +31,11 @@ const ANCHORS = [
 const DOTS = ':is(.habitat-presence-dot, .user-status-dot, .profile-popup-status-dot, .led, [class*="status-dot"], [class*="presence-dot"])';
 
 // Hovering or focusing one of these plays the decorations inside it.
-const ROWS = '.message, .thread-message, .user-item, .dm-item, .voice-user-item, .channel-voice-user, .mention-item, #user-bar-avatar, [data-habitat-face], .hb-cos-option, [data-habitat-call-stage] [data-habitat-portrait]';
+// Habitat fork: an assignment row plays its decoration on hover and keyboard focus.
+const ROWS = '.message, .thread-message, .user-item, .hb-role-member, .dm-item, .voice-user-item, .channel-voice-user, .mention-item, #user-bar-avatar, [data-habitat-face], .hb-cos-option, [data-habitat-call-stage] [data-habitat-portrait]';
 
 // Places where the drawing always plays: an open profile card and Edit Profile.
-const OPEN = '#profile-popup, #profile-editor-card';
+const OPEN = '#profile-popup, #profile-editor-card, .profile-picker-preview';
 
 const SAFE_ID = /^[a-z0-9-]{1,40}$/;
 
@@ -373,70 +374,161 @@ _hbCosEffects() {
 },
 
 // ── Edit Profile ────────────────────────────────────────────────────────
-// Three pickers under Profile theme: colour presets, decorations and effects.
-// Each is a native radio group, so arrows move and pick, Tab leaves.
+// Habitat fork: opening a picker starts a separate draft. Only Apply updates Edit Profile.
 async _hbCosOpenEditor() {
-  this._pendingDecoration = this.user.decoration || null;
-  this._pendingProfileEffect = this.user.profileEffect || null;
   await this._hbCosCatalog();
-  this._hbCosBuildPickers();
+  const presets = document.getElementById('hb-theme-presets');
+  presets.replaceChildren(...this._hbCos.themes.map(item => {
+    const swatch = document.createElement('span');
+    swatch.className = 'hb-preset-swatch';
+    swatch.style.setProperty('--hb-preset-top', item.top);
+    swatch.style.setProperty('--hb-preset-bottom', item.bottom);
+    return this._hbCosOption('hb-theme-preset', item.id, this._hbCosName(item), swatch);
+  }));
+  presets.onchange = e => {
+    const item = this._hbCos.themes.find(x => x.id === e.target.value);
+    if (!item) return;
+    this._pendingProfileTheme = { top: item.top.toLowerCase(), bottom: item.bottom.toLowerCase() };
+    this._refreshProfileThemePreview();
+    this._syncProfileSaveBar();
+  };
+  for (const [kind, button] of [['decorations', 'hb-decoration-picker'], ['effects', 'hb-effect-picker']]) {
+    const opener = document.getElementById(button);
+    opener.onclick = () => this._hbCosPick(kind, opener);
+  }
   this._hbCosSyncPickers();
   this._hbCosQueue();
 },
 
-_hbCosBuildPickers() {
-  const state = this._hbCos;
-  const presets = document.getElementById('hb-theme-presets');
-  const decos = document.getElementById('hb-decoration-picker');
-  const effects = document.getElementById('hb-effect-picker');
-  if (!presets || !decos || !effects) return;
-  const esc = s => this._escapeHtml(String(s));
-  const face = this._hbCosFaceHtml();
-  const none = esc(t('habitat.cosmeticNone'));
-  const option = (group, value, label, inner) => `<label class="hb-cos-option" title="${esc(label)}">`
-    + `<input type="radio" class="hb-cos-radio" name="${group}" value="${esc(value)}" aria-label="${esc(label)}">${inner}</label>`;
-  presets.innerHTML = state.themes.map(item => option('hb-theme-preset', item.id, this._hbCosName(item),
-    `<span class="hb-preset-swatch" style="--hb-preset-top:${item.top};--hb-preset-bottom:${item.bottom}"></span>`)).join('');
-  decos.innerHTML = option('hb-decoration', '', t('habitat.cosmeticNone'), `<span class="hb-cos-face" data-habitat-avatar-id="${esc(this.user.id)}">${face}</span><span class="hb-cos-none">${none}</span>`)
-    + state.decorations.map(item => option('hb-decoration', item.id, this._hbCosName(item),
-      `<span class="hb-cos-face" data-habitat-avatar-id="${esc(this.user.id)}">${face}<img class="hb-cos-preview hb-deco hb-deco--fill" data-hb-deco="${esc(item.id)}" alt="" loading="lazy" decoding="async" draggable="false"></span>`)).join('');
-  effects.innerHTML = option('hb-effect', '', t('habitat.cosmeticNone'), `<span class="hb-cos-card"></span><span class="hb-cos-none">${none}</span>`)
-    + state.effects.map(item => option('hb-effect', item.id, this._hbCosName(item),
-      `<span class="hb-cos-card"><img class="hb-cos-preview hb-effect-img" data-hb-deco="${esc(item.id)}" alt="" loading="lazy" decoding="async" draggable="false"></span>`)).join('');
-  for (const img of document.querySelectorAll('.hb-cos-preview')) this._hbCosMotion(img);
-  if (!this._hbCosPickersWired) {
-    this._hbCosPickersWired = true;
-    presets.addEventListener('change', e => {
-      const item = this._hbCos.themes.find(x => x.id === e.target.value);
-      if (!item) return;
-      this._pendingProfileTheme = { top: item.top.toLowerCase(), bottom: item.bottom.toLowerCase() };
-      this._refreshProfileThemePreview();
-      this._syncProfileSaveBar();
-    });
-    decos.addEventListener('change', e => {
-      this._pendingDecoration = e.target.value || null;
-      this._hbCosQueue();
-      this._syncProfileSaveBar();
-    });
-    effects.addEventListener('change', e => {
-      this._pendingProfileEffect = e.target.value || null;
-      this._hbCosQueue();
-      this._syncProfileSaveBar();
-    });
-    // The manual colour controls also move the preset selection.
-    for (const id of ['profile-theme-top', 'profile-theme-bottom', 'profile-theme-off-btn']) {
-      document.getElementById(id)?.addEventListener(id.endsWith('btn') ? 'click' : 'input', () => this._hbCosSyncPickers());
+_hbCosOption(group, value, name, preview) {
+  const tile = document.createElement('label');
+  tile.className = 'hb-cos-option';
+  tile.title = name;
+  const radio = document.createElement('input');
+  radio.type = 'radio';
+  radio.className = 'hb-cos-radio';
+  radio.name = group;
+  radio.value = value;
+  radio.setAttribute('aria-label', name);
+  tile.append(radio, preview);
+  return tile;
+},
+
+_hbCosPick(kind, opener) {
+  const dialog = document.getElementById('profile-cosmetic-dialog');
+  const effects = kind === 'effects';
+  const field = effects ? '_pendingProfileEffect' : '_pendingDecoration';
+  const items = this._hbCos[kind];
+  let choice = this._hbCosClean(kind, this[field]) || '';
+  const none = t('habitat.cosmeticNone');
+  const title = document.getElementById('profile-cosmetic-title');
+  title.textContent = t(effects ? 'habitat.profileEffect' : 'habitat.avatarDecoration');
+  const grid = dialog.querySelector('.hb-cos-grid');
+  grid.classList.toggle('hb-cos-grid--effects', effects);
+  const tabs = dialog.querySelector('[role="tablist"]');
+  const preview = dialog.querySelector('figure');
+  const name = document.getElementById('rename-input').value.trim() || this.user.username;
+  const banner = document.getElementById('banner-color-preview');
+  const makePreview = id => {
+    const face = document.createElement('span');
+    face.className = 'hb-cos-face';
+    face.dataset.habitatAvatarId = this.user.id;
+    face.innerHTML = this._hbCosFaceHtml();
+    let box = face;
+    if (effects) {
+      box = document.createElement('span');
+      box.className = 'hb-cos-card';
+      const top = banner.cloneNode(true);
+      top.removeAttribute('id');
+      top.classList.add('hb-cos-banner');
+      const identity = document.createElement('strong');
+      identity.textContent = name;
+      box.append(top, face, identity);
+      if (this._pendingProfileTheme) {
+        const { top, bottom } = this._pendingProfileTheme;
+        box.style.background = 'linear-gradient(' + top + ', ' + bottom + ')';
+      }
     }
-  }
+    if (id) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.draggable = false;
+      img.className = effects ? 'hb-effect-img' : 'hb-deco hb-deco--fill';
+      img.dataset.hbDeco = id;
+      box.append(img);
+    }
+    return box;
+  };
+  const updatePreview = () => {
+    preview.querySelector('div').replaceChildren(makePreview(choice));
+    preview.querySelector('figcaption').textContent = choice ? this._hbCosName(items.find(item => item.id === choice)) : none;
+    this._hbCosMotionIn(preview);
+  };
+  const categories = ['', ...new Set(items.map(item => item.category))];
+  const selectCategory = index => {
+    Array.from(tabs.children).forEach((tab, i) => {
+      tab.tabIndex = i === index ? 0 : -1;
+      tab.setAttribute('aria-selected', String(i === index));
+    });
+    dialog.querySelector('[role="tabpanel"]').setAttribute('aria-labelledby', tabs.children[index].id);
+    const filtered = items.filter(item => !index || item.category === categories[index]);
+    grid.replaceChildren(...[null, ...filtered].map(item => {
+      const value = item?.id || '';
+      const tile = this._hbCosOption('profile-cosmetic', value, item ? this._hbCosName(item) : none, makePreview(value));
+      tile.firstChild.checked = choice === value;
+      if (!item) {
+        const label = document.createElement('span');
+        label.className = 'hb-cos-none';
+        label.textContent = none;
+        tile.append(label);
+      }
+      return tile;
+    }));
+    this._hbCosMotionIn(grid);
+  };
+  tabs.replaceChildren(...categories.map((category, i) => {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.id = 'profile-category-' + i;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', 'profile-category-panel');
+    const key = category.replace(/(^|[^a-zA-Z]+)([a-zA-Z])/g, (_, space, c) => c.toUpperCase());
+    tab.textContent = t(`habitat.category${key || 'All'}`);
+    tab.onclick = () => selectCategory(i);
+    tab.onkeydown = e => {
+      const last = categories.length - 1;
+      const next = { ArrowLeft: (i + last) % categories.length, ArrowRight: (i + 1) % categories.length, Home: 0, End: last }[e.key];
+      if (next == null) return;
+      e.preventDefault();
+      selectCategory(next);
+      tabs.children[next].focus();
+    };
+    return tab;
+  }));
+  grid.onchange = e => { choice = e.target.value; updatePreview(); };
+  const close = () => this._closeSurfaceDialog(dialog);
+  document.getElementById('profile-picker-apply').onclick = () => {
+    this[field] = choice || null;
+    this._hbCosQueue();
+    this._syncProfileSaveBar();
+    close();
+  };
+  document.getElementById('profile-picker-cancel').onclick = close;
+  dialog.onclick = e => { if (e.target === dialog) close(); };
+  this._openSurfaceDialog(dialog, opener);
+  selectCategory(0);
+  updatePreview();
+  tabs.children[0].focus();
 },
 
 // The member's own face for the decoration previews: their picture, or the
 // face Grafit draws for their account.
 _hbCosFaceHtml() {
-  const name = this.user.displayName || this.user.username || '?';
+  const name = document.getElementById('rename-input').value.trim() || this.user.username || '?';
   const initial = this._escapeHtml(Array.from(name)[0].toLocaleUpperCase());
   const color = this._getUserColor(this.user.username || name);
-  const picture = this.user.avatar ? `<img src="${this._escapeHtml(this.user.avatar)}" alt="" draggable="false">` : initial;
+  const url = this._pendingAvatarRemoved ? null : this._pendingAvatarPreviewUrl || this.user.avatar;
+  const picture = url ? `<img src="${this._escapeHtml(url)}" alt="" draggable="false">` : initial;
   return `<span class="hb-cos-avatar avatar-circle" data-habitat-face-art style="background-color:${color}">${picture}</span>`;
 },
 
@@ -445,11 +537,10 @@ _hbCosSyncPickers() {
     for (const input of document.querySelectorAll(`input[name="${name}"]`)) input.checked = input.value === value;
   };
   const theme = this._pendingProfileTheme;
-  const preset = theme && this._hbCos.themes?.find(x => x.top.toLowerCase() === theme.top?.toLowerCase()
+  const preset = theme && this._hbCos?.themes?.find(x => x.top.toLowerCase() === theme.top?.toLowerCase()
     && x.bottom.toLowerCase() === theme.bottom?.toLowerCase());
   check('hb-theme-preset', preset?.id ?? null);
-  check('hb-decoration', this._pendingDecoration || '');
-  check('hb-effect', this._pendingProfileEffect || '');
+
 },
 
 };

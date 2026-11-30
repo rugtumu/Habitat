@@ -94,7 +94,7 @@ test('every surface that names a role uses the one display name, and the editabl
   const roles = read('public/js/modules/app-roles.js');
   const manager = read('public/js/modules/app-role-manager.js');
   assert.match(manager, /class="role-name">\$\{this\._escapeHtml\(this\._roleDisplayName\(role\)\)\}/);
-  assert.equal(roles.match(/<span class="role-name">\$\{this\._escapeHtml\(\(this\._roleDisplayName\?\.\(r\) \?\? r\.name\)\)\}<\/span>/g).length, 2);
+  assert.match(manager, /this\._renderRoleRows\(byId\('role-list-sidebar'\)/);
   assert.match(roles, /role="tablist" aria-label="\$\{this\._escapeHtml\(\(this\._roleDisplayName\?\.\(role\) \?\? role\.name\)\)\}"/);
   assert.match(manager, /'role-members-modal-title'\)\.textContent = \(this\._roleDisplayName\?\.\(role\) \?\? role\.name\);/);
   assert.match(roles, /id="role-edit-name" value="\$\{this\._escapeHtml\(role\.name\)\}"/);

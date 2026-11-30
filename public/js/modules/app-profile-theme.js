@@ -11,8 +11,41 @@ _refreshProfileEditorText() {
   if (!card) return;
   card.querySelector('.profile-popup-displayname').textContent =
     document.getElementById('rename-input').value.trim() || this.user.username;
-  card.querySelector('.profile-popup-username').textContent = '@' + this.user.username;
-  card.querySelector('.profile-popup-bio').textContent = document.getElementById('edit-profile-bio').value.trim();
+  card.querySelector('.profile-popup-username').textContent = '@' + this.user.username
+    + (this.user.pronouns ? ' · ' + this.user.pronouns : '');
+  const bio = document.getElementById('edit-profile-bio');
+  card.querySelector('.profile-popup-bio').textContent = bio.value.trim();
+  document.getElementById('profile-bio-count').textContent = bio.value.length + ' / ' + bio.maxLength;
+},
+
+// Habitat fork: the full-size card includes the account details visible on the member's profile.
+_refreshProfileEditorDetails() {
+  const profile = this._ownPresence();
+  const card = document.getElementById('profile-editor-card');
+  card.querySelector('#profile-editor-status').innerHTML = this._profileStatusTextHtml(profile.statusText);
+  const badges = card.querySelector('#profile-editor-badges');
+  badges.innerHTML = this._badgeRowHtml?.(profile) || '';
+  this._bindBadgeRow?.(badges, profile);
+  const since = card.querySelector('#profile-editor-membership');
+  since.hidden = !profile.createdAt;
+  since.querySelector('.profile-popup-join-date').textContent = profile.createdAt
+    ? this._fmtDate(profile.createdAt, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+  const section = card.querySelector('#profile-editor-roles');
+  const roles = (profile.roles || []).filter(role => !role.hiddenOnProfile);
+  section.hidden = !roles.length;
+  section.querySelector('.profile-popup-roles').innerHTML = roles.map(role => {
+    const r = this._memberDisplayRole(role);
+    return `<span class="profile-popup-role"><span class="profile-role-dot" style="background:${this._roleFill(r, 'var(--text-muted)')}"></span>${this._roleNameHtml(r, r.name)}</span>`;
+  }).join('');
+  this._refreshProfileEditorBirthday();
+},
+
+_refreshProfileEditorBirthday() {
+  let date = document.getElementById('edit-profile-birthday').value;
+  if (document.getElementById('edit-profile-birthday-hidden').checked) date = '';
+  if (document.getElementById('edit-profile-birthday-hide-year').checked) date = date.slice(-5);
+  const label = date && this._birthdayLabel(date);
+  document.getElementById('profile-editor-card').querySelector('.profile-popup-birthday').textContent = label ? '🎂 ' + label : '';
 },
 
 // Habitat fork: The frame preview uses the crop and animation policy that will be saved.

@@ -9659,6 +9659,8 @@ html[data-habitat-layout] [data-haven-region="server-rail"] [data-habitat-server
 #role-modal .hb-role-save { flex-wrap: wrap; padding: .5rem; border-radius: var(--radius-sm); background: var(--bg-secondary); box-shadow: var(--hb-elev-raised); }
 #role-modal .hb-role-save span { margin-inline-end: auto; }
 #role-modal [hidden], #role-modal .role-detail-form .toggle-row[hidden] { display: none; }
+/* Role names such as Kanal moderatörü stay readable in the inline editor's list. */
+#role-modal .role-sidebar { flex: none; width: clamp(11rem, 26%, 14rem); }
 @media (max-width: 48rem) {
   #role-modal .role-sidebar { display: none; }
   #role-modal .role-detail { flex: 1; min-height: 0; }
@@ -9751,3 +9753,65 @@ html[data-habitat-layout] [data-haven-region="server-rail"] [data-habitat-server
 #sound-modal #sound-tab-soundboard:has(.sb-options[open]) { min-height: min(12rem, 45dvh); }
 .sb-pills .sb-hotkey-cooldown .sb-play { opacity: .45; }
 :is(#sound-modal #soundboard-grid, #sb-call-grid, #sb-pip-grid) .sb-pills .sb-favorite[aria-pressed="true"] { color: var(--accent); }
+
+/* ── Recent surfaces, reviewed in both palettes ──────────────────────────
+   Quick roles: the × that removes a role and the + that adds one drew the
+   shared 18px mark, which spilled past the 16px × circle. */
+[data-haven-page="app"] .profile-popup-role .habitat-role-remove > span[data-habitat-mark] { width: .625rem; height: .625rem; }
+[data-haven-page="app"] .profile-popup-roles .habitat-role-add > span[data-habitat-mark] { width: .875rem; height: .875rem; }
+/* Without hover the × is always shown. It covered the dot's slot and sat
+   2px from the name, so here it takes the dot's place in the row instead. */
+@media (hover: none) {
+  [data-haven-page="app"] .profile-popup .profile-popup-role:has(> .habitat-role-remove) { padding-inline-start: .25rem; }
+  [data-haven-page="app"] .profile-popup-role:has(> .habitat-role-remove) > .profile-role-dot { display: none; }
+  [data-haven-page="app"] .profile-popup-role > .habitat-role-remove {
+    position: static; order: -1; flex: none; width: 1.5rem; height: 1.5rem; translate: none;
+  }
+  [data-haven-page="app"] .profile-popup-role .habitat-role-remove > span[data-habitat-mark] { width: .75rem; height: .75rem; }
+}
+/* On a member's themed card the × filled its circle with the card's ink and
+   drew its mark in the palette's page colour, which matched the ink on half
+   of the themes and left an empty circle. It takes the + button's glass and ink. */
+[data-haven-page="app"] .profile-popup.has-profile-theme[data-ink] .habitat-role-remove:not(:hover, :focus-visible) {
+  color: var(--text-primary); background: var(--bg-hover);
+}
+/* The row of badges, Call, Video and More is a direct child of the card.
+   Left unpositioned it painted under the themed card's frosted glass, which
+   blurred the badge pill away. */
+[data-haven-page="app"] .profile-popup.has-profile-theme > [data-habitat-profile-quick] { position: relative; z-index: 1; }
+/* The badge pill shares a row with the 2rem Call, Video and More buttons. */
+[data-haven-page="app"] .profile-popup [data-habitat-profile-quick] > .profile-badges {
+  box-sizing: border-box; min-width: 2rem; min-height: 2rem; justify-content: center;
+}
+
+/* A member menu's Roles or Badges flyout that holds only a status line
+   (loading, nothing to give) grew to the sentence's full length. */
+:is(.user-ctx-submenu, .habitat-role-panel) > .habitat-role-state { max-inline-size: 15rem; }
+/* In the phone sheet a flyout opens in place: its chevron turns down, and
+   the inline panel needs no floating shadow. */
+[data-habitat-sheet] .user-ctx-submenu-trigger[aria-expanded="true"] > .user-ctx-arrow { rotate: 90deg; }
+html[data-habitat-layout="compact"] #user-context-menu[data-habitat-sheet] .user-ctx-submenu { box-shadow: none; }
+
+/* Badges. A switched-off badge or a hidden one of your own keeps readable
+   text (0.55 opacity left the dark palette's line at 3:1); the dashed edge
+   and the switch carry the state. */
+.badge-card.is-off > :is(.badge-card-open, .badge-card-text), .my-badge.is-hidden > :is(.badge-icon, .my-badge-text) { opacity: 1; }
+.badge-card.is-off, .my-badge.is-hidden { border-style: dashed; border-color: var(--border-light); }
+/* The rule under a badge's name is what it means; two lines instead of a cut after three words. */
+#badge-admin-list .badge-card-how {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal;
+}
+/* A card's On/Off word took the 16px toggle-row size beside its 12px "Automatic". */
+#badge-admin-list .badge-card-switch > span { font-size: var(--hb-text-sm); }
+/* The create and holder dialogs use the Settings field size, and both icon tabs one type size. */
+.badge-modal :is(input:is([type="text"], [type="search"], [type="number"]), select) {
+  box-sizing: border-box; height: 2.5rem; padding-block: 0; padding-inline: .75rem;
+  border-radius: var(--radius); font: 400 var(--hb-text-sm)/1.4 var(--font-main);
+}
+.badge-modal .badge-editor-tab.btn-sm { font-size: var(--hb-text-sm); line-height: 1.25; padding-inline: .75rem; }
+.badge-modal .badge-editor-builtin { display: grid; place-items: center; }
+
+/* Roles list: rows that cannot be dragged keep the grip's slot, so every dot and name line up. */
+#roles-list-preview .hb-role-grip { flex: none; inline-size: 1rem; text-align: center; }
+#roles-list-preview .hb-role-row:not(:has(> .hb-role-grip)) { padding-inline-start: 2rem; }
+

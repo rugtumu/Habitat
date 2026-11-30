@@ -45,7 +45,6 @@ const windows = [
   ['deleted-users-modal', null, ''],
   ['invite-links-modal', 'invite-create-btn', 'link'],
   ['perm-matrix-overlay', 'perm-save-btn', 'crown plus'],
-  ['role-modal', 'save-role-btn', 'crown'],
   ['role-members-modal', 'role-members-add-btn', 'members'],
   ['search-panel', null, 'close chevron-left chevron-right'],
   ['rename-modal', 'save-rename-btn', 'chevron-down members plus'],

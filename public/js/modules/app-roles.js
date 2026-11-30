@@ -115,8 +115,7 @@ _loadRoles(cb) {
     // Habitat fork: stock role names are shown translated (_roleDisplayName); the name field keeps the real one.
     this._rememberRoleCatalog?.(this._allRoles);
     this._renderRolesPreview();
-    if (document.getElementById('role-modal').style.display !== 'none') {
-      this._renderRoleSidebar();
+    if (!document.getElementById('role-modal').hidden) {
       // Habitat fork: a broadcast must not replace fields under an administrator’s hands.
       if (!this._roleDirty && !this._roleSaving) this._renderRoleDetail();
     }
@@ -158,59 +157,28 @@ _renderChannelCreatorRoleSelect() {
   }
 },
 
-_openRoleModal(opener = document.activeElement) {
-  document.getElementById('role-modal')._dialogOpener = opener;
-  this._roleDirty = false;
-  document.getElementById('role-modal').style.display = 'flex';
+// Habitat fork: assignment and permission shortcuts open the same Settings pane as a role row.
+_openRoleEditor(roleId = this._selectedRoleId) {
+  if (!this._canLeaveRoleDraft()) return;
+  const editor = document.getElementById('role-modal');
+  const settings = document.getElementById('settings-modal');
+  if (settings.style.display === 'none') document.getElementById('open-settings-btn').click();
+  if (!settings.querySelector('.settings-tab-admin.active')) this._switchSettingsTab('admin');
+  if (this._spPage?.admin !== 'people') this._showSettingsPage('admin', 'people');
+  const firstOpen = editor.hidden;
+  this._selectedRoleId = roleId;
+  document.getElementById('settings-body-admin').style.display = 'none';
+  editor.hidden = false;
   const show = () => {
+    if (editor.hidden || this._roleDirty || this._roleSaving) return;
     if (!this._allRoles.some(r => r.id === this._selectedRoleId)) this._selectedRoleId = this._allRoles[0]?.id;
-    this._renderRoleSidebar();
+    this._renderRolesPreview();
     this._renderRoleDetail();
-    document.getElementById('close-role-modal-btn').focus();
+    const row = editor.querySelector('[aria-pressed="true"].role-sidebar-item');
+    (firstOpen || !row?.getClientRects().length ? document.getElementById('role-editor-back') : row).focus();
   };
   if (this._allRoles.length) show();
   else this._loadRoles(show);
-},
-
-// Habitat fork: native buttons keep role selection in reading order when the editor stacks.
-_renderRoleSidebar() {
-  const list = document.getElementById('role-list-sidebar');
-  if (!list) return;
-  let html = '';
-
-  // leveled roles
-  const leveledRoles = this._allRoles.filter(r => r.level > 0);
-  html += leveledRoles.map(r =>
-    `<button type="button" class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}" aria-pressed="${this._selectedRoleId === r.id}" title="${this._escapeHtml((this._roleDisplayName?.(r) ?? r.name))}">
-      <span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span>
-      <span class="role-name">${this._escapeHtml((this._roleDisplayName?.(r) ?? r.name))}</span>
-    </button>`
-  ).join('');
-
-  // Groups (level 0) sit below real roles, separated by a divider.
-  const groups = this._allRoles.filter(r => r.level === 0);
-  if (leveledRoles.length && groups.length) {
-    html += '<div class="role-sidebar-divider"></div>';
-    html += '<div class="role-sidebar-section-label">' + t('modals.role_management.groups_label') + '</div>';
-  }
-  html += groups.map(r =>
-    `<button type="button" class="role-sidebar-item${this._selectedRoleId === r.id ? ' active' : ''}" data-role-id="${r.id}" aria-pressed="${this._selectedRoleId === r.id}" title="${this._escapeHtml((this._roleDisplayName?.(r) ?? r.name))}">
-      <span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span>
-      <span class="role-name">${this._escapeHtml((this._roleDisplayName?.(r) ?? r.name))}</span>
-    </button>`
-  ).join('');
-
-  list.innerHTML = html;
-  list.querySelectorAll('.role-sidebar-item').forEach(el => {
-    el.addEventListener('click', async () => {
-      if (!await this._canLeaveRoleDraft()) return;
-      const id = el.dataset.roleId;
-      this._selectedRoleId = parseInt(id, 10);
-      this._renderRoleSidebar();
-      this._renderRoleDetail();
-      list.querySelector('[aria-pressed="true"]')?.focus();
-    });
-  });
 },
 
 // Whether the current user may toggle permission `p` on a role. A non-admin
@@ -500,8 +468,7 @@ _renderRoleDetail() {
         this._allRoles = res.roles;
         this._rememberRoleCatalog?.(this._allRoles);
         this._renderRolesPreview();
-        if (document.getElementById('role-modal').style.display !== 'none') {
-          this._renderRoleSidebar();
+        if (!document.getElementById('role-modal').hidden) {
           this._renderRoleDetail();
         }
       } else {
@@ -513,6 +480,7 @@ _renderRoleDetail() {
   });
 
   document.getElementById('delete-role-btn').addEventListener('click', async () => {
+    if (!this._canLeaveRoleDraft()) return;
     const ok = await this._showConfirmModal(
       t('settings.admin.roles_delete_confirm', { name: this._roleDisplayName(role) }),
       '',
@@ -522,9 +490,11 @@ _renderRoleDetail() {
     this._roleEmit('delete-role', { roleId: role.id }, (res) => {
       if (res.error) { this._showToast(res.error, 'error'); return; }
       this._showToast(t('settings.admin.roles_deleted'), 'success');
-      this._roleDirty = false;
-      document.getElementById('close-role-modal-btn').click();
-      this._selectedRoleId = null;
+      if (this._selectedRoleId === role.id) {
+        this._roleDirty = false;
+        this._selectedRoleId = null;
+        this._leaveRoleEditor(true);
+      }
       this._loadRoles();
     });
   });
@@ -535,7 +505,7 @@ _renderRoleDetail() {
   // Channel-access linkage and auto-assign are intentionally NOT copied;
   // both are rarely what an admin wants on a freshly cloned role.
   document.getElementById('duplicate-role-btn')?.addEventListener('click', async () => {
-    if (!await this._canLeaveRoleDraft()) return;
+    if (!this._canLeaveRoleDraft()) return;
     const defaultName = t('settings.admin.roles_copy_name', { name: role.name }).slice(0, 30);
     const newName = await this._showPromptModal(t('settings.admin.roles_duplicate_title'), t('settings.admin.roles_duplicate_prompt'), defaultName);
     if (!newName || !newName.trim()) return;
@@ -554,8 +524,9 @@ _renderRoleDetail() {
     }, (res) => {
       if (res && res.error) { this._showToast(res.error, 'error'); return; }
       this._showToast(t('settings.admin.roles_duplicated_as', { name: trimmed }), 'success');
-      if (res && res.roleId) { this._roleDirty = false; this._selectedRoleId = res.roleId; }
-      this._loadRoles?.();
+      this._loadRoles(() => {
+        if (res.roleId && !document.getElementById('role-modal').hidden) this._openRoleEditor(res.roleId);
+      });
     });
   });
 

@@ -272,28 +272,42 @@ _bindPeople() {
     return { el: userItem, userId: parseInt(userItem.dataset.userId) };
   });
 
-  // Leaving Edit Profile without saving (Cancel, clicking outside, ✕, Escape)
-  // discards a picked or cleared avatar, so a later Save can't upload it.
-  document.getElementById('cancel-rename-btn').addEventListener('click', () => {
-    document.getElementById('rename-modal').style.display = 'none';
-    this._discardPendingAvatar();
-  });
-  document.getElementById('rename-modal').addEventListener('modal-dismiss', () => this._discardPendingAvatar());
-
-  document.getElementById('save-rename-btn').addEventListener('click', () => this._saveRename());
-
-  // Habitat fork: group choices and native fields can be reverted before saving.
+  // Habitat fork: Escape and the window controls send modal-dismiss after hiding the overlay.
   const editor = document.getElementById('rename-modal');
+  const save = document.getElementById('save-rename-btn');
+  let confirming = false;
+  const dismiss = async () => {
+    editor.style.display = 'flex';
+    if (save.disabled || confirming) return;
+    if (!document.getElementById('profile-save-bar').hidden) {
+      confirming = true;
+      const discard = await this._confirm(t('habitat.discardProfile'), { danger: true });
+      confirming = false;
+      if (!discard) return;
+    }
+    editor.style.display = 'none';
+    this._discardPendingAvatar();
+  };
+  editor.addEventListener('modal-dismiss', dismiss);
+  editor.addEventListener('click', e => { if (e.target === editor) dismiss(); });
+  save.addEventListener('click', () => this._saveRename());
+  document.getElementById('profile-reset-btn').addEventListener('click', () => {
+    if (save.disabled) return;
+    this._discardPendingAvatar();
+    this._renderUserProfileGroupsList();
+    this._openRenameModal();
+  });
+  const preview = document.getElementById('profile-preview-toggle');
+  preview.addEventListener('click', () => {
+    preview.setAttribute('aria-expanded', String(preview.getAttribute('aria-expanded') !== 'true'));
+    this._hbCosQueue?.();
+  });
   for (const event of ['input', 'change']) {
     editor.addEventListener(event, () => this._syncProfileSaveBar());
   }
 
-  // Habitat fork: keep each image’s file input, editor and format hint together.
-  const imageTarget = document.getElementById('profile-image-target');
-  imageTarget.addEventListener('change', () => {
-    for (const panel of editor.querySelectorAll('[data-profile-image]')) {
-      panel.hidden = panel.dataset.profileImage !== imageTarget.value;
-    }
+  editor.addEventListener('change', e => {
+    if (e.target.id?.startsWith('edit-profile-birthday')) this._refreshProfileEditorBirthday();
   });
 
   // Add persona button (#86, #5349)
@@ -339,13 +353,6 @@ _bindPeople() {
     this._markAvatarUnsaved();
   });
 
-  document.getElementById('rename-modal').addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) {
-      e.currentTarget.style.display = 'none';
-      this._discardPendingAvatar();
-    }
-  });
-
   // manage groups buttons
   const manageGroupsBtn = document.getElementById('manage-groups-btn');
   if (manageGroupsBtn) manageGroupsBtn.addEventListener('click', () => this._showGroupManager());
@@ -363,8 +370,11 @@ _openRenameModal() {
   document.getElementById('rename-modal').style.display = 'flex';
   const input = document.getElementById('rename-input');
   input.value = this.user.displayName || this.user.username;
-  input.focus();
-  input.select();
+  const phone = globalThis.matchMedia?.('(max-width: 768px)').matches;
+  const preview = document.getElementById('profile-preview-toggle');
+  preview.setAttribute('aria-expanded', 'false');
+  if (phone) preview.focus();
+  else { input.focus(); input.select(); }
   // Populate bio
   const bioInput = document.getElementById('edit-profile-bio');
   if (bioInput) bioInput.value = this.user.bio || '';
@@ -383,6 +393,7 @@ _openRenameModal() {
   this._applyAvatarPreviewShape?.();
   // Habitat fork: Opening again previews the saved identity and frame after a cancelled draft.
   this._refreshProfileEditorText();
+  this._refreshProfileEditorDetails();
   this._refreshProfileEditorFrame();
   this._refreshBannerColorPreview();
   this._refreshProfileThemePreview();
@@ -418,7 +429,7 @@ _syncProfileSaveBar() {
     || this._pendingBorderRemoved || this._pendingBannerFile || this._pendingBannerRemoved;
   document.getElementById('profile-save-bar').hidden = !dirty;
   const status = field('avatar-save-status');
-  const message = dirty ? t('media_runtime.avatar.unsaved') : '';
+  const message = dirty ? t('habitat.editorUnsaved') : '';
   if (status.textContent !== message) status.textContent = message;
 },
 
@@ -570,6 +581,7 @@ async _refreshBannerColorPreview() {
 // way the card will be; with none it shows, faded, what picking a color
 // would start from: the banner color fading to a darker shade of it.
 _refreshProfileThemePreview() {
+  this._hbCosSyncPickers?.();
   const preview = document.getElementById('profile-theme-preview');
   if (!preview) return;
   let theme = this._pendingProfileTheme || null;
