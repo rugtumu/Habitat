@@ -443,6 +443,19 @@ _searchFilterInit() {
   // Habitat fork: use the same choices for typing and browsing, with native button activation.
   const input = document.getElementById('search-input');
   input?.addEventListener('input', () => this._sfpSuggest(input, pop));
+  // Habitat fork: keyboard focus offers the same options as clicking the header field.
+  const offer = () => {
+    if (this._searchContextKey() !== '__public__') return;
+    this._sfpSuggest(input, pop);
+    if (pop.style.display === 'none') { this._sfpShowRoot(); pop.style.display = 'flex'; keepInColumn(pop); }
+  };
+  input?.addEventListener('focus', offer);
+  input?.addEventListener('click', offer);
+  const container = document.getElementById('search-container');
+  container?.addEventListener('focusout', () => {
+    // Removing a focused history row briefly releases focus before its neighbour receives it.
+    queueMicrotask(() => { if (!container.contains(document.activeElement)) pop.style.display = 'none'; });
+  });
   const navigate = event => {
     if (event.isComposing || !['ArrowDown', 'ArrowUp'].includes(event.key) ||
         pop.style.display !== 'flex' || event.target.type === 'date') return;
@@ -459,6 +472,17 @@ _searchFilterInit() {
   };
   input?.addEventListener('keydown', navigate);
   pop.addEventListener('keydown', navigate);
+  // Habitat fork: Enter on an unfinished operator ("from:", "in:ge") takes the first
+  // suggestion, as in Discord, instead of searching for the bare operator.
+  input?.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || pop.style.display !== 'flex') return;
+    if (!/(?:^|\s)[a-z]+:[^\s]*$/i.test(input.value)) return;
+    const first = [...pop.querySelectorAll('.sfp-picker .sfp-item')].find(item => item.getClientRects().length);
+    if (!first) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    first.click();
+  }, true);
   pop.querySelectorAll('.sfp-chip[data-sfp-filter]').forEach(chip => {
     chip.addEventListener('click', () => {
       const f = chip.dataset.sfpFilter;
@@ -486,19 +510,6 @@ _searchFilterInit() {
     const hidden = pop.style.display === 'none' || !pop.style.display;
     if (hidden) { this._sfpShowRoot(); pop.style.display = 'flex'; keepInColumn(pop); }
     else pop.style.display = 'none';
-  });
-  // Clicking into the text box reopens the popover too (parity with the filter
-  // button), so dismissing it by clicking away isn't a dead end. DM search has no filters.
-  document.getElementById('search-input')?.addEventListener('click', () => {
-    const ch = (this.channels || []).find(c => c.code === this.currentChannel);
-    if (ch && ch.is_dm) return;
-    // Habitat fork: clicking back into a partial token refreshes the completion at the new caret.
-    this._sfpSuggest(input, pop);
-    if (pop.style.display === 'none') {
-      this._sfpShowRoot();
-      pop.style.display = 'flex';
-      keepInColumn(pop);
-    }
   });
   // Click outside the search box hides the popover (without closing search).
   document.addEventListener('click', (e) => {
@@ -659,7 +670,17 @@ _sfpRenderRecent() {
   if (!recent.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
   box.style.display = 'flex';
   box.innerHTML = `<span class="sfp-label">${t('header.recent')}</span>` +
-    recent.map(q => `<button type="button" class="sfp-recent-item" data-q="${this._escapeHtml(q)}">${this._escapeHtml(q)}</button>`).join('');
+    recent.map(q => `<div class="sfp-recent-row"><button type="button" class="sfp-recent-item" data-q="${this._escapeHtml(q)}">${this._escapeHtml(q)}</button>
+      <button type="button" class="sfp-remove" aria-label="${this._escapeHtml(t('habitat.removeRecentSearch', { query: q }))}">×</button></div>`).join('');
+  // Habitat fork: deleting a single search keeps the next history action in reach.
+  box.querySelectorAll('.sfp-remove').forEach((button, index) => button.addEventListener('click', event => {
+    event.stopPropagation();
+    const remaining = this._searchLoadRecent().filter(query => query !== recent[index]);
+    try { localStorage.setItem('habitat_search_history_' + this.user.id, JSON.stringify(remaining)); } catch { return; }
+    this._sfpRenderRecent();
+    const buttons = box.querySelectorAll('.sfp-remove');
+    (buttons[Math.min(index, buttons.length - 1)] || input)?.focus();
+  }));
   box.querySelectorAll('.sfp-recent-item').forEach(b => b.addEventListener('click', () => {
     if (input) { input.value = b.dataset.q; input.focus(); }
     document.getElementById('search-filter-popover').style.display = 'none';
@@ -684,13 +705,14 @@ _sfpRenderList(type, term) {
     entries = (this._lastOnlineUsers || [])
       // Habitat fork: the roster can send display names, but from: accepts only one unquoted word.
       .filter(u => u?.username && !/\s/.test(u.username) && !seen.has(u.username) && seen.add(u.username))
-      .map(u => ({ label: this._getNickname(u.id, u.username), sub: '@' + u.username, token: `from:${u.username}`, key: u.username }))
+      .map(u => ({ label: this._getNickname(u.id, u.username), sub: '@' + u.username, token: `from:${u.username}`, key: u.username, avatar: u.avatar }))
       .filter(e => !p || e.key.toLowerCase().startsWith(p) || e.label.toLowerCase().startsWith(p));
   } else if (type === 'in') {
     // Habitat fork: typing a channel code narrows the same rows as typing a name.
     entries = (this.channels || [])
       .filter(c => c && !c.is_dm)
-      .map(c => ({ label: `#${c.name}`, sub: `(${c.display_code || c.code})`, token: `in:#${c.code}`, key: c.name || '' }))
+      .map(c => ({ label: c.name, sub: `(${c.display_code || c.code})`, token: `in:#${c.code}`, key: c.name || '',
+        icon: (this._isVoiceOnlyChannel?.(c.code) ? 'voice' : 'hash') + (c.is_private ? '-locked' : '') }))
       .filter(e => !p || e.key.toLowerCase().startsWith(p) || e.token.slice(4).toLowerCase().startsWith(p));
   } else if (type === 'has') {
     // Habitat fork: present translated media names while keeping the server's token spelling.
@@ -703,9 +725,16 @@ _sfpRenderList(type, term) {
     list.innerHTML = `<div class="surface-state sfp-empty" role="status">${t('header.filter_no_matches')}</div>`;
     return;
   }
+  // Habitat fork: members and channels keep their visual identity while the query is being composed.
+  const portrait = entry => {
+    if (type === 'in') return `<span aria-hidden="true" class="sfp-channel-icon" style="--sfp-icon:var(--hb-icon-${entry.icon})">#</span>`;
+    if (type !== 'from') return '';
+    const face = entry.avatar ? `<img src="${this._escapeHtml(entry.avatar)}" width="24" height="24" alt="" loading="lazy">` : this._escapeHtml(entry.label.slice(0, 1));
+    return `<span aria-hidden="true" class="sfp-avatar">${face}</span>`;
+  };
   list.innerHTML = entries.slice(0, 100).map(e =>
     `<button type="button" class="sfp-item" data-token="${this._escapeHtml(e.token)}">
-       <span>${this._escapeHtml(e.label)}</span><span class="sfp-item-sub">${this._escapeHtml(e.sub)}</span>
+       ${portrait(e)}<span>${this._escapeHtml(e.label)}</span><span class="sfp-item-sub">${this._escapeHtml(e.sub)}</span>
      </button>`).join('');
   list.querySelectorAll('.sfp-item').forEach(item => {
     item.addEventListener('click', () => this._sfpAppend(item.dataset.token));
@@ -784,7 +813,7 @@ _searchRenderPanel() {
     return;
   }
   // Habitat fork: the Inbox shares the authorized mentions query, pager, deadline and Retry.
-  const inbox = key === '__public__' && st.query.trim().toLowerCase() === 'mentions:me';
+  const inbox = key === '__public__' && st.inbox === true;
   panel.dataset.searchView = inbox ? 'mentions' : key === '__public__' ? 'public' : 'dm';
   const title = inbox ? t('habitat.inboxTitle') : t('header.results');
   panel.style.display = 'flex';
@@ -896,7 +925,7 @@ _searchRenderPanel() {
         const photo = r.avatar || member?.avatar;
         return `
         ${chan}<article class="search-result-item" data-msg-id="${r.id}" data-user-id="${this._escapeHtml(String(r.user_id ?? ''))}" data-channel-code="${this._escapeHtml(r.channel_code || '')}">
-          <button type="button" class="search-result-jump">${t('habitat.panelJump')}</button>
+          <button type="button" class="search-result-jump">${t('habitat.searchJump')}</button>
           <span class="search-result-face" aria-hidden="true">${photo ? `<img src="${this._escapeHtml(photo)}" width="32" height="32" alt="" loading="lazy">` : !r.user_id ? this._escapeHtml(name.slice(0, 1)) : ''}</span>
           <div class="search-result-byline"><span class="search-result-author" title="${this._escapeHtml(name)}" style="color:${color}">${role ? this._roleNameHtml(role, name) : this._escapeHtml(name)}</span>
             <span class="search-result-time"${this._timeAttr(r.created_at)}>${this._formatTime(r.created_at)}</span>${thread}</div>

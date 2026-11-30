@@ -818,12 +818,28 @@ _bindInputResizer(handle) {
   // The composer's bar sits above its box, so up means taller; the edit
   // box's bar sits below it, so there down means taller (#5662).
   const below = handle.classList.contains('edit-resizer');
-  // Habitat fork: the inline editor shows its shortcuts where plain Enter saves the edit.
+  // Habitat fork: the inline editor shows its shortcuts where plain Enter saves
+  // the edit, as Discord does: "escape to cancel • enter to save", where the
+  // action words press the editor's own Cancel and Save buttons.
   if (below && this._enterSends({})) {
     const hint = document.createElement('p');
     hint.className = 'edit-shortcuts';
-    hint.dataset.i18n = 'habitat.editShortcuts';
-    hint.textContent = t(hint.dataset.i18n);
+    const part = (key, actionKey, target) => {
+      const mark = '\u0001';
+      const [before, after = ''] = t(key, { action: mark }).split(mark);
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'edit-shortcut-action';
+      action.textContent = t(actionKey);
+      action.addEventListener('mousedown', e => e.preventDefault());
+      action.addEventListener('click', e => {
+        e.stopPropagation();
+        hint.parentElement?.querySelector(target)?.click();
+      });
+      return [before, action, after];
+    };
+    hint.append(...part('habitat.editEscape', 'habitat.editCancel', '.edit-cancel-btn'), ' • ',
+      ...part('habitat.editEnter', 'habitat.editSave', '.edit-save-btn'));
     handle.after(hint);
   }
   let startY = 0;

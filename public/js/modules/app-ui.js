@@ -355,7 +355,8 @@ _bindEscapeShortcuts() {
     ['.msg-toolbar-more:hover > .msg-toolbar-overflow, .thread-msg-more:hover > .thread-msg-overflow', closeEvent],
     ['#mobile-server-menu.open', closeMenu],
     ['#theme-popup', el => this._closeThemePopup(el)],
-    ['#search-filter-popover', el => { el.style.display = 'none'; document.getElementById('search-input')?.focus(); }],
+    // Habitat fork: returning focus can offer filters again, so dismiss them after focus settles.
+    ['#search-filter-popover', el => { document.getElementById('search-input')?.focus(); el.style.display = 'none'; }],
   ];
   // Habitat fork: an edit field handles Escape before either pins panel or the search behind it.
   const panels = [
@@ -656,7 +657,7 @@ _bindAppChrome() {
     try {
       const me = this.user?.id;
       for (const key of Object.keys(localStorage)) {
-        if (me != null && (key.startsWith(`habitat_profile_note_${me}_`) || key === `habitat_last_conversation_${me}`)) localStorage.removeItem(key);
+        if (me != null && (key.startsWith(`habitat_profile_note_${me}_`) || key === `habitat_last_conversation_${me}` || key === `habitat_recent_conversations_${me}`)) localStorage.removeItem(key);
       }
     } catch { /* storage blocked: nothing was saved */ }
     window.location.href = '/';

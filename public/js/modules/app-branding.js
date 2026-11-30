@@ -266,11 +266,48 @@ _syncBannerDefaultControls(prefs) {
   }
 },
 
+// Habitat fork: the sample combines the unsaved name with the banner defaults seen by new members.
+_syncOverviewHeader() {
+  const label = document.getElementById('overview-header-name');
+  if (!label) return;
+  const field = document.getElementById('server-name-input');
+  const inherited = this.serverEnvSettings?.server_name?.value;
+  label.textContent = field.value.trim() || (inherited === 'Haven' ? 'Habitat' : inherited)
+    || (!this.serverSettings?.server_name && this.serverSettings?.server_name_effective) || 'Habitat';
+  const initials = document.querySelector('#server-icon-preview .server-icon-text');
+  if (initials) initials.textContent = this._serverInitials(label.textContent);
+  const img = document.getElementById('overview-header-banner');
+  const url = this.serverSettings?.server_banner;
+  img.hidden = !url;
+  if (!url) {
+    img.removeAttribute('src');
+    return;
+  }
+  if (img.getAttribute('src') !== url) img.src = url;
+  img.style.height = document.getElementById('banner-default-height-slider').value / 32 + 'rem';
+  img.style.objectPosition = 'center ' + document.getElementById('banner-default-offset-slider').value + '%';
+},
+
 _initServerBranding() {
-  // Server name, saved via admin Save button (no auto-save)
+  // Habitat fork: name edits and Reset both refresh the sample through the field's input event.
+  document.getElementById('server-name-input')?.addEventListener('input', () => this._syncOverviewHeader());
+
+  // Habitat fork: Change opens the picker and a selection uses Haven's immediate upload path.
+  const bindUpload = (kind, upload) => {
+    const input = document.getElementById('server-' + kind + '-file');
+    const button = document.getElementById('server-' + kind + '-upload-btn');
+    if (!input?.hidden) return button?.addEventListener('click', upload);
+    button?.addEventListener('click', () => {
+      input.value = '';
+      input.click();
+    });
+    input.addEventListener('change', () => {
+      if (input.files.length) return upload();
+    });
+  };
 
   // Server icon upload
-  document.getElementById('server-icon-upload-btn')?.addEventListener('click', async () => {
+  bindUpload('icon', async () => {
     const fileInput = document.getElementById('server-icon-file');
     if (!fileInput || !fileInput.files[0]) return this._showToast(t('settings.admin.select_image_first'), 'error');
     const form = new FormData();
@@ -298,7 +335,7 @@ _initServerBranding() {
   });
 
   // Server banner upload
-  document.getElementById('server-banner-upload-btn')?.addEventListener('click', async () => {
+  bindUpload('banner', async () => {
     const fileInput = document.getElementById('server-banner-file');
     if (!fileInput || !fileInput.files[0]) return this._showToast(t('settings.admin.select_image_first'), 'error');
     const form = new FormData();
@@ -398,6 +435,7 @@ _initServerBranding() {
     slider.addEventListener('input', (e) => {
       if (label) label.textContent = e.target.value + unit;
       if (!this._bannerDisplayPrefs().own) preview(e.target.value);
+      this._syncOverviewHeader();
     });
     slider.addEventListener('change', (e) => {
       this.socket.emit('update-server-setting', { key, value: e.target.value });

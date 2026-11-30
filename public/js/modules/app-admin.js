@@ -703,7 +703,7 @@ _applyServerSettings() {
 
   if (bannerPreview) {
     if (this.serverSettings.server_banner) {
-      bannerPreview.innerHTML = `<img src="${this._escapeHtml(this.serverSettings.server_banner)}" style="max-width:100%;max-height:80px;border-radius:6px;object-fit:cover">`;
+      bannerPreview.innerHTML = `<img src="${this._escapeHtml(this.serverSettings.server_banner)}" alt="">`;
     } else {
       bannerPreview.innerHTML = `<span class="muted-text" style="font-size:0.6875rem">${t('settings.admin.no_banner')}</span>`;
     }
@@ -711,6 +711,8 @@ _applyServerSettings() {
 
   // Always update visual branding regardless of modal state
   this._applyServerBranding();
+  // Habitat fork: immediate image updates also refresh the sample alongside the draft name.
+  this._syncOverviewHeader?.();
 
   // Re-render channels in case sort mode changed
   if (!localStorage.getItem('haven_server_sort_mode')) this._renderChannels();

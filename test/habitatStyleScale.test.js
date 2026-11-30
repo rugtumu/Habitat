@@ -120,15 +120,11 @@ test('Grafit Light sets its stage backdrop and inherits the media, type, geometr
 
 test('channel settings keeps the page beside navigation at tablet width and stacks it on phones', () => {
   const box = layoutRules.filter(rule => rule.selector === '#habitat-channel-settings > [role="dialog"]');
-  const cap = box.find(rule => rule.property === 'width' && rule.value.startsWith('min(')).value;
-  const [, maxRem, gutterRem] = cap.match(/^min\(([.\d]+)rem, calc\(100% - ([.\d]+)rem\)\)$/);
-  const phone = layout.match(/@media \(max-width: (\d+)px\) \{\s*#habitat-channel-settings > \[role="dialog"\] \{([^}]+)\}/);
-  assert.match(phone[2], /grid-template: auto auto minmax\(0, 1fr\) \/ minmax\(0, 1fr\); width: 100%/);
-  assert.ok(box.some(rule => rule.property === 'grid-template' && rule.value.endsWith('/ 13rem minmax(0, 1fr)')));
-  for (const [width, expected] of [[1440, 928], [800, 768], [375, 375]]) {
-    const outer = width <= Number(phone[1]) ? width : Math.min(Number(maxRem) * 16, width - Number(gutterRem) * 16);
-    assert.equal(outer, expected);
-  }
+  assert.ok(box.some(rule => rule.property === 'width' && rule.value === '100%'));
+  assert.ok(box.some(rule => rule.property === 'height' && rule.value === '100dvh'));
+  assert.match(layout, /@media \(max-width: 768px\) \{\s*#habitat-channel-settings > \[role="dialog"\] \{ grid-template: "head" auto "content"/);
+  assert.match(layout, /#habitat-channel-settings\[data-screen="list"\] \.hb-channel-body/);
+  assert.match(layout, /#habitat-channel-settings\[data-screen="page"\] nav/);
   assert.ok(grafitRules.some(rule => rule.selector === '#habitat-channel-settings #channel-functions-panel'
     && rule.property === 'overflow' && rule.value === 'auto'));
 });
@@ -395,10 +391,11 @@ test('the attachment stack joins visible bars, names each card and keeps its act
     grafitRules.some(rule => rule.selector.includes(selector) && rule.property === property && rule.value === value));
   assert.ok(corner(bar, 'var(--radius)'));
   assert.ok(corner(bar + shown + ' ~ #message-input-area', '0'));
-  assert.match(theme, /#image-queue-bar > :is\(\.image-queue-thumb, \.file-queue-chip\) \{[^}]+width: min\(13\.5rem, 100%, 32dvh\);[^}]+aspect-ratio: 1;/);
+  assert.match(theme, /#image-queue-bar > :is\(\.image-queue-thumb, \.file-queue-chip\) \{[^}]+width: min\(12rem, 100%, 32dvh\);[^}]+aspect-ratio: 1;/);
   assert.match(theme, /#image-queue-bar \.image-queue-thumb::before \{ content: attr\(title\);/);
   assert.match(theme, /@media \(hover: hover\) and \(pointer: fine\) \{\s*#image-queue-bar > :not\(:hover, :focus-within\)/);
-  assert.match(theme, /@media \(pointer: coarse\) \{\s*#image-queue-bar :is\(\.image-queue-remove, \.image-queue-spoiler\) \{ width: 2\.75rem; height: 2\.75rem;/);
+  assert.match(theme, /@media \(pointer: coarse\) \{\s*#image-queue-bar :is\(\.image-queue-remove, \.image-queue-spoiler, \.image-queue-rename\) \{ width: 2\.25rem; height: 2\.25rem;/);
+  assert.match(theme, /#message-area > #image-queue-bar \{\s*gap: \.75rem; overflow-x: auto;/);
   assert.match(theme, /#message-input-area:not\(\.media-only\):has\(> #message-input:placeholder-shown\)/);
   assert.match(theme, /#image-queue-bar:not\(:empty\) ~ #message-input-area > #send-btn:not\(:hover\) \{ color: var\(--accent\);/);
   assert.match(theme, /#message-area:has\(> \[data-habitat-call-stage\]\[data-habitat-voice-room\]\) > :is\(#typing-indicator, \[data-habitat-slowmode\]:not\(\[hidden\]\)\) \{ display: none;/);

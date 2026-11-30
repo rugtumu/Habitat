@@ -478,7 +478,7 @@ test('every Habitat layout label resolves through the active catalog with its or
     const Layout = vm.runInNewContext(plugin + '\nHabitatLayout', { window, document: env.document });
     const layout = new Layout();
     const labels = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')).habitat;
-    const params = { name: "$& Jo", n: 8, query: 'wave' };
+    const params = { name: "$& Jo", n: 8, query: 'wave', time: '0:09', count: 3 };
     for (const [key, fallback] of Object.entries(Layout.TEXT.en)) {
       const label = labels[key];
       assert.ok(label?.trim(), file + ' ' + key);

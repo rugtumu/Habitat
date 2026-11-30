@@ -506,7 +506,7 @@ test('the phone dialog grid, sheet controls and jump reserve fit the phone layou
   const css = read('themes/habitat-grafit.theme.css');
   const block = css.slice(css.indexOf('/* The keyboard can cover fixed surfaces'), css.indexOf("/* A call's closing line"));
   assert.match(block, /@media \(max-width: 768px\)/);
-  assert.match(block, /#habitat-channel-settings\.modal-overlay > \[role="dialog"\][^}]*grid-template: auto fit-content\(32%\) minmax\(0, 1fr\) \/ minmax\(0, 1fr\)/);
+  assert.match(block, /#habitat-channel-settings\.modal-overlay > \[role="dialog"\][^}]*grid-template: "head" auto "content" minmax\(0, 1fr\) "save" auto \/ minmax\(0, 1fr\)/);
   assert.match(block, /dialog\[data-habitat-personal\]\[open\][^}]*--hb-phone-covered-bottom[^}]*--hb-phone-visible-height/);
   assert.match(block, /dialog\[data-habitat-personal\]::before, [^{]+\.call-ring::before[^}]*--hb-sheet-handle-height/);
   assert.match(block, /\[data-habitat-dm-media\]:not\(:fullscreen, :-webkit-full-screen\)[^}]*--hb-stage-bottom: 2\.75rem/);

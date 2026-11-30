@@ -192,7 +192,7 @@ test('restricted fields explain the active reason without replacing an unsent dr
   elements['message-input'].value = 'my draft';
   const channel = { text_enabled: 1, media_enabled: 1, read_only: 1 };
   app._updateComposerVisibility(channel);
-  assert.equal(placeholder.placeholder, 'channel_functions.read_only');
+  assert.equal(placeholder.placeholder, 'habitat.noSendPermission');
   assert.ok(attrs.has('data-blocked'));
   const timeout = elements['timeout-notice'] = { style: { display: 'flex' }, textContent: 'Timeout' };
   app._updateComposerVisibility(channel);

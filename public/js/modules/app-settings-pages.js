@@ -249,18 +249,28 @@ _spChoiceCards(group) {
     if (!next.classList.contains('active')) next.click();
   });
 },
-_spUnsavedBar(modal, tr) {
-  const bar = modal.querySelector('.admin-save-bar'), save = bar?.querySelector('#admin-save-btn');
-  if (!save) return;
+// Habitat fork: channel and admin drafts share the same reset, announcement and visibility behavior.
+_mountUnsavedBar(bar, resetLabel, message) {
   const note = Object.assign(document.createElement('span'), { className: 'sp-unsaved-note' });
   // The bar is display:none until the first edit, so a live region inside it is often skipped.
   // A visually hidden one that is always on the page announces the same note.
   const live = Object.assign(document.createElement('span'), { className: 'sp-unsaved-live' });
   live.setAttribute('aria-live', 'polite');
   live.style.cssText = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0';
-  const reset = Object.assign(document.createElement('button'), { type: 'button', className: 'btn-sm sp-unsaved-reset', textContent: tr('habitat.settingsReset', 'Reset') });
+  const reset = Object.assign(document.createElement('button'), { type: 'button', className: 'btn-sm sp-unsaved-reset', textContent: resetLabel });
   bar.prepend(note, reset);
   bar.before(live);
+  return { reset, update(dirty) {
+    bar.toggleAttribute('data-habitat-unsaved', dirty);
+    const text = dirty ? message : '';
+    if (note.textContent !== text) note.textContent = live.textContent = text;
+  } };
+},
+_spUnsavedBar(modal, tr) {
+  const bar = modal.querySelector('.admin-save-bar'), save = bar?.querySelector('#admin-save-btn');
+  if (!save) return;
+  const { reset, update: show } = this._mountUnsavedBar(bar, tr('habitat.settingsReset', 'Reset'),
+    tr('habitat.settingsUnsaved', 'Careful — you have unsaved changes!'));
   // Each field's value before its first edit since Settings opened. undefined means it was not known.
   this._spBaseline = new Map();
   // What each saved field showed when Settings opened, for an edit that arrives without focus first.
@@ -268,9 +278,7 @@ _spUnsavedBar(modal, tr) {
   const saved = el => !!el?.id && ADMIN_SAVED_FIELDS.includes(el.id);
   const update = () => {
     const dirty = this._spUnsaved();
-    bar.toggleAttribute('data-habitat-unsaved', dirty);
-    const text = dirty ? tr('habitat.settingsUnsaved', 'Careful — you have unsaved changes!') : '';
-    if (note.textContent !== text) note.textContent = live.textContent = text;
+    show(dirty);
   };
   this._spUnsavedUpdate = update;
   modal.addEventListener('focusin', ({ target }) => {
@@ -458,6 +466,8 @@ _showSettingsPage(side, id, skip) {
   }));
   s.picker.value = page[0];
   const sections = page[4].filter(sid => this._spAvailable(side, sid));
+  // Habitat fork: opening Overview also reflects names restored on cancel.
+  if (sections.includes('section-branding')) this._syncOverviewHeader?.();
   // Habitat fork: fetch assignment counts only on the permitted Roles page.
   if (sections.includes('section-roles')) this._refreshRoleRoster?.();
   s.intro.replaceChildren();

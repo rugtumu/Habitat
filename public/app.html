@@ -350,7 +350,7 @@
               <div class="sfp-root" id="sfp-root">
                 <div class="sfp-recent" id="sfp-recent" style="display:none"></div>
                 <div class="sfp-chips">
-                  <span class="sfp-label" data-i18n="header.filter_by">Filter by</span>
+                  <span class="sfp-label" data-i18n="habitat.searchOptions">Search options</span>
                   <button type="button" class="sfp-chip" data-sfp-filter="from">from:</button>
                   <button type="button" class="sfp-chip" data-sfp-filter="in">in:</button>
                   <button type="button" class="sfp-chip" data-sfp-filter="has">has:</button>
@@ -358,13 +358,13 @@
                   <button type="button" class="sfp-chip" data-sfp-filter="before">before:</button>
                   <button type="button" class="sfp-chip" data-sfp-filter="after">after:</button>
                   <button type="button" class="sfp-chip" data-sfp-filter="during">during:</button>
-                  <button type="button" class="sfp-chip" data-sfp-filter="pinned">pinned</button>
+                  <button type="button" class="sfp-chip" data-sfp-filter="pinned">pinned:true</button>
                 </div>
                 <div class="sfp-sort" id="sfp-sort">
                   <span class="sfp-label" data-i18n="header.sort_by">Sort</span>
-                  <button type="button" class="sfp-sort-btn" data-sort="newest" data-i18n="header.sort_newest">Newest</button>
-                  <button type="button" class="sfp-sort-btn" data-sort="oldest" data-i18n="header.sort_oldest">Oldest</button>
-                  <button type="button" class="sfp-sort-btn" data-sort="relevant" data-i18n="header.sort_relevant">Relevant</button>
+                  <button type="button" class="sfp-sort-btn" data-sort="newest" data-i18n="habitat.searchSort_newest">New</button>
+                  <button type="button" class="sfp-sort-btn" data-sort="oldest" data-i18n="habitat.searchSort_oldest">Old</button>
+                  <button type="button" class="sfp-sort-btn" data-sort="relevant" data-i18n="habitat.searchSort_relevant">Relevant</button>
                 </div>
               </div>
               <div class="sfp-picker" id="sfp-picker" style="display:none">
@@ -552,7 +552,8 @@
           <div class="typing-indicator" id="typing-indicator" aria-live="polite" aria-atomic="true"></div>
           <div id="timeout-notice" class="timeout-notice" role="status" style="display:none"></div>
           <div id="reply-bar" class="reply-bar" style="display:none">
-            <button class="reply-bar-close reply-ping-btn" type="button" aria-pressed="true" data-i18n-title="header.reply_ping_on" title="A push notification will be sent to this user if applicable"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
+            <!-- Habitat fork: the main reply bar names the mention state beside the bell, like Discord's "@ ON". -->
+            <button class="reply-bar-close reply-ping-btn" type="button" aria-pressed="true" data-i18n-title="header.reply_ping_on" title="A push notification will be sent to this user if applicable"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="reply-ping-state" aria-hidden="true"></span></button>
             <span class="reply-bar-text" id="reply-preview-text"></span>
             <button class="reply-bar-close" id="reply-close-btn" data-i18n-title="header.cancel_reply" title="Cancel reply">&times;</button>
           </div>
@@ -3047,73 +3048,42 @@
 
         <!-- Server Branding -->
         <div class="admin-settings" id="section-branding">
-          <h5 class="settings-section-subtitle"><span data-i18n="settings.admin.branding_title">Server Branding</span></h5>
-
-          <label class="select-row">
-            <span data-i18n="settings.admin.server_name">Server Name</span>
-            <input type="text" id="server-name-input" maxlength="32" class="settings-text-input" style="max-width:160px" placeholder="HAVEN">
-          </label>
-
-          <!-- // Habitat fork: identify the login fields separately from the server name. -->
-          <h6 class="settings-group-label" data-i18n="habitat.adminLogin">Sign-in page</h6>
-          <label class="select-row">
-            <span data-i18n="settings.admin.login_title">Login Title</span>
-            <input type="text" id="server-title-input" maxlength="40" class="settings-text-input" style="max-width:200px" data-i18n-placeholder="settings.admin.login_title_placeholder" placeholder="(shown on login page)">
-          </label>
-          <small class="settings-hint" style="margin-top:2px;display:block" data-i18n="settings.admin.login_title_hint">Custom title displayed on the login screen below the HAVEN logo.</small>
-          <div id="login-branding" style="margin-top:10px">
-            <label class="toggle-row">
-              <span data-i18n="settings.admin.login_show_icon">Show the server icon on the login page</span>
-              <input type="checkbox" id="login-show-icon">
-            </label>
-            <label class="toggle-row" style="margin-top:6px">
-              <span data-i18n="settings.admin.login_show_banner">Use the server banner as the login page background</span>
-              <input type="checkbox" id="login-show-banner">
-            </label>
-            <label class="select-row" style="margin-top:8px">
-              <span data-i18n="settings.admin.login_message">Login page message</span>
-              <input type="text" id="login-message-input" maxlength="500" class="settings-text-input" style="max-width:280px">
-            </label>
-            <small class="settings-hint" data-i18n="settings.admin.login_message_hint">A short note under the title, like a welcome or how to get an invite.</small>
-            <div id="login-css-row" style="display:none;margin-top:8px">
-              <label for="login-css-input" data-i18n="settings.admin.login_css">Login page CSS</label>
-              <textarea id="login-css-input" rows="5" maxlength="20000" spellcheck="false" class="settings-text-input" style="width:100%;font-family:monospace;font-size:0.8rem;margin-top:4px"></textarea>
-              <small class="settings-hint" data-i18n="settings.admin.login_css_hint">Styles the login and registration page only. If a style hides the form, add ?nocss to the end of the login page's address to skip it. A picture or font linked from another site lets that site see who visits.</small>
+          <!-- // Habitat fork: keep the original admin fields and upload actions together in the overview. -->
+          <h5 class="settings-section-subtitle"><span data-i18n="habitat.serverOverview">Server overview</span></h5>
+          <div class="overview-identity">
+            <div>
+              <h6 id="overview-icon-label" class="settings-group-label" data-i18n="habitat.overviewIcon">Server icon</h6>
+              <div class="server-icon-preview" id="server-icon-preview"><span class="server-icon-text">H</span></div>
+              <div class="overview-actions" role="group" aria-labelledby="overview-icon-label">
+                <input type="file" hidden id="server-icon-file" accept="image/*">
+                <button type="button" class="btn-sm" id="server-icon-upload-btn" data-i18n="habitat.overviewChange">Change</button>
+                <button type="button" class="btn-sm" id="server-icon-remove-btn" data-i18n="settings.admin.remove_btn">Remove</button>
+              </div>
+              <small class="settings-hint" data-i18n="habitat.overviewIconHint">Recommended: 512 × 512 pixels. Maximum 2 MB.</small>
+            </div>
+            <div class="overview-name">
+              <label for="server-name-input" class="settings-group-label" data-i18n="settings.admin.server_name">Server Name</label>
+              <input type="text" id="server-name-input" maxlength="32" class="settings-text-input" placeholder="HAVEN">
             </div>
           </div>
-
-          <!-- Server Icon -->
-          <div class="settings-group" style="margin-top:12px">
-            <small class="settings-group-label" data-i18n="settings.admin.server_icon_hint">Server icon (square, max 2 MB)</small>
-            <div class="server-icon-upload-area">
-              <div class="server-icon-preview" id="server-icon-preview">
-                <!-- // Habitat fork: the preview starts with the same initial as the home bubble. -->
-                <span class="server-icon-text">H</span>
-              </div>
-              <div class="server-icon-upload-controls">
-                <input type="file" id="server-icon-file" accept="image/*" style="font-size:0.6875rem;max-width:160px">
-                <div style="display:flex;gap:4px;margin-top:4px">
-                  <button class="btn-sm" id="server-icon-upload-btn" data-i18n="settings.admin.upload_btn">Upload</button>
-                  <button class="btn-sm" id="server-icon-remove-btn" data-i18n="settings.admin.remove_btn">Remove</button>
+          <div class="settings-group overview-group">
+            <h6 class="settings-group-label" id="overview-banner-label" data-i18n="settings.admin.server_banner_hint">Server banner (wide, max 4 MB)</h6>
+            <div class="overview-media">
+              <div>
+                <div class="server-banner-preview" id="server-banner-preview"><span class="muted-text" data-i18n="settings.admin.no_banner">No banner</span></div>
+                <div class="overview-actions" role="group" aria-labelledby="overview-banner-label">
+                  <input type="file" hidden id="server-banner-file" accept="image/jpeg,image/png,image/gif,image/webp">
+                  <button type="button" class="btn-sm" id="server-banner-upload-btn" data-i18n="habitat.overviewChange">Change</button>
+                  <button type="button" class="btn-sm" id="server-banner-remove-btn" data-i18n="settings.admin.remove_btn">Remove</button>
                 </div>
               </div>
-            </div>
-          </div>
-
-          <!-- Server Banner -->
-          <div class="settings-group" style="margin-top:12px">
-            <small class="settings-group-label" data-i18n="settings.admin.server_banner_hint">Server banner (wide, max 4 MB)</small>
-            <div class="server-banner-upload-area">
-              <div class="server-banner-preview" id="server-banner-preview">
-                <span class="muted-text" style="font-size:0.6875rem" data-i18n="settings.admin.no_banner">No banner</span>
-              </div>
-              <div class="server-banner-upload-controls">
-                <input type="file" id="server-banner-file" accept="image/jpeg,image/png,image/gif,image/webp" style="font-size:0.6875rem;max-width:160px">
-                <div style="display:flex;gap:4px;margin-top:4px">
-                  <button class="btn-sm" id="server-banner-upload-btn" data-i18n="settings.admin.upload_btn">Upload</button>
-                  <button class="btn-sm" id="server-banner-remove-btn" data-i18n="settings.admin.remove_btn">Remove</button>
+              <figure class="overview-sidebar">
+                <figcaption class="settings-group-label" data-i18n="habitat.overviewSidebar">Sidebar preview</figcaption>
+                <div class="overview-header">
+                  <img id="overview-header-banner" alt="" hidden>
+                  <div><strong id="overview-header-name">Habitat</strong><span aria-hidden="true"></span></div>
                 </div>
-              </div>
+              </figure>
             </div>
             <label style="margin-top:8px;display:flex;align-items:center;gap:8px;font-size:0.75rem">
               <span style="white-space:nowrap" data-i18n="settings.admin.banner_default_height">Default height</span>
@@ -3127,10 +3097,17 @@
             </label>
             <small class="settings-hint" data-i18n="settings.admin.banner_defaults_hint">Everyone sees the banner at this height and offset unless they pick their own under Settings > Banner Display.</small>
           </div>
-
-          <!-- Theme & Welcome -->
-          <div class="settings-group" style="margin-top:12px">
-            <small class="settings-group-label" data-i18n="settings.admin.appearance_welcome">Appearance &amp; Welcome</small>
+          <div class="settings-group overview-group">
+            <h6 class="settings-group-label" data-i18n="habitat.overviewSystem">System messages</h6>
+            <label class="select-row" style="margin-top:8px">
+              <span data-i18n="settings.admin.welcome_message">Welcome Message</span>
+              <input type="text" id="welcome-message-input" maxlength="500" class="settings-text-input" style="max-width:280px" data-i18n-placeholder="settings.admin.welcome_message_placeholder" placeholder="e.g. Welcome {user}!">
+            </label>
+            <small class="settings-hint" data-i18n-html="settings.admin.welcome_message_hint">Shown when a new user joins a channel. Use <code>{user}</code> for the username. Leave blank to disable.</small>
+          </div>
+          <!-- Appearance -->
+          <div class="settings-group overview-group">
+            <small class="settings-group-label" data-i18n="settings.nav.group_appearance">Appearance</small>
             <label class="select-row">
               <span data-i18n="settings.admin.default_theme">Default Theme</span>
               <select id="default-theme-select" style="max-width:160px">
@@ -3185,37 +3162,61 @@
               </select>
             </label>
             <small class="settings-hint" data-i18n="settings.admin.default_locale_hint">New users see Haven in this language on first visit. They can still pick their own.</small>
-            <label class="select-row" style="margin-top:8px">
-              <span data-i18n="settings.admin.welcome_message">Welcome Message</span>
-              <input type="text" id="welcome-message-input" maxlength="500" class="settings-text-input" style="max-width:280px" data-i18n-placeholder="settings.admin.welcome_message_placeholder" placeholder="e.g. Welcome {user}!">
+          </div>
+          <details class="settings-developer overview-group">
+            <summary data-i18n="settings.nav.group_advanced">Advanced</summary>
+            <!-- // Habitat fork: identify the login fields separately from the server name. -->
+            <h6 class="settings-group-label" data-i18n="habitat.adminLogin">Sign-in page</h6>
+            <label class="select-row">
+              <span data-i18n="settings.admin.login_title">Login Title</span>
+              <input type="text" id="server-title-input" maxlength="40" class="settings-text-input" style="max-width:200px" data-i18n-placeholder="settings.admin.login_title_placeholder" placeholder="(shown on login page)">
             </label>
-            <small class="settings-hint" data-i18n-html="settings.admin.welcome_message_hint">Shown when a new user joins a channel. Use <code>{user}</code> for the username. Leave blank to disable.</small>
-          </div>
+            <small class="settings-hint" style="margin-top:2px;display:block" data-i18n="settings.admin.login_title_hint">Custom title displayed on the login screen below the HAVEN logo.</small>
+            <div id="login-branding" style="margin-top:10px">
+              <label class="toggle-row">
+                <span data-i18n="settings.admin.login_show_icon">Show the server icon on the login page</span>
+                <input type="checkbox" id="login-show-icon">
+              </label>
+              <label class="toggle-row" style="margin-top:6px">
+                <span data-i18n="settings.admin.login_show_banner">Use the server banner as the login page background</span>
+                <input type="checkbox" id="login-show-banner">
+              </label>
+              <label class="select-row" style="margin-top:8px">
+                <span data-i18n="settings.admin.login_message">Login page message</span>
+                <input type="text" id="login-message-input" maxlength="500" class="settings-text-input" style="max-width:280px">
+              </label>
+              <small class="settings-hint" data-i18n="settings.admin.login_message_hint">A short note under the title, like a welcome or how to get an invite.</small>
+              <div id="login-css-row" style="display:none;margin-top:8px">
+                <label for="login-css-input" data-i18n="settings.admin.login_css">Login page CSS</label>
+                <textarea id="login-css-input" rows="5" maxlength="20000" spellcheck="false" class="settings-text-input" style="width:100%;font-family:monospace;font-size:0.8rem;margin-top:4px"></textarea>
+                <small class="settings-hint" data-i18n="settings.admin.login_css_hint">Styles the login and registration page only. If a style hides the form, add ?nocss to the end of the login page's address to skip it. A picture or font linked from another site lets that site see who visits.</small>
+              </div>
+            </div>
+            <!-- Defaults for new members (#5739): app-member-defaults.js -->
+            <div class="settings-group member-defaults" id="member-defaults-group" style="margin-top:12px">
+              <small class="settings-group-label" data-i18n="settings.admin.member_defaults.title">Defaults for New Members</small>
+              <p class="settings-hint" style="margin:0 0 8px" data-i18n="settings.admin.member_defaults.hint">Share your own look and feel. New members start with it once, and anyone can change any of it afterwards. Tick what to share; the right column is your current value. These buttons take effect right away, no Save needed.</p>
+              <div id="member-defaults-list" class="member-defaults-list"></div>
+              <div class="member-defaults-actions">
+                <button type="button" class="btn-sm" id="member-defaults-capture" data-i18n="settings.admin.member_defaults.capture">Use my current settings as the defaults</button>
+                <button type="button" class="btn-sm" id="member-defaults-clear" data-i18n="settings.admin.member_defaults.clear">Clear defaults</button>
+              </div>
+              <div class="member-defaults-summary" id="member-defaults-summary"></div>
+              <div class="member-defaults-actions">
+                <button type="button" class="btn-sm" id="member-defaults-push" data-i18n="settings.admin.member_defaults.push">Apply once to everyone now</button>
+              </div>
+              <small class="settings-hint" data-i18n="settings.admin.member_defaults.push_hint">Everyone gets the saved defaults once more at their next load, but only for settings they never changed: ones still at Haven's default or at the previous shared default.</small>
+            </div>
 
-          <!-- Defaults for new members (#5739): app-member-defaults.js -->
-          <div class="settings-group member-defaults" id="member-defaults-group" style="margin-top:12px">
-            <small class="settings-group-label" data-i18n="settings.admin.member_defaults.title">Defaults for New Members</small>
-            <p class="settings-hint" style="margin:0 0 8px" data-i18n="settings.admin.member_defaults.hint">Share your own look and feel. New members start with it once, and anyone can change any of it afterwards. Tick what to share; the right column is your current value. These buttons take effect right away, no Save needed.</p>
-            <div id="member-defaults-list" class="member-defaults-list"></div>
-            <div class="member-defaults-actions">
-              <button type="button" class="btn-sm" id="member-defaults-capture" data-i18n="settings.admin.member_defaults.capture">Use my current settings as the defaults</button>
-              <button type="button" class="btn-sm" id="member-defaults-clear" data-i18n="settings.admin.member_defaults.clear">Clear defaults</button>
+            <!-- Custom Themes -->
+            <div class="settings-group" style="margin-top:12px">
+              <small class="settings-group-label" data-i18n="settings.admin.custom_themes_title">Custom Themes</small>
+              <p class="settings-hint" style="margin:0 0 8px" data-i18n-html="settings.admin.custom_themes_hint">Drop <code>.theme.css</code> files into the <code>themes/</code> folder, then check the ones you want to appear in the theme picker for all users.</p>
+              <div id="admin-theme-list" style="display:flex;flex-direction:column;gap:6px">
+                <span style="font-size:0.75rem;color:var(--text-muted)" data-i18n-html="settings.admin.no_themes">No themes found. Add <code>.theme.css</code> files to the <code>themes/</code> folder and refresh.</span>
+              </div>
             </div>
-            <div class="member-defaults-summary" id="member-defaults-summary"></div>
-            <div class="member-defaults-actions">
-              <button type="button" class="btn-sm" id="member-defaults-push" data-i18n="settings.admin.member_defaults.push">Apply once to everyone now</button>
-            </div>
-            <small class="settings-hint" data-i18n="settings.admin.member_defaults.push_hint">Everyone gets the saved defaults once more at their next load, but only for settings they never changed: ones still at Haven's default or at the previous shared default.</small>
-          </div>
-
-          <!-- Custom Themes -->
-          <div class="settings-group" style="margin-top:12px">
-            <small class="settings-group-label" data-i18n="settings.admin.custom_themes_title">Custom Themes</small>
-            <p class="settings-hint" style="margin:0 0 8px" data-i18n-html="settings.admin.custom_themes_hint">Drop <code>.theme.css</code> files into the <code>themes/</code> folder, then check the ones you want to appear in the theme picker for all users.</p>
-            <div id="admin-theme-list" style="display:flex;flex-direction:column;gap:6px">
-              <span style="font-size:0.75rem;color:var(--text-muted)" data-i18n-html="settings.admin.no_themes">No themes found. Add <code>.theme.css</code> files to the <code>themes/</code> folder and refresh.</span>
-            </div>
-          </div>
+          </details>
         </div>
 
         <!-- Channel types (app-channel-types.js) -->
@@ -4897,6 +4898,11 @@
     <div class="modal modal-wide" style="max-width:40rem;max-height:85vh;display:flex;flex-direction:column">
       <h3 id="invite-links-heading" tabindex="-1"><span data-habitat-mark="link" aria-hidden="true">🔗</span> <span data-i18n="settings.admin.invite_links_title" data-habitat-prefix="🔗">Invite Links</span></h3>
       <small class="settings-hint" style="display:block;margin-bottom:0.5rem" data-i18n="settings.admin.invite_links_hint">Shareable links open the channels you choose. Each link can have a use limit or expiry.</small>
+      <!-- Habitat fork: Invite people can send a link straight into an existing direct conversation. -->
+      <div id="invite-friends" hidden>
+        <input type="search" id="invite-friends-search" class="settings-text-input" autocomplete="off" spellcheck="false" data-i18n-placeholder="habitat.inviteSearch" data-i18n-aria-label="habitat.inviteSearch" placeholder="Search for friends" aria-label="Search for friends">
+        <ul id="invite-friends-list" role="list"></ul>
+      </div>
       <div id="invite-codes-list" style="overflow-y:auto;flex:1;min-height:3.75rem;display:flex;flex-direction:column;gap:0.5rem;padding-right:0.125rem">
         <p class="surface-state" role="status" data-i18n="settings.admin.invite_links_loading">Loading invite links…</p>
       </div>

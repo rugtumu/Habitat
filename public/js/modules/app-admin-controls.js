@@ -881,7 +881,7 @@ _bindAdminControls() {
           }
           const code = quickCode;
           HabitatForm.socketRequest(this.socket, 'create-invite-code',
-            { code, channels: [...grants], maxUses: 1, expiresInHours: 720 }, 'toast', {
+            { code, channels: [...grants], maxUses: 1, expiresInHours: 168 }, 'toast', {
               accept: notice => notice?.type === 'success' && notice.message === 'Invite link created: ' + code,
               refuses: msg => /^(That code is already|Invalid channel selection|You already have 25 invite links|You don't have permission to manage invite links|Invite links are limited)/.test(msg),
             }).then(({ status, message }) => {
@@ -940,14 +940,24 @@ _bindAdminControls() {
             ? `<span style="color:var(--danger)">${t('settings.admin.invite_links.expired')}</span>`
             : `<span style="color:var(--success)">${t('settings.admin.invite_links.active')}</span>`;
       const link = `${origin}/?invite=${encodeURIComponent(ic.code)}`;
-      // Habitat fork: the link and Copy share a field while the URL stays selectable.
-      if (quick) return `<div class="invite-code-card invite-ready" data-id="${ic.id}">
+      // Habitat fork: the link and Copy share a field while the URL stays selectable. As in Discord,
+      // the line below says how many days the link lasts; the exact moment is its tooltip.
+      if (quick) {
+        const date = this._fmtDateTime(ic.expires_at, inviteExpiry);
+        const raw = String(ic.expires_at);
+        const ends = Date.parse(/^\d{4}-\d\d-\d\d \d/.test(raw) ? raw.replace(' ', 'T') + 'Z' : raw);
+        const days = Math.max(1, Math.ceil((ends - Date.now()) / 86400000));
+        const expiry = Number.isFinite(ends)
+          ? t(days === 1 ? 'habitat.inviteExpiresDay' : 'habitat.inviteExpiresDays', { days })
+          : t('settings.admin.invite_links.card_expires', { date });
+        return `<div class="invite-code-card invite-ready" data-id="${ic.id}">
+        <h4 class="invite-ready-title">${this._escapeHtml(t('habitat.inviteOrLink'))}</h4>
         <div class="invite-link-field">
           <input class="settings-text-input" data-role="invite-link" readonly aria-label="${t('habitat.inviteLink')}" value="${this._escapeHtml(link)}">
-          <button type="button" class="btn-sm btn-accent" data-act="copy">${t('settings.admin.invite_links.copy_link')}</button>
+          <button type="button" class="btn-sm btn-accent" data-act="copy" aria-live="polite">${this._escapeHtml(t('habitat.inviteCopy'))}</button>
         </div>
-        <small>${this._escapeHtml(t('settings.admin.invite_links.card_expires', { date: this._fmtDateTime(ic.expires_at, inviteExpiry) }))}</small>
-        <button type="button" class="btn-sm" data-act="edit">${t('msg_toolbar.edit')}</button></div>`;
+        <small><span data-tooltip="${this._escapeHtml(date)}">${this._escapeHtml(expiry)}</span> <button type="button" class="btn-sm" data-act="edit">${this._escapeHtml(t('habitat.inviteEdit'))}</button></small></div>`;
+      }
       const chCount = t(ic.channels.length === 1
           ? 'settings.admin.invite_links.channel_one'
           : 'settings.admin.invite_links.channel_other', { count: ic.channels.length }
@@ -1096,7 +1106,17 @@ _bindAdminControls() {
       const input = card.querySelector('[data-role="invite-link"]');
       const val = input?.value || '';
       if (!val) return;
-      const done = () => this._showToast?.(t('settings.admin.invite_links.copied'), 'success');
+      const done = () => {
+        if (!card.classList.contains('invite-ready')) return this._showToast?.(t('settings.admin.invite_links.copied'), 'success');
+        // Habitat fork: the quick dialog's Copy reads Copied for two seconds instead of raising a notice.
+        btn.textContent = t('habitat.inviteCopied');
+        btn.dataset.copied = 'true';
+        clearTimeout(btn._habitatCopied);
+        btn._habitatCopied = setTimeout(() => {
+          btn.textContent = t('habitat.inviteCopy');
+          delete btn.dataset.copied;
+        }, 2000);
+      };
       // navigator.clipboard.writeText() rejects (or fails silently in Electron's
       // BrowserView) when the document isn't focused, so fall back to selecting
       // the field and execCommand('copy'). Only toast success if a copy worked.
@@ -1438,15 +1458,137 @@ _setQuickInvite(quick) {
   modal.dataset.prepare = String(quick);
   document.getElementById('invite-code-create').hidden = quick;
   document.getElementById('invite-manage-links').hidden = !quick;
-  for (const [selector, key] of [
-    ['h3 [data-i18n]', quick ? 'habitat.invite' : 'settings.admin.invite_links_title'],
-    ['.modal > .settings-hint', quick ? 'habitat.singleUseInvite' : 'settings.admin.invite_links_hint'],
+  // Habitat fork: the quick dialog names the server and the channel the link opens, as Discord's does.
+  const server = this.serverSettings?.server_name || this.serverSettings?.server_name_effective || 'Habitat';
+  const grants = (this.channels || []).filter(c => !c.is_dm && !c.parent_channel_id && !c.is_private && c.code_visibility !== 'private');
+  const target = grants.find(c => c.code === this.currentChannel) || grants[0];
+  for (const [selector, key, params] of [
+    ['h3 [data-habitat-prefix]', quick ? 'habitat.inviteFriendsTitle' : 'settings.admin.invite_links_title', quick && { server }],
+    ['.modal > .settings-hint', quick ? (target ? 'habitat.inviteChannelLine' : 'habitat.singleUseInvite') : 'settings.admin.invite_links_hint',
+      quick && target && { channel: target.name }],
   ]) {
     const el = modal.querySelector(selector);
     if (!el) continue;
-    el.setAttribute('data-i18n', key);
-    const text = t(key), prefix = el.dataset.habitatPrefix;
+    // A line with a name in it is written once; i18n would redraw it without the name.
+    if (params) el.removeAttribute('data-i18n');
+    else el.setAttribute('data-i18n', key);
+    const text = t(key, params || undefined), prefix = el.dataset.habitatPrefix;
     el.textContent = prefix && text.startsWith(prefix) ? text.slice(prefix.length).trimStart() : text;
+  }
+  this._renderInviteFriends(quick);
+},
+
+// Habitat fork: Invite people lists the member's direct conversations, each with Invite. Every
+// friend gets a single-use link of their own (labelled with their name in the manager), so one
+// friend joining does not spend the link another was sent. Guests cannot send direct messages.
+_renderInviteFriends(quick) {
+  const section = document.getElementById('invite-friends');
+  const list = document.getElementById('invite-friends-list');
+  const search = document.getElementById('invite-friends-search');
+  if (!section || !list || !search) return;
+  const friends = quick && !this.user?.isGuest ? (this.channels || []).filter(ch => ch.is_dm && !ch.is_group && !ch.is_self_dm
+    && ch.dm_target && ch.dm_target.id !== this.user?.id).map(ch => {
+    const partner = this._dmPartnerPresence?.(ch) || ch.dm_target;
+    return { ch, partner, name: this._getNickname?.(ch.dm_target.id, ch.dm_target.username) || ch.dm_target.username || '',
+      username: String(ch.dm_target.username || '') };
+  }).sort((a, b) => a.name.localeCompare(b.name)) : [];
+  section.hidden = !friends.length;
+  if (!friends.length) { list.replaceChildren(); return; }
+  if (!search._habitatBound) {
+    search._habitatBound = true;
+    search.addEventListener('input', () => this._renderInviteFriends(true));
+  }
+  const q = String(search.value || '').trim().toLowerCase().replace(/^@/, '');
+  const shown = friends.filter(f => !q || f.name.toLowerCase().includes(q) || f.username.toLowerCase().includes(q));
+  this._inviteSent ||= new Set();
+  list.replaceChildren(...shown.map(f => {
+    const row = document.createElement('li');
+    row.className = 'invite-friend';
+    const face = document.createElement('span');
+    face.className = 'invite-friend-face';
+    face.setAttribute('aria-hidden', 'true');
+    face.setAttribute('data-habitat-avatar-id', String(f.ch.dm_target.id));
+    const photo = f.partner?.avatar || f.ch.dm_target.avatar;
+    if (photo) {
+      const img = document.createElement('img');
+      img.src = photo;
+      img.alt = '';
+      face.appendChild(img);
+    } else face.textContent = (f.name[0] || '?').toUpperCase();
+    const who = document.createElement('span');
+    who.className = 'invite-friend-name';
+    const name = document.createElement('strong');
+    name.textContent = f.name;
+    who.appendChild(name);
+    if (f.username && f.username !== f.name) {
+      const user = document.createElement('small');
+      user.textContent = f.username;
+      who.appendChild(user);
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn-sm';
+    const sent = this._inviteSent.has(f.ch.code);
+    button.textContent = t(sent ? 'habitat.inviteSent' : 'habitat.inviteSend');
+    button.setAttribute('aria-label', t(sent ? 'habitat.inviteSent' : 'habitat.inviteSend') + ', ' + f.name);
+    button.disabled = sent;
+    if (sent) button.dataset.sent = 'true';
+    button.addEventListener('click', () => this._sendInviteDm(f.ch, f.name, button));
+    row.append(face, who, button);
+    return row;
+  }));
+  if (!shown.length) {
+    const empty = document.createElement('li');
+    empty.className = 'surface-state';
+    empty.textContent = t('habitat.inviteNoFriends');
+    list.appendChild(empty);
+  }
+},
+
+async _sendInviteDm(ch, name, button) {
+  if (button.disabled || this._inviteSent?.has(ch.code)) return;
+  HabitatForm.busy(button, true);
+  let sent = false;
+  try {
+    const gate = await this._dmSendGate(ch.code);
+    if (!gate) return;
+    const grants = (this.channels || []).filter(c => !c.is_dm && !c.parent_channel_id && !c.is_private && c.code_visibility !== 'private').map(c => c.id);
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, '0')).join('');
+    const receipt = 'Invite link created: ' + code;
+    this._quietToast = receipt;
+    const { status } = await HabitatForm.socketRequest(this.socket, 'create-invite-code',
+      { code, label: ('@' + (ch.dm_target?.username || name)).slice(0, 60), channels: grants, maxUses: 1, expiresInHours: 168 }, 'toast', {
+        accept: notice => notice?.type === 'success' && notice.message === receipt,
+        refuses: msg => /^(That code is already|Invalid channel selection|You already have 25 invite links|You don't have permission to manage invite links|Invite links are limited)/.test(msg),
+      });
+    if (status !== 'received') {
+      if (this._quietToast === receipt) this._quietToast = null;
+      if (status === 'unconfirmed') this._showToast(t('surface.invite_unconfirmed'), 'info');
+      if (status === 'offline') this._showToast(t('auth.errors.connection_error'), 'error');
+      return;
+    }
+    const link = `${this._shareOrigin()}/?invite=${encodeURIComponent(code)}`;
+    const payload = { code: ch.code, content: link };
+    if (gate.partner) {
+      try {
+        payload.content = await this._e2eEncryptText(gate.partner, link);
+        payload.encrypted = true;
+      } catch {
+        this._showToast(t('toasts.encryption_failed_not_sent'), 'error');
+        return;
+      }
+    }
+    this.socket.emit('send-message', payload);
+    this._inviteSent.add(ch.code);
+    sent = true;
+  } finally {
+    HabitatForm.busy(button, false);
+    if (sent) {
+      button.textContent = t('habitat.inviteSent');
+      button.setAttribute('aria-label', t('habitat.inviteSent') + ', ' + name);
+      button.dataset.sent = 'true';
+      button.disabled = true;
+    }
   }
 },
 
@@ -1457,6 +1599,10 @@ _openInviteLinksModal(quick = false, opener = document.activeElement) {
   if (typeof this._renderInviteCreateChannels === 'function') {
     try { this._renderInviteCreateChannels(true); } catch (err) { console.warn('[Admin] _renderInviteCreateChannels failed', err); }
   }
+  // Habitat fork: each opening starts a fresh friend search and Invite state.
+  this._inviteSent = new Set();
+  const friendSearch = document.getElementById('invite-friends-search');
+  if (friendSearch) friendSearch.value = '';
   this._setQuickInvite(quick);
   // Habitat fork: the list's first ready link receives focus (see _renderInviteCodes).
   if (quick) modal._habitatFocusCopy = true;

@@ -1034,14 +1034,14 @@ _setReply(msgEl, msgId) {
   }
   author = author || t('voice.someone');
   const content = this._replyPreviewText(msgEl.dataset.rawContent || msgEl.querySelector('.message-content')?.textContent || '');
-  const preview = content.length > 60 ? content.substring(0, 60) + '…' : content;
 
   this.replyingTo = { id: msgId, username: author, content };
 
   const bar = document.getElementById('reply-bar');
   bar.style.display = 'flex';
-  document.getElementById('reply-preview-text').innerHTML =
-    t('thread_runtime.replying_to', { author: this._escapeHtml(author), preview: this._escapeHtml(preview) });
+  // Habitat fork: like Discord, the bar names the author; the quoted line stays in the sent reply.
+  const replyText = document.getElementById('reply-preview-text');
+  replyText.innerHTML = t('habitat.replyingTo', { author: this._escapeHtml(author) });
   document.getElementById('message-input').focus();
 },
 

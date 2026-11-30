@@ -52,7 +52,8 @@ _updateComposerVisibility(channel) {
   // Habitat fork: the disabled field can explain the restriction without overwriting a draft.
   const unavailable = document.getElementById('composer-unavailable');
   if (unavailable) {
-    const reason = _isReadOnly ? 'channel_functions.read_only' : _textOff ? 'channel.errors.text_disabled' : '';
+    // Habitat fork: a read-only channel reads like Discord's permission notice.
+    const reason = _isReadOnly ? 'habitat.noSendPermission' : _textOff ? 'channel.errors.text_disabled' : '';
     const timeout = document.getElementById('timeout-notice');
     // Habitat fork: a timeout silences channels, not direct messages. The
     // server keeps DMs open so a muted member can still reach a moderator.
@@ -120,6 +121,12 @@ _rememberConversation(channel) {
   try {
     if (channel?.id != null) localStorage.setItem(key, String(channel.id));
     else localStorage.removeItem(key);
+    // Habitat fork: the switcher's Recently visited section reads the last few visits, newest first.
+    if (channel?.id != null) {
+      const recentKey = 'habitat_recent_conversations_' + this.user.id;
+      const recent = JSON.parse(localStorage.getItem(recentKey) || '[]').filter(id => id !== channel.id);
+      localStorage.setItem(recentKey, JSON.stringify([channel.id, ...recent].slice(0, 8)));
+    }
   } catch { /* Storage is optional for navigation. */ }
 },
 
@@ -1606,11 +1613,12 @@ _openQuickSwitcher(opener) {
   previous?.remove();
   overlay.id = 'quick-switcher-overlay';
   const prompt = this._escapeHtml(t('habitat.switcherPrompt'));
+  // Habitat fork: the tip shows its prefixes as keys, as Discord's footer does.
   overlay.innerHTML = `
     <div class="quick-switcher-box" role="dialog" aria-modal="true" aria-label="${prompt}">
       <input type="text" id="quick-switcher-input" placeholder="${prompt}" aria-label="${prompt}" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="quick-switcher-results" aria-describedby="quick-switcher-tip" autocomplete="off" spellcheck="false">
       <div id="quick-switcher-results" role="listbox" aria-label="${prompt}"></div>
-      <p id="quick-switcher-tip">${this._escapeHtml(t('habitat.switcherTip'))}</p>
+      <p id="quick-switcher-tip">${this._escapeHtml(t('habitat.switcherTip')).replace(/(^|\s)([#@!*])(?=[\s,.;:]|$)/g, '$1<kbd>$2</kbd>').replace(/^([^:<]+:)/, '<strong>$1</strong>')}</p>
     </div>
   `;
   document.body.appendChild(overlay);
@@ -1627,6 +1635,7 @@ _openQuickSwitcher(opener) {
   const server = this.serverSettings?.server_name || this.serverSettings?.server_name_effective || 'Habitat';
   const entries = regular.filter(ch => (!ch.parent_channel_id || parents.has(ch.parent_channel_id)) && !nsfwHidden(this, ch))
     .concat((this.channels || []).filter(ch => ch.is_dm)).map(ch => ({
+      id: ch.id,
       code: ch.code,
       kind: ch.is_dm ? 'dm' : voiceRoom(ch) ? 'voice' : 'text',
       name: !ch.is_dm ? ch.name : ch.is_group ? this._groupName(ch) : ch.dm_target
@@ -1640,7 +1649,15 @@ _openQuickSwitcher(opener) {
       unread: this.unreadCounts[ch.code] ?? ch.unreadCount ?? 0,
       mentions: !ch.is_dm && this._mentionCountFor?.(ch.code),
     }));
+  // Habitat fork: an empty search opens on the member's latest visits in this browser, as Discord's does.
+  let recentIds = [];
+  try {
+    recentIds = JSON.parse(localStorage.getItem('habitat_recent_conversations_' + this.user?.id) || '[]');
+  } catch { /* Storage is optional; the sections below still list everything. */ }
+  const recent = (Array.isArray(recentIds) ? recentIds : []).map(id => entries.find(c => c.id === id))
+    .filter(c => c && c.code !== this.currentChannel).slice(0, 4);
   const groups = [
+    ['recent', '', '', t('habitat.switcherRecent')],
     ['text', '#', 'hash', t('channels.quick_switcher_channels')],
     ['voice', '!', 'voice', t('channels.quick_switcher_voice')],
     ['dm', '@', 'at', t('channels.quick_switcher_dms')],
@@ -1656,7 +1673,7 @@ _openQuickSwitcher(opener) {
   const render = (query) => {
     const q = query.trim().toLowerCase();
     // Habitat fork: limit the existing list by kind or unread state before the result cap.
-    const kind = groups.find(group => group[1] === q[0])?.[0];
+    const kind = q && groups.find(group => group[1] && group[1] === q[0])?.[0];
     const unreadOnly = q.startsWith('*');
     const term = kind || unreadOnly ? q.slice(1).trimStart() : q;
     const matches = q ? entries.filter(c => {
@@ -1666,19 +1683,30 @@ _openQuickSwitcher(opener) {
         && (name.includes(term) || c.username?.includes(term));
     })
       : entries.filter(c => c.unread > 0).concat(entries.filter(c => !c.unread));
+    // Habitat fork: the matched letters are bold, as in Discord's switcher.
+    const mark = name => {
+      const at = term ? name.toLowerCase().indexOf(term) : -1;
+      if (at < 0) return this._escapeHtml(name);
+      return this._escapeHtml(name.slice(0, at)) + '<strong>' + this._escapeHtml(name.slice(at, at + term.length)) + '</strong>'
+        + this._escapeHtml(name.slice(at + term.length));
+    };
+    const shown = q ? [] : recent;
     // Habitat fork: cap each section, so a long channel list cannot push DMs out of the switcher.
     results.innerHTML = groups.map(([kind, prefix, icon, label]) => {
-      const rows = matches.filter(c => c.kind === kind).slice(0, 6);
+      const rows = kind === 'recent' ? shown
+        : matches.filter(c => c.kind === kind && !shown.includes(c)).slice(0, 6);
       if (!rows.length) return '';
       return `<div role="group" aria-label="${this._escapeHtml(label)}"><div class="qs-group" aria-hidden="true">${this._escapeHtml(label)}</div>` + rows.map((c, i) => {
-        const count = kind === 'dm' ? c.unread : c.mentions;
-        const capped = kind === 'dm' ? count > 99 : count >= 99;
-        const mark = count > 0 ? `<span class="qs-badge">${capped ? '99+' : count}</span>`
+        const [, prefix, icon] = groups.find(group => group[0] === c.kind);
+        const count = c.kind === 'dm' ? c.unread : c.mentions;
+        const capped = c.kind === 'dm' ? count > 99 : count >= 99;
+        const badge = count > 0 ? `<span class="qs-badge">${capped ? '99+' : count}</span>`
           : c.unread > 0 ? '<span class="qs-unread">•</span>' : '';
-        return `<div class="quick-switcher-item" role="option" aria-selected="false" id="qs-${kind}-${i}" data-kind="${kind}" data-code="${this._escapeHtml(c.code)}">
-          ${kind === 'dm' && !c.group ? `<span class="qs-face" data-habitat-avatar-id="${this._escapeHtml(String(c.partner?.id ?? ''))}" aria-hidden="true">${(c.partner?.avatar || c.savedPhoto) ? `<img src="${this._escapeHtml(c.partner?.avatar || c.savedPhoto)}" width="32" height="32" alt="">` : ''}</span>`
+        // Habitat fork: a DM face carries its avatar id, so the cosmetics layer can seat a decoration on it.
+        return `<div class="quick-switcher-item" role="option" aria-selected="false" id="qs-${kind}-${i}" data-kind="${c.kind}" data-code="${this._escapeHtml(c.code)}">
+          ${c.kind === 'dm' && !c.group ? `<span class="qs-face" data-habitat-avatar-id="${this._escapeHtml(String(c.partner?.id ?? ''))}" aria-hidden="true">${(c.partner?.avatar || c.savedPhoto) ? `<img src="${this._escapeHtml(c.partner?.avatar || c.savedPhoto)}" width="32" height="32" alt="">` : ''}</span>`
             : `<span class="qs-icon" data-habitat-mark="${c.group ? 'members' : icon}" aria-hidden="true">${c.group ? '' : prefix}</span>`}
-          <span class="qs-name">${this._escapeHtml(c.name)}</span>${mark}
+          <span class="qs-name">${mark(c.name)}</span>${badge}
           ${c.context ? `<small class="qs-context">${this._escapeHtml(c.context)}</small>` : ''}
         </div>`;
       }).join('') + '</div>';
@@ -1705,7 +1733,8 @@ _openQuickSwitcher(opener) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       select(items[selectedIdx], false);
-      selectedIdx = Math.max(0, Math.min(selectedIdx + (e.key === 'ArrowDown' ? 1 : -1), items.length - 1));
+      // Habitat fork: the arrows wrap from the last result to the first and back.
+      selectedIdx = items.length ? (selectedIdx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length : 0;
       select(items[selectedIdx], true);
       items[selectedIdx]?.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter') {

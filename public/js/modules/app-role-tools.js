@@ -110,6 +110,7 @@ export default {
     const mode = gate ? gate.mode : 'any';
     this._roleEmit('get-roles', {}, (res) => {
       const roles = (res.roles || []).filter(r => r.scope !== 'channel');
+      // Habitat fork: the gate lists stock roles in the viewer's language (_roleDisplayName).
       const body = `<p class="settings-hint">${t('channel_functions.role_gate_hint')}</p>
         <div class="rg-mode">
           <label class="toggle-row"><span>${t('channel_functions.role_gate_any')}</span><input type="radio" name="rg-mode" value="any" ${mode === 'any' ? 'checked' : ''}></label>
@@ -117,7 +118,7 @@ export default {
         </div>
         <div class="rg-roles">${roles.length ? roles.map(r => `
           <label class="toggle-row">
-            <span><span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span> ${this._escapeHtml(r.name)}</span>
+            <span><span class="role-color-dot" style="background:${this._roleFill(r, '#aaa')}"></span> ${this._escapeHtml(this._roleDisplayName(r))}</span>
             <input type="checkbox" class="rg-role" value="${r.id}" ${chosen.has(r.id) ? 'checked' : ''}>
           </label>`).join('') : `<p class="muted-text">${t('settings.admin.roles_no_custom')}</p>`}</div>
         <small class="settings-hint">${t('channel_functions.role_gate_clear_hint')}</small>`;

@@ -113,6 +113,7 @@ _renderImageQueue() {
       thumb.appendChild(img);
       thumb.appendChild(size);
       thumb.appendChild(this._makeSpoilerToggle(file));
+      thumb.appendChild(this._makeRenameButton(file, this._imageQueue));
       thumb.appendChild(removeBtn);
       bar.appendChild(thumb);
     });
@@ -143,7 +144,21 @@ _renderImageQueue() {
         this._fileQueue.splice(idx, 1);
         this._renderImageQueue();
       });
-      chip.appendChild(icon);
+      // Habitat fork: a queued video shows its first frame in place of the file icon.
+      if (this._isVideoFile(file)) {
+        const video = document.createElement('video');
+        video.className = 'file-queue-chip-video';
+        video.muted = true;
+        video.preload = 'metadata';
+        video.setAttribute('aria-hidden', 'true');
+        video.src = URL.createObjectURL(file);
+        video.addEventListener('loadeddata', () => URL.revokeObjectURL(video.src), { once: true });
+        video.addEventListener('error', () => { URL.revokeObjectURL(video.src); video.replaceWith(icon); }, { once: true });
+        chip.classList.add('has-video');
+        chip.appendChild(video);
+      } else {
+        chip.appendChild(icon);
+      }
       chip.appendChild(name);
       chip.appendChild(size);
       // A video can be marked as a spoiler, like a picture.
@@ -151,6 +166,7 @@ _renderImageQueue() {
         chip.classList.toggle('is-spoiler', !!file._spoiler);
         chip.appendChild(this._makeSpoilerToggle(file));
       }
+      chip.appendChild(this._makeRenameButton(file, this._fileQueue));
       chip.appendChild(removeBtn);
       bar.appendChild(chip);
     });
@@ -551,6 +567,32 @@ _makeSpoilerToggle(file, isPip = false) {
     const thumb = btn.closest('.image-queue-thumb, .file-queue-chip');
     if (thumb) thumb.classList.toggle('is-spoiler', !!file._spoiler);
     sync();
+  });
+  return btn;
+},
+
+// Habitat fork: Discord's pencil on a queued file. The upload carries the
+// file's own name, so a renamed copy (with the same spoiler and tags) takes
+// its place in the queue.
+_makeRenameButton(file, queue) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'image-queue-rename';
+  btn.title = t('habitat.renameAttachment');
+  btn.setAttribute('aria-label', btn.title + ' · ' + file.name);
+  btn.textContent = '✎';
+  btn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const name = (await this._showPromptModal(t('habitat.renameAttachment'), '', file.name, { maxLength: 200 }))?.trim();
+    const at = queue.indexOf(file);
+    if (!name || name === file.name || at < 0) return btn.focus();
+    const copy = new File([file], name, { type: file.type, lastModified: file.lastModified });
+    if (file._spoiler) copy._spoiler = true;
+    if (file._tags) copy._tags = file._tags;
+    queue[at] = copy;
+    if (this._activeAttachment === file) this._activeAttachment = copy;
+    this._renderImageQueue();
+    document.querySelector(`#image-queue-bar > :nth-child(${(queue === this._imageQueue ? 0 : this._imageQueue?.length || 0) + at + 1}) .image-queue-rename`)?.focus();
   });
   return btn;
 },

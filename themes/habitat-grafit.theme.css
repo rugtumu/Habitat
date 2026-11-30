@@ -2546,8 +2546,17 @@ html[data-habitat-layout] [data-haven-region="member-list"] .panel-title {
   }
 }
 [data-haven-page="app"] #quick-switcher-input {
-  flex: none; min-height: 3.25rem; padding: .75rem 1rem;
+  flex: none; min-height: 3.5rem; padding: .75rem 1rem;
   border: 0; font: 500 var(--hb-text-lg)/1.25 var(--font-main);
+}
+/* Discord's switcher bolds the letters that matched and shows the prefixes as keys. */
+[data-haven-page="app"] .qs-name strong { font-weight: 700; color: var(--text-primary); }
+[data-haven-page="app"] .quick-switcher-item { position: relative; }
+#quick-switcher-tip strong { font-weight: 700; color: var(--success); }
+#quick-switcher-tip kbd {
+  display: inline-block; min-width: 1.25rem; margin-inline: .125rem; padding: 0 .25rem; text-align: center;
+  color: var(--text-primary); background: var(--bg-secondary); border: .0625rem solid var(--border-light);
+  border-bottom-width: .125rem; border-radius: var(--radius-sm); font: 600 var(--hb-text-xs)/1.4 var(--font-main);
 }
 /* The list fills the dialog's height instead of Haven's 21.25rem, so every section stays in view. */
 [data-haven-page="app"] #quick-switcher-results {
@@ -3185,8 +3194,20 @@ html[data-habitat-layout] #settings-modal .modal-maximized {
 #section-operations-danger .indeterminate .restore-progress-track { visibility: hidden; }
 #settings-modal #transfer-admin-row > div { flex-wrap: wrap; }
 #settings-modal #transfer-admin-member { min-width: min(100%, 10rem); }
-#settings-modal #section-branding h6, #settings-modal #section-uploads h6 { margin-block: 1.5rem .25rem !important; }
+#settings-modal #section-branding details h6, #settings-modal #section-uploads h6 { margin-block: 1.5rem .25rem !important; }
 
+/* Group the server identity and its banner sample within the same overview card. */
+#settings-modal #section-branding .overview-identity {
+  padding: 1rem;
+  align-items: center;
+  border: .0625rem solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-secondary);
+}
+#settings-modal #section-branding .overview-group {
+  padding-block-start: 1rem;
+  border-block-start: .0625rem solid var(--border);
+}
 /* Keep the four member management destinations together as their labels and help wrap. */
 #settings-modal #section-members > .settings-btn-grid {
   grid-template-columns: minmax(0, 1fr);
@@ -3304,6 +3325,12 @@ html[data-haven-theme-api="1"] #section-members .settings-btn-grid > button:focu
   color: var(--text-secondary);
   font-size: var(--hb-text-sm);
   text-align: start;
+}
+/* Haven's defaults list is a height-capped flex column; rows keep their height and the list scrolls instead of overlapping them. */
+#settings-modal .sp-body .member-defaults-row { flex-shrink: 0; padding-inline: .25rem; }
+/* The login CSS box has a stacked label; it reads at the same size as the row labels around it. */
+#settings-modal .sp-body #login-css-row > label {
+  display: block; padding-block: .75rem .5rem; color: var(--text-primary); font: 500 var(--hb-text-md)/1.375 var(--font-main);
 }
 /* A wrapped name and its help stay below the first 24px line beside the switch. */
 #settings-modal .sp-body :is(.toggle-row, .checkbox-row, .call-preview-loopback, .member-defaults-row) {
@@ -3507,6 +3534,9 @@ html[data-haven-theme-api="1"] #section-members .settings-btn-grid > button:focu
   #settings-body-user select,
   #settings-body-admin select::picker(select),
   #settings-body-user select::picker(select) { appearance: base-select; }
+  /* A customizable select lays its value out as a flex row; keep the value on the box's centre line. */
+  /* A long value such as a locale name wraps inside a taller box at phone width instead of spilling out of it. */
+  #settings-modal :is(#settings-body-admin, #settings-body-user) select { align-items: center; height: auto; min-height: var(--hb-field-h); padding-block: .25rem; line-height: 1.25; }
   #settings-body-admin select::picker-icon,
   #settings-body-user select::picker-icon {
     content: ""; width: 1rem; height: 1rem; flex: none;
@@ -3583,6 +3613,7 @@ html[data-haven-theme-api="1"] #section-members .settings-btn-grid > button:focu
 }
 /* Like Discord, the admin save bar floats in only after an edit that Save would apply. */
 #settings-modal .admin-save-bar:not([data-habitat-unsaved]) { display: none; }
+#habitat-channel-settings .admin-save-bar[data-habitat-unsaved],
 #settings-modal .admin-save-bar[data-habitat-unsaved] {
   box-sizing: border-box;
   flex-direction: row;
@@ -3597,14 +3628,18 @@ html[data-haven-theme-api="1"] #section-members .settings-btn-grid > button:focu
   box-shadow: var(--hb-elev-popover);
 }
 #settings-modal .admin-save-bar > .settings-hint { display: none; }
+#habitat-channel-settings .sp-unsaved-note,
 #settings-modal .sp-unsaved-note {
   flex: 1 1 12rem;
   min-width: 0;
   color: var(--text-primary);
   font: 500 var(--hb-text-sm)/1.4 var(--font-main);
 }
+#habitat-channel-settings .admin-save-bar .btn-admin-save,
 #settings-modal .admin-save-bar .btn-admin-save { width: auto; }
+#habitat-channel-settings .sp-unsaved-reset,
 #settings-modal .sp-unsaved-reset { border-color: transparent; background: transparent; color: var(--text-primary); }
+#habitat-channel-settings .sp-unsaved-reset:hover,
 #settings-modal .sp-unsaved-reset:hover { text-decoration: underline; }
 /* Profile & account opens with the member's own card, as Discord's My Account does. */
 #settings-modal .sp-account-card {
@@ -5541,15 +5576,43 @@ html[data-density="compact"] :is(#message-area, .density-sample) {
 #reply-bar .reply-bar-text strong { color: var(--text-primary); }
 #reply-bar .reply-bar-close { border-radius: 50%; transition: none; }
 #reply-bar .reply-bar-close:is(:hover, :focus-visible) { background: var(--bg-hover); color: var(--text-primary); }
-#reply-bar .reply-ping-btn[aria-pressed="true"] { color: var(--accent); background: var(--bg-active); }
+#reply-bar .reply-ping-btn[aria-pressed="true"] { color: var(--text-link, var(--accent)); }
 #reply-bar .reply-ping-btn svg { display: none; }
 #reply-bar #reply-close-btn { font-size: 0; }
 #reply-bar .reply-bar-close::before {
   content: ''; width: 1rem; height: 1rem; background: currentColor; mask: var(--hb-icon-at) center / contain no-repeat;
 }
 #reply-bar #reply-close-btn::before { mask-image: var(--hb-icon-close-circle); }
+/* Discord's "@ ON" pill: the mention state is written beside the @, and a rule parts it from the close button. */
+#reply-bar .reply-ping-btn {
+  position: relative; width: auto; height: 1.75rem; gap: .125rem; margin-inline-end: .5rem; padding: 0 .5rem;
+  border-radius: var(--radius-sm); color: var(--hb-caps-ink);
+  font: var(--hb-caps-font); letter-spacing: var(--hb-caps-track); text-transform: uppercase;
+}
+#reply-bar .reply-ping-btn::after {
+  content: ''; position: absolute; inset-inline-end: -.3125rem; inset-block: .375rem; width: .0625rem; background: var(--border-light);
+}
+#reply-bar .reply-ping-state { display: inline; }
+#reply-bar .reply-bar-text { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .editing .edit-textarea { border-radius: var(--radius); background: var(--bg-input); line-height: 1.375; }
-.editing .edit-shortcuts { margin: 0; color: var(--text-muted); font: 500 var(--hb-text-xs)/1.5 var(--font-main); }
+.editing .edit-shortcuts { margin: 0; color: var(--text-secondary); font: 500 var(--hb-text-xs)/1.5 var(--font-main); }
+/* As in Discord, the action words save or cancel; the hint replaces Haven's Save and Cancel buttons. */
+.editing .edit-shortcut-action {
+  margin: 0; padding: 0; border: 0; background: none; color: var(--text-link); font: inherit; cursor: pointer;
+}
+.editing .edit-shortcut-action:is(:hover, :focus-visible) { text-decoration: underline; }
+.editing .edit-shortcuts ~ .edit-actions :is(.edit-save-btn, .edit-cancel-btn) { display: none; }
+/* With the buttons gone, the emoji button sits inside the edit box at its end, as in Discord. */
+.editing :is(.message-content, .thread-msg-content):has(> .edit-shortcuts) {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+}
+.editing :is(.message-content, .thread-msg-content):has(> .edit-shortcuts) > :not(.edit-actions) { grid-column: 1 / -1; }
+.editing :is(.message-content, .thread-msg-content):has(> .edit-shortcuts) > .edit-textarea { grid-row: 1; padding-inline-end: 3rem; }
+.editing .edit-shortcuts ~ .edit-actions {
+  grid-row: 1; grid-column: 2; z-index: 1; margin: 0; margin-inline-end: .25rem; padding: 0;
+}
+.editing .edit-shortcuts ~ .edit-actions .edit-emoji-btn { width: 1.75rem; height: 1.75rem; border: 0; border-radius: var(--radius-sm); background: transparent; }
+.editing .edit-shortcuts ~ .edit-actions .edit-emoji-btn:is(:hover, :focus-visible) { color: var(--text-primary); background: var(--bg-hover); }
 .editing .edit-emoji-btn {
   display: grid; place-items: center; font-size: 0; color: var(--text-secondary);
 }
@@ -5559,7 +5622,7 @@ html[data-density="compact"] :is(#message-area, .density-sample) {
 #message-area > #image-queue-bar { padding: .75rem 1rem; background: var(--bg-input); border-block-end: .0625rem solid var(--border); }
 #image-queue-bar > :is(.image-queue-thumb, .file-queue-chip) {
   display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; align-items: center; gap: .25rem;
-  width: min(13.5rem, 100%, 32dvh); height: auto; aspect-ratio: 1; padding: .5rem;
+  position: relative; flex: none; width: min(12rem, 100%, 32dvh); height: auto; aspect-ratio: 1; padding: .5rem;
   border-radius: var(--radius); background: var(--bg-secondary); transition: none;
 }
 #image-queue-bar .image-queue-thumb img {
@@ -5576,12 +5639,26 @@ html[data-density="compact"] :is(#message-area, .density-sample) {
   font-size: 0; color: var(--text-secondary); background: currentColor; mask: var(--hb-icon-paperclip) center / contain no-repeat;
 }
 #image-queue-bar .file-queue-chip-size { grid-row: 3; font-size: var(--hb-text-xs); }
-#image-queue-bar :is(.image-queue-remove, .image-queue-spoiler) {
+/* Discord's tile actions: spoiler, edit name and remove share one small bar in the corner. */
+#image-queue-bar :is(.image-queue-remove, .image-queue-spoiler, .image-queue-rename) {
   position: absolute; inset: .25rem auto auto; inset-inline-end: .25rem; width: 2rem; height: 2rem; padding: 0;
-  border-radius: var(--radius-sm); background: var(--hb-media-plate); color: var(--hb-on-media);
-  transform: none; opacity: 1; transition: opacity var(--hb-fast) var(--hb-ease);
+  display: grid; place-items: center; border: 0; border-radius: 0; background: var(--hb-popover-surface); color: var(--text-secondary);
+  box-shadow: none; transform: none; opacity: 1; transition: opacity var(--hb-fast) var(--hb-ease);
 }
-#image-queue-bar .image-queue-spoiler { inset-inline-end: 2.5rem; }
+#image-queue-bar .image-queue-rename { inset-inline-end: 2.25rem; font-size: 0; }
+#image-queue-bar .image-queue-spoiler { inset-inline-end: 4.25rem; }
+#image-queue-bar > * > :is(.image-queue-remove, .image-queue-spoiler, .image-queue-rename):first-of-type {
+  border-start-start-radius: var(--radius-sm); border-end-start-radius: var(--radius-sm);
+}
+#image-queue-bar > * > .image-queue-remove { border-start-end-radius: var(--radius-sm); border-end-end-radius: var(--radius-sm); }
+#image-queue-bar .image-queue-rename::before {
+  content: ''; width: 1.125rem; height: 1.125rem; background: currentColor; mask: var(--hb-icon-edit) center / contain no-repeat;
+}
+#image-queue-bar .image-queue-rename:is(:hover, :focus-visible) { color: var(--text-primary); background: var(--bg-hover); }
+#image-queue-bar .file-queue-chip-video {
+  grid-row: 1; justify-self: center; width: 100%; height: 100%; min-height: 0; object-fit: contain; border-radius: var(--radius-sm);
+  background: var(--hb-media-surface);
+}
 #image-queue-bar .image-queue-remove { font-size: 0; }
 #image-queue-bar .image-queue-remove::before {
   content: ''; width: 1.125rem; height: 1.125rem; background: currentColor; mask: var(--hb-icon-trash) center / contain no-repeat;
@@ -5589,11 +5666,16 @@ html[data-density="compact"] :is(#message-area, .density-sample) {
 #image-queue-bar .image-queue-remove:is(:hover, :focus-visible) { color: var(--danger-text); background: var(--danger); }
 #image-queue-bar .image-queue-spoiler:is(:hover, :focus-visible) { color: var(--accent-text); background: var(--accent); }
 @media (hover: hover) and (pointer: fine) {
-  #image-queue-bar > :not(:hover, :focus-within) :is(.image-queue-remove, .image-queue-spoiler):not([aria-pressed="true"]) { opacity: 0; }
+  #image-queue-bar > :not(:hover, :focus-within) :is(.image-queue-remove, .image-queue-spoiler, .image-queue-rename):not([aria-pressed="true"]) { opacity: 0; }
 }
 @media (pointer: coarse) {
-  #image-queue-bar :is(.image-queue-remove, .image-queue-spoiler) { width: 2.75rem; height: 2.75rem; }
-  #image-queue-bar .image-queue-spoiler { inset-inline-end: 3.25rem; }
+  #image-queue-bar :is(.image-queue-remove, .image-queue-spoiler, .image-queue-rename) { width: 2.25rem; height: 2.25rem; }
+  #image-queue-bar .image-queue-rename { inset-inline-end: 2.5rem; }
+  #image-queue-bar .image-queue-spoiler { inset-inline-end: 4.75rem; }
+}
+/* Many files scroll sideways inside the composer's rounded box. */
+#message-area > #image-queue-bar {
+  gap: .75rem; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin;
 }
 /* A file drag names the destination while leaving Haven's drop listener under the plate. */
 #message-area.drag-over[data-drop-target] { outline-color: transparent; }
@@ -5711,6 +5793,11 @@ html:not([data-compact-composer]) #message-input-area:has(> #emoji-btn) > .input
 :is(#mention-dropdown, #channel-dropdown, #emoji-dropdown, #slash-dropdown) :is(.mention-item-handle, .slash-args, .slash-desc) {
   margin-inline-start: auto; color: var(--text-muted); font-size: var(--hb-text-xs); opacity: 1;
 }
+/* The name keeps its room on a narrow screen; the right-hand detail gives way first. */
+:is(#mention-dropdown, #channel-dropdown, #emoji-dropdown) :is(strong, .emoji-ac-name) { flex-shrink: 0; max-width: 70%; }
+:is(#mention-dropdown, #channel-dropdown, #emoji-dropdown, #slash-dropdown) .emoji-ac-section .ac-query {
+  color: var(--text-primary); text-transform: none; letter-spacing: 0;
+}
 #slash-dropdown .slash-args { flex: 0 1 auto; margin: 0; }
 #slash-dropdown .slash-cmd { flex: 0 1 auto; color: var(--text-primary); }
 #emoji-dropdown .emoji-ac-name { opacity: 1; }
@@ -5732,12 +5819,23 @@ html:not([data-compact-composer]) #message-input-area:has(> #emoji-btn) > .input
   mask: var(--ac-icon) center / 1.125rem no-repeat;
 }
 #channel-dropdown .ac-channel-icon { --ac-icon: var(--hb-icon-hash); font-size: 0; }
+#channel-dropdown .ac-channel-icon[data-private] { --ac-icon: var(--hb-icon-hash-locked); }
+#channel-dropdown .ac-channel-icon[data-announce] { --ac-icon: var(--hb-icon-megaphone); }
+#channel-dropdown .ac-channel-icon[data-room] { --ac-icon: var(--hb-icon-voice); }
+#channel-dropdown .ac-channel-icon[data-room][data-private] { --ac-icon: var(--hb-icon-voice-locked); }
 #mention-dropdown [data-everyone]::before { content: ''; --ac-icon: var(--hb-icon-at); }
 #slash-dropdown .slash-item::before { content: ''; --ac-icon: var(--hb-icon-bolt); }
 
 #message-input-area > #composer-unavailable {
   display: none; field-sizing: content; color: var(--text-secondary);
 }
+/* The remaining characters appear under the send button near the limit, red past it. */
+#message-input-area > [data-habitat-char-count]:not([hidden]) {
+  grid-row: 2; grid-column: 2 / -1; justify-self: end; padding: 0 .75rem .25rem;
+  color: var(--text-secondary); font: 600 var(--hb-text-xs)/1 var(--font-main); font-variant-numeric: tabular-nums;
+}
+#message-input-area > [data-habitat-char-count][data-over] { color: var(--danger); }
+[data-habitat-slowmode][data-waiting] { color: var(--text-primary); font-variant-numeric: tabular-nums; }
 /* The original timeout live region still announces the change. */
 #message-area > #timeout-notice {
   position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; padding: 0; border: 0;
@@ -6138,16 +6236,16 @@ html[data-habitat-layout] [data-haven-region="account"] [data-habitat-tools] > :
 /* Channel settings keeps the channel identity and page navigation in view while long settings scroll. */
 #habitat-channel-settings > [role="dialog"] {
   color: var(--text-primary); background: var(--bg-primary);
-  border: .0625rem solid var(--border); border-radius: var(--hb-radius-lg); box-shadow: var(--hb-elev-dialog);
+  border: 0; border-radius: 0;
 }
 #habitat-channel-settings header {
-  grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
-  gap: 1rem; padding: .75rem 1.5rem; border-bottom: .0625rem solid var(--border);
+  display: flex; align-items: center; gap: .5rem; background: var(--bg-secondary);
+  --hb-channel-inset: max(1rem, calc(100% - 13rem)); padding: 3rem 1rem .75rem var(--hb-channel-inset);
 }
 #habitat-channel-settings h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: var(--hb-text-lg); }
 #habitat-channel-settings nav {
-  display: flex; flex-direction: column; gap: .25rem; padding: 1rem .5rem; overflow: auto;
-  background: var(--bg-secondary); border-inline-end: .0625rem solid var(--border);
+  display: flex; flex-direction: column; gap: .25rem; --hb-channel-inset: max(.75rem, calc(100% - 13.25rem)); padding: .5rem 1rem 2rem var(--hb-channel-inset); overflow: auto;
+  background: var(--bg-secondary);
 }
 #habitat-channel-settings :is(header, nav) button {
   display: flex; align-items: center; gap: .75rem; padding: .5rem .75rem; min-height: 2.75rem;
@@ -6164,20 +6262,20 @@ html[data-habitat-layout] [data-haven-region="account"] [data-habitat-tools] > :
 }
 #habitat-channel-settings #channel-functions-panel {
   position: static; min-width: 0; max-width: none; width: auto; max-height: none; overflow: auto;
-  padding: 1.5rem 2rem; margin: 0; background: var(--bg-primary); color: var(--text-primary);
+  box-sizing: border-box; width: min(100%, 48rem); padding: 3rem; margin: 0; background: var(--bg-primary); color: var(--text-primary);
   border: 0; border-radius: 0; box-shadow: none; animation: none; z-index: auto;
 }
 #habitat-channel-settings #channel-functions-panel > :not(section),
 #habitat-channel-settings section[hidden] { display: none; }
 #habitat-channel-settings h3 { margin: 0 0 1rem; font-size: var(--hb-text-xl); }
-#habitat-channel-settings h4 { margin: 2rem 0 .5rem; font-size: var(--hb-text-sm); color: var(--danger); }
-#habitat-channel-settings #channel-functions-panel :is(section, details) > :is([data-action], [data-fn], .hb-channel-setting) {
+#habitat-channel-settings h4 { margin: 2rem 0 .5rem; font-size: var(--hb-text-md); color: var(--text-primary); }
+#habitat-channel-settings #channel-functions-panel :is(section, details, .hb-channel-other) > :is([data-action], [data-fn], .hb-channel-setting) {
   display: flex; justify-content: space-between; align-items: center; gap: .75rem;
   min-height: 2.75rem; width: 100%; padding: .5rem .75rem; color: var(--text-primary);
   background: transparent; border: 0; border-bottom: .0625rem solid var(--border); border-radius: 0;
   font: 500 var(--hb-text-md)/1.4 var(--font-main); text-align: start; overflow-wrap: anywhere; transition: none;
 }
-#habitat-channel-settings #channel-functions-panel :is(section, details) > :is([data-action], [data-fn], .hb-channel-setting):is(:hover, :focus-visible) {
+#habitat-channel-settings #channel-functions-panel :is(section, details, .hb-channel-other) > :is([data-action], [data-fn], .hb-channel-setting):is(:hover, :focus-visible) {
   background: var(--bg-hover); color: var(--text-primary);
 }
 #habitat-channel-settings #channel-functions-panel section > [data-action="delete"] { color: var(--danger); }
@@ -6220,15 +6318,129 @@ html[data-habitat-layout] [data-haven-region="account"] [data-habitat-tools] > :
 #habitat-channel-settings .rac-perm-item { min-height: 2.5rem; font-size: var(--hb-text-sm); }
 #habitat-channel-settings #channel-functions-panel :is([data-fn="user-limit"], [data-fn="voice-bitrate"]).cfn-disabled { display: none; }
 #habitat-channel-settings #rac-save-btn { width: auto; margin-top: 1rem; background: var(--accent); color: var(--accent-text); }
-@media (max-width: 600px) {
-  #habitat-channel-settings > [role="dialog"] {
-    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); border: 0; border-radius: 0;
-  }
-  #habitat-channel-settings header, #habitat-channel-settings #channel-functions-panel { padding: .75rem 1rem; }
-  #habitat-channel-settings nav { flex-direction: row; flex-wrap: wrap; padding: .5rem; border-inline-end: 0; }
-  #habitat-channel-settings nav button { flex: 1 1 40%; min-width: 0; }
-  #habitat-channel-settings :is(select, input) { font-size: var(--hb-text-md); }
+#habitat-channel-settings .hb-channel-dismiss {
+  display: grid; justify-items: center; gap: .25rem; background: transparent; color: var(--text-secondary); border: 0; cursor: pointer;
 }
+#habitat-channel-settings .hb-channel-dismiss span {
+  display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border: .125rem solid currentColor; border-radius: 50%; font-size: 1.5rem; line-height: 1;
+}
+#habitat-channel-settings .hb-channel-dismiss small { font-size: var(--hb-text-xs); font-weight: 600; }
+#habitat-channel-settings nav .hb-channel-delete { margin-top: auto; color: var(--danger); }
+#habitat-channel-settings .hb-channel-field { display: grid; gap: .5rem; margin: 0 0 1.5rem; }
+#habitat-channel-settings .hb-channel-field label, #habitat-channel-settings legend { color: var(--text-primary); font-weight: 600; }
+#habitat-channel-settings .hb-channel-field :is(input:not([type="range"], [type="checkbox"]), textarea, select) {
+  box-sizing: border-box; min-width: 0; width: 100%; padding: .5rem .75rem; color: var(--text-primary); font: inherit;
+  background: var(--bg-input, var(--bg-secondary)); border: .0625rem solid var(--border); border-radius: var(--radius);
+}
+#habitat-channel-settings textarea { resize: vertical; }
+#habitat-channel-settings .hb-channel-field small, #habitat-channel-settings .hb-channel-stops { color: var(--text-secondary); font-size: var(--hb-text-sm); }
+#habitat-channel-settings .hb-channel-field input[type="range"] { width: 100%; accent-color: var(--accent); }
+#habitat-channel-settings .hb-channel-stops { display: flex; justify-content: space-between; font-size: var(--hb-text-xs); }
+#habitat-channel-settings .hb-channel-field .hb-channel-field { display: flex; align-items: center; margin: 0; }
+#habitat-channel-settings .hb-channel-field input[type="number"] { max-width: 6rem; }
+#habitat-channel-settings .hb-channel-toggle {
+  grid-template-columns: 1fr auto; align-items: center; min-height: 3rem; margin: 0; border-bottom: .0625rem solid var(--border);
+}
+#habitat-channel-settings [data-private-card] {
+  padding: .75rem 1rem; background: var(--bg-secondary); border: .0625rem solid var(--border); border-radius: var(--radius);
+}
+#habitat-channel-settings .hb-channel-toggle small { grid-column: 1 / -1; padding-bottom: .75rem; }
+#habitat-channel-settings .hb-channel-toggle input {
+  appearance: none; width: 2.5rem; height: 1.5rem; border-radius: var(--hb-radius-pill); background: var(--text-muted); cursor: pointer;
+}
+#habitat-channel-settings .hb-channel-toggle input::before {
+  content: ""; display: block; margin: .125rem; width: 1.125rem; height: 1.125rem; background: var(--bg-primary); border-radius: 50%;
+}
+#habitat-channel-settings .hb-channel-toggle input:checked { background: var(--accent); }
+#habitat-channel-settings .hb-channel-toggle input:checked::before { translate: 1rem 0; background: var(--accent-text); }
+/* İzinler follows Discord's channel permission editor: roles and members on the left, the chosen row's permissions on the right. */
+#habitat-channel-settings .hb-channel-advanced > h4, #habitat-channel-settings .hb-channel-other > h4 { margin: 2rem 0 .75rem; }
+#habitat-channel-settings .hb-channel-other[hidden] { display: none; }
+#habitat-channel-settings .hb-channel-advanced > .surface-state:empty { display: none; }
+#habitat-channel-settings .hb-channel-overrides {
+  display: grid; grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr); gap: 1.5rem; align-items: start;
+}
+#habitat-channel-settings .hb-channel-subnav { display: grid; gap: .125rem; min-width: 0; position: sticky; top: 0; }
+#habitat-channel-settings .hb-channel-subheading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 0 0 .5rem .5rem; }
+#habitat-channel-settings .hb-channel-subheading strong {
+  color: var(--hb-caps-ink); font: var(--hb-caps-font); letter-spacing: var(--hb-caps-track); text-transform: uppercase; white-space: nowrap;
+}
+#habitat-channel-settings #channel-functions-panel .hb-channel-subheading button {
+  display: grid; place-items: center; width: 1.75rem; height: 1.75rem; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-secondary); font-size: var(--hb-text-lg); line-height: 1; cursor: pointer;
+}
+#habitat-channel-settings #channel-functions-panel .hb-channel-subheading button:hover { background: var(--bg-hover); color: var(--text-primary); }
+#habitat-channel-settings .hb-channel-subnav > select { min-height: 2.25rem; margin-bottom: .5rem; }
+#habitat-channel-settings .hb-channel-subnav > div:last-child { display: grid; gap: .125rem; }
+#habitat-channel-settings .hb-channel-group {
+  padding: .75rem .5rem .25rem; color: var(--text-muted); font-size: var(--hb-text-xs); font-weight: 600;
+}
+#habitat-channel-settings .hb-channel-group:first-child { padding-top: 0; }
+#habitat-channel-settings #channel-functions-panel .hb-channel-row {
+  display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 2.25rem; padding: .25rem .5rem;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary);
+  font: 500 var(--hb-text-sm)/1.25 var(--font-main); text-align: start; cursor: pointer;
+}
+#habitat-channel-settings #channel-functions-panel .hb-channel-row > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#habitat-channel-settings #channel-functions-panel .hb-channel-row:hover { background: var(--bg-hover); color: var(--text-primary); }
+#habitat-channel-settings #channel-functions-panel .hb-channel-row[aria-current="true"] { background: var(--bg-active); color: var(--text-primary); }
+#habitat-channel-settings .hb-channel-dot { flex: none; width: .75rem; height: .75rem; border-radius: 50%; }
+#habitat-channel-settings .hb-channel-face {
+  display: grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; overflow: hidden; border-radius: 50%;
+  background: var(--bg-tertiary); color: var(--hb-on-media); font-size: var(--hb-text-xs); font-weight: 700;
+}
+#habitat-channel-settings .hb-channel-face img { width: 100%; height: 100%; object-fit: cover; }
+#habitat-channel-settings .hb-channel-roleview { min-width: 0; }
+#habitat-channel-settings .hb-channel-roleview[hidden], #habitat-channel-settings #rac-config-body[hidden] { display: none; }
+#habitat-channel-settings .hb-channel-viewhead { display: flex; align-items: center; gap: .5rem; font-size: var(--hb-text-md); }
+#habitat-channel-settings .hb-channel-viewhint { margin: .5rem 0 0; color: var(--text-secondary); font-size: var(--hb-text-sm); }
+#habitat-channel-settings .hb-channel-holders { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+#habitat-channel-settings #channel-functions-panel .hb-channel-holders button {
+  display: flex; align-items: center; gap: .5rem; padding: .25rem .75rem .25rem .25rem; border: .0625rem solid var(--border);
+  border-radius: var(--hb-radius-pill); background: var(--bg-secondary); color: var(--text-primary); font-size: var(--hb-text-sm); cursor: pointer;
+}
+#habitat-channel-settings #channel-functions-panel .hb-channel-holders button:hover { background: var(--bg-hover); }
+#habitat-channel-settings .rac-card-perms { display: block; }
+#habitat-channel-settings .rac-card-perms label[hidden] { display: none; }
+#habitat-channel-settings :is(.rac-card-perms, .hb-channel-roleview) fieldset { min-width: 0; margin: 1.5rem 0 0; padding: 0; border: 0; }
+#habitat-channel-settings :is(.rac-card-perms, .hb-channel-roleview) legend {
+  padding: 0 0 .25rem; color: var(--hb-caps-ink); font: var(--hb-caps-font); letter-spacing: var(--hb-caps-track); text-transform: uppercase;
+}
+#habitat-channel-settings .hb-channel-perm {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem;
+  padding: .75rem 0; border-bottom: .0625rem solid var(--border);
+}
+#habitat-channel-settings .hb-channel-perm > span { display: grid; gap: .125rem; min-width: 0; color: var(--text-primary); font-weight: 500; }
+#habitat-channel-settings .hb-channel-perm > span small { color: var(--text-secondary); font-size: var(--hb-text-sm); font-weight: 400; }
+#habitat-channel-settings .hb-channel-perm > div {
+  display: flex; flex: none; overflow: hidden; border: .0625rem solid var(--border-light, var(--border)); border-radius: var(--radius-sm);
+}
+#habitat-channel-settings #channel-functions-panel .hb-channel-perm > div :is(button, span) {
+  display: grid; place-items: center; width: 2rem; min-width: 2rem; height: 1.75rem; min-height: 1.75rem; padding: 0;
+  border: 0; border-radius: 0; background: var(--bg-secondary); color: var(--text-secondary); font: 700 var(--hb-text-sm)/1 var(--font-main); cursor: pointer;
+}
+#habitat-channel-settings #channel-functions-panel #rac-config-body .hb-channel-perm > div button { width: 2rem; min-height: 1.75rem; border-radius: 0; }
+#habitat-channel-settings #channel-functions-panel :is(.hb-channel-roleview, #rac-config-body) .hb-channel-perm > div > * + * { border-inline-start: .0625rem solid var(--border); }
+#habitat-channel-settings #channel-functions-panel .hb-channel-perm > div button:not(:disabled):hover { background: var(--bg-hover); color: var(--text-primary); }
+#habitat-channel-settings #channel-functions-panel .hb-channel-perm > div button:disabled { cursor: not-allowed; }
+#habitat-channel-settings #channel-functions-panel .hb-channel-perm > div [data-selected="false"] { color: var(--text-muted); cursor: default; }
+#habitat-channel-settings #channel-functions-panel .hb-channel-perm [data-state="channelDeny"]:is([aria-pressed="true"], [data-selected="true"]) { background: var(--danger); color: var(--accent-text); }
+#habitat-channel-settings #channel-functions-panel .hb-channel-perm [data-state="channelInherit"]:is([aria-pressed="true"], [data-selected="true"]) { background: var(--text-secondary); color: var(--bg-primary); }
+#habitat-channel-settings #channel-functions-panel .hb-channel-perm [data-state="channelAllow"]:is([aria-pressed="true"], [data-selected="true"]) { background: var(--success); color: var(--accent-text); }
+#habitat-channel-settings #rac-config-body .rac-config-label:first-child { color: var(--text-primary); font-size: var(--hb-text-md); text-transform: none; letter-spacing: 0; }
+#habitat-channel-settings #rac-config-body .rac-card-hint { color: var(--text-secondary); font-size: var(--hb-text-sm); }
+#habitat-channel-settings #rac-config-body .rac-role-card { background: var(--bg-secondary); border: .0625rem solid var(--border); border-radius: var(--radius); }
+#habitat-channel-settings #rac-config-body .rac-role-select { width: 100%; min-height: 2.5rem; }
+#habitat-channel-settings .hb-channel-other > :is([data-action], [data-fn])::after {
+  content: attr(data-hb-hint); order: 3; flex-basis: 100%; color: var(--text-secondary); font-size: var(--hb-text-sm); font-weight: 400;
+}
+#habitat-channel-settings #channel-functions-panel .hb-channel-other > :is([data-action], [data-fn]) { flex-wrap: wrap; row-gap: .125rem; padding-block: .75rem; }
+@media (max-width: 40rem) {
+  #habitat-channel-settings .hb-channel-overrides { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  #habitat-channel-settings .hb-channel-subnav { position: static; }
+}
+#habitat-channel-settings .admin-save-bar { max-width: 42rem; }
+
 
 /* HABITAT-ICONS:START (generated by scripts/habitat-icons.js, do not edit by hand) */
 :root {
@@ -6948,13 +7160,16 @@ html[data-habitat-layout] [data-haven-region="account"] [data-habitat-tools] > :
 .btn-composer-plus {
   --hb-icon-plus: var(--hb-icon-plus-sm);
 }
-.image-queue-remove {
+.image-queue-remove, .image-queue-rename {
   --hb-icon-trash: var(--hb-icon-trash-sm);
+  --hb-icon-edit: var(--hb-icon-edit-sm);
 }
 #channel-dropdown, #mention-dropdown, #slash-dropdown {
   --hb-icon-hash: var(--hb-icon-hash-sm);
   --hb-icon-at: var(--hb-icon-at-sm);
   --hb-icon-bolt: var(--hb-icon-bolt-sm);
+  --hb-icon-voice: var(--hb-icon-voice-sm);
+  --hb-icon-megaphone: var(--hb-icon-megaphone-sm);
 }
 #pinned-count, #dm-pip-title {
   --hb-icon-pin: var(--hb-icon-pin-sm);
@@ -7576,6 +7791,21 @@ html[data-habitat-layout] #habitat-menu-thread:not([data-habitat-sheet]) {
   background: var(--bg-hover);
 }
 #search-filter-popover .sfp-recent { align-items: stretch; flex-direction: column; }
+#search-filter-popover .sfp-recent-row { display: flex; align-items: center; }
+#search-filter-popover .sfp-recent-row .sfp-recent-item { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#search-filter-popover .sfp-remove {
+  flex: none; width: 2.75rem; min-height: 2.75rem; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-secondary); font: inherit; cursor: pointer;
+}
+#search-filter-popover .sfp-remove:is(:hover, :focus-visible) { color: var(--text-primary); background: var(--bg-hover); }
+#search-filter-popover .sfp-item:has(:is(.sfp-avatar, .sfp-channel-icon)) { align-items: center; justify-content: flex-start; }
+#search-filter-popover .sfp-item-sub { margin-inline-start: auto; }
+#search-filter-popover :is(.sfp-avatar, .sfp-channel-icon) {
+  display: inline-grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem;
+}
+#search-filter-popover .sfp-avatar { overflow: hidden; border-radius: 50%; background: var(--bg-active); }
+#search-filter-popover .sfp-avatar img { width: 100%; height: 100%; object-fit: cover; }
+#search-filter-popover .sfp-channel-icon { font-size: 0; background: var(--text-secondary); mask: var(--sfp-icon) center / contain no-repeat; }
 #search-filter-popover .sfp-recent-item {
   max-width: 100%; text-align: start; border: 0; min-height: 2rem;
 }
@@ -7610,11 +7840,11 @@ html[data-habitat-layout] #habitat-menu-thread:not([data-habitat-sheet]) {
   display: flow-root; margin-block-end: .5rem; background: var(--bg-secondary); border: .0625rem solid var(--border);
 }
 /* Identity stays on one line while the message wraps beside the portrait. */
-:is(.search-result-face, .qs-face) {
+:is(.search-result-face, .qs-face, .invite-friend-face) {
   display: inline-grid; place-items: center; flex: none; width: 2rem; height: 2rem;
   overflow: hidden; border-radius: 50%; background: var(--hb-face-bg, var(--bg-active)) var(--hb-face, none) center / cover;
 }
-:is(.search-result-face, .qs-face) > img { width: 100%; height: 100%; object-fit: cover; }
+:is(.search-result-face, .qs-face, .invite-friend-face) > img { width: 100%; height: 100%; object-fit: cover; }
 #search-panel-list .search-result-face { float: inline-start; }
 #search-panel-list :is(.search-result-byline, .search-result-content) { margin-inline-start: calc(2rem + .5rem); }
 #search-panel-list .search-result-byline { display: flex; align-items: baseline; gap: .5rem; }
@@ -7652,6 +7882,18 @@ html[data-habitat-layout] #habitat-menu-thread:not([data-habitat-sheet]) {
 }
 @media (min-width: 769px) and (max-width: 900px) {
   [data-habitat-fixed-members="compact"]:has(> #search-panel[style*="flex"]) { width: min(24rem, 80vw); }
+}
+@media (max-width: 768px) {
+  html[data-habitat-layout] #app-body.mobile-right-open #right-sidebar:has(> #search-container) {
+    box-sizing: border-box; width: 100%; min-width: 100%; max-width: none;
+    height: var(--hb-phone-visible-height, 100dvh); padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom); background: var(--bg-secondary);
+  }
+  #right-sidebar:has(> #search-container) > :not(#search-panel, #search-container) { display: none; }
+  #right-sidebar > #search-container { flex: none; margin: .5rem; min-height: 2.75rem; z-index: 2; }
+  #right-sidebar > #search-container #search-input { flex: 1; min-width: 0; }
+  #right-sidebar > #search-container button { cursor: pointer; }
+  #right-sidebar > #search-container + #search-panel { position: static; z-index: 0; flex: 1; min-height: 0; }
 }
 /* Pins opens over the conversation. The collapsed phone menu uses the conversation edge. */
 #pinned-toggle-btn { anchor-name: --hb-pins; }
@@ -8479,7 +8721,41 @@ html[data-haven-theme-api="1"] #theme-selector .tp-card:focus-visible { outline-
 }
 
 #invite-links-modal .modal { overflow-y: auto; }
-#invite-links-modal[data-quick-invite="true"] .modal { width: min(26rem, calc(100% - 1rem)); }
+#invite-links-modal[data-quick-invite="true"] .modal { width: min(28rem, calc(100% - 1rem)); }
+/* Invite people follows Discord's Invite friends dialog: title, channel line, friends, then the link. */
+#invite-links-modal[data-quick-invite="true"] h3 { margin-block-end: .25rem; }
+#invite-links-modal[data-quick-invite="true"] h3 > [data-habitat-mark] { display: none; }
+#invite-links-modal[data-quick-invite="true"] .modal > .settings-hint { color: var(--text-secondary); }
+#invite-friends { display: flex; flex-direction: column; gap: .5rem; padding-block-end: .75rem; margin-block-end: .75rem; border-block-end: .0625rem solid var(--border); }
+#invite-friends[hidden] { display: none; }
+#invite-friends-search { width: 100%; min-height: 2.5rem; }
+#invite-friends-list { margin: 0; padding: 0; list-style: none; max-height: min(15rem, 35vh); overflow-y: auto; overscroll-behavior: contain; }
+#invite-friends-list .invite-friend {
+  position: relative; display: flex; align-items: center; gap: .75rem; padding: .25rem .5rem; border-radius: var(--radius);
+}
+#invite-friends-list .invite-friend:hover { background: var(--bg-hover); }
+.invite-friend-face { font: 600 var(--hb-text-sm)/1 var(--font-main); color: var(--text-primary); }
+#invite-friends-list .invite-friend-name { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+#invite-friends-list .invite-friend-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#invite-friends-list .invite-friend-name > small { color: var(--text-muted); font-size: var(--hb-text-xs); }
+#invite-friends-list .invite-friend > button { flex: none; min-width: 5.5rem; min-height: 2rem; }
+#invite-friends-list .invite-friend > button[data-sent] { background: transparent; color: var(--text-muted); border-color: var(--border); opacity: 1; }
+#invite-friends-list > .surface-state { padding: .5rem; }
+#invite-links-modal .invite-ready-title {
+  grid-column: 1 / -1; margin: 0;
+  color: var(--hb-caps-ink); font: var(--hb-caps-font); text-transform: uppercase; letter-spacing: var(--hb-caps-track);
+}
+#invite-links-modal .invite-ready small { grid-column: 1 / -1; font-size: var(--hb-text-xs); }
+#invite-links-modal .invite-ready small [data-act="edit"] {
+  display: inline; min-height: 0; padding: 0; font: inherit; color: var(--text-link); background: transparent; border: 0;
+}
+#invite-links-modal .invite-ready small [data-act="edit"]:hover { text-decoration: underline; }
+#invite-links-modal .invite-link-field [data-act="copy"] { min-width: 5.5rem; }
+#invite-links-modal .invite-link-field [data-act="copy"][data-copied] { background: var(--success); border-color: var(--success); color: var(--success-text); }
+@media (pointer: coarse) {
+  #invite-links-modal .invite-ready small [data-act="edit"] { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  #invite-friends-list .invite-friend > button { min-height: 2.75rem; }
+}
 #invite-links-modal[data-quick-invite="true"] .modal-controls > button:has([data-habitat-mark="expand"]),
 #invite-links-modal[data-quick-invite="true"] #invite-code-create { display: none; }
 #invite-links-modal .invite-ready { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; }
@@ -8538,9 +8814,14 @@ html[data-haven-theme-api="1"] #theme-selector .tp-card:focus-visible { outline-
 .hb-notification-body { overflow: auto; overscroll-behavior: contain; padding: 1rem 1.5rem; }
 .hb-notification-body fieldset { min-width: 0; margin: 0 0 1rem; padding: 0; border: 0; }
 .hb-notification-body fieldset:last-child { margin-bottom: 0; }
-.hb-notification-body legend, .hb-notification-body summary { padding: 0; font-weight: 700; }
-.hb-notification-body legend { margin-bottom: .5rem; }
-.hb-notification-body summary { padding-block: .75rem; border-top: .0625rem solid var(--border); cursor: pointer; }
+.hb-notification-body legend { padding: 0; margin-bottom: .5rem; font-weight: 700; }
+.hb-notification-body > label { margin-bottom: 1rem; }
+.hb-notification-body select {
+  max-inline-size: 100%; min-inline-size: 0; min-block-size: 2.5rem; padding-inline: .5rem;
+  background: var(--bg-secondary); color: var(--text-primary); border: .0625rem solid var(--border-light);
+  border-radius: var(--radius); font: inherit;
+}
+.hb-notification-overrides select { max-inline-size: 60%; }
 .hb-notification-body label {
   display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 2.75rem;
   padding: .5rem .75rem; box-sizing: border-box; overflow-wrap: anywhere; cursor: pointer;
@@ -9447,14 +9728,18 @@ html[data-haven-theme-api] .call-ring-label {
     padding: 0;
   }
   #habitat-channel-settings.modal-overlay > [role="dialog"] {
-    width: 100%; height: 100%; grid-template: auto fit-content(32%) minmax(0, 1fr) / minmax(0, 1fr);
+    width: 100%; height: 100%; grid-template: "head" auto "content" minmax(0, 1fr) "save" auto / minmax(0, 1fr);
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     border: 0; border-radius: 0;
   }
   #habitat-channel-settings.modal-overlay nav {
-    flex-flow: row wrap; padding: .5rem; border-inline-end: 0;
+    flex-flow: column; padding: 1rem; border-inline-end: 0;
   }
-  #habitat-channel-settings nav button { flex: 1 1 40%; min-width: 0; overflow-wrap: anywhere; }
+  #habitat-channel-settings header, #habitat-channel-settings #channel-functions-panel { padding: 1rem; }
+  #habitat-channel-settings nav button { flex: none; min-width: 0; overflow-wrap: anywhere; }
+  #habitat-channel-settings .hb-channel-dismiss { display: none; }
+  #habitat-channel-settings .hb-channel-overrides { grid-template-columns: minmax(0, 1fr); }
+  #habitat-channel-settings .hb-channel-stops { flex-wrap: wrap; gap: .25rem; }
   #habitat-channel-settings .form-group > div { flex-wrap: wrap; }
   #habitat-channel-settings :is(input:not([type="checkbox"]), select, .rac-perm-item, summary),
   #habitat-channel-settings #channel-functions-panel :is(#rac-config-body, .form-group, #webhook-list, #webhook-token-reveal) button {

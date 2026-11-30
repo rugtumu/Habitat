@@ -57,19 +57,27 @@ test('members show a roster photo or an account face, with presence and one init
   const input = field('@');
   app._checkMentionTrigger(input);
   const menu = doc.getElementById('mention-dropdown');
-  assert.equal(menu.children[0].textContent, 'Members');
-  assert.deepEqual(menu.querySelectorAll('.mention-item.active').map(row => row.dataset.username), ['everyone']);
+  // As in Discord, members come first and roles and broadcasts follow under Roles.
+  assert.deepEqual(menu.querySelectorAll('.emoji-ac-section').map(label => label.textContent), ['Members', 'Roles']);
+  assert.deepEqual(menu.querySelectorAll('.mention-item').map(row => row.dataset.username), ['kaya', 'Pete', 'Keepers', 'everyone', 'here']);
+  assert.deepEqual(menu.querySelectorAll('.mention-item.active').map(row => row.dataset.username), ['kaya']);
+  assert.equal(menu.querySelector('[data-username="Pete"]').querySelector('.mention-item-handle').textContent, '@Pete');
   const kay = menu.querySelector('[data-username="kaya"]');
   assert.equal(kay.querySelector('img').getAttribute('src'), '/uploads/members/kay.png');
   assert.equal(kay.querySelector('[data-mention-presence]').getAttribute('aria-label'), 'Offline');
   assert.equal(kay.querySelector('.mention-item-handle').textContent, '@kaya');
   const pete = menu.querySelector('[data-habitat-avatar-id="2"]');
   assert.ok(pete && !pete.querySelector('img'));
+  input.value = '@ke';
+  input.selectionStart = 3;
+  app._checkMentionTrigger(input);
+  assert.deepEqual(menu.querySelectorAll('.mention-item.active').map(row => row.dataset.username), ['Keepers']);
   input.value = '@k';
   input.selectionStart = 2;
   app._checkMentionTrigger(input);
-  assert.deepEqual(menu.querySelectorAll('.mention-item.active').map(row => row.dataset.username), ['Keepers']);
-  assert.ok(key('ArrowDown'));
+  assert.deepEqual(menu.querySelectorAll('.mention-item.active').map(row => row.dataset.username), ['kaya']);
+  // Up from the first row loops to the last, and Down comes back round.
+  assert.ok(key('ArrowUp') && key('ArrowDown'));
   assert.equal(menu.querySelector('.mention-item.active').scrolled, 'nearest');
   assert.ok(key('Tab'));
   assert.equal(input.value, '@kaya ');
@@ -77,7 +85,8 @@ test('members show a roster photo or an account face, with presence and one init
 
 test('channel matches show category context and still insert spaced names on Enter after an edit host disappears', async () => {
   const { app, doc, field, key } = await composer();
-  app.channels = [{ name: 'News', code: 'news' }, { name: 'New Media', code: 'media', category: 'Design <Team>' }];
+  app.channels = [{ name: 'News', code: 'news', notification_type: 'announcement' }, { name: 'New Media', code: 'media', category: 'Design <Team>' },
+    { name: 'New Room', code: 'room', text_enabled: 0, media_enabled: 0, is_private: 1 }];
   const edit = field('#new');
   app._checkChannelTrigger(edit);
   edit.parentElement.remove();
@@ -89,6 +98,10 @@ test('channel matches show category context and still insert spaced names on Ent
   const active = menu.querySelector('.mention-item.active');
   assert.equal(active.querySelector('.ac-channel-icon').textContent, '#');
   assert.equal(active.querySelector('.mention-item-handle').textContent, 'Design <Team>');
+  // Rooms, announcements and private channels keep the sidebar's icon for their kind.
+  const icon = code => menu.querySelector(`[data-channel-insert="${code}"]`).querySelector('.ac-channel-icon');
+  assert.ok(icon('News').hasAttribute('data-announce'));
+  assert.ok(icon('New_Room').hasAttribute('data-room') && icon('New_Room').hasAttribute('data-private'));
   assert.ok(key('ArrowUp'));
   assert.equal(menu.querySelector('.mention-item.active').scrolled, 'nearest');
   assert.ok(key('ArrowDown') && key('Enter'));
@@ -106,6 +119,8 @@ test('emoji rows label the query in the current language, keep their category an
   app._checkEmojiTrigger(input);
   const menu = doc.getElementById('emoji-dropdown');
   assert.equal(menu.children[0].textContent, tr.habitat.emojiMatching.replace('{{query}}', 'st'));
+  // The typed query keeps its own case inside the uppercase heading.
+  assert.equal(menu.children[0].querySelector('.ac-query').textContent, ':st');
   assert.deepEqual(menu.querySelectorAll('.mention-item-handle').map(label => label.textContent), [
     tr.emoji.categories.custom, tr.emoji.categories.symbols,
   ]);

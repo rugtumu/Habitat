@@ -3774,7 +3774,7 @@ test('Invite prepares one bounded link, reconciles retries and keeps the manager
   const { code, channels, maxUses, expiresInHours } = requests[0];
   assert.deepEqual([...channels], [1]);
   assert.equal(maxUses, 1);
-  assert.equal(expiresInHours, 720);
+  assert.equal(expiresInHours, 168);
   finish({ status: 'unconfirmed' });
   await Promise.resolve();
   app._openInviteLinksModal(true);
@@ -4056,10 +4056,13 @@ test('search groups a page by channel code and leaves DM matches local; the Inbo
   assert.match(row.querySelector('.search-result-author').getAttribute('style'), /#ad314a/);
   assert.ok(row.querySelector('.search-result-byline').querySelector('.search-result-time'));
   const jump = row.querySelector('button');
-  assert.equal(jump.textContent, t('habitat.panelJump'));
+  assert.equal(jump.textContent, t('habitat.searchJump'));
   row.listeners.click[0]({ target: jump });
   assert.deepEqual(jumps, [12]);
   app._searchRun('mentions:me');
+  assert.equal(panel.dataset.searchView, 'public', 'a typed mentions filter keeps the search sort switch');
+  app._searchSetState('__public__', { inbox: true });
+  app._searchRenderPanel();
   assert.equal(panel.dataset.searchView, 'mentions');
   assert.equal(list.children.length, 0, 'a pending Inbox cannot display an unrelated search');
   app._searchReceiveResults('__public__', { total: 3, query: 'mentions:me', results });
@@ -4104,6 +4107,9 @@ test('typing a filter keeps the caret in the query and completing it preserves t
     input.selectionStart = caret;
     input.dispatch('input');
   };
+  input.value = '';
+  input.dispatch('focus');
+  assert.equal(pop.style.display, 'flex');
   type('fr');
   const visibleKeys = () => pop.querySelectorAll('[data-sfp-filter]').filter(chip => !chip.hidden).map(chip => chip.dataset.sfpFilter);
   assert.deepEqual(visibleKeys(), ['from']);
@@ -4118,16 +4124,21 @@ test('typing a filter keeps the caret in the query and completing it preserves t
   type('');
   assert.equal(pop.querySelector('.sfp-recent-item').dataset.q, queries[0]);
   assert.equal(visibleKeys().length, 8);
+  pop.querySelector('.sfp-remove').click();
+  assert.equal(pop.querySelector('.sfp-recent-item'), null);
+  assert.deepEqual([...app._searchLoadRecent()], []);
   app.user.id++;
   type('');
   assert.equal(pop.querySelector('.sfp-recent-item'), null);
-  app._lastOnlineUsers = [{ username: 'Ada' }, { username: 'Ada Lovelace' }];
+  app._lastOnlineUsers = [{ username: 'Ada', avatar: '/ada.png' }, { username: 'Ada Lovelace' }];
   app._getNickname = (_, name) => name;
   type('from:@Ad');
   assert.deepEqual(pop.querySelectorAll('.sfp-item').map(row => row.dataset.token), ['from:Ada']);
+  assert.equal(pop.querySelector('.sfp-avatar').querySelector('img').getAttribute('src'), '/ada.png');
   app.channels = [{ name: 'Garden', code: 'AB3' }, { name: 'Ada', code: 'AB4', is_dm: true }];
   type('in:#ab');
   assert.deepEqual(pop.querySelectorAll('.sfp-item').map(row => row.dataset.token), ['in:#AB3']);
+  assert.match(pop.querySelector('.sfp-channel-icon').getAttribute('style'), /--hb-icon-hash/);
   type('has:embed');
   assert.equal(pop.querySelector('.sfp-item'), null);
   type('during:2026-11-29');
@@ -4401,4 +4412,104 @@ test('member menus keep badge, ban, voice and debug actions behind their own gat
   assert.doesNotMatch(open(), /memberMenu\.call/);
   flags.HAVEN_DEBUG_VOICE = true;
   assert.match(open(), /memberMenu\.copyId$/);
+});
+
+test('switcher opens on recent visits, bolds matched letters, wraps the arrows and shows its prefixes as keys', () => {
+  const doc = page();
+  const saved = new Map([['habitat_recent_conversations_7', JSON.stringify([3, 1, 99])]]);
+  const localStorage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) };
+  const app = load(doc, ['channels'], { localStorage });
+  Object.assign(app, {
+    user: { id: 7 }, currentChannel: 'design', _getHiddenChannels: () => [], unreadCounts: {}, _getNickname: () => 'Ada',
+    channels: [{ id: 1, code: 'general', name: 'general' }, { id: 2, code: 'design', name: 'design' },
+      { id: 3, code: 'dm', is_dm: 1, dm_target: { id: 2, username: 'ada' } }],
+    switchChannel(code) { this.picked = code; },
+  });
+  app._openQuickSwitcher();
+  const input = doc.getElementById('quick-switcher-input');
+  const results = doc.getElementById('quick-switcher-results');
+  const rows = () => results.querySelectorAll('.quick-switcher-item');
+  // The current channel and unknown ids stay out of Recently visited, and a recent row is not repeated below.
+  assert.deepEqual(results.querySelectorAll('.qs-group').map(el => el.textContent), [t('habitat.switcherRecent'), 'Channels']);
+  assert.deepEqual(rows().map(row => row.dataset.code), ['dm', 'general', 'design']);
+  assert.equal(rows()[0].querySelector('.qs-face').dataset.habitatAvatarId, '2');
+  input.dispatch('keydown', { key: 'ArrowUp' });
+  assert.equal(input.getAttribute('aria-activedescendant'), rows()[2].id);
+  input.dispatch('keydown', { key: 'ArrowDown' });
+  assert.equal(input.getAttribute('aria-activedescendant'), rows()[0].id);
+  input.value = '#gen';
+  input.dispatch('input');
+  assert.deepEqual(rows().map(row => row.dataset.code), ['general']);
+  assert.equal(rows()[0].querySelector('.qs-name').textContent, 'general');
+  assert.equal(rows()[0].querySelector('strong').textContent, 'gen');
+  const tip = doc.getElementById('quick-switcher-tip');
+  assert.equal(tip.textContent, t('habitat.switcherTip'));
+  assert.deepEqual(tip.querySelectorAll('kbd').map(key => key.textContent), ['#', '@']);
+  app._rememberConversation({ id: 2 });
+  assert.deepEqual(JSON.parse(saved.get('habitat_recent_conversations_7')), [2, 3, 1, 99]);
+});
+
+test('Invite people sends each DM friend a single-use link, says when the link expires and confirms Copy in place', async () => {
+  const doc = page(), fields = new Map(), saved = new Map(), requests = [], sent = [];
+  doc.getElementById = id => {
+    if (!fields.has(id)) fields.set(id, Object.assign(doc.createElement('div'), { id }));
+    return fields.get(id);
+  };
+  const HabitatForm = { busy() {}, socketRequest(socket, event, payload, receipt, options) {
+    assert.equal(event, 'create-invite-code');
+    assert.ok(options.accept({ type: 'success', message: 'Invite link created: ' + payload.code }));
+    requests.push(payload);
+    return Promise.resolve({ status: payload.label ? 'received' : 'pending' });
+  } };
+  let copied;
+  const app = load(doc, ['ui', 'admin-controls'], { HabitatForm, crypto: require('node:crypto').webcrypto,
+    navigator: { clipboard: { writeText: value => { copied = value; return Promise.resolve(); } } },
+    localStorage: { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) },
+    HabitatSurface: { wait() {}, line: () => doc.createElement('button') } });
+  const socket = new EventEmitter();
+  const emit = socket.emit.bind(socket);
+  socket.emit = (event, data) => { if (event === 'send-message') sent.push(data); return emit(event, data); };
+  Object.assign(app, { user: { id: 7, isAdmin: true }, socket, _setupTransferAdminRow() {}, currentChannel: 'general',
+    channels: [{ id: 1, code: 'general', name: 'general' }, { id: 5, code: 'dm-ada', is_dm: 1, dm_target: { id: 2, username: 'ada' } },
+      { id: 6, code: 'group', is_dm: 1, is_group: 1 }, { id: 8, code: 'self', is_dm: 1, is_self_dm: 1, dm_target: { id: 7, username: 'me' } }],
+    _shareOrigin: () => 'https://chat.example', _shareOriginAt: 1, _escapeHtml: String, _fmtDateTime: String,
+    _getNickname: (id, name) => name === 'ada' ? 'Ada' : name, _dmSendGate: () => Promise.resolve({ partner: null }), _showToast() {} });
+  app._bindAdminControls();
+  app._openInviteLinksModal(true);
+  socket.emit('invite-codes-list', []);
+  const section = doc.getElementById('invite-friends');
+  const list = doc.getElementById('invite-friends-list');
+  assert.equal(section.hidden, false);
+  assert.equal(list.children.length, 1, 'only one-to-one conversations with someone else');
+  const invite = list.querySelector('button');
+  assert.equal(invite.textContent, t('habitat.inviteSend'));
+  invite.click();
+  await new Promise(resolve => setImmediate(resolve));
+  const friendLink = requests.find(payload => payload.label === '@ada');
+  assert.deepEqual([friendLink.maxUses, friendLink.expiresInHours, [...friendLink.channels]], [1, 168, [1]]);
+  assert.equal(JSON.stringify(sent), JSON.stringify([{ code: 'dm-ada', content: 'https://chat.example/?invite=' + friendLink.code }]));
+  assert.equal(invite.textContent, t('habitat.inviteSent'));
+  assert.equal(invite.disabled, true);
+
+  const search = doc.getElementById('invite-friends-search');
+  search.value = 'nobody';
+  search.dispatch('input');
+  assert.equal(list.querySelector('.surface-state').textContent, t('habitat.inviteNoFriends'));
+
+  const quick = requests.find(payload => !payload.label);
+  const expires = new Date(Date.now() + 7 * 86400000 - 60000).toISOString().slice(0, 19).replace('T', ' ');
+  socket.emit('invite-codes-list', [{ code: quick.code, created_by: 7, id: 10, enabled: true, expires_at: expires, max_uses: 1, channels: [1] }]);
+  const host = doc.getElementById('invite-codes-list');
+  assert.equal(host.querySelector('h4').textContent, t('habitat.inviteOrLink'));
+  // The line counts whole days (the test catalog leaves {{days}} unfilled) and keeps the exact moment as its tooltip.
+  const expiry = host.querySelector('[data-tooltip]');
+  assert.equal(expiry.textContent, t('habitat.inviteExpiresDays'));
+  assert.equal(expiry.getAttribute('data-tooltip'), expires);
+  assert.equal(host.querySelector('[data-act="edit"]').textContent, t('habitat.inviteEdit'));
+  const copy = host.querySelector('[data-act="copy"]');
+  assert.equal(copy.textContent, t('habitat.inviteCopy'));
+  host.listeners.click[0]({ target: copy });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(copied, 'https://chat.example/?invite=' + quick.code);
+  assert.equal(copy.textContent, t('habitat.inviteCopied'));
 });

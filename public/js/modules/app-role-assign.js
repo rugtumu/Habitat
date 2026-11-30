@@ -281,7 +281,8 @@ _renderRacConfig() {
       : (roleObj.permissions || []);
     cards.push({
       roleId: r.role_id,
-      name: r.name || roleObj.name || `#${r.role_id}`,
+      // Habitat fork: stock role names read in the viewer's language (_roleDisplayName).
+      name: this._roleDisplayName(roleObj.id ? roleObj : { ...r, id: r.role_id }) || `#${r.role_id}`,
       color: r.color || roleObj.color || '#888',
       defaultLevel: roleObj.level || r.level,
       defaultPerms: heldPerms,
@@ -295,7 +296,7 @@ _renderRacConfig() {
     const roleObj = this._racData.roles.find(x => x.id === id);
     if (!roleObj) return;
     cards.push({
-      roleId: id, name: roleObj.name, color: roleObj.color,
+      roleId: id, name: this._roleDisplayName(roleObj), color: roleObj.color,
       defaultLevel: roleObj.level, defaultPerms: roleObj.permissions || [],
       held: false
     });
@@ -437,7 +438,7 @@ _renderRacConfig() {
         return `<div class="rac-role-card rac-role-inherited">
           <div class="rac-card-head">
             <span class="rac-role-dot" style="background:${color}"></span>
-            <span class="rac-card-name" style="opacity:0.8">${this._escapeHtml(r.name)}</span>
+            <span class="rac-card-name" style="opacity:0.8">${this._escapeHtml(this._roleDisplayName(this._racData.roles.find(x => x.id === r.role_id) || r))}</span>
             <span class="rac-card-locked" title="${this._escapeHtml(t('settings.admin.roles_inherited_title', { role: r._inheritedFrom }))}">↑ ${this._escapeHtml(r._inheritedFrom)}</span>
           </div>
         </div>`;
@@ -450,7 +451,7 @@ _renderRacConfig() {
       <div class="rac-config-row">
         <select class="rac-role-select" id="rac-add-role-dropdown" ${addableRoles.length ? '' : 'disabled'}>
           <option value="">${this._escapeHtml(t(addableRoles.length ? 'settings.admin.roles_select_to_add' : 'settings.admin.roles_no_addable'))}</option>
-          ${addableRoles.map(r => `<option value="${r.id}">● ${this._escapeHtml(r.name)}</option>`).join('')}
+          ${addableRoles.map(r => `<option value="${r.id}">● ${this._escapeHtml(this._roleDisplayName(r))}</option>`).join('')}
         </select>
       </div>
     </div>

@@ -157,7 +157,9 @@ class FakeElement extends FakeTarget {
     return node;
   }
   appendChild(node) { return this.insertBefore(node, null); }
-  prepend(node) { return this.insertBefore(node, this.children[0] || null); }
+  prepend(...nodes) { for (const node of nodes.reverse()) this.insertBefore(node, this.firstElementChild || null); }
+  before(node) { this.parentNode.insertBefore(node, this); }
+  toggleAttribute(name, on) { if (on) this.setAttribute(name, ''); else this.removeAttribute(name); }
   remove() {
     if (!this.parentNode) return;
     this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1);
@@ -4399,16 +4401,21 @@ test('the header keeps native controls in tab order across desktop, tablet and p
       const enter = input.fire('keydown', { key: 'Enter' });
       assert.ok(enter.defaultPrevented, 'Enter cannot reach the focused Close button');
       assert.ok(workspace.matches('.mobile-right-open'), 'Enter opens the results drawer');
+      search.style.display = 'flex';
+      results.style.display = 'flex';
+      FakeMutationObserver.notify(results);
+      assert.ok(search.parentNode === (phone ? context : slot));
+      if (phone) assert.ok(results.previousElementSibling === search);
       mobile.click();
+      assert.ok(search.parentNode === slot);
+      results.style.display = 'none';
       search.style.display = 'none';
       input.value = '';
     }
   }
-  // Tabbing through the header leaves search closed; a key typed into it opens it.
+  // Keyboard focus opens the same search field as a pointer.
   input.fire('focus');
-  assert.equal(search.style.display, 'none');
-  input.fire('keydown', { key: 'Tab' });
-  assert.equal(search.style.display, 'none');
+  assert.equal(search.style.display, 'flex');
   input.fire('keydown', { key: 'h' });
   assert.equal(search.style.display, 'flex');
   assert.equal(doc.activeElement, input);
@@ -5369,12 +5376,15 @@ test('the account identity and server header open distinct actions and respect s
   assert.equal(profileOpens, 2, 'the avatar resumes its native profile action');
 });
 
-test('the channel context menu keeps native actions, invite permissions and keyboard anchors', () => {
+test('the channel context menu keeps native actions, invite permissions and keyboard anchors', async () => {
   const { doc } = buildApp();
   const html = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
   const markup = html.match(/<div id="channel-ctx-menu"[\s\S]*?\n  <\/div>/)[0];
   const build = node => el(doc, node.tag, node.attrs, node.children.filter(child => child.tag).map(build));
   const menu = build(require('./fakeDom').parseHtml(markup)[0]);
+  const dmMute = el(doc, 'button', { 'data-action': 'dm-mute', 'aria-checked': 'true' });
+  const dmMenu = el(doc, 'div', { id: 'dm-ctx-menu' }, [dmMute]);
+  doc.body.appendChild(dmMenu);
   doc.body.appendChild(menu);
   const list = doc.getElementById('channel-list');
   const row = el(doc, 'div', { class: 'channel-item', 'data-code': 'lobby' });
@@ -5430,19 +5440,24 @@ test('the channel context menu keeps native actions, invite permissions and keyb
   prepare();
   assert.ok(invite());
   menu._anchorEl = dots;
-  menu.querySelector('[data-action="notifications"]').click();
-  const notification = doc.getElementById('habitat-notification-settings');
-  const choices = notification.querySelectorAll('input');
-  assert.equal(notification.querySelector('p').textContent, ch.code);
-  assert.deepEqual(choices.map(input => input.getAttribute('value')), ['default', 'mute']);
-  assert.equal(doc.activeElement, choices[0]);
+  app._toggleContextSubmenu = (panel, trigger, open) => {
+    trigger.setAttribute('aria-expanded', String(open));
+    panel.style.display = open ? 'block' : 'none';
+  };
+  const trigger = menu.querySelector('[data-action="notifications"]');
+  trigger.click();
+  const choices = trigger.nextElementSibling.children;
+  assert.deepEqual(choices.map(item => item.getAttribute('aria-checked')), ['true', 'false']);
   menu.querySelector('[data-action="mute"]').addEventListener('click', () => calls.push(app._ctxMenuChannel));
-  app._ctxMenuChannel = null;
-  choices[1].checked = true;
-  choices[1].fire('change');
-  assert.deepEqual(calls, ['close', ch.code]);
-  notification.fire('cancel');
-  assert.equal(doc.getElementById('habitat-notification-settings'), null);
+  choices[1].click();
+  assert.deepEqual(calls.splice(0), [ch.code]);
+  const dmTrigger = dmMenu.querySelector('[data-action="notifications"]');
+  dmTrigger.click();
+  const dmChoices = dmTrigger.nextElementSibling.children;
+  assert.deepEqual(dmChoices.map(item => item.getAttribute('aria-checked')), ['false', 'true']);
+  dmMute.addEventListener('click', () => calls.push('unmute DM'));
+  dmChoices[0].click();
+  assert.deepEqual(calls.splice(0), ['unmute DM']);
   const form = el(doc, 'div', { class: 'form-group' });
   const hooks = el(doc, 'div', { id: 'webhook-list' });
   const token = el(doc, 'div', { id: 'webhook-token-reveal' });
@@ -5454,24 +5469,53 @@ test('the channel context menu keeps native actions, invite permissions and keyb
   app.user.isAdmin = true;
   app._ctxMenuChannel = ch.code;
   menu._anchorEl = dots;
-  const native = panel.querySelector('[data-fn="slow-mode"]');
+  const { _mountUnsavedBar } = (await import('../public/js/modules/app-settings-pages.js')).default;
+  app._mountUnsavedBar = _mountUnsavedBar;
+  const sent = [];
+  app.socket.emit = (...args) => sent.push(args);
   edit.click();
   const dialog = doc.getElementById('habitat-channel-settings');
-  assert.ok(dialog.contains(native), 'slow mode keeps its delegated listener on the original panel');
-  assert.equal(native.tabIndex, 0);
   const pages = panel.querySelectorAll('section');
-  assert.ok(pages[0].contains(native));
-  assert.ok(pages[0].querySelector('[data-action="delete"]'));
+  const slider = pages[0].querySelector('input[type="range"]');
+  const bar = dialog.querySelector('.admin-save-bar');
+  assert.equal(bar.hasAttribute('data-habitat-unsaved'), false);
+  slider.value = '2';
+  slider.fire('input');
+  assert.equal(bar.hasAttribute('data-habitat-unsaved'), true);
+  slider.value = '0';
+  slider.fire('input');
+  assert.equal(bar.hasAttribute('data-habitat-unsaved'), false);
+  slider.value = '2';
+  slider.fire('input');
+  bar.querySelector('.btn-admin-save').click();
+  assert.deepEqual(sent, [['set-slow-mode', { code: ch.code, interval: 10 }], ['get-channels']]);
+  events.get('channels-list')([{ ...ch, slow_mode_interval: 10 }]);
+  assert.equal(bar.hasAttribute('data-habitat-unsaved'), false);
+  const draft = pages[0].querySelector('textarea');
+  draft.value = 'Draft';
+  draft.fire('input');
+  assert.equal(draft.parentNode.querySelector('small').textContent, '5 / 256');
+  events.get('channel-topic-changed')({ code: ch.code, topic: 'Updated elsewhere' });
+  assert.equal(draft.value, 'Draft');
+  bar.children[1].click();
+  assert.equal(draft.value, 'Updated elsewhere');
+  assert.equal(bar.hasAttribute('data-habitat-unsaved'), false);
+  assert.ok(dialog.querySelector('nav').querySelector('.hb-channel-delete'));
   assert.ok(pages[1].querySelector('[data-fn="role-gate"]'));
+  assert.ok(pages[1].querySelector('.hb-channel-other [data-fn="role-gate"]'), 'Haven\'s access rows sit under Other');
   const tabs = dialog.querySelector('nav').querySelectorAll('button');
   tabs[1].click();
   assert.ok(pages[0].hidden);
   assert.equal(tabs[1].getAttribute('aria-current'), 'page');
   assert.equal(pages[1].hidden, false);
+  assert.equal(dialog.dataset.screen, 'page');
+  dialog.querySelector('.hb-channel-back').click();
+  assert.equal(dialog.dataset.screen, 'list');
+  assert.equal(doc.activeElement, tabs[1]);
   events.get('channel-renamed')({ code: ch.code, name: 'Studio' });
   events.get('channel-topic-changed')({ code: ch.code, topic: 'Mixes' });
   assert.equal(dialog.querySelector('h2').textContent, 'Studio');
-  assert.equal(pages[0].querySelector('small').textContent, 'Mixes');
+  assert.equal(pages[0].querySelector('textarea').value, 'Mixes');
   tabs[2].click();
   assert.ok(pages[2].contains(members));
   tabs[3].click();
@@ -5481,6 +5525,21 @@ test('the channel context menu keeps native actions, invite permissions and keyb
   tabs[0].click();
   tabs[3].click();
   assert.deepEqual(opened, [ch.code], 'page navigation keeps a newly created token and the current draft');
+  dialog.fire('keydown', { key: 'Escape' });
+  assert.equal(doc.getElementById('habitat-channel-settings'), null);
+  app.user.isAdmin = false;
+  app._hasPerm = () => false;
+  app._ctxMenuChannel = ch.code;
+  edit.click();
+  assert.equal(doc.getElementById('habitat-channel-settings'), null, 'this channel must grant management');
+  ch.canManageSettings = true;
+  const gated = ['rename-channel', 'webhooks', 'delete', 'add-members', 'copy-channel-link'].map(key => menu.querySelector('[data-action="' + key + '"]'));
+  for (const row of gated) row.style.display = 'none';
+  edit.click();
+  const restricted = doc.getElementById('habitat-channel-settings');
+  assert.deepEqual(restricted.querySelector('nav').querySelectorAll('button').map(b => b.children[1].textContent), ['Overview', 'Permissions']);
+  assert.equal(restricted.querySelector('textarea, input[type="text"]'), null, 'topic and name keep their separate gates');
+  for (const row of gated) row.style.display = '';
   layout._disengage();
   assert.equal(doc.getElementById('habitat-channel-settings'), null);
   assert.deepEqual(modal.children, [form, hooks, token]);
@@ -5543,13 +5602,34 @@ test('server notification settings preserve native device controls and restrict 
   assert.deepEqual(changes, ['all'], 'receiving an account update never saves it again');
   assert.ok(dialog.contains(doc.getElementById('push-notif-enabled')));
   assert.ok(dialog.contains(doc.getElementById('push-notif-status')));
-  assert.deepEqual(dialog.querySelector('details').querySelectorAll('span').map(label => label.textContent), ['lobby', 'work']);
-  const switches = dialog.querySelector('details').querySelectorAll('input');
-  assert.deepEqual(switches.map(input => input.checked), [false, true]);
-  switches[1].checked = false;
-  switches[1].fire('change');
-  switches[1].fire('change');
-  assert.deepEqual([...saved], [], 'repeating the event keeps the requested mute state');
+  const muteServer = dialog.querySelector('input[role="switch"]');
+  muteServer.checked = true;
+  muteServer.fire('change');
+  assert.equal(mode.value, 'all');
+  muteServer.checked = false;
+  muteServer.fire('change');
+  assert.equal(mode.value, 'off');
+  const roles = doc.getElementById('notif-role-mentions-enabled');
+  const roleChanges = [];
+  roles.addEventListener('change', () => roleChanges.push(roles.checked));
+  const suppressRoles = dialog.querySelectorAll('input[role="switch"]')[1];
+  suppressRoles.checked = true;
+  suppressRoles.fire('change');
+  assert.deepEqual(roleChanges, [false]);
+  const rows = dialog.querySelector('.hb-notification-overrides');
+  const add = dialog.querySelector('select[aria-label="Add channel"]');
+  assert.deepEqual(rows.querySelectorAll('span').map(label => label.textContent), ['work']);
+  assert.deepEqual(add.options.map(o => o.value), ['', 'lobby']);
+  add.value = 'lobby';
+  add.fire('change');
+  assert.ok(add.disabled);
+  const override = rows.querySelector('select');
+  assert.equal(doc.activeElement, override);
+  override.value = 'default';
+  override.fire('change');
+  assert.deepEqual([...saved], ['work']);
+  assert.equal(add.disabled, false);
+  assert.equal(doc.activeElement, add);
   error.style.display = 'flex';
   FakeMutationObserver.notify(error);
   assert.equal(doc.activeElement, dismiss, 'push recovery owns focus above the notification settings');
@@ -5584,18 +5664,35 @@ test('channel-specific overrides load on demand, filter members, retry and ignor
     } },
     _renderRacConfig() { rendered.push([this._racSelectedUser, this._racSelectedChannel]); }
   });
-  layout._mountChannelOverrides(section, { id: 5 }, (node, parent) => layout._move(node, parent, null, moves), cleanup);
+  const overrides = layout._mountChannelOverrides(section, { id: 5 }, (node, parent) => layout._move(node, parent, null, moves), cleanup);
   callbacks.shift()(new Error('timeout'));
   const retry = section.querySelector('button'), picker = section.querySelector('select');
   assert.equal(retry.hidden, false);
   retry.click();
   const reply = callbacks.shift();
-  const data = { users: [{ id: 2, displayName: 'Ada' }, { id: 3, displayName: 'Mert' }], userChannelMap: { 2: [5], 3: [7] } };
+  const data = {
+    users: [{ id: 2, displayName: 'Ada', currentRoles: [{ channel_id: 5, role_id: 4, effectivePerms: ['use_voice'] }] },
+      { id: 3, displayName: 'Mert', currentRoles: [] }],
+    roles: [{ id: 4, name: 'Moderator', permissions: ['use_voice'] }],
+    userChannelMap: { 2: [5], 3: [7] }
+  };
   reply(null, data);
   assert.deepEqual(picker.options.map(opt => opt.textContent), ['Ada']);
   picker.value = '2';
   picker.fire('change');
   assert.deepEqual(rendered.at(-1), [2, 5]);
+  const editor = save._habitatChannelEditor;
+  editor._racPendingChanges['2:5'] = { assignments: { 4: { customPerms: ['use_voice'] } }, removals: [] };
+  assert.equal(overrides.dirty(), false, 'opening the role editor seeds its current values');
+  editor._racPendingChanges['2:5'].assignments[4].customPerms = [];
+  assert.equal(overrides.dirty(), true);
+  editor._racPendingChanges['2:5'].assignments[4].customPerms = ['use_voice'];
+  assert.equal(overrides.dirty(), false, 'returning to the stored permission clears the difference');
+  editor._racPendingChanges['2:5'].removals.push(4);
+  assert.equal(overrides.dirty(), true);
+  overrides.reset();
+  assert.deepEqual(editor._racPendingChanges, {});
+  assert.equal(overrides.dirty(), false);
   assert.equal(save.parentNode, section);
   cleanup.forEach(fn => fn());
   layout._restoreMoves(moves);
@@ -5604,6 +5701,85 @@ test('channel-specific overrides load on demand, filter members, retry and ignor
   assert.equal(save.parentNode, native);
   assert.equal(config.parentNode, native);
   assert.equal(config.firstElementChild, prior);
+});
+
+test('channel permission buttons compare each permission with its role default and keep locked permissions disabled', () => {
+  const { doc } = buildApp();
+  const layout = new HabitatLayout();
+  const config = el(doc, 'div');
+  const grid = el(doc, 'div', { class: 'rac-card-perms', 'data-role': '3' });
+  config.appendChild(grid);
+  for (const key of ['upload_files', 'manage_roles']) {
+    const label = el(doc, 'label');
+    label.textContent = key;
+    const input = el(doc, 'input', { type: 'checkbox', 'data-perm': key });
+    input.checked = key === 'upload_files';
+    input.disabled = key === 'manage_roles';
+    label.appendChild(input);
+    grid.appendChild(label);
+  }
+  layout._channelPermissionButtons(config, {
+    _racData: { roles: [{ id: 3, permissions: ['upload_files'] }] },
+    _rolePermissionGroups: () => [{ key: 'talk', perms: ['upload_files'] }, { key: 'server', perms: ['manage_roles'] }]
+  });
+  const [editable, locked] = grid.querySelectorAll('fieldset');
+  const [deny, inherit, allow] = editable.querySelectorAll('button');
+  assert.equal(inherit.getAttribute('aria-pressed'), 'true');
+  deny.click();
+  assert.equal(grid.querySelector('[data-perm="upload_files"]').checked, false);
+  assert.equal(deny.getAttribute('aria-pressed'), 'true');
+  inherit.click();
+  assert.equal(grid.querySelector('[data-perm="upload_files"]').checked, true);
+  assert.equal(inherit.getAttribute('aria-pressed'), 'true');
+  assert.equal(allow.getAttribute('aria-pressed'), 'false');
+  assert.ok(locked.querySelectorAll('button').every(button => button.disabled));
+});
+
+test('channel permissions list roles with the member role last and show a role read-only in the viewer language', () => {
+  const { doc } = buildApp();
+  const layout = new HabitatLayout();
+  const config = el(doc, 'div', { id: 'rac-config-body' });
+  const save = el(doc, 'button', { id: 'rac-save-btn' });
+  doc.body.appendChild(el(doc, 'div', {}, [config, save]));
+  const section = el(doc, 'section');
+  doc.body.appendChild(section);
+  const callbacks = [], moves = [], cleanup = [];
+  window.t = key => key === 'habitat.permissionHints.upload_files' ? 'Attach files.' : key;
+  Object.assign(window.app, {
+    socket: { timeout: () => ({ emit: (event, data, callback) => callbacks.push(callback) }) },
+    _renderRacConfig() {},
+    _rolePermissionGroups: () => [{ key: 'talk', perms: ['upload_files', 'use_voice'] }],
+    _roleDisplayName: role => role.name === 'Member' ? 'Üye' : role.name
+  });
+  layout._mountChannelOverrides(section, { id: 5 }, (node, parent) => layout._move(node, parent, null, moves), cleanup);
+  callbacks.shift()(null, {
+    users: [{ id: 2, displayName: 'Ada', currentRoles: [{ channel_id: 5, role_id: 4 }] }],
+    roles: [{ id: 3, name: 'Member', scope: 'server', auto_assign: 1, permissions: ['upload_files'] },
+      { id: 4, name: 'Moderator', scope: 'channel', permissions: [] }],
+    userChannelMap: { 2: [5] }
+  });
+  const rows = section.querySelectorAll('.hb-channel-row');
+  assert.deepEqual(rows.map(row => row.children[1].textContent), ['Moderator', 'Üye', 'Ada']);
+  assert.equal(rows[2].getAttribute('aria-current'), 'true');
+  rows[1].click();
+  const view = section.querySelector('.hb-channel-roleview');
+  assert.equal(view.hidden, false);
+  assert.equal(config.hidden, true);
+  const lines = view.querySelectorAll('.hb-channel-perm');
+  assert.equal(lines[0].getAttribute('aria-label'), 'permissions.upload_files: Allow');
+  assert.equal(lines[0].querySelector('small').textContent, 'Attach files.');
+  assert.equal(lines[1].querySelector('[data-selected="true"]').dataset.state, 'channelDeny');
+  assert.equal(view.querySelectorAll('button').length, 0, 'the segment is read-only and nobody holds Member in this channel');
+  section.querySelectorAll('.hb-channel-row')[0].click();
+  assert.equal(section.querySelectorAll('.hb-channel-row')[0].getAttribute('aria-current'), 'true');
+  const holder = view.querySelector('.hb-channel-holders button');
+  assert.equal(holder.children[1].textContent, 'Ada');
+  holder.click();
+  assert.equal(config.hidden, false);
+  assert.equal(view.hidden, true);
+  cleanup.forEach(fn => fn());
+  layout._restoreMoves(moves);
+  assert.equal(config.hidden, false);
 });
 
 test('topic edits and webhook lists keep the settings channel through a conversation switch', async () => {
@@ -6139,6 +6315,64 @@ test('slow mode follows the current channel while typing, on a live channel upda
   assert.equal(status.hidden, true);
   layout.stop();
   assert.equal(doc.querySelector('[data-habitat-slowmode]'), null);
+});
+
+test('slow mode counts down from the member\'s own post or the server\'s refusal, and the draft counts down near its limit', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+  const { doc, api } = buildApp();
+  const typing = el(doc, 'div', { id: 'typing-indicator' });
+  const draft = el(doc, 'textarea', { id: 'message-input' });
+  draft.maxLength = 100;
+  draft.value = '';
+  doc.body.appendChild(el(doc, 'h3', { id: 'channel-header-name' }));
+  doc.body.appendChild(region(doc, 'message-list'));
+  doc.body.appendChild(typing);
+  doc.body.appendChild(el(doc, 'div', { id: 'message-input-area' }, [draft]));
+  const handlers = {};
+  window.app.socket = {
+    on: (event, fn) => { handlers[event] = fn; },
+    off: (event, fn) => { if (handlers[event] === fn) delete handlers[event]; },
+  };
+  window.app.user = { id: 7 };
+  const channel = { code: 'games', slow_mode_interval: 75 };
+  window.app.channels = [channel];
+  api.currentChannel = channel.code;
+  const layout = new HabitatLayout();
+  layout.start();
+  const status = typing.nextSibling;
+  handlers['new-message']({ channelCode: 'games', message: { user_id: 8 } });
+  assert.equal(status.textContent, 'Slow mode is on');
+  handlers['new-message']({ channelCode: 'games', message: { user_id: 7 } });
+  assert.equal(status.textContent, 'Slow mode · 1:15');
+  assert.ok(status.hasAttribute('data-waiting'));
+  t.mock.timers.tick(5000);
+  assert.equal(status.textContent, 'Slow mode · 1:10');
+  t.mock.timers.tick(70000);
+  assert.equal(status.textContent, 'Slow mode is on');
+  assert.ok(!status.hasAttribute('data-waiting'));
+  handlers['error-msg']('Slow mode: wait 9s before sending another message');
+  assert.equal(status.textContent, 'Slow mode · 0:09');
+  // An admin or a moderator is not held back, so nothing counts down.
+  window.app.user.isAdmin = true;
+  t.mock.timers.tick(9000);
+  handlers['new-message']({ channelCode: 'games', message: { user_id: 7 } });
+  assert.equal(status.textContent, 'Slow mode is on');
+  const count = doc.querySelector('[data-habitat-char-count]');
+  assert.equal(count.parentNode, draft.parentNode);
+  assert.equal(count.hidden, true);
+  draft.value = 'x'.repeat(95);
+  draft.fire('input');
+  assert.equal(count.hidden, false);
+  assert.equal(count.textContent, '5');
+  assert.equal(count.getAttribute('aria-label'), '5 characters left');
+  assert.ok(!count.hasAttribute('data-over'));
+  draft.value = 'x'.repeat(103);
+  draft.fire('input');
+  assert.equal(count.textContent, '-3');
+  assert.ok(count.hasAttribute('data-over'));
+  layout.stop();
+  assert.deepEqual(Object.keys(handlers), []);
+  assert.equal(doc.querySelector('[data-habitat-char-count]'), null);
 });
 
 test('retrying Call on an open card gives the second DM request its full wait', async t => {

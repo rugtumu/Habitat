@@ -489,3 +489,68 @@ test('the retired box switches are ignored before first paint and are not offere
   assert.equal(attrs['data-toggle-style'], 'switch');
   assert.doesNotMatch(read('public/js/modules/app-member-defaults.js'), /key: 'toggle_style'|toggle-style-picker/);
 });
+
+test('the overview combines draft names with committed media and the server banner crop', () => {
+  const banner = { style: {}, getAttribute() { return this.src; }, removeAttribute() { delete this.src; } };
+  const fields = {
+    'overview-header-name': {}, 'overview-header-banner': banner,
+    'server-name-input': { value: '  New name  ' },
+    'banner-default-height-slider': { value: '160' }, 'banner-default-offset-slider': { value: '70' },
+  };
+  const initials = {};
+  const document = { getElementById: id => fields[id], querySelector: () => initials };
+  const branding = Function('document', read('public/js/modules/app-branding.js').replace('export default', 'return'))(document);
+  branding._serverInitials = name => name[0];
+  branding.serverSettings = { server_name: 'Old name', server_banner: '/uploads/banner.png' };
+  branding.serverEnvSettings = { server_name: { value: 'Inherited' } };
+  branding._syncOverviewHeader();
+  assert.equal(fields['overview-header-name'].textContent, 'New name');
+  assert.equal(initials.textContent, 'N');
+  assert.equal(banner.src, '/uploads/banner.png');
+  assert.equal(banner.style.objectPosition, 'center 70%');
+  assert.equal(banner.hidden, false);
+  fields['server-name-input'].value = '';
+  branding.serverSettings.server_banner = '';
+  branding._syncOverviewHeader();
+  assert.equal(fields['overview-header-name'].textContent, 'Inherited');
+  assert.equal(banner.hidden, true);
+  assert.equal(banner.src, undefined);
+  assert.equal(branding.serverSettings.server_name, 'Old name');
+});
+
+test('Change opens the image picker and only a file selection commits the original upload', async () => {
+  for (const kind of ['icon', 'banner']) {
+    const element = () => ({
+      addEventListener(type, listener) { this[type] = listener; },
+    });
+    const change = element(), remove = element(), picker = element();
+    let opened = 0;
+    Object.assign(picker, { hidden: true, files: [], click() { opened++; } });
+    const fields = {
+      ['server-' + kind + '-file']: picker,
+      ['server-' + kind + '-upload-btn']: change,
+      ['server-' + kind + '-remove-btn']: remove,
+    };
+    const requests = [], updates = [];
+    const url = '/uploads/test.png';
+    const fetch = async (path, options) => {
+      requests.push([path, options.body.get('image').name]);
+      return { json: async () => ({ url }) };
+    };
+    const branding = Function('document', 'fetch', 't',
+      read('public/js/modules/app-branding.js').replace('export default', 'return'))(
+        { getElementById: id => fields[id] }, fetch, key => key);
+    Object.assign(branding, { _bannerCopy: async () => null, _showToast() {},
+      socket: { emit(event, payload) { updates.push([event, payload]); } } });
+    branding._initServerBranding();
+    change.click();
+    assert.equal(opened, 1);
+    await picker.change();
+    assert.equal(requests.length, 0);
+    picker.files = [new File(['image'], 'test.png', { type: 'image/png' })];
+    await picker.change();
+    remove.click();
+    assert.deepEqual(requests, [['/api/upload-server-' + kind, 'test.png']]);
+    assert.deepEqual(updates, [url, ''].map(value => ['update-server-setting', { key: 'server_' + kind, value }]));
+  }
+});

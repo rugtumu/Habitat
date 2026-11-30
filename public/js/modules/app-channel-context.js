@@ -567,7 +567,8 @@ _updateChannelFunctionsPanel(ch) {
       const drId = ch.default_role_id || null;
       const role = drId && Array.isArray(this._allRoles)
         ? this._allRoles.find(r => r.id === drId) : null;
-      this._setCfnBadge('default-role', !!drId, role ? role.name : (drId ? `#${drId}` : 'None'));
+      // Habitat fork: the badge reads in the viewer's language, like the role picker.
+      this._setCfnBadge('default-role', !!drId, role ? this._roleDisplayName(role) : (drId ? `#${drId}` : t('channel_functions.none')));
     }
   }
   // Self Destruct timer
@@ -606,6 +607,9 @@ _updateChannelFunctionsPanel(ch) {
 _closeChannelCtxMenu() {
   // Habitat fork: release the borrowed controls before a channel action opens its own dialog.
   this._ctxMenuEl?._closeChannelSettings?.();
+  // Habitat fork: dismiss the notification flyout with its parent menu.
+  const branch = this._ctxMenuEl?.querySelector('[data-action="notifications"][aria-expanded="true"]');
+  if (branch) this._toggleContextSubmenu(branch.nextElementSibling, branch, false);
   if (this._ctxMenuEl) this._ctxMenuEl.style.display = 'none';
   const cfnPanel = document.getElementById('channel-functions-panel');
   // Habitat fork: the portalled child must leave the top layer with its parent.
@@ -681,6 +685,8 @@ _initDmContextMenu() {
     else { muted.push(code); this._showToast(t('channels.dm_muted'), 'success'); }
     localStorage.setItem('haven_muted_channels', JSON.stringify(muted));
     this._syncChannelMutePref(code, willBeMuted);
+    // Habitat fork: refresh the mute mark beside the conversation immediately.
+    this._renderChannels();
   });
 
   // Pin to top / Unpin (app-dm-pins.js)
@@ -854,6 +860,9 @@ _openDmCtxMenu(code, anchorEl, mouseEvent, conversationOnly = false) {
 // Habitat fork: all context menus navigate their visible items and remember their opener.
 _focusContextMenu(menu, opener, focusFirst = true) {
   menu._anchorEl = opener;
+  // Habitat fork: right-clicking another row can reopen the same menu before an outside click.
+  const notifications = menu.querySelector('[data-action="notifications"][aria-expanded="true"]');
+  if (notifications) this._toggleContextSubmenu(notifications.nextElementSibling, notifications, false);
   // Habitat fork: let the layout arrange permitted actions before Haven measures and focuses them.
   if ((menu.id === 'message-context-menu' || menu.id === 'channel-ctx-menu') &&
       document.documentElement?.hasAttribute?.('data-habitat-layout')) {
@@ -1030,6 +1039,9 @@ _fitCtxMenu(menu, anchor) {
 },
 
 _closeDmCtxMenu() {
+  // Habitat fork: dismiss the notification flyout with its parent menu.
+  const branch = this._dmCtxMenuEl?.querySelector('[data-action="notifications"][aria-expanded="true"]');
+  if (branch) this._toggleContextSubmenu(branch.nextElementSibling, branch, false);
   if (this._dmCtxMenuEl) this._dmCtxMenuEl.style.display = 'none';
   this._dmCtxMenuCode = null;
 },

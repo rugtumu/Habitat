@@ -25,6 +25,8 @@ const ANCHORS = [
   '.mention-face',                                          // mention suggestions
   '.dm-pip-avatar-wrap',                                    // DM pop-out header
   '#settings-modal .sp-account-face',                       // Settings > Profile & account card
+  '.quick-switcher-item > .qs-face',                        // quick switcher DMs
+  '.invite-friend > .invite-friend-face',                   // Invite people friends
 ].join(', ');
 
 // Presence marks stay above the drawing.
@@ -32,7 +34,7 @@ const DOTS = ':is(.habitat-presence-dot, .user-status-dot, .profile-popup-status
 
 // Hovering or focusing one of these plays the decorations inside it.
 // Habitat fork: an assignment row plays its decoration on hover and keyboard focus.
-const ROWS = '.message, .thread-message, .user-item, .hb-role-member, .dm-item, .voice-user-item, .channel-voice-user, .mention-item, #user-bar-avatar, [data-habitat-face], .hb-cos-option, [data-habitat-call-stage] [data-habitat-portrait]';
+const ROWS = '.message, .thread-message, .user-item, .hb-role-member, .dm-item, .voice-user-item, .channel-voice-user, .mention-item, #user-bar-avatar, [data-habitat-face], .hb-cos-option, [data-habitat-call-stage] [data-habitat-portrait], .quick-switcher-item, .invite-friend';
 
 // Places where the drawing always plays: an open profile card and Edit Profile.
 const OPEN = '#profile-popup, #profile-editor-card, .profile-picker-preview';

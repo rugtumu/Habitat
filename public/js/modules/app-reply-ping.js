@@ -28,7 +28,20 @@ _setReplyPing(on) {
     btn.title = label;
     btn.setAttribute('aria-label', label);
   }
+  this._labelReplyPing(on);
   this.socket?.emit('reply-ping', { on });
+},
+
+// Habitat fork: the main reply bar shows the state as a short "@ On" pill and
+// follows a change of language.
+_labelReplyPing(on = this._replyPingOn()) {
+  if (!this._replyPingLocaleBound) {
+    this._replyPingLocaleBound = true;
+    document.addEventListener('haven:localechange', () => this._labelReplyPing());
+  }
+  for (const state of document.querySelectorAll('.reply-ping-state')) {
+    state.textContent = t(on ? 'habitat.mentionOn' : 'habitat.mentionOff');
+  }
 },
 
 };

@@ -379,7 +379,7 @@ _bindChannelMenu() {
         for (const r of roles) {
           const opt = document.createElement('option');
           opt.value = String(r.id);
-          opt.textContent = r.name;
+          opt.textContent = this._roleDisplayName(r); // Habitat fork: stock role names in the viewer's language.
           if (ch && r.id === ch.default_role_id) opt.selected = true;
           select.appendChild(opt);
         }

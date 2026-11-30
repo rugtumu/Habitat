@@ -112,8 +112,11 @@ _autocompletePopup(id, input) {
 },
 
 // Habitat fork: headings identify the results without joining the selectable rows.
-_autocompleteHeading(label) {
-  return `<div class="emoji-ac-section">${this._escapeHtml(label)}</div>`;
+// A query inside the label keeps the case it was typed in, as in Discord.
+_autocompleteHeading(label, query) {
+  if (query == null || !label.includes(query)) return `<div class="emoji-ac-section">${this._escapeHtml(label)}</div>`;
+  const at = label.indexOf(query);
+  return `<div class="emoji-ac-section">${this._escapeHtml(label.slice(0, at))}<span class="ac-query">${this._escapeHtml(query)}</span>${this._escapeHtml(label.slice(at + query.length))}</div>`;
 },
 
 _checkMentionTrigger(inputEl) {
@@ -202,26 +205,26 @@ _showMentionDropdown() {
   // viewer's personal nickname (if set) or the display name in the dropdown
   // for recognizability, with the @loginName suffix when it differs so
   // people know what'll actually be inserted. (#5290)
+  // Habitat fork: members come first and roles follow under their own heading,
+  // as in Discord; the first row of the whole list is the selected one.
   const everyoneItems = everyoneOptions.map((opt, i) => {
-    // Habitat fork: Enter needs an active row even when a broadcast and a member both match.
-    const active = i === 0 ? ' active' : '';
+    const active = (i === 0 && filtered.length === 0 && roleOptions.length === 0) ? ' active' : '';
     return `<div class="mention-item${active}" data-username="${opt.name}" data-everyone="1"><strong>${opt.label}</strong> <span class="mention-item-handle">${this._escapeHtml(opt.desc)}</span></div>`;
   }).join('');
 
   const roleItems = roleOptions.map((r, i) => {
-    const active = (i === 0 && everyoneOptions.length === 0) ? ' active' : '';
+    const active = (i === 0 && filtered.length === 0) ? ' active' : '';
     const dot = `<span class="mention-role-dot"${r.color ? ` style="background:${this._escapeHtml(r.color)}"` : ''}></span>`;
     return `<div class="mention-item${active}" data-username="${this._escapeHtml(r.name)}" data-role="1">${dot}<strong>@${this._escapeHtml(r.label || r.name)}</strong> <span class="mention-item-handle">${this._escapeHtml(t('settings.admin.mention_role_desc'))}</span></div>`;
   }).join('');
 
   const memberItems = filtered.map((m, i) => {
-    const isFirstMember = (i === 0 && everyoneOptions.length === 0 && roleOptions.length === 0);
+    const isFirstMember = i === 0;
     const nick = m.id && this._nicknames ? this._nicknames[m.id] : '';
     const display = nick || m.username || m.loginName || '';
     const login = m.loginName || m.username || '';
-    const suffix = (login && display.toLowerCase() !== login.toLowerCase())
-      ? ` <span class="mention-item-handle">@${this._escapeHtml(login)}</span>`
-      : '';
+    // Habitat fork: the handle that will be inserted always sits at the end of the row.
+    const suffix = login ? ` <span class="mention-item-handle">@${this._escapeHtml(login)}</span>` : '';
     // Habitat fork: the roster supplies the photo, while the directory supplies the account art and stable handle.
     const id = this._escapeHtml(String(m.id));
     const avatar = this._memberById(m.id)?.avatar;
@@ -229,7 +232,8 @@ _showMentionDropdown() {
     return `<div class="mention-item${isFirstMember ? ' active' : ''}" data-username="${this._escapeHtml(login)}"><span class="mention-face" data-habitat-avatar-id="${id}">${photo}<span data-mention-presence="${id}" role="img"></span></span><strong>${this._escapeHtml(display)}</strong>${suffix}</div>`;
   }).join('');
 
-  dropdown.innerHTML = this._autocompleteHeading(t('settings.nav.members')) + everyoneItems + roleItems + memberItems;
+  const roleHeading = roleItems || everyoneItems ? this._autocompleteHeading(t('habitat.acRoles')) : '';
+  dropdown.innerHTML = (memberItems ? this._autocompleteHeading(t('settings.nav.members')) : '') + memberItems + roleHeading + roleItems + everyoneItems;
 
   dropdown.style.display = 'block';
   this._refreshMentionPresence();
@@ -343,10 +347,13 @@ _showChannelDropdown() {
   }
 
   // Habitat fork: category names distinguish rooms that share a name.
-  dropdown.innerHTML = this._autocompleteHeading(t('channels.quick_switcher_channels')) + filtered.map((c, i) => {
+  // Voice rooms, announcement channels and private channels keep the sidebar's icon for their kind.
+  dropdown.innerHTML = this._autocompleteHeading(t('habitat.acChannels')) + filtered.map((c, i) => {
     const insertName = String(c.name).replace(/\s+/g, '_');
     const category = c.category ? `<span class="mention-item-handle">${this._escapeHtml(c.category)}</span>` : '';
-    return `<div class="mention-item${i === 0 ? ' active' : ''}" data-channel-insert="${this._escapeHtml(insertName)}"><span class="ac-channel-icon" aria-hidden="true">#</span><strong>${this._escapeHtml(c.name)}</strong>${category}</div>`;
+    const room = c.voice_enabled !== 0 && ((c.text_enabled === 0 && c.media_enabled === 0) || c.is_temp_voice);
+    const kind = (room ? ' data-room' : c.notification_type === 'announcement' ? ' data-announce' : '') + (c.is_private ? ' data-private' : '');
+    return `<div class="mention-item${i === 0 ? ' active' : ''}" data-channel-insert="${this._escapeHtml(insertName)}"><span class="ac-channel-icon"${kind} aria-hidden="true">#</span><strong>${this._escapeHtml(c.name)}</strong>${category}</div>`;
   }).join('');
   dropdown.style.display = 'block';
   dropdown.querySelectorAll('.mention-item').forEach(item => {
@@ -465,7 +472,7 @@ _showEmojiDropdown(query) {
   if (!results.length && !stickers.length) { this._hideEmojiDropdown(); return; }
 
   // Habitat fork: identify the current search and its categories without changing emoji ranking or insertion.
-  dd.innerHTML = results.length ? this._autocompleteHeading(t('habitat.emojiMatching', { query })) : '';
+  dd.innerHTML = results.length ? this._autocompleteHeading(t('habitat.emojiMatching', { query }), ':' + query) : '';
   const categories = Object.entries(this.emojiCategories || {});
   results.forEach((r, i) => {
     const item = document.createElement('div');

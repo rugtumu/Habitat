@@ -11,13 +11,19 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const theme = read('themes/habitat-grafit.theme.css');
 const composer = read('public/js/modules/app-composer.js').replace('export default {', '({').replace(/};\s*$/, '})');
 const open = (doc, coarse = false) => vm.runInNewContext(composer, {
-  document: doc, window: { innerWidth: 800, matchMedia: () => ({ matches: coarse }) }, t: key => 'translated ' + key,
+  document: doc, window: { innerWidth: 800, matchMedia: () => ({ matches: coarse }) },
+  t: (key, params) => params?.action ? key + ' ' + params.action : 'translated ' + key,
 });
 
 test('the reply band puts the author first and draws both native actions on the joined surface', () => {
   const html = read('public/app.html');
   const reply = html.slice(html.indexOf('id="reply-bar"'), html.indexOf('id="image-queue-bar"'));
   assert.match(reply, /reply-ping-btn[^>]*aria-pressed="true"/);
+  // Discord's "@ ON" pill: the main bar writes the mention state beside the @.
+  assert.match(reply, /<span class="reply-ping-state" aria-hidden="true"><\/span><\/button>/);
+  assert.match(theme, /#reply-bar \.reply-ping-state \{ display: inline; \}/);
+  assert.match(read('public/css/style-emoji-reactions-threads.css'), /\.reply-ping-state \{ display: none; \}/);
+  assert.match(read('public/js/modules/app-message-content.js'), /t\('habitat\.replyingTo', \{ author: this\._escapeHtml\(author\) \}\)/);
   assert.match(reply, /id="reply-preview-text"/);
   assert.match(reply, /id="reply-close-btn"/);
   assert.match(theme, /#message-area > #reply-bar \{[^}]*background: color-mix\([^)]*var\(--bg-input\)[^}]*var\(--hb-rail\)/);
@@ -42,12 +48,27 @@ test('inline edit explains Escape and Enter only where plain Enter saves', () =>
       app._bindInputResizer(grip);
       assert.equal(hints.length, editing && showHint ? 1 : 0);
       if (hints.length) {
-        assert.equal(hints[0].dataset.i18n, 'habitat.editShortcuts');
-        assert.equal(hints[0].textContent, 'translated habitat.editShortcuts');
+        // "escape to cancel • enter to save": the action words press the editor's own buttons.
+        const hint = hints[0];
+        assert.equal(hint.textContent, 'habitat.editEscape translated habitat.editCancel • habitat.editEnter translated habitat.editSave');
+        const [cancel, save] = hint.querySelectorAll('button');
+        const pressed = [];
+        const host = doc.createElement('div');
+        host.append(hint);
+        for (const name of ['edit-cancel-btn', 'edit-save-btn']) {
+          const native = doc.createElement('button');
+          native.className = name;
+          native.click = () => pressed.push(name);
+          host.append(native);
+        }
+        for (const button of [cancel, save]) button.dispatch('click', { stopPropagation() {} });
+        assert.deepEqual(pressed, ['edit-cancel-btn', 'edit-save-btn']);
+        assert.equal(save.type, 'button');
       }
     }
   }
   assert.match(theme, /\.editing \.edit-emoji-btn::before \{[^}]*var\(--hb-icon-emoji\)/);
+  assert.match(theme, /\.editing \.edit-shortcuts ~ \.edit-actions :is\(\.edit-save-btn, \.edit-cancel-btn\) \{ display: none; \}/);
 });
 
 test('a queued picture keeps its filename when Haven takes the title, including after a queue redraw', () => {

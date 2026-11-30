@@ -28,7 +28,6 @@ test('closing channel notifications makes a pointer-opened row focusable before 
   const start = layout.indexOf('_openNotificationSettings(code, opener) {');
   const body = layout.slice(start, layout.indexOf('this._closeNotifications = close;', start));
   assert.match(body, /if \(target && target\.tabIndex < 0 && !target\.hasAttribute\('tabindex'\)\) \{\s*target\.tabIndex = -1;\s*target\.addEventListener\('blur', \(\) => target\.removeAttribute\('tabindex'\), \{ once: true \}\);\s*\}\s*target\?\.focus\(\{ preventScroll: true \}\);/);
-  assert.match(layout, /const opener = menu\._anchorEl;\s*window\.app\._closeChannelCtxMenu\(\);\s*if \(code\) this\._openNotificationSettings\(code, opener\);/);
 });
 
 test('the search picker back arrow and the phone notification Close are 2.75rem touch targets', () => {

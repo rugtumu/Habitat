@@ -472,6 +472,18 @@
   color: var(--danger-text);
 }
 
+/* Habitat fork: rename a queued file, and a queued video's first frame. */
+.image-queue-rename {
+  position: absolute; bottom: 2px; right: 2px; width: 1.125rem; height: 1.125rem; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.7); color: #fff; border: none; border-radius: 50%;
+  font-size: 0.6875rem; line-height: 1; cursor: pointer; opacity: 0; transition: opacity 0.15s;
+}
+.image-queue-thumb:hover .image-queue-rename, .image-queue-rename:focus-visible { opacity: 1; }
+.image-queue-rename:hover { background: var(--accent); }
+.file-queue-chip .image-queue-rename { position: static; flex: none; opacity: 1; }
+.file-queue-chip-video { flex: none; width: 2rem; height: 2rem; object-fit: cover; border-radius: 0.25rem; }
+
 /* Custom dropdown wrapper for native <select> (#5418).
    Replaces the native popup so the dropdown stays inside the Haven window
    and scrolls when the option list is long. */
