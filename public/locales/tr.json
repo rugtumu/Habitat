@@ -604,7 +604,18 @@
     },
     "queueNext": "Sıradaki",
     "queueAdd": "Ekle",
-    "rejoinListeningRoom": "Birlikte dinlemeye yeniden katıl · {{name}}"
+    "rejoinListeningRoom": "Birlikte dinlemeye yeniden katıl · {{name}}",
+    "defaultSounds": {
+      "title": "Varsayılan sesler",
+      "hint": "Yüklenen seslerden seç. Ayarlar'da kendi sesini seçmiş üyeler kendi seçimlerini korur.",
+      "message": "Yeni mesaj",
+      "mention": "Bahsetme",
+      "leave": "Biri aramandan ayrılınca",
+      "disconnect": "Aramadan sen ayrılınca",
+      "call": "Gelen arama",
+      "builtin": "Haven'ın kendi sesi",
+      "saved": "Varsayılan ses kaydedildi"
+    }
   },
   "_comment_surface": "Habitat sürümünde profil düzenleme ekranında ve sık kullanılan diğer ekranlarda gösterilen durum mesajları. Henüz onaylanmamış medya değişiklikleri de buraya dahildir.",
   "surface": {

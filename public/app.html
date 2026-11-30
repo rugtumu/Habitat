@@ -3900,6 +3900,16 @@
           <div style="margin-top:8px;">
             <button class="btn-sm" id="open-sound-manager-btn"><span data-habitat-mark="gear" aria-hidden="true">⚙️</span> <span data-i18n="settings.admin.manage_sounds_btn">Manage Sounds</span></button>
           </div>
+          <!-- Habitat fork: the server's default sounds, for members who have not picked their own. -->
+          <div id="habitat-default-sounds" style="margin-top:12px" hidden>
+            <h6 class="settings-group-label" data-i18n="habitat.defaultSounds.title">Default sounds</h6>
+            <small class="settings-hint" data-i18n="habitat.defaultSounds.hint">Choose from the uploaded sounds. Members who picked their own sound in Settings keep it.</small>
+            <label class="select-row"><span id="default-sound-message-label" data-i18n="habitat.defaultSounds.message">New message</span><select id="default-sound-message" class="settings-select" aria-labelledby="default-sound-message-label" data-setting="default_sound_message"></select></label>
+            <label class="select-row"><span id="default-sound-mention-label" data-i18n="habitat.defaultSounds.mention">Mention</span><select id="default-sound-mention" class="settings-select" aria-labelledby="default-sound-mention-label" data-setting="default_sound_mention"></select></label>
+            <label class="select-row"><span id="default-sound-leave-label" data-i18n="habitat.defaultSounds.leave">Someone leaves your call</span><select id="default-sound-leave" class="settings-select" aria-labelledby="default-sound-leave-label" data-setting="default_sound_leave"></select></label>
+            <label class="select-row"><span id="default-sound-disconnect-label" data-i18n="habitat.defaultSounds.disconnect">You leave a call</span><select id="default-sound-disconnect" class="settings-select" aria-labelledby="default-sound-disconnect-label" data-setting="default_sound_disconnect"></select></label>
+            <label class="select-row"><span id="default-sound-call-label" data-i18n="habitat.defaultSounds.call">Incoming call</span><select id="default-sound-call" class="settings-select" aria-labelledby="default-sound-call-label" data-setting="default_sound_call"></select></label>
+          </div>
         </div>
 
         <!-- Uploads and limits -->

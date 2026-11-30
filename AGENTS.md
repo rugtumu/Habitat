@@ -21,7 +21,8 @@ The channel header omits the Android and desktop app download buttons. The
 welcome queue skips the Android promotion because its modal is absent from
 the page. Habitat omits the desktop promotion from the page and welcome queue.
 Recovery records its first display on the account. Codes remain available in Settings > Profile & account. Push setup failures appear in the notification settings.
-The header update pill is off (the page never checks GitHub); admins check for a release in Settings > Admin. Members choose Visual effects in Settings > Interface & accessibility.
+The header update pill is off (the page never checks GitHub); admins check for a release in Settings > Admin.
+An admin can set the server's default sounds from its uploaded sounds (Settings > Content & integrations > Default sounds: message, mention, someone leaves, you leave, incoming call; `default_sound_*`). They apply to every sound a member has not picked; the sound files stay on the server, not in this repository. Members choose Visual effects in Settings > Interface & accessibility.
 
 ## Where things are
 

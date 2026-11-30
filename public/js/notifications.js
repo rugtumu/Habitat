@@ -35,6 +35,39 @@ class NotificationManager {
       announcement: this._loadPref('haven_notif_announcement_sound', 'announcement'),
     };
     this._audioCache = {}; // cache Audio objects for custom sounds
+    // Habitat fork: an admin can set the server's default sounds. They apply to
+    // every sound a member has not picked for themselves.
+    this._builtinSounds = { message: this.sounds.message, mention: this.sounds.mention, leave: this.sounds.leave };
+    this._ownSound = {
+      message: localStorage.getItem('haven_notif_msg_sound') !== null || localStorage.getItem('haven_notif_message_sound') !== null,
+      mention: localStorage.getItem('haven_notif_mention_sound') !== null,
+      leave: localStorage.getItem('haven_notif_leave_sound') !== null,
+    };
+    this.serverSounds = {};
+  }
+
+  // Habitat fork: called with the server settings whenever they arrive or change.
+  applyServerDefaults(settings) {
+    const pick = key => (settings?.[key] || '').startsWith('custom:') ? settings[key] : '';
+    this.serverSounds = {
+      message: pick('default_sound_message'), mention: pick('default_sound_mention'), leave: pick('default_sound_leave'),
+      disconnect: pick('default_sound_disconnect'), call: pick('default_sound_call'),
+    };
+    for (const event of Object.keys(this._builtinSounds)) {
+      if (!this._ownSound[event]) this.sounds[event] = this.serverSounds[event] || this._builtinSounds[event];
+    }
+  }
+
+  // The address of an uploaded sound named "custom:<name>", or null.
+  _customUrl(sound) {
+    if (!sound || !sound.startsWith('custom:')) return null;
+    const name = sound.substring(7);
+    const selIds = ['notif-msg-sound', 'notif-sent-sound', 'notif-mention-sound', 'notif-reply-sound', 'notif-join-sound', 'notif-leave-sound'];
+    for (const id of selIds) {
+      const opt = document.getElementById(id)?.querySelector(`option[value="${CSS.escape(sound)}"]`);
+      if (opt && opt.dataset.url) return opt.dataset.url;
+    }
+    return window.app?.customSounds?.find(s => s.name === name)?.url || null;
   }
 
   _loadPref(key, fallback) {
@@ -199,21 +232,7 @@ class NotificationManager {
 
     // Custom uploaded sound (format: "custom:soundname")
     if (sound.startsWith('custom:')) {
-      const name = sound.substring(7);
-      // Look up URL from any notification select, or from app's custom sounds cache
-      let url = null;
-      const selIds = ['notif-msg-sound', 'notif-sent-sound', 'notif-mention-sound', 'notif-reply-sound', 'notif-join-sound', 'notif-leave-sound'];
-      for (const id of selIds) {
-        const sel = document.getElementById(id);
-        if (!sel) continue;
-        const opt = sel.querySelector(`option[value="${CSS.escape(sound)}"]`);
-        if (opt && opt.dataset.url) { url = opt.dataset.url; break; }
-      }
-      // Fallback: try app's customSounds array
-      if (!url && window.app?.customSounds) {
-        const cs = window.app.customSounds.find(s => s.name === name);
-        if (cs) url = cs.url;
-      }
+      const url = this._customUrl(sound);
       if (url) this._playFile(url);
       this.volume = origVol;
       return;
@@ -231,6 +250,9 @@ class NotificationManager {
     const ownCue = /^(mute|deafen)_(on|off)$/.test(toneName);
     if (ownCue && !this.voiceActionCuesEnabled) return;
     if (!ownCue && this._deafened()) return; // Habitat fork: see _deafened.
+    // Habitat fork: leaving a call plays the server's disconnect sound when one is set.
+    const disconnect = toneName === 'voice_leave' && this._customUrl(this.serverSounds.disconnect);
+    if (disconnect) { this._playFile(disconnect); return; }
     if (typeof this[toneName] === 'function') this[toneName]();
   }
 
@@ -296,6 +318,7 @@ class NotificationManager {
 
   setSound(event, sound) {
     this.sounds[event] = sound;
+    if (event in this._ownSound) this._ownSound[event] = true; // Habitat fork: their own pick outranks the server's.
     // The message preference predates the event-name mapping and uses `msg`
     // in storage. Keep that key aligned with the constructor's load path.
     const prefEvent = event === 'message' ? 'msg' : event;

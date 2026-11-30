@@ -1044,7 +1044,33 @@ _bindSoundReorder(grid, rerender) {
   }));
 },
 
+// Habitat fork: the admin's default sound pickers list the uploaded sounds and
+// save on change. Only people who may change server settings see them.
+_syncDefaultSoundSelects() {
+  const box = document.getElementById('habitat-default-sounds');
+  if (!box) return;
+  box.hidden = !(this.user?.isAdmin || this._hasGlobalPerm?.('manage_server'));
+  const sounds = this.customSounds || [];
+  for (const sel of box.querySelectorAll('select[data-setting]')) {
+    const key = sel.dataset.setting;
+    const current = this.serverSettings?.[key] || '';
+    sel.replaceChildren();
+    sel.add(new Option(t('habitat.defaultSounds.builtin'), ''));
+    for (const s of sounds) sel.add(new Option(s.name, `custom:${s.name}`));
+    // A sound that was since deleted still shows, so the saved choice stays visible.
+    if (current && !sounds.some(s => `custom:${s.name}` === current)) sel.add(new Option(current.slice(7), current));
+    sel.value = current;
+    if (sel.dataset.bound) continue;
+    sel.dataset.bound = '1';
+    sel.addEventListener('change', () => {
+      this.socket.emit('update-server-setting', { key, value: sel.value });
+      this._showToast(t('habitat.defaultSounds.saved'), 'success');
+    });
+  }
+},
+
 _updateSoundSelects(sounds) {
+  this._syncDefaultSoundSelects();
   // Update ALL 5 notification selects with custom sounds
   // Habitat fork: Replies offers the uploaded sounds too.
   const selects = ['notif-msg-sound', 'notif-sent-sound', 'notif-mention-sound', 'notif-reply-sound', 'notif-join-sound', 'notif-leave-sound'];

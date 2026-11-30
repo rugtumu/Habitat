@@ -177,10 +177,14 @@ module.exports = function register(socket, ctx) {
       'media_proxy_enabled', // (v3.43.0) server-side fetch + cache for remote images
       'fcm_enabled', // admin gate for Google FCM mobile push; off = FCM sends skipped (web-push unaffected)
       'fcm_hide_content',
-      'unicode_emoji_auto_update' // monthly refresh of the built-in emoji set from unicode.org, opt-in
+      'unicode_emoji_auto_update', // monthly refresh of the built-in emoji set from unicode.org, opt-in
+      // Habitat fork: the server's default sounds, picked from its uploaded sounds.
+      'default_sound_message', 'default_sound_mention', 'default_sound_leave', 'default_sound_disconnect', 'default_sound_call'
     ];
     if (!allowedKeys.includes(key)) return;
 
+    // Habitat fork: empty restores Haven's own sound; otherwise the name of an uploaded sound.
+    if (key.startsWith('default_sound_') && value && !/^custom:[^\n\r]{1,100}$/.test(value)) return;
     if (key === 'deleted_retention_days') {
       const n = parseInt(value, 10);
       if (!Number.isInteger(n) || n < 1 || n > 3650 || String(n) !== String(value).trim()) return;

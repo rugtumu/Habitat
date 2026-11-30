@@ -604,7 +604,18 @@
     },
     "queueNext": "Up next",
     "queueAdd": "Add",
-    "rejoinListeningRoom": "Rejoin Listen Together · {{name}}"
+    "rejoinListeningRoom": "Rejoin Listen Together · {{name}}",
+    "defaultSounds": {
+      "title": "Default sounds",
+      "hint": "Choose from the uploaded sounds. Members who picked their own sound in Settings keep it.",
+      "message": "New message",
+      "mention": "Mention",
+      "leave": "Someone leaves your call",
+      "disconnect": "You leave a call",
+      "call": "Incoming call",
+      "builtin": "Haven's own sound",
+      "saved": "Default sound saved"
+    }
   },
   "_meta": {
     "locale": "ko",

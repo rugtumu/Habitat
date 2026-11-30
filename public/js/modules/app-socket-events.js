@@ -992,6 +992,9 @@ _listenAdminAndPrefs() {
     // Only the inherited Haven default gets the product name. Keep the configured name verbatim.
     this.serverSettings = !settings.server_name && settings.server_name_effective === 'Haven'
       ? { ...settings, server_name_effective: 'Habitat' } : settings;
+    // Habitat fork: the server's default sounds apply to sounds a member has not picked.
+    this.notifications?.applyServerDefaults?.(this.serverSettings);
+    this._syncDefaultSoundSelects?.();
     if (redrawChannels) this._renderChannels?.();
     // Idle detection starts during app initialization, before this async
     // settings payload arrives. Re-plan its initial timer with server values.
@@ -1025,6 +1028,7 @@ _listenAdminAndPrefs() {
       ? 'Habitat' : data.value;
     if (data.key.startsWith('auto_away_')) this._refreshIdleTimeout?.();
     if (data.key === 'gif_search_available') this._syncGifButton();
+    if (data.key.startsWith('default_sound_')) { this.notifications?.applyServerDefaults?.(this.serverSettings); this._syncDefaultSoundSelects?.(); }
     this._applyServerSettings();
     if (data.key === 'channel_templates') this._renderChannelTemplates();
     if (data.key === 'hide_disabled_channel_badges' || data.key === 'category_layout' || data.key === 'category_short_names') this._renderChannels?.();

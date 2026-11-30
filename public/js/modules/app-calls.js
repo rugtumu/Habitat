@@ -289,10 +289,20 @@ _startCallTone(kind, code, maxMs = RINGBACK_MS) {
   const tones = this._callTones || (this._callTones = {});
   if (tones[kind]?.code === code) return false;
   this._stopCallTone(kind);
-  const tone = { code, interval: null, deadline: null };
+  const tone = { code, interval: null, deadline: null, audio: null };
   tones[kind] = tone;
-  this._playCallTone(kind);
-  tone.interval = setInterval(() => this._playCallTone(kind), CALL_TONES[kind].every);
+  // Habitat fork: an incoming call rings with the server's call sound, looped, when one is set.
+  const custom = kind === 'incoming' && this._callToneAllowed(kind) && this.notifications._customUrl?.(this.notifications.serverSounds?.call);
+  if (custom) {
+    const level = this.notifications._level();
+    tone.audio = new Audio(custom);
+    tone.audio.loop = true;
+    tone.audio.volume = Math.max(0, Math.min(1, level * level));
+    tone.audio.play().catch(() => { /* autoplay blocked until the next click; the ring card still shows */ });
+  } else {
+    this._playCallTone(kind);
+    tone.interval = setInterval(() => this._playCallTone(kind), CALL_TONES[kind].every);
+  }
   tone.deadline = setTimeout(() => this._stopCallTone(kind, code), Math.max(0, maxMs));
   return true;
 },
@@ -302,6 +312,7 @@ _stopCallTone(kind, code) {
   if (!tone || (code !== undefined && tone.code !== code)) return false;
   clearInterval(tone.interval);
   clearTimeout(tone.deadline);
+  tone.audio?.pause();
   this._callTones[kind] = null;
   return true;
 },
